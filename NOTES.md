@@ -45,3 +45,34 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **`UserId` for folder naming only** — the LinkedIn user ID from settings is used solely
   to construct the output path (`<output>/<userId>/Connections|Inbox/...`). It is never
   sent in an API request.
+
+---
+
+## Database: SQLite ingest store
+
+- **SQLite over SQL Server Compact / LocalDB** — SQLite is embedded, file-based, actively
+  maintained, cross-platform, and requires no service installation. SQL Server Compact is
+  effectively dead, and LocalDB still pulls in SQL Server-specific tooling/runtime
+  assumptions that are unnecessary for a local prototype.
+- **Database path in LocalAppData** — the ingest database lives at
+  `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.db` so it behaves like per-user application
+  state rather than repo data.
+- **SQL treated as a first-class language** — each table or FTS object lives in its own
+  `.sql` file under `src/Summerdawn.Evelyn.Database\sql`, and `schema.json` defines the
+  exact execution order for database creation.
+- **Schema-driven initialization** — the database library loads `schema.json` plus embedded
+  SQL resources and executes them idempotently. This keeps schema definition in SQL while
+  avoiding a separate database-project build step.
+- **Hybrid relational + raw JSON model** — hot query fields are promoted into indexed scalar
+  columns, while full source payloads are preserved in `raw_json` for traceability and
+  future model iterations.
+- **Helper tables for repeated participants** — email recipients and calendar attendees are
+  normalized into `email_participants` and `calendar_attendees` so filtering by sender,
+  recipient, or attendee stays index-friendly. SQLite has JSON functions, but array
+  membership queries are a worse fit for the access patterns we already know we need.
+- **FTS only where it helps** — FTS5 indexes are used for email and calendar subjects rather
+  than full message bodies, keeping search useful without inflating the prototype
+  unnecessarily.
+- **Importer as reusable CLI, not ad-hoc scripts** — the import path is a .NET command-line
+  tool (`Summerdawn.Evelyn.Importer`) so the ingest process is repeatable, testable, and
+  ready to evolve into a user-runnable local setup later.
