@@ -1,0 +1,281 @@
+# Enrichment POC
+
+Working notes for the separate enrichment database that sits alongside the raw ingest database.
+
+## Goal
+
+Build a second SQLite database that contains:
+
+- **contacts** as the canonical enriched people layer
+- **interactions** as the canonical history layer
+
+The raw Outlook / LinkedIn / calendar / email exports stay in the existing ingest database. The enrichment database is intentionally separate so the proof-of-concept can iterate quickly without coupling to the raw schema.
+
+## Raw data snapshot
+
+Observed in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.db`:
+
+- `contacts`: 693 Outlook contacts
+- `linkedin_connections`: 228 LinkedIn connections
+- `email_messages`: 23,537 emails across 17,224 conversations
+- `email_participants`: 79,312 participant rows
+- `calendar_events`: 4,031 events
+- `calendar_attendees`: 455 attendee rows across 220 events
+- `linkedin_messages`: 3,418 messages across 735 conversations
+
+Early matching observations:
+
+- Outlook contact display names are unique, which makes exact normalized-name matching practical.
+- A first normalized full-name pass maps **54 / 228** LinkedIn connections onto existing Outlook contacts with no ambiguous matches.
+- Only **141 / 693** Outlook contacts currently have email addresses, so email-to-contact matching cannot rely on address alone.
+- Calendar attendee coverage is sparse, so attendee matching needs a subject-based fallback for cases like `Coffee with Marco Arnold` or `Bjorn + Nathan`.
+
+## Enriched database path
+
+Current POC target:
+
+- `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.enriched.db`
+
+## Minimal schema
+
+### `contacts`
+
+Canonical enriched people records with only lightweight identifying and queryable fields:
+
+- display name / given name / family name
+- primary company / title
+- category
+- connection strength score + label
+- optional location / summary
+- analysis notes
+
+### `contact_identities`
+
+External identifiers attached to a contact. This is how the enriched graph links back to raw sources without direct cross-database joins.
+
+Current identity types:
+
+- `outlook_contact_id`
+- `linkedin_profile_url`
+- `email_address`
+
+### `contact_attributes`
+
+Generic facts and transient signals about a contact.
+
+Current attribute types:
+
+- `interest`
+- `tag`
+
+Current attribute statuses:
+
+- `stable`
+- `transient`
+
+### `interactions`
+
+Canonical history records with provenance-heavy fields:
+
+- interaction type
+- description / summary
+- time range
+- location
+- source system
+- source entity type
+- source entity id
+- confidence
+- analysis notes
+
+Current interaction types:
+
+- `email_conversation`
+- `linkedin_conversation`
+- `calendar_event`
+
+### `interaction_contacts`
+
+Many-to-many link between contacts and interactions, with role / confidence / evidence.
+
+### `source_processing`
+
+Tracks what the enrichment run did with each source item so reruns and later analysis can see:
+
+- processed vs discarded
+- why it was discarded
+- which contact ids were linked
+
+Current tracked source entity types:
+
+- `email_conversation`
+- `linkedin_conversation`
+- `calendar_event`
+
+## Current heuristics
+
+### Contacts
+
+1. Seed all usable Outlook contacts into the enriched DB.
+2. Add Outlook immutable ids as identities.
+3. Add Outlook email addresses as identities when present.
+4. Merge LinkedIn connections into Outlook contacts by normalized full name when the match is unique.
+5. Create LinkedIn-only contacts for unmatched LinkedIn connections.
+6. Prefer richer company / title data when LinkedIn has more useful values than Outlook.
+
+### Email interactions
+
+1. Group emails by `conversation_id`.
+2. Match participants to contacts by:
+   - email address identity first
+   - normalized full name second
+3. Discard conversations with no matched contacts.
+4. Discard obvious bulk / noisy threads with too many external participants.
+5. Use cleaned subjects to build a deterministic description.
+6. Record why the thread was kept or discarded in `source_processing`.
+
+### Calendar interactions
+
+1. Match attendees by address / name when attendees exist.
+2. If that fails, try organizer identity / organizer name.
+3. If that still fails, parse the subject for names:
+   - `with <name>`
+   - `<self> + <name>`
+   - `<self> - <name>`
+   - `<name> & <name>`
+4. Only create an interaction when the inferred contact match is reasonably specific.
+5. Record the evidence used to justify the match.
+
+### LinkedIn interactions
+
+1. Group LinkedIn messages by `conversation_id`.
+2. Match the other participant primarily by LinkedIn profile URL.
+3. Fall back to normalized name match if needed.
+4. Summarize using subject / conversation title when available.
+
+### Contact enrichment
+
+First pass only; keep this intentionally simple:
+
+- **category** from strong title / tag cues such as recruiter keywords
+- **strength** from identity richness, interaction volume, interaction channel diversity, and recency
+- **interests** from a small keyword map over descriptions, companies, tags, and interaction summaries
+
+## Data model decisions
+
+- **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn messages carry no embedded timezone — only a UTC instant — so converting to a local date requires knowing the user's timezone preference at enrichment time. Storing a bare date would make that choice permanent and irreversible; if the user's preferred timezone changes later, all stored dates would be wrong and re-enrichment would be necessary. Calendar events do carry a `start_timezone`, so a local date could in principle be computed from them, but treating calendar differently from email and LinkedIn creates an inconsistent model. The correct pattern is: store UTC, derive the display date at render time using the user's current timezone setting. This is a trivial one-line conversion at the presentation layer.
+
+## Open questions / next iterations
+
+- Decide whether email identities should remain in the long-term shareable graph or stay local-only.
+- Revisit the current minimum-scope rule that drops email and LinkedIn conversations when the correspondent cannot be matched to an existing contact. This keeps the first pass simple, but it also means potentially interesting conversations are lost precisely because the other person is not yet in the contact graph. That is probably especially common for email and recruiter-style LinkedIn outreach. For now this is an intentional trade-off to keep the POC minimal.
+- Add a better alias table for common shortened names and nicknames.
+- Add stronger filters for newsletters, delivery notifications, and transaction emails.
+- Improve calendar subject parsing for multi-person and non-English events.
+- Consider a separate `contact_aliases` table if subject parsing starts needing more manual curation.
+
+## Planned LLM enrichment pass
+
+The current POC only creates deterministic interaction descriptions from source fields such as email subjects, LinkedIn conversation titles, and calendar event subjects. That is enough for provenance and coarse querying, but it is not rich enough for use cases such as "what did we discuss?", "who do I know who is into AI?", or rolling recurring topics from interactions up into contact interests.
+
+The interaction model should distinguish between:
+
+- `description` — deterministic source-derived explanation of what the interaction record represents
+- `summary` — privacy-safe LLM-generated semantic summary intended for richer querying
+
+The likely next POC step is a **second local enrichment pass** that runs after `build_enrichment_db.py` has created the canonical contacts and interactions tables.
+
+### Proposed flow
+
+1. Run the existing deterministic builder exactly as today.
+2. Run a second script that reads candidate interactions from `evelyn.enriched.db`.
+3. For each interaction, load the relevant raw source text from `evelyn.db`.
+4. Ask an LLM for:
+   - a short privacy-safe summary
+   - a small set of abstract topics / tags
+   - optionally later: intent, outcome, next-step signal, or location hints
+5. Write the privacy-safe summary back onto `interactions.summary`, leaving `interactions.description` as the deterministic provenance-oriented text.
+6. Store the extracted tags in a normalized helper table rather than a JSON column.
+
+### Storage shape
+
+Do **not** store extracted tags as a JSON array inside `interactions`. SQLite has JSON support, but a normalized table is easier to index and query for the intended use cases.
+
+Likely addition:
+
+- `interaction_attributes`
+  - `id`
+  - `interaction_id`
+  - `attribute_type` such as `topic`
+  - `attribute_value`
+  - `confidence`
+  - `source_summary` or `source_method` such as `llm`
+  - `analysis_notes`
+
+This keeps the interaction layer queryable with normal joins and also makes later rollups into `contact_attributes` straightforward.
+
+### Privacy boundary
+
+The enriched database should contain only the **already-sanitized, shareable result**, not an `is_sensitive` flag plus the original sensitive meaning. If an interaction is sensitive, the LLM should still produce a deliberately vague summary such as `Discussed personal matter.` or `Discussed confidential work topic.` and abstract tags should stay high-level as well.
+
+For a real non-local deployment, the raw text sent to an external model should also be scrubbed locally first to remove obvious sensitive tokens such as email addresses, phone numbers, URLs, order numbers, signatures, quoted thread history, and similar identifiers. The POC does not need to implement that scrubbing immediately, especially if the pass is run against a local model, but the production design should assume that local scrubbing is required before any third-party API call.
+
+## Run log
+
+- Initial schema and heuristic design captured here before the first enrichment run.
+- First materialized run created `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.enriched.db`.
+- Current first-pass output:
+  - `contacts`: **848**
+  - `contact_identities`: **1,260**
+  - `contact_attributes`: **290**
+  - `interactions`: **4,285**
+  - `source_processing`: **21,990**
+- Contact build details:
+  - **687** Outlook contacts carried into the enriched layer
+  - **6** Outlook contacts skipped because they had no usable person name
+  - **67** LinkedIn connections merged into Outlook contacts after improved normalized-name matching
+  - **161** LinkedIn-only contacts created
+- Interaction build details:
+  - **3,613** email conversations kept
+  - **13,395** email conversations discarded because no contact could be matched
+  - **216** email conversations discarded as too broad / multi-party for a high-confidence relationship interaction
+  - Email coverage check:
+    - **23,537 / 23,537** raw email messages have a `conversation_id`
+    - **17,224 / 17,224** distinct email conversations were processed into `source_processing`
+    - there are **0** emails without a conversation id, so nothing was silently skipped for that reason
+    - the kept/discarded split covers **all** raw email messages: **6,599** messages inside kept conversations and **16,938** messages inside discarded conversations
+    - there are **14,629** single-message conversations, so a large part of the corpus is one-off mail that still arrives as its own conversation
+  - Shopping / order-confirmation style mail was explicitly processed and then usually discarded with `No matched contacts in email participants.`, rather than being skipped. Confirmed discarded examples include:
+    - `Sierra Order Receipt`
+    - `A shipment from order #3261 is on the way`
+    - `AMD-Massivholzmöbel: Neue Bestellung Nr. # 200014058`
+    - `AMD-Massivholzmöbel: Rechnung für Bestellung Nr. 200014058`
+    - `Ihre Bestellung bei www.jelmoli-shop.ch`
+  - **548** calendar events kept
+  - **3,483** calendar events discarded because no reliable attendee / subject match was found
+  - **124** LinkedIn conversations kept
+  - **611** LinkedIn conversations discarded because no contact match could be established
+  - Follow-up analysis of the **611** discarded LinkedIn conversations shows they are overwhelmingly exactly the kind of recruiter outreach that never became a maintained contact:
+    - **580 / 611** are in `ARCHIVE`
+    - **595 / 611** look recruiter- or job-opportunity-related from subject/content heuristics
+    - **564 / 611** are both recruiter-like and archived
+    - **0 / 611** map to the `linkedin_connections` export
+    - **0 / 611** map by name to Outlook contacts
+  - Current interpretation: the discarded LinkedIn set is mostly archived recruiter outreach from people you neither connected with on LinkedIn nor added to Outlook contacts, rather than missed matches against already-known contacts.
+- Concrete examples that worked:
+  - `Coffee with Marco Arnold` linked to **Marco Arnold** from a full-name subject match.
+  - `Bjorn + Nathan` linked to **Nathan Ornick** from attendee email identity.
+  - `Phone call with Nathan` linked to **Nathan Ornick** from a unique first-name subject match.
+  - `Bjorn - Axel` linked to **Axel Vergult** from attendee email identity.
+- First-pass enrichment signals:
+  - recruiter categorization is now correctly picking up contacts labeled like `(Recruiter)` plus title/company recruiter terms
+  - interaction-based strength scoring surfaces people like **Axel Vergult**, **Nathan Ornick**, and **Seher Kosar** as strong ties
+  - basic interest extraction now uses profile evidence or repeated interaction evidence rather than single mentions
+  - current interest counts are still dominated by **AI (174)**, then **Recruiting (33)**, **Startups (26)**, and **Zurich (24)**
+- First cleanup iteration already applied:
+  - disabled name-based email matching for obviously automated sender addresses such as notification-style mailboxes
+  - this removed GitHub notification false positives from the kept interaction history
+- Current limitations observed from sample use-case queries:
+  - `most important recruiters` already looks plausible
+  - `where do I know Marco from?` already works for explicitly named calendar interactions
+  - `who do I know who is into AI?` is directionally interesting but still noisy because recruiters and one-off AI-adjacent conversations can still leak in
+  - `who could I have lunch with in London?` is not reliable yet because there is no dedicated location extraction pass yet; `London` currently behaves more like a weak topic tag than a true location field
