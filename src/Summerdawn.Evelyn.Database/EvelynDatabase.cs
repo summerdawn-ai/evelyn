@@ -35,30 +35,49 @@ public sealed class EvelynDatabase
     /// <summary>
     /// Initializes the database schema by executing every SQL file listed in schema.json
     /// in the order they are declared. Idempotent: all tables use CREATE IF NOT EXISTS.
+    /// Also runs any pending migrations listed in migrations.json.
     /// </summary>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        var paths = LoadSchemaManifest();
+        string[] schemaPaths = LoadManifest("schema.json");
 
         await using var conn = OpenConnection();
 
-        foreach (string relativePath in paths)
+        foreach (string relativePath in schemaPaths)
         {
             string sql = LoadSqlFile(relativePath);
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
             await cmd.ExecuteNonQueryAsync(cancellationToken);
         }
+
+        string[] migrationPaths = LoadManifest("migrations.json");
+
+        foreach (string relativePath in migrationPaths)
+        {
+            string sql = LoadSqlFile(relativePath);
+            try
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = sql;
+                await cmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex)
+                when (ex.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase))
+            {
+                // Column already exists — migration was already applied; safe to skip.
+            }
+        }
     }
 
-    private static string[] LoadSchemaManifest()
+    private static string[] LoadManifest(string manifestFileName)
     {
-        string resourceName = $"{SchemaNamespace}.schema.json";
+        string resourceName = $"{SchemaNamespace}.{manifestFileName}";
         using var stream = ThisAssembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Embedded resource '{resourceName}' not found.");
 
         return JsonSerializer.Deserialize<string[]>(stream)
-            ?? throw new InvalidOperationException("schema.json is empty or invalid.");
+            ?? throw new InvalidOperationException($"{manifestFileName} is empty or invalid.");
     }
 
     private static string LoadSqlFile(string relativePath)

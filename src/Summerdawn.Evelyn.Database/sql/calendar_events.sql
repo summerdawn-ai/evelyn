@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     location_display_name TEXT,
     web_link              TEXT,
     categories_json       TEXT,
+    change_key            TEXT,
     created_at_utc        TEXT,
     last_modified_at_utc  TEXT,
     source_run_folder     TEXT NOT NULL,

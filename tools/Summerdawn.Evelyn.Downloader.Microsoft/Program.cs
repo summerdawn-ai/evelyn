@@ -30,7 +30,7 @@ internal static class Program
     private static readonly ResourceDefinition CalendarResource = new(
         ManifestName: "calendar",
         EndpointSegment: "events",
-        DefaultSelect: "id,seriesMasterId,type,subject,bodyPreview,body,importance,sensitivity,organizer,attendees,start,end,location,locations,isAllDay,isCancelled,showAs,webLink,createdDateTime,lastModifiedDateTime,categories,iCalUId");
+        DefaultSelect: "id,changeKey,seriesMasterId,type,subject,bodyPreview,body,importance,sensitivity,organizer,attendees,start,end,location,locations,isAllDay,isCancelled,showAs,webLink,createdDateTime,lastModifiedDateTime,categories,iCalUId");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

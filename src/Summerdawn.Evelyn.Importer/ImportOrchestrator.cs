@@ -227,7 +227,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
                 start_at_utc, end_at_utc, start_timezone, end_timezone,
                 is_all_day, is_cancelled, show_as,
                 location_display_name, web_link, categories_json,
-                created_at_utc, last_modified_at_utc,
+                change_key, created_at_utc, last_modified_at_utc,
                 source_run_folder, raw_json
             ) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
@@ -236,7 +236,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
                 $start_at_utc, $end_at_utc, $start_timezone, $end_timezone,
                 $is_all_day, $is_cancelled, $show_as,
                 $location_display_name, $web_link, $categories_json,
-                $created_at_utc, $last_modified_at_utc,
+                $change_key, $created_at_utc, $last_modified_at_utc,
                 $source_run_folder, $raw_json
             )
             """;
@@ -247,7 +247,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
             "$start_at_utc", "$end_at_utc", "$start_timezone", "$end_timezone",
             "$is_all_day", "$is_cancelled", "$show_as",
             "$location_display_name", "$web_link", "$categories_json",
-            "$created_at_utc", "$last_modified_at_utc",
+            "$change_key", "$created_at_utc", "$last_modified_at_utc",
             "$source_run_folder", "$raw_json");
 
         using var attCmd = conn.CreateCommand();
@@ -313,6 +313,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
                 "$location_display_name", locationName,
                 "$web_link", ev.Str("webLink"),
                 "$categories_json", categoriesJson,
+                "$change_key", ev.Str("changeKey"),
                 "$created_at_utc", ev.Str("createdDateTime"),
                 "$last_modified_at_utc", ev.Str("lastModifiedDateTime"),
                 "$source_run_folder", runFolder,

@@ -27,6 +27,25 @@ Running log of non-obvious design decisions so we remember why things are the wa
   body, sender, recipients, dates, conversation ID, importance, etc.) excluding
   attachments. Pass `--select` to override.
 
+## Tools: Microsoft CalendarView Downloader (`download-microsoft-calendarview`)
+
+- **Use `calendarView` for bounded history windows** — Graph `/users/{id}/calendar/calendarView`
+  expands recurring series into occurrences and exceptions within the requested time range,
+  which is a better fit for interaction-history backfills than `/events`.
+- **Explicit window, not OData filtering** — the tool takes `--start` and `--end` because
+  `calendarView` is range-defined. This keeps the request semantics aligned with Graph's
+  intended model for recurring-event expansion.
+- **Same page-file/run-folder conventions** — output remains one JSON page per file with a
+  `run.json` manifest so comparison and later imports can reuse the same operational model.
+- **Omit `createdDateTime` and `lastModifiedDateTime` from the default `$select`** —
+  Microsoft documents that `calendarView` doesn't support selecting those properties.
+- **Use `changeKey` for change detection on overlapping re-imports** — every Graph event has
+  a `changeKey` property (an opaque version token, similar to an ETag) that changes whenever
+  the event is modified (title, attendees, body, time, etc.). It *is* selectable on
+  `calendarView`. Storing it alongside each event allows a future re-import pass to compare
+  the stored vs. fetched `changeKey` and skip events that haven't changed, or flag updated
+  events for reprocessing.
+
 ---
 
 ## Tools: LinkedIn Downloader (`download-linkedin`)
