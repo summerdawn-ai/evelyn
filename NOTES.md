@@ -2,8 +2,6 @@
 
 Running log of non-obvious design decisions so we remember why things are the way they are.
 
----
-
 ## Tools: Microsoft Downloader (`download-microsoft`)
 
 - **No Graph SDK** — using a plain `HttpClient` with a custom `GraphAuthenticationHandler`
@@ -47,8 +45,6 @@ Running log of non-obvious design decisions so we remember why things are the wa
   importer deduplicates them by `event_id`. Chunking is currently the caller's responsibility;
   automatic 5-year chunking may be added to the tool itself once we're past the prototype stage.
 
----
-
 ## Tools: LinkedIn Downloader (`download-linkedin`)
 
 - **Bearer token only** — LinkedIn's Member Data Portability API uses a long-lived access
@@ -65,8 +61,6 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **`UserId` for folder naming only** — the LinkedIn user ID from settings is used solely
   to construct the output path (`<output>/<userId>/Connections|Inbox/...`). It is never
   sent in an API request.
-
----
 
 ## Database: SQLite ingest store
 
@@ -93,6 +87,8 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **FTS only where it helps** — FTS5 indexes are used for email and calendar subjects rather
   than full message bodies, keeping search useful without inflating the prototype
   unnecessarily.
+- **Plain SQL is the agent-facing default** — for Copilot-authored code and in-app agent tool
+  use, direct SQLite queries are less error-prone than adding Dapper or LINQ-to-DB on top.
 - **Importer as reusable CLI, not ad-hoc scripts** — the import path is a .NET command-line
   tool (`Summerdawn.Evelyn.Importer`) so the ingest process is repeatable, testable, and
   ready to evolve into a user-runnable local setup later.
