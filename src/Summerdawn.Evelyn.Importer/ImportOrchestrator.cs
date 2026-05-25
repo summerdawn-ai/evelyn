@@ -33,10 +33,13 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
     private async Task ImportMicrosoftAsync(SqliteConnection conn, CancellationToken ct)
     {
-        var root = Path.Combine(exportRoot, "Microsoft");
-        if (!Directory.Exists(root)) return;
+        string root = Path.Combine(exportRoot, "Microsoft");
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
 
-        foreach (var accountDir in Directory.GetDirectories(root))
+        foreach (string accountDir in Directory.GetDirectories(root))
         {
             string account = Path.GetFileName(accountDir);
             await ImportRunsAsync(conn, "Microsoft", account, accountDir, "email", ImportEmailPageAsync, ct);
@@ -47,10 +50,13 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
     private async Task ImportLinkedInAsync(SqliteConnection conn, CancellationToken ct)
     {
-        var root = Path.Combine(exportRoot, "LinkedIn");
-        if (!Directory.Exists(root)) return;
+        string root = Path.Combine(exportRoot, "LinkedIn");
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
 
-        foreach (var accountDir in Directory.GetDirectories(root))
+        foreach (string accountDir in Directory.GetDirectories(root))
         {
             string account = Path.GetFileName(accountDir);
             await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "connections", ImportConnectionsPageAsync, ct);
@@ -67,16 +73,19 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter,
         CancellationToken ct)
     {
-        var resourceDir = Path.Combine(accountDir, resourceType);
-        if (!Directory.Exists(resourceDir)) return;
+        string resourceDir = Path.Combine(accountDir, resourceType);
+        if (!Directory.Exists(resourceDir))
+        {
+            return;
+        }
 
-        foreach (var runDir in Directory.GetDirectories(resourceDir).OrderBy(d => d))
+        foreach (string? runDir in Directory.GetDirectories(resourceDir).OrderBy(d => d))
         {
             int total = 0;
             string runFolderName = Path.GetFileName(runDir);
             Console.Write($"  {account}/{resourceType}/{runFolderName} ... ");
 
-            foreach (var pageFile in Directory.GetFiles(runDir, "page-*.json").OrderBy(f => f))
+            foreach (string? pageFile in Directory.GetFiles(runDir, "page-*.json").OrderBy(f => f))
             {
                 string json = await File.ReadAllTextAsync(pageFile, ct);
                 using var doc = JsonDocument.Parse(json, JsonOpts);
@@ -95,7 +104,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task<int> ImportEmailPageAsync(
         SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
-        if (!root.TryGetProperty("value", out var values)) return 0;
+        if (!root.TryGetProperty("value", out var values))
+        {
+            return 0;
+        }
 
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
@@ -133,10 +145,13 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         foreach (var msg in values.EnumerateArray())
         {
             string? messageId = msg.Str("id");
-            if (messageId is null) continue;
+            if (messageId is null)
+            {
+                continue;
+            }
 
-            GetEmailAddress(msg, "from", out var fromName, out var fromAddr);
-            GetEmailAddress(msg, "sender", out var senderName, out var senderAddr);
+            GetEmailAddress(msg, "from", out string? fromName, out string? fromAddr);
+            GetEmailAddress(msg, "sender", out string? senderName, out string? senderAddr);
 
             string? bodyContentType = null, bodyContent = null;
             if (msg.TryGetProperty("body", out var body))
@@ -186,8 +201,12 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task InsertSingleParticipantAsync(
         SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
     {
-        GetEmailAddress(msg, prop, out var name, out var addr);
-        if (name is null && addr is null) return;
+        GetEmailAddress(msg, prop, out string? name, out string? addr);
+        if (name is null && addr is null)
+        {
+            return;
+        }
+
         cmd.Parameters["$role"].Value = role;
         cmd.Parameters["$display_name"].Value = (object?)name ?? DBNull.Value;
         cmd.Parameters["$address"].Value = (object?)addr ?? DBNull.Value;
@@ -198,11 +217,15 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task InsertRecipientArrayAsync(
         SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
     {
-        if (!msg.TryGetProperty(arrayProp, out var arr)) return;
+        if (!msg.TryGetProperty(arrayProp, out var arr))
+        {
+            return;
+        }
+
         int ordinal = 0;
         foreach (var item in arr.EnumerateArray())
         {
-            GetEmailAddressFromItem(item, out var name, out var addr);
+            GetEmailAddressFromItem(item, out string? name, out string? addr);
             cmd.Parameters["$role"].Value = role;
             cmd.Parameters["$display_name"].Value = (object?)name ?? DBNull.Value;
             cmd.Parameters["$address"].Value = (object?)addr ?? DBNull.Value;
@@ -216,7 +239,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task<int> ImportCalendarPageAsync(
         SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
-        if (!root.TryGetProperty("value", out var values)) return 0;
+        if (!root.TryGetProperty("value", out var values))
+        {
+            return 0;
+        }
 
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
@@ -261,9 +287,12 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         foreach (var ev in values.EnumerateArray())
         {
             string? eventId = ev.Str("id");
-            if (eventId is null) continue;
+            if (eventId is null)
+            {
+                continue;
+            }
 
-            GetEmailAddress(ev, "organizer", out var orgName, out var orgAddr);
+            GetEmailAddress(ev, "organizer", out string? orgName, out string? orgAddr);
 
             string? startAt = null, startTz = null, endAt = null, endTz = null;
             if (ev.TryGetProperty("start", out var start))
@@ -279,7 +308,9 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
             string? locationName = null;
             if (ev.TryGetProperty("location", out var loc))
+            {
                 locationName = loc.Str("displayName");
+            }
 
             string? bodyContentType = null, bodyContent = null;
             if (ev.TryGetProperty("body", out var body))
@@ -327,7 +358,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
                 int ordinal = 0;
                 foreach (var att in attendees.EnumerateArray())
                 {
-                    GetEmailAddressFromItem(att, out var attName, out var attAddr);
+                    GetEmailAddressFromItem(att, out string? attName, out string? attAddr);
                     string? response = null, responseTime = null;
                     if (att.TryGetProperty("status", out var status))
                     {
@@ -356,7 +387,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task<int> ImportContactsPageAsync(
         SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
-        if (!root.TryGetProperty("value", out var values)) return 0;
+        if (!root.TryGetProperty("value", out var values))
+        {
+            return 0;
+        }
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -388,7 +422,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         foreach (var c in values.EnumerateArray())
         {
             string? contactId = c.Str("id");
-            if (contactId is null) continue;
+            if (contactId is null)
+            {
+                continue;
+            }
 
             SetParams(cmd,
                 "$contact_id", contactId,
@@ -419,7 +456,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task<int> ImportConnectionsPageAsync(
         SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
-        if (!root.TryGetProperty("elements", out var elements)) return 0;
+        if (!root.TryGetProperty("elements", out var elements))
+        {
+            return 0;
+        }
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -441,11 +481,18 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         int count = 0;
         foreach (var el in elements.EnumerateArray())
         {
-            if (!el.TryGetProperty("snapshotData", out var snapArr)) continue;
+            if (!el.TryGetProperty("snapshotData", out var snapArr))
+            {
+                continue;
+            }
+
             foreach (var snap in snapArr.EnumerateArray())
             {
                 string? url = snap.Str("URL");
-                if (string.IsNullOrWhiteSpace(url)) continue;
+                if (string.IsNullOrWhiteSpace(url))
+                {
+                    continue;
+                }
 
                 string? firstName = snap.Str("First Name");
                 string? lastName = snap.Str("Last Name");
@@ -478,7 +525,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task<int> ImportInboxPageAsync(
         SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
-        if (!root.TryGetProperty("elements", out var elements)) return 0;
+        if (!root.TryGetProperty("elements", out var elements))
+        {
+            return 0;
+        }
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
@@ -503,11 +553,18 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         int count = 0;
         foreach (var el in elements.EnumerateArray())
         {
-            if (!el.TryGetProperty("snapshotData", out var snapArr)) continue;
+            if (!el.TryGetProperty("snapshotData", out var snapArr))
+            {
+                continue;
+            }
+
             foreach (var snap in snapArr.EnumerateArray())
             {
                 string? convId = snap.Str("CONVERSATION ID");
-                if (string.IsNullOrWhiteSpace(convId)) continue;
+                if (string.IsNullOrWhiteSpace(convId))
+                {
+                    continue;
+                }
 
                 string? dateRaw = snap.Str("DATE");
                 string? sentAt = ParseLinkedInMessageDate(dateRaw);
@@ -555,7 +612,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     private static async Task PrintSummaryAsync(SqliteConnection conn, CancellationToken ct)
     {
         Console.WriteLine("Row counts:");
-        foreach (var table in new[] {
+        foreach (string? table in new[] {
             "email_messages", "email_participants",
             "calendar_events", "calendar_attendees",
             "contacts",
@@ -564,7 +621,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"SELECT COUNT(*) FROM {table}";
-            var count = (long)(await cmd.ExecuteScalarAsync(ct))!;
+            long count = (long)(await cmd.ExecuteScalarAsync(ct))!;
             Console.WriteLine($"  {table,-30} {count,8:N0}");
         }
     }
@@ -597,8 +654,10 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
     private static void AddParams(SqliteCommand cmd, params string[] names)
     {
-        foreach (var name in names)
+        foreach (string name in names)
+        {
             cmd.Parameters.Add(name, SqliteType.Text);
+        }
     }
 
     /// <summary>
@@ -626,8 +685,16 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     {
         name = null;
         address = null;
-        if (!parent.TryGetProperty(prop, out var holder)) return;
-        if (!holder.TryGetProperty("emailAddress", out var ea)) return;
+        if (!parent.TryGetProperty(prop, out var holder))
+        {
+            return;
+        }
+
+        if (!holder.TryGetProperty("emailAddress", out var ea))
+        {
+            return;
+        }
+
         name = ea.Str("name");
         address = ea.Str("address");
     }
@@ -637,7 +704,11 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     {
         name = null;
         address = null;
-        if (!item.TryGetProperty("emailAddress", out var ea)) return;
+        if (!item.TryGetProperty("emailAddress", out var ea))
+        {
+            return;
+        }
+
         name = ea.Str("name");
         address = ea.Str("address");
     }
@@ -645,7 +716,11 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     // LinkedIn "Connected On" format: "20 May 2026"
     private static string? ParseLinkedInDate(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
         return DateTime.TryParseExact(raw.Trim(), "dd MMM yyyy", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var dt)
             ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
@@ -655,7 +730,11 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
     // LinkedIn message "DATE" format: "2018-06-14 12:35:41 UTC"
     private static string? ParseLinkedInMessageDate(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
         string normalized = raw.Trim().Replace(" UTC", "Z").Replace(' ', 'T');
         return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ",
             CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt)
@@ -665,8 +744,12 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
     private static string SerializeStringListToJson(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return "[]";
-        var parts = raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "[]";
+        }
+
+        string[] parts = raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return "[" + string.Join(",", parts.Select(p => JsonSerializer.Serialize(p))) + "]";
     }
 }

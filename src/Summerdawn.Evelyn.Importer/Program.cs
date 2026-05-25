@@ -25,7 +25,7 @@ RootCommand rootCommand = new("Imports Evelyn export data into the local SQLite 
 
 rootCommand.SetAction(async (parseResult, ct) =>
 {
-    DirectoryInfo exportDir = parseResult.GetValue(exportDirOption)!;
+    var exportDir = parseResult.GetValue(exportDirOption)!;
     string dbPath = parseResult.GetValue(dbPathOption)!;
 
     Console.WriteLine($"Database : {dbPath}");

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text;
 using System.Text.Json;
 
 using Azure.Core;
@@ -29,7 +30,7 @@ internal static class Program
 
     private static readonly ResourceDefinition CalendarResource = new(
         ManifestName: "calendar",
-        EndpointSegment: "events",
+        EndpointSegment: "calendar/calendarView",
         DefaultSelect: "id,changeKey,seriesMasterId,type,subject,bodyPreview,body,importance,sensitivity,organizer,attendees,start,end,location,locations,isAllDay,isCancelled,showAs,webLink,createdDateTime,lastModifiedDateTime,categories,iCalUId");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -55,7 +56,17 @@ internal static class Program
 
         var calendarOption = new Option<bool>("--calendar")
         {
-            Description = "Download calendar events from Microsoft Graph.",
+            Description = "Download calendar events from Microsoft Graph calendarView.",
+        };
+
+        var startOption = new Option<DateTimeOffset?>("--start")
+        {
+            Description = "Inclusive calendarView start timestamp in ISO 8601 format. Required with --calendar.",
+        };
+
+        var endOption = new Option<DateTimeOffset?>("--end")
+        {
+            Description = "Exclusive calendarView end timestamp in ISO 8601 format. Required with --calendar.",
         };
 
         var filterOption = new Option<string?>("--filter")
@@ -91,6 +102,8 @@ internal static class Program
             emailOption,
             contactsOption,
             calendarOption,
+            startOption,
+            endOption,
             filterOption,
             selectOption,
             outputOption,
@@ -103,13 +116,15 @@ internal static class Program
             bool email = parseResult.GetValue(emailOption);
             bool contacts = parseResult.GetValue(contactsOption);
             bool calendar = parseResult.GetValue(calendarOption);
+            var start = parseResult.GetValue(startOption);
+            var end = parseResult.GetValue(endOption);
             string? filter = parseResult.GetValue(filterOption);
             string? select = parseResult.GetValue(selectOption);
             string output = parseResult.GetValue(outputOption)!;
             string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
             string? continueFrom = parseResult.GetValue(continueFromOption);
 
-            await ExecuteAsync(email, contacts, calendar, filter, select, output, settingsFiles, continueFrom, CancellationToken.None);
+            await ExecuteAsync(email, contacts, calendar, start, end, filter, select, output, settingsFiles, continueFrom, CancellationToken.None);
         });
 
         try
@@ -127,6 +142,8 @@ internal static class Program
         bool email,
         bool contacts,
         bool calendar,
+        DateTimeOffset? start,
+        DateTimeOffset? end,
         string? filter,
         string? select,
         string output,
@@ -153,10 +170,32 @@ internal static class Program
             {
                 throw new ArgumentException("Do not combine --continue-from with --select.");
             }
+
+            if (start is not null || end is not null)
+            {
+                throw new ArgumentException("Do not combine --continue-from with --start or --end.");
+            }
         }
         else if (selectedResourceCount != 1)
         {
             throw new ArgumentException("Specify exactly one of --email, --contacts, or --calendar.");
+        }
+
+        if (calendar)
+        {
+            if (start is null || end is null)
+            {
+                throw new ArgumentException("Specify both --start and --end with --calendar.");
+            }
+
+            if (end <= start)
+            {
+                throw new ArgumentException("--end must be later than --start.");
+            }
+        }
+        else if (start is not null || end is not null)
+        {
+            throw new ArgumentException("--start and --end are only supported with --calendar.");
         }
 
         var configuration = BuildConfiguration(settingsFiles);
@@ -167,11 +206,16 @@ internal static class Program
 
         var run = isContinue
             ? await CreateResumedRunAsync(continueFrom!, cancellationToken)
-            : CreateNewRun(output, GetSelectedResource(email, contacts, calendar), microsoftSettings, filter, select);
+            : CreateNewRun(output, GetSelectedResource(email, contacts, calendar), microsoftSettings, start, end, filter, select);
 
         Console.WriteLine($"Run folder: {run.RunFolder}");
         Console.WriteLine($"Resource: {run.Resource}");
         Console.WriteLine($"User: {run.UserId}");
+
+        if (!string.IsNullOrWhiteSpace(run.StartDateTime) && !string.IsNullOrWhiteSpace(run.EndDateTime))
+        {
+            Console.WriteLine($"Window: {run.StartDateTime} -> {run.EndDateTime}");
+        }
 
         await downloader.DownloadAsync(run, cancellationToken);
     }
@@ -263,6 +307,8 @@ internal static class Program
         string output,
         ResourceDefinition resource,
         MicrosoftSettings microsoftSettings,
+        DateTimeOffset? start,
+        DateTimeOffset? end,
         string? filter,
         string? select)
     {
@@ -271,6 +317,8 @@ internal static class Program
         string resourceRoot = Path.Combine(outputRoot, SanitizePathSegment(microsoftSettings.UserId), resource.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
         string actualSelect = string.IsNullOrWhiteSpace(select) ? resource.DefaultSelect : select;
+        string? startIso = start?.ToUniversalTime().ToString("O");
+        string? endIso = end?.ToUniversalTime().ToString("O");
 
         Directory.CreateDirectory(runFolder);
 
@@ -285,8 +333,10 @@ internal static class Program
             ResourceRoot = resourceRoot,
             RunFolder = runFolder,
             Filter = NormalizeOptional(filter),
+            StartDateTime = startIso,
+            EndDateTime = endIso,
             Select = actualSelect,
-            NextLink = BuildInitialUrl(microsoftSettings.UserId, resource.EndpointSegment, actualSelect, filter, DefaultPageSize),
+            NextLink = BuildInitialUrl(microsoftSettings.UserId, resource, actualSelect, filter, startIso, endIso, DefaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
             CompletedAtUtc = null,
@@ -329,6 +379,8 @@ internal static class Program
             ResourceRoot = sourceRun.ResourceRoot,
             RunFolder = runFolder,
             Filter = sourceRun.Filter,
+            StartDateTime = sourceRun.StartDateTime,
+            EndDateTime = sourceRun.EndDateTime,
             Select = sourceRun.Select,
             NextLink = sourceRun.NextLink,
             LastCompletedPageNumber = sourceRun.LastCompletedPageNumber,
@@ -350,8 +402,34 @@ internal static class Program
         };
     }
 
-    private static string BuildInitialUrl(string userId, string endpointSegment, string select, string? filter, int pageSize)
+    private static string BuildInitialUrl(
+        string userId,
+        ResourceDefinition resource,
+        string select,
+        string? filter,
+        string? startDateTime,
+        string? endDateTime,
+        int pageSize)
     {
+        if (resource.ManifestName == "calendar")
+        {
+            if (string.IsNullOrWhiteSpace(startDateTime) || string.IsNullOrWhiteSpace(endDateTime))
+            {
+                throw new InvalidOperationException("Calendar exports require both start and end timestamps.");
+            }
+
+            StringBuilder queryBuilder = new();
+            queryBuilder.Append($"startDateTime={Uri.EscapeDataString(startDateTime)}");
+            queryBuilder.Append($"&endDateTime={Uri.EscapeDataString(endDateTime)}");
+            queryBuilder.Append($"&$select={Uri.EscapeDataString(select)}");
+            queryBuilder.Append($"&$top={pageSize}");
+            if (!string.IsNullOrWhiteSpace(filter))
+            {
+                queryBuilder.Append($"&$filter={Uri.EscapeDataString(filter)}");
+            }
+            return $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userId)}/{resource.EndpointSegment}?{queryBuilder}";
+        }
+
         var queryParts = new List<string>
         {
             $"$select={Uri.EscapeDataString(select)}",
@@ -364,7 +442,7 @@ internal static class Program
         }
 
         string query = string.Join("&", queryParts);
-        return $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userId)}/{endpointSegment}?{query}";
+        return $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userId)}/{resource.EndpointSegment}?{query}";
     }
 
     private static string SanitizePathSegment(string value)

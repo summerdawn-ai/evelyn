@@ -20,6 +20,10 @@ internal sealed record Run
 
     public string? Filter { get; init; }
 
+    public string? StartDateTime { get; init; }
+
+    public string? EndDateTime { get; init; }
+
     public required string Select { get; init; }
 
     public string? NextLink { get; set; }

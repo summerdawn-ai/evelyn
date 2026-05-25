@@ -23,28 +23,29 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **Resilience** — `Microsoft.Extensions.Http.Resilience` with 20 retries, exponential
   backoff (5 s base, 5 min cap, jitter), honouring `Retry-After` headers. Designed to
   survive sustained 429 bursts (e.g. leave running over lunch).
-- **Default `$select`** — a curated set of email fields is selected by default (subject,
-  body, sender, recipients, dates, conversation ID, importance, etc.) excluding
-  attachments. Pass `--select` to override.
+- **Default `$select`** — each resource has a curated default field set; pass `--select` to
+  override. All resources support `--filter` with a standard OData expression to narrow results.
+- **`changeKey` for incremental change detection** — Graph items carry a `changeKey` property
+  (an opaque version token, similar to an ETag) that changes whenever an item is modified.
+  Storing it allows a future partial re-import to skip unchanged items or flag updated ones for
+  reprocessing. Applicable to calendar events today; contacts will follow the same pattern.
 
-## Tools: Microsoft CalendarView Downloader (`download-microsoft-calendarview`)
-
-- **Use `calendarView` for bounded history windows** — Graph `/users/{id}/calendar/calendarView`
-  expands recurring series into occurrences and exceptions within the requested time range,
-  which is a better fit for interaction-history backfills than `/events`.
-- **Explicit window, not OData filtering** — the tool takes `--start` and `--end` because
-  `calendarView` is range-defined. This keeps the request semantics aligned with Graph's
-  intended model for recurring-event expansion.
-- **Same page-file/run-folder conventions** — output remains one JSON page per file with a
-  `run.json` manifest so comparison and later imports can reuse the same operational model.
-- **Omit `createdDateTime` and `lastModifiedDateTime` from the default `$select`** —
-  Microsoft documents that `calendarView` doesn't support selecting those properties.
-- **Use `changeKey` for change detection on overlapping re-imports** — every Graph event has
-  a `changeKey` property (an opaque version token, similar to an ETag) that changes whenever
-  the event is modified (title, attendees, body, time, etc.). It *is* selectable on
-  `calendarView`. Storing it alongside each event allows a future re-import pass to compare
-  the stored vs. fetched `changeKey` and skip events that haven't changed, or flag updated
-  events for reprocessing.
+- **Calendar uses `calendarView` for bounded history windows** — Graph
+  `/users/{id}/calendar/calendarView` expands recurring series into occurrences and exceptions
+  within the requested time range, which is a better fit for interaction-history backfills
+  than `/events`.
+- **Calendar requires `--start` and `--end`; `--filter` is also supported** — `calendarView`
+  is range-defined, so a time window is mandatory. An optional `--filter` OData expression can
+  narrow results further within the window.
+- **On `calendarView`, `createdDateTime` and `lastModifiedDateTime` are selectable** —
+  contrary to older Microsoft documentation, both properties work fine and are included in
+  the default `$select`.
+- **Maximum window is 1825 days** — Graph rejects requests spanning more than 1825 days.
+  For full-history backfills, run the tool in consecutive 5-year chunks, e.g.
+  `--start 1999-09-13 --end 2004-09-11`, `--start 2004-09-11 --end 2009-09-10`, etc.
+  Items that span a chunk boundary appear in both responses; `INSERT OR REPLACE` in the
+  importer deduplicates them by `event_id`. Chunking is currently the caller's responsibility;
+  automatic 5-year chunking may be added to the tool itself once we're past the prototype stage.
 
 ---
 
