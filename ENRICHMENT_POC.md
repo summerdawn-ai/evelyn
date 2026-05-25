@@ -163,6 +163,7 @@ First pass only; keep this intentionally simple:
 ## Open questions / next iterations
 
 - Decide whether email identities should remain in the long-term shareable graph or stay local-only.
+- Revisit the current minimum-scope rule that drops email and LinkedIn conversations when the correspondent cannot be matched to an existing contact. This keeps the first pass simple, but it also means potentially interesting conversations are lost precisely because the other person is not yet in the contact graph. That is probably especially common for email and recruiter-style LinkedIn outreach. For now this is an intentional trade-off to keep the POC minimal.
 - Add a better alias table for common shortened names and nicknames.
 - Add stronger filters for newsletters, delivery notifications, and transaction emails.
 - Improve calendar subject parsing for multi-person and non-English events.
@@ -187,10 +188,29 @@ First pass only; keep this intentionally simple:
   - **3,613** email conversations kept
   - **13,395** email conversations discarded because no contact could be matched
   - **216** email conversations discarded as too broad / multi-party for a high-confidence relationship interaction
+  - Email coverage check:
+    - **23,537 / 23,537** raw email messages have a `conversation_id`
+    - **17,224 / 17,224** distinct email conversations were processed into `source_processing`
+    - there are **0** emails without a conversation id, so nothing was silently skipped for that reason
+    - the kept/discarded split covers **all** raw email messages: **6,599** messages inside kept conversations and **16,938** messages inside discarded conversations
+    - there are **14,629** single-message conversations, so a large part of the corpus is one-off mail that still arrives as its own conversation
+  - Shopping / order-confirmation style mail was explicitly processed and then usually discarded with `No matched contacts in email participants.`, rather than being skipped. Confirmed discarded examples include:
+    - `Sierra Order Receipt`
+    - `A shipment from order #3261 is on the way`
+    - `AMD-Massivholzmöbel: Neue Bestellung Nr. # 200014058`
+    - `AMD-Massivholzmöbel: Rechnung für Bestellung Nr. 200014058`
+    - `Ihre Bestellung bei www.jelmoli-shop.ch`
   - **548** calendar events kept
   - **3,483** calendar events discarded because no reliable attendee / subject match was found
   - **124** LinkedIn conversations kept
   - **611** LinkedIn conversations discarded because no contact match could be established
+  - Follow-up analysis of the **611** discarded LinkedIn conversations shows they are overwhelmingly exactly the kind of recruiter outreach that never became a maintained contact:
+    - **580 / 611** are in `ARCHIVE`
+    - **595 / 611** look recruiter- or job-opportunity-related from subject/content heuristics
+    - **564 / 611** are both recruiter-like and archived
+    - **0 / 611** map to the `linkedin_connections` export
+    - **0 / 611** map by name to Outlook contacts
+  - Current interpretation: the discarded LinkedIn set is mostly archived recruiter outreach from people you neither connected with on LinkedIn nor added to Outlook contacts, rather than missed matches against already-known contacts.
 - Concrete examples that worked:
   - `Coffee with Marco Arnold` linked to **Marco Arnold** from a full-name subject match.
   - `Bjorn + Nathan` linked to **Nathan Ornick** from attendee email identity.
