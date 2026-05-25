@@ -256,6 +256,23 @@ def parse_utcish(value: str | None) -> datetime | None:
     return parsed.astimezone(UTC)
 
 
+def pluralize(count: int, singular: str, plural: str | None = None) -> str:
+    chosen_plural = plural or f"{singular}s"
+    return singular if count == 1 else chosen_plural
+
+
+def describe_day_span(started_at_utc: str | None, ended_at_utc: str | None) -> str:
+    started = parse_utcish(started_at_utc)
+    ended = parse_utcish(ended_at_utc)
+    if started is None:
+        return "unknown duration"
+    if ended is None or ended < started:
+        ended = started
+
+    day_count = (ended.date() - started.date()).days + 1
+    return f"{day_count} {pluralize(day_count, 'day')}"
+
+
 @dataclass
 class MatchResult:
     contact_id: str
@@ -355,7 +372,7 @@ class EnrichmentBuilder:
                 CREATE TABLE interactions (
                     interaction_id TEXT NOT NULL PRIMARY KEY,
                     interaction_type TEXT NOT NULL,
-                    title TEXT,
+                    description TEXT,
                     summary TEXT,
                     started_at_utc TEXT,
                     ended_at_utc TEXT,
@@ -773,7 +790,7 @@ class EnrichmentBuilder:
         self,
         interaction_id: str,
         interaction_type: str,
-        title: str | None,
+        description: str | None,
         summary: str | None,
         started_at_utc: str | None,
         ended_at_utc: str | None,
@@ -789,7 +806,7 @@ class EnrichmentBuilder:
             (
                 interaction_id,
                 interaction_type,
-                title,
+                description,
                 summary,
                 started_at_utc,
                 ended_at_utc,
@@ -809,7 +826,7 @@ class EnrichmentBuilder:
                 {
                     "interaction_id": interaction_id,
                     "interaction_type": interaction_type,
-                    "title": title or "",
+                    "description": description or "",
                     "summary": summary or "",
                     "started_at_utc": started_at_utc,
                     "confidence": part_confidence,
@@ -889,10 +906,14 @@ class EnrichmentBuilder:
                 self.stats["linkedin_conversations_discarded"] += 1
                 continue
 
-            title = summarize_subjects([message["subject"] or message["conversation_title"] for message in messages]) or (
-                f"LinkedIn conversation with {', '.join(sorted(name for name in external_names if name))}"
-            )
-            summary = f"LinkedIn conversation with {', '.join(sorted(name for name in external_names if name))}."
+            names_str = ", ".join(sorted(name for name in external_names if name))
+            duration_text = describe_day_span(messages[0]["sent_at_utc"], messages[-1]["sent_at_utc"])
+            message_text = f"{len(messages)} {pluralize(len(messages), 'message')}"
+            source_title = summarize_subjects([message["conversation_title"] or message["subject"] for message in messages])
+            if source_title:
+                description = f"LinkedIn conversation '{source_title}' with {names_str} across {duration_text} and {message_text}"
+            else:
+                description = f"LinkedIn conversation with {names_str} across {duration_text} and {message_text}"
             participants = [
                 (match.contact_id, "participant", match.confidence, match.evidence)
                 for match in matched.values()
@@ -904,8 +925,8 @@ class EnrichmentBuilder:
             self.register_interaction(
                 interaction_id,
                 "linkedin_conversation",
-                title,
-                summary,
+                description,
+                None,
                 messages[0]["sent_at_utc"],
                 messages[-1]["sent_at_utc"],
                 None,
@@ -921,7 +942,7 @@ class EnrichmentBuilder:
                 "linkedin",
                 "linkedin_conversation",
                 conversation_id,
-                title,
+                source_title,
                 "created",
                 list(matched.keys()),
                 analysis_notes,
@@ -996,13 +1017,13 @@ class EnrichmentBuilder:
                     evidence.append(match.evidence)
                     self.maybe_add_derived_identity(match.contact_id, match.derived_identity)
 
-            title = summarize_subjects(message["subject"] for message in convo_messages)
+            subject = summarize_subjects(message["subject"] for message in convo_messages)
             if not matched:
                 self.record_source_processing(
                     "microsoft",
                     "email_conversation",
                     conversation_id,
-                    title,
+                    subject,
                     "discarded",
                     [],
                     "No matched contacts in email participants.",
@@ -1015,7 +1036,7 @@ class EnrichmentBuilder:
                     "microsoft",
                     "email_conversation",
                     conversation_id,
-                    title,
+                    subject,
                     "discarded",
                     list(matched.keys()),
                     f"Too many external participants ({len(external_people_keys)}) for a high-confidence relationship interaction.",
@@ -1028,7 +1049,7 @@ class EnrichmentBuilder:
                     "microsoft",
                     "email_conversation",
                     conversation_id,
-                    title,
+                    subject,
                     "discarded",
                     list(matched.keys()),
                     "Participants look automated or transactional.",
@@ -1036,12 +1057,15 @@ class EnrichmentBuilder:
                 self.stats["email_conversations_discarded_automated"] += 1
                 continue
 
-            participant_names = [self.contacts[contact_id]["display_name"] for contact_id in sorted(matched)]
-            title = title or f"Email conversation with {', '.join(participant_names)}"
-            summary = f"Email thread with {', '.join(participant_names)} across {len(convo_messages)} messages."
-            interaction_id = f"email:{conversation_id}"
             started_at = convo_messages[0]["sent_at_utc"] or convo_messages[0]["received_at_utc"] or convo_messages[0]["created_at_utc"]
             ended_at = convo_messages[-1]["sent_at_utc"] or convo_messages[-1]["received_at_utc"] or convo_messages[-1]["created_at_utc"]
+            duration_text = describe_day_span(started_at, ended_at)
+            message_text = f"{len(convo_messages)} {pluralize(len(convo_messages), 'message')}"
+            if subject:
+                description = f"Email thread '{subject}' across {duration_text} and {message_text}"
+            else:
+                description = f"Email conversation across {duration_text} and {message_text}"
+            interaction_id = f"email:{conversation_id}"
             confidence = min(0.95, max(match.confidence for match in matched.values()))
             analysis_notes = f"Matched {len(matched)} contact(s) from email participants. " + " ".join(sorted(set(evidence)))
 
@@ -1052,8 +1076,8 @@ class EnrichmentBuilder:
             self.register_interaction(
                 interaction_id,
                 "email_conversation",
-                title,
-                summary,
+                description,
+                None,
                 started_at,
                 ended_at,
                 None,
@@ -1068,7 +1092,7 @@ class EnrichmentBuilder:
                 "microsoft",
                 "email_conversation",
                 conversation_id,
-                title,
+                subject,
                 "created",
                 list(matched.keys()),
                 analysis_notes,
@@ -1202,8 +1226,7 @@ class EnrichmentBuilder:
                 self.stats["calendar_events_discarded_no_match"] += 1
                 continue
 
-            title = subject or f"Calendar event with {', '.join(self.contacts[contact_id]['display_name'] for contact_id in sorted(matched))}"
-            summary = title
+            description = f"Event '{subject}'" if subject else "Event"
             location = best_non_empty(event["location_display_name"])
             confidence = min(0.95, max(match.confidence for match in matched.values()))
             analysis_notes = " ".join(sorted(set(evidence)))
@@ -1215,8 +1238,8 @@ class EnrichmentBuilder:
             self.register_interaction(
                 f"calendar:{event_id}",
                 "calendar_event",
-                title,
-                summary,
+                description,
+                None,
                 event["start_at_utc"],
                 event["end_at_utc"],
                 location,
@@ -1231,7 +1254,7 @@ class EnrichmentBuilder:
                 "microsoft",
                 "calendar_event",
                 event_id,
-                title,
+                subject,
                 "created",
                 list(matched.keys()),
                 analysis_notes,
@@ -1296,12 +1319,12 @@ class EnrichmentBuilder:
                 keyword_interactions = [
                     interaction
                     for interaction in interactions
-                    if keyword in normalized_text(f"{interaction['title']} {interaction['summary']}")
+                    if keyword in normalized_text(f"{interaction['description']} {interaction['summary']}")
                 ]
 
                 keep_interest = keyword_in_profile or len(keyword_interactions) >= 2 or any(
                     interaction["interaction_type"] == "calendar_event"
-                    and keyword in normalized_text(interaction["title"])
+                    and keyword in normalized_text(interaction["description"])
                     for interaction in keyword_interactions
                 )
 
@@ -1409,7 +1432,7 @@ class EnrichmentBuilder:
             conn.executemany(
                 """
                 INSERT INTO interactions (
-                    interaction_id, interaction_type, title, summary, started_at_utc, ended_at_utc,
+                    interaction_id, interaction_type, description, summary, started_at_utc, ended_at_utc,
                     location_text, source_system, source_entity_type, source_entity_id, confidence,
                     analysis_notes, created_at_utc
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

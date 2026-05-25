@@ -78,7 +78,7 @@ Current attribute statuses:
 Canonical history records with provenance-heavy fields:
 
 - interaction type
-- title / summary
+- description / summary
 - time range
 - location
 - source system
@@ -130,7 +130,7 @@ Current tracked source entity types:
    - normalized full name second
 3. Discard conversations with no matched contacts.
 4. Discard obvious bulk / noisy threads with too many external participants.
-5. Use cleaned subjects to build a lightweight interaction title / summary.
+5. Use cleaned subjects to build a deterministic description.
 6. Record why the thread was kept or discarded in `source_processing`.
 
 ### Calendar interactions
@@ -158,7 +158,7 @@ First pass only; keep this intentionally simple:
 
 - **category** from strong title / tag cues such as recruiter keywords
 - **strength** from identity richness, interaction volume, interaction channel diversity, and recency
-- **interests** from a small keyword map over titles, companies, tags, and interaction titles
+- **interests** from a small keyword map over descriptions, companies, tags, and interaction summaries
 
 ## Data model decisions
 
@@ -172,6 +172,52 @@ First pass only; keep this intentionally simple:
 - Add stronger filters for newsletters, delivery notifications, and transaction emails.
 - Improve calendar subject parsing for multi-person and non-English events.
 - Consider a separate `contact_aliases` table if subject parsing starts needing more manual curation.
+
+## Planned LLM enrichment pass
+
+The current POC only creates deterministic interaction descriptions from source fields such as email subjects, LinkedIn conversation titles, and calendar event subjects. That is enough for provenance and coarse querying, but it is not rich enough for use cases such as "what did we discuss?", "who do I know who is into AI?", or rolling recurring topics from interactions up into contact interests.
+
+The interaction model should distinguish between:
+
+- `description` — deterministic source-derived explanation of what the interaction record represents
+- `summary` — privacy-safe LLM-generated semantic summary intended for richer querying
+
+The likely next POC step is a **second local enrichment pass** that runs after `build_enrichment_db.py` has created the canonical contacts and interactions tables.
+
+### Proposed flow
+
+1. Run the existing deterministic builder exactly as today.
+2. Run a second script that reads candidate interactions from `evelyn.enriched.db`.
+3. For each interaction, load the relevant raw source text from `evelyn.db`.
+4. Ask an LLM for:
+   - a short privacy-safe summary
+   - a small set of abstract topics / tags
+   - optionally later: intent, outcome, next-step signal, or location hints
+5. Write the privacy-safe summary back onto `interactions.summary`, leaving `interactions.description` as the deterministic provenance-oriented text.
+6. Store the extracted tags in a normalized helper table rather than a JSON column.
+
+### Storage shape
+
+Do **not** store extracted tags as a JSON array inside `interactions`. SQLite has JSON support, but a normalized table is easier to index and query for the intended use cases.
+
+Likely addition:
+
+- `interaction_attributes`
+  - `id`
+  - `interaction_id`
+  - `attribute_type` such as `topic`
+  - `attribute_value`
+  - `confidence`
+  - `source_summary` or `source_method` such as `llm`
+  - `analysis_notes`
+
+This keeps the interaction layer queryable with normal joins and also makes later rollups into `contact_attributes` straightforward.
+
+### Privacy boundary
+
+The enriched database should contain only the **already-sanitized, shareable result**, not an `is_sensitive` flag plus the original sensitive meaning. If an interaction is sensitive, the LLM should still produce a deliberately vague summary such as `Discussed personal matter.` or `Discussed confidential work topic.` and abstract tags should stay high-level as well.
+
+For a real non-local deployment, the raw text sent to an external model should also be scrubbed locally first to remove obvious sensitive tokens such as email addresses, phone numbers, URLs, order numbers, signatures, quoted thread history, and similar identifiers. The POC does not need to implement that scrubbing immediately, especially if the pass is run against a local model, but the production design should assume that local scrubbing is required before any third-party API call.
 
 ## Run log
 
