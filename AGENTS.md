@@ -12,6 +12,7 @@
 - DO NOT, however, start making additional changes that are outside the scope of the task because of unrelated code review feedback or because
   the change inadvertently breaks all test cases. Instead, DO stop and ask for guidance, UNLESS you were explicitly instructed to keep going.
   The scope of your work should be proportional to the scope of the given task - if it grows, ask if that is intended.
+- DO add important design and other non-obvious decisions to `NOTES.md` as a running log, so the repository records what was decided and why.
 
 ## C# specific rules
 
