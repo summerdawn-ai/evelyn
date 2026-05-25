@@ -25,11 +25,18 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import sqlite3
+import sys
 import textwrap
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
+
+# Ensure UTF-8 output on Windows consoles that default to cp1252
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
 # ---------------------------------------------------------------------------
@@ -38,9 +45,12 @@ from pathlib import Path
 
 DEFAULT_MODEL = "openai/gpt-4.1-mini"
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
-MAX_PREVIEW_CHARS = 400
+DEFAULT_WORKERS = 5
+MAX_EMAIL_MESSAGES = 10       # first N + last N messages per thread (deduped)
+MAX_EMAIL_CHARS_PER_MSG = 255 # body_preview from Graph is already ≤255 chars, clean plain text
 MAX_LINKEDIN_MESSAGES = 8
 MAX_LINKEDIN_CHARS_PER_MSG = 300
+LLM_CALL_MAX_RETRIES = 5
 LLM_ENRICHMENT_SOURCE = "llm"
 PROGRESS_ATTRIBUTE_TYPE = "llm_enriched"
 
@@ -98,8 +108,8 @@ def build_user_prompt(
     ended_at: str | None,
     description: str | None,
     subject: str | None,
-    body_preview: str | None,
-    message_count: int | None,
+    cal_preview: str | None,
+    email_messages: list[dict] | None,
     linkedin_messages: list[str] | None,
     location: str | None,
 ) -> str:
@@ -114,11 +124,12 @@ def build_user_prompt(
     if interaction_type == "email_conversation":
         if subject:
             parts.append(f"Subject: {subject}")
-        if body_preview:
-            preview = body_preview[:MAX_PREVIEW_CHARS].strip()
-            parts.append(f"Preview: {preview}")
-        if message_count is not None:
-            parts.append(f"Message count: {message_count}")
+        if email_messages:
+            parts.append("Messages:")
+            for msg in email_messages:
+                sender = msg.get("sender_name") or "unknown"
+                preview = (msg.get("preview") or "")[:MAX_EMAIL_CHARS_PER_MSG].strip()
+                parts.append(f"  - {sender}: {preview}")
 
     elif interaction_type == "linkedin_conversation":
         if subject:
@@ -133,9 +144,8 @@ def build_user_prompt(
             parts.append(f"Title: {subject}")
         if location:
             parts.append(f"Location: {location}")
-        if body_preview:
-            preview = body_preview[:MAX_PREVIEW_CHARS].strip()
-            parts.append(f"Preview: {preview}")
+        if cal_preview:
+            parts.append(f"Preview: {cal_preview[:MAX_EMAIL_CHARS_PER_MSG].strip()}")
 
     return "\n".join(parts)
 
@@ -144,20 +154,28 @@ def build_user_prompt(
 # Raw source fetchers
 # ---------------------------------------------------------------------------
 
-def fetch_email_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, str | None, int]:
-    """Returns (most common subject, first body_preview, message count)."""
+def fetch_email_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, list[dict], int]:
+    """Returns (most common subject, list of per-message dicts, total message count).
+
+    Each message dict has ``sender_name`` and ``preview`` (body_preview from Graph,
+    already clean plain text, ≤255 chars). Selects up to MAX_EMAIL_MESSAGES from
+    the head and MAX_EMAIL_MESSAGES from the tail; for threads ≤ 2*MAX_EMAIL_MESSAGES
+    all messages are included without duplication.
+    """
     rows = raw_conn.execute(
         """
-        SELECT subject, body_preview
-        FROM email_messages
-        WHERE conversation_id = ?
-        ORDER BY COALESCE(sent_at_utc, received_at_utc, created_at_utc)
+        SELECT m.subject, m.body_preview, p.display_name AS sender_name
+        FROM email_messages m
+        LEFT JOIN email_participants p
+            ON p.message_id = m.message_id AND p.role = 'from'
+        WHERE m.conversation_id = ?
+        ORDER BY COALESCE(m.sent_at_utc, m.received_at_utc, m.created_at_utc)
         """,
         (source_entity_id,),
     ).fetchall()
 
     if not rows:
-        return None, None, 0
+        return None, [], 0
 
     from collections import Counter
     subject_counts = Counter(
@@ -165,9 +183,25 @@ def fetch_email_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> t
     )
     subject = subject_counts.most_common(1)[0][0] if subject_counts else None
 
-    # Use the first non-empty preview
-    preview = next((r["body_preview"] for r in rows if r["body_preview"] and r["body_preview"].strip()), None)
-    return subject, preview, len(rows)
+    total = len(rows)
+    if total <= MAX_EMAIL_MESSAGES * 2:
+        selected = rows
+    else:
+        # Head + tail, deduplicated by preview content
+        seen: set[str] = set()
+        selected = []
+        for r in list(rows[:MAX_EMAIL_MESSAGES]) + list(rows[-MAX_EMAIL_MESSAGES:]):
+            key = r["body_preview"] or ""
+            if key not in seen:
+                seen.add(key)
+                selected.append(r)
+
+    messages = [
+        {"sender_name": r["sender_name"], "preview": r["body_preview"]}
+        for r in selected
+        if r["body_preview"] and r["body_preview"].strip()
+    ]
+    return subject, messages, total
 
 
 def fetch_linkedin_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, list[str]]:
@@ -215,32 +249,48 @@ def fetch_calendar_source(raw_conn: sqlite3.Connection, source_entity_id: str) -
 # ---------------------------------------------------------------------------
 
 def call_llm(client, model: str, user_prompt: str) -> tuple[str | None, list[str]]:
-    """Returns (summary, topics) or (None, []) on failure."""
-    try:
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.2,
-            max_tokens=300,
-        )
-        raw = response.choices[0].message.content or ""
-        # Strip markdown code fences if the model adds them
-        raw = raw.strip()
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
+    """Returns (summary, topics) or (None, []) on failure.
+
+    Retries up to LLM_CALL_MAX_RETRIES times on 429 rate-limit responses using
+    exponential backoff with jitter.
+    """
+    from openai import RateLimitError
+
+    delay = 2.0
+    for attempt in range(LLM_CALL_MAX_RETRIES):
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.2,
+                max_tokens=300,
+            )
+            raw = response.choices[0].message.content or ""
             raw = raw.strip()
-        parsed = json.loads(raw)
-        summary = str(parsed.get("summary") or "").strip() or None
-        topics = [str(t).strip() for t in (parsed.get("topics") or []) if str(t).strip()]
-        return summary, topics
-    except Exception as exc:
-        print(f"  LLM error: {exc}")
-        return None, []
+            if raw.startswith("```"):
+                raw = raw.split("```")[1]
+                if raw.startswith("json"):
+                    raw = raw[4:]
+                raw = raw.strip()
+            parsed = json.loads(raw)
+            summary = str(parsed.get("summary") or "").strip() or None
+            topics = [str(t).strip() for t in (parsed.get("topics") or []) if str(t).strip()]
+            return summary, topics
+        except RateLimitError:
+            if attempt == LLM_CALL_MAX_RETRIES - 1:
+                print("  429 rate limit: giving up after max retries")
+                return None, []
+            wait = delay + random.uniform(0, delay * 0.2)
+            print(f"  429 rate limit: retrying in {wait:.1f}s (attempt {attempt + 1}/{LLM_CALL_MAX_RETRIES})")
+            time.sleep(wait)
+            delay = min(delay * 2, 60)
+        except Exception as exc:
+            print(f"  LLM error: {exc}")
+            return None, []
+    return None, []
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +306,7 @@ class LlmEnricher:
         limit: int | None,
         interaction_types: list[str] | None,
         dry_run: bool,
+        workers: int,
     ) -> None:
         self.raw_db_path = raw_db_path
         self.enriched_db_path = enriched_db_path
@@ -263,6 +314,7 @@ class LlmEnricher:
         self.limit = limit
         self.interaction_types = interaction_types or ["email_conversation", "linkedin_conversation", "calendar_event"]
         self.dry_run = dry_run
+        self.workers = workers
         self.processed = 0
         self.skipped = 0
         self.errors = 0
@@ -283,6 +335,7 @@ class LlmEnricher:
 
         self._ensure_schema()
 
+        # --- Phase 1: load candidates and pre-fetch all source data (serial, DB reads) ---
         with sqlite3.connect(self.enriched_db_path) as enriched_conn, \
              sqlite3.connect(self.raw_db_path) as raw_conn:
             enriched_conn.row_factory = sqlite3.Row
@@ -290,7 +343,6 @@ class LlmEnricher:
 
             already_done = self._load_done_ids(enriched_conn)
 
-            # Load interactions that need enriching
             type_placeholders = ",".join("?" * len(self.interaction_types))
             rows = enriched_conn.execute(
                 f"""
@@ -320,13 +372,12 @@ class LlmEnricher:
             total = len(candidates)
             print(f"Interactions to enrich: {total} (skipping {len(already_done)} already done)")
 
-            for idx, row in enumerate(candidates, 1):
+            # Build (interaction_id, user_prompt) pairs — all DB reads happen here
+            work_items: list[tuple[str, str]] = []
+            for row in candidates:
                 iid = row["interaction_id"]
                 itype = row["interaction_type"]
-                print(f"[{idx}/{total}] {iid[:60]}")
-
-                subject, preview, msg_count, messages, location = self._fetch_source(raw_conn, itype, row)
-
+                subject, cal_preview, email_messages, linkedin_messages, location = self._fetch_source(raw_conn, itype, row)
                 participant_names = [n.strip() for n in (row["participant_names"] or "").split(",") if n.strip()]
                 user_prompt = build_user_prompt(
                     itype,
@@ -335,28 +386,47 @@ class LlmEnricher:
                     row["ended_at_utc"],
                     row["description"],
                     subject,
-                    preview,
-                    msg_count,
-                    messages,
+                    cal_preview,
+                    email_messages,
+                    linkedin_messages,
                     location or row["location_text"],
                 )
+                work_items.append((iid, user_prompt))
 
-                if self.dry_run:
-                    print("  [dry-run] prompt:")
-                    print(textwrap.indent(user_prompt, "    "))
-                    continue
+        if self.dry_run:
+            for iid, prompt in work_items:
+                print(f"\n--- {iid[:60]} ---")
+                print(textwrap.indent(prompt, "  "))
+            return
 
-                summary, topics = call_llm(client, self.model, user_prompt)
+        # --- Phase 2: call LLM in parallel ---
+        print(f"Calling LLM with {self.workers} parallel workers...")
+        results: dict[str, tuple[str | None, list[str]]] = {}
+
+        def call_one(item: tuple[str, str]) -> tuple[str, str | None, list[str]]:
+            iid, prompt = item
+            summary, topics = call_llm(client, self.model, prompt)
+            return iid, summary, topics
+
+        with ThreadPoolExecutor(max_workers=self.workers) as executor:
+            futures = {executor.submit(call_one, item): item[0] for item in work_items}
+            for completed_idx, future in enumerate(as_completed(futures), 1):
+                iid, summary, topics = future.result()
+                print(f"[{completed_idx}/{total}] {iid[:60]}")
                 if summary is None and not topics:
+                    print("  → no result")
                     self.errors += 1
-                    print("  → no result, skipping")
-                    continue
+                else:
+                    print(f"  summary: {(summary or '')[:80]}")
+                    print(f"  topics:  {', '.join(topics) if topics else '(none)'}")
+                    results[iid] = (summary, topics)
 
+        # --- Phase 3: write results (serial, avoid SQLite write contention) ---
+        print(f"\nWriting {len(results)} results...")
+        with sqlite3.connect(self.enriched_db_path) as enriched_conn:
+            for iid, (summary, topics) in results.items():
                 self._write_result(enriched_conn, iid, summary, topics)
                 self.processed += 1
-
-                if idx < total:
-                    time.sleep(0.15)  # stay well under rate limits
 
         print(f"\nDone. processed={self.processed} skipped={self.skipped} errors={self.errors}")
 
@@ -395,14 +465,14 @@ class LlmEnricher:
 
     def _fetch_source(
         self, raw_conn: sqlite3.Connection, itype: str, row: sqlite3.Row
-    ) -> tuple[str | None, str | None, int | None, list[str] | None, str | None]:
+    ) -> tuple[str | None, str | None, list[dict] | None, list[str] | None, str | None]:
+        """Returns (subject, cal_preview, email_messages, linkedin_messages, location)."""
         source_id = row["source_entity_id"]
-        # Strip segment suffixes like :segment-2 to get the raw conversation_id
         base_id = source_id.split("#segment")[0]
 
         if itype == "email_conversation":
-            subject, preview, count = fetch_email_source(raw_conn, base_id)
-            return subject, preview, count, None, None
+            subject, email_messages, _count = fetch_email_source(raw_conn, base_id)
+            return subject, None, email_messages, None, None
         elif itype == "linkedin_conversation":
             subject, messages = fetch_linkedin_source(raw_conn, base_id)
             return subject, None, None, messages, None
@@ -473,6 +543,7 @@ def parse_args() -> argparse.Namespace:
         help="Interaction types to process. Defaults to all three.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Print prompts without calling the LLM.")
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS, help=f"Parallel LLM workers (default: {DEFAULT_WORKERS}).")
     return parser.parse_args()
 
 
@@ -485,6 +556,7 @@ def main() -> int:
         limit=args.limit,
         interaction_types=args.types,
         dry_run=args.dry_run,
+        workers=args.workers,
     )
     enricher.run()
     return 0
