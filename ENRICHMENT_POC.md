@@ -160,6 +160,10 @@ First pass only; keep this intentionally simple:
 - **strength** from identity richness, interaction volume, interaction channel diversity, and recency
 - **interests** from a small keyword map over titles, companies, tags, and interaction titles
 
+## Data model decisions
+
+- **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn messages carry no embedded timezone — only a UTC instant — so converting to a local date requires knowing the user's timezone preference at enrichment time. Storing a bare date would make that choice permanent and irreversible; if the user's preferred timezone changes later, all stored dates would be wrong and re-enrichment would be necessary. Calendar events do carry a `start_timezone`, so a local date could in principle be computed from them, but treating calendar differently from email and LinkedIn creates an inconsistent model. The correct pattern is: store UTC, derive the display date at render time using the user's current timezone setting. This is a trivial one-line conversion at the presentation layer.
+
 ## Open questions / next iterations
 
 - Decide whether email identities should remain in the long-term shareable graph or stay local-only.
