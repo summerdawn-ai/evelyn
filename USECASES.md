@@ -4,15 +4,28 @@ This document collects concrete user-facing use cases and the product capabiliti
 
 ## Core use cases
 
+### Queries
+
 | Use case | Required capabilities |
 | --- | --- |
-| "I have 10,000 LinkedIn contacts, figure out the 100 most important ones and where I know them from" | Contact strength (write); Contact interaction history (write) |
-| "Where do I know this person from?" | Contact interaction history |
-| "Remind me to contact my most important recruiters once a month" (or automatically from user's indicated goals) | Contact categorization; Contact strength; Contact interaction history |
-| "I need a DJ for our wedding, who should I ask for contacts?" | Contact interests; Contact strength; Agentic interpretation / fuzzy search |
+| "I have 10,000 LinkedIn contacts, figure out the 100 most important ones and tell me where I met them" | Contact strength; Contact interaction history (inferred, by timeline) |
+| "Where do I know Joel from?" | Contact interaction history (inferred, by timeline) |
+| "I need a DJ for our wedding, who should I ask for contacts?" | Contact interests; Contact strength; Agentic interpretation/fuzzy search |
 | "Who do I know who's into AI?" | Contact interests |
-| "I just had lunch with Marco and we talked about xyz" | Contact interests (write); Contact interaction history (write) |
 | "I'm gonna be in London next week, who could I have lunch with?" | Contact strength; Contact location |
+
+### Reminders
+
+| Use case | Required capabilities |
+| --- | --- |
+| "Remind me to contact my most important recruiters once a month" (or automatically from user's indicated goals) | Contact categorization; Contact strength; Contact interaction history |
+
+### Updates
+
+| Use case | Required capabilities |
+| --- | --- |
+| "I just had lunch/a phone call with Marco and we talked about xyz" | Contact interests (write); Contact interaction history (write) |
+| "Actually Marco is a good friend, not a weak connection" | Contact notes (write); Contact strength (recalculate) |
 
 ## Federation use cases
 

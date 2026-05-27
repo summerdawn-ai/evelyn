@@ -35,6 +35,10 @@ The product is aimed at people who want to improve their networking and relation
 
 Concrete end-user and federation scenarios live in [USECASES.md](USECASES.md).
 
+## Data ingestion pipeline
+
+The pipeline that turns raw Outlook and LinkedIn data into a clean, queryable relationship graph is described in [PIPELINE.md](PIPELINE.md). It runs in five stages — Ingest, Collate, Enrich, Build, and Publish — keeping all sensitive and raw data local and only pushing clean metadata online.
+
 ### Competition
 
 Existing relationship intelligence tools such as Mesh, Dex, Affinity, Rings AI, LeadDelta, and Covve are primarily standalone CRM or relationship-management products optimized for sales, recruiting, or structured contact tracking. While some expose AI features, synchronization capabilities, or limited APIs, they generally expect users to actively work inside their application and are not designed as open, agent-native relational infrastructure.
