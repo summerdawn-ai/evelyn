@@ -40,6 +40,7 @@ try:
 except ImportError:
     sys.exit("requests is required: pip install requests")
 
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -54,6 +55,22 @@ RATE_LIMIT_REFRESH_EVERY = 50  # re-read tier info every N requests
 
 RETRY_WAIT_SECONDS = 5
 MAX_RETRIES = 3
+
+
+# ---------------------------------------------------------------------------
+# API key helpers
+# ---------------------------------------------------------------------------
+
+
+def _read_key_from_appsettings(base_path: Path) -> str:
+    """Return the LinkdAPI key from appsettings.json, or an empty string."""
+    appsettings = base_path / "appsettings.json"
+    try:
+        with appsettings.open(encoding="utf-8") as f:
+            data = json.load(f)
+        return data.get("LinkdApi", data.get("LinkdAPI", {})).get("ApiKey", "")
+    except Exception:
+        return ""
 
 
 # ---------------------------------------------------------------------------
@@ -248,6 +265,9 @@ def parse_args() -> argparse.Namespace:
     local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home()))
     base_path = local_app_data / "Summerdawn.ai" / "Evelyn"
 
+    # Key resolution order: --api-key flag > LINKDAPI_KEY env var > appsettings.json
+    default_key = os.environ.get("LINKDAPI_KEY", "") or _read_key_from_appsettings(base_path)
+
     parser = argparse.ArgumentParser(description="Enrich contacts with LinkdAPI public LinkedIn profile data.")
     parser.add_argument(
         "--enriched-db",
@@ -257,8 +277,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--api-key",
-        default=os.environ.get("LINKDAPI_KEY", ""),
-        help="LinkdAPI key (or set LINKDAPI_KEY env var).",
+        default=default_key,
+        help="LinkdAPI key (or set LINKDAPI_KEY env var, or store in appsettings.json).",
     )
     parser.add_argument(
         "--limit",
