@@ -38,6 +38,7 @@ CREATE TABLE contacts (
     strength_score  REAL,
     strength_label  TEXT,
     location_text   TEXT,
+    notes           TEXT,
     summary         TEXT,
     analysis_notes  TEXT,
     created_at_utc  TEXT NOT NULL,
