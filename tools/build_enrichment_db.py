@@ -406,6 +406,24 @@ class EnrichmentBuilder:
                     PRIMARY KEY (source_system, source_entity_type, source_entity_id)
                 );
 
+                CREATE TABLE public_linkedin_profiles (
+                    linkedin_profile_url TEXT NOT NULL PRIMARY KEY,
+                    username TEXT,
+                    linkedin_id INTEGER,
+                    linkedin_urn TEXT,
+                    fetch_status INTEGER,
+                    fetched_at_utc TEXT NOT NULL,
+                    summary TEXT,
+                    headline TEXT,
+                    location TEXT,
+                    industry TEXT,
+                    profile_picture_url TEXT,
+                    follower_count INTEGER,
+                    connections_count INTEGER,
+                    contact_info_json TEXT,
+                    raw_json TEXT
+                );
+
                 CREATE INDEX idx_contacts_category ON contacts(category);
                 CREATE INDEX idx_contacts_strength_score ON contacts(strength_score DESC);
                 CREATE INDEX idx_contact_identities_lookup ON contact_identities(identity_type, identity_value);
