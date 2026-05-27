@@ -370,6 +370,13 @@ class EnrichmentBuilder:
                     "Run tools\\create_enrichment_db.py first."
                 )
 
+            contact_columns = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(contacts)").fetchall()
+            }
+            if "notes" not in contact_columns:
+                conn.execute("ALTER TABLE contacts ADD COLUMN notes TEXT")
+
             for table_name in TABLES_TO_REBUILD:
                 conn.execute(f"DELETE FROM {table_name}")
 
@@ -403,7 +410,8 @@ class EnrichmentBuilder:
                 company_name,
                 job_title,
                 email_addresses_json,
-                categories_json
+                categories_json,
+                personal_notes
             FROM contacts
             """
         ).fetchall()
@@ -428,6 +436,7 @@ class EnrichmentBuilder:
                 "strength_score": None,
                 "strength_label": None,
                 "location_text": None,
+                "notes": best_non_empty(row["personal_notes"]),
                 "summary": None,
                 "analysis_notes": [f"Seeded from Outlook contact {row['contact_id']}."],
                 "created_at_utc": self.now,
@@ -495,6 +504,7 @@ class EnrichmentBuilder:
                     "strength_score": None,
                     "strength_label": None,
                     "location_text": None,
+                    "notes": None,
                     "summary": None,
                     "analysis_notes": [f"Created from unmatched LinkedIn connection {row['profile_url']}."],
                     "created_at_utc": self.now,
@@ -626,9 +636,9 @@ class EnrichmentBuilder:
                 """
                 INSERT INTO contacts (
                     contact_id, display_name, given_name, family_name, primary_company, primary_title,
-                    category, strength_score, strength_label, location_text, summary, analysis_notes,
-                    created_at_utc, updated_at_utc
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    category, strength_score, strength_label, location_text, notes, summary,
+                    analysis_notes, created_at_utc, updated_at_utc
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -642,6 +652,7 @@ class EnrichmentBuilder:
                         contact["strength_score"],
                         contact["strength_label"],
                         contact["location_text"],
+                        contact["notes"],
                         contact["summary"],
                         " ".join(contact["analysis_notes"]),
                         contact["created_at_utc"],
@@ -1335,7 +1346,7 @@ class EnrichmentBuilder:
                 """
                 UPDATE contacts
                 SET primary_company = ?, primary_title = ?, category = ?, strength_score = ?, strength_label = ?,
-                    location_text = ?, summary = ?, analysis_notes = ?, updated_at_utc = ?
+                    location_text = ?, notes = ?, summary = ?, analysis_notes = ?, updated_at_utc = ?
                 WHERE contact_id = ?
                 """,
                 [
@@ -1346,6 +1357,7 @@ class EnrichmentBuilder:
                         contact["strength_score"],
                         contact["strength_label"],
                         contact["location_text"],
+                        contact["notes"],
                         contact["summary"],
                         " ".join(contact["analysis_notes"]),
                         contact["updated_at_utc"],

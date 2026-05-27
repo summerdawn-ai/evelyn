@@ -47,6 +47,7 @@ Canonical enriched people records with only lightweight identifying and queryabl
 - category
 - connection strength score + label
 - optional location / summary
+- notes copied from raw Outlook contacts
 - analysis notes
 
 ### `contact_identities`
@@ -170,6 +171,9 @@ First pass only; keep this intentionally simple:
 - **Population preserves cached public profile enrichments** — `populate_enrichment_db.py`
   rebuilds the contact and interaction tables but leaves `public_linkedin_profiles` intact so
   LinkdAPI results can be cached independently of deterministic repopulation from raw sources.
+- **Population self-heals the `contacts.notes` column** — `populate_enrichment_db.py` adds the
+  column when missing so older enrichment databases can be repopulated with Outlook notes
+  without recreating the whole file first.
 - **LinkdAPI auth comes only from `LINKDAPI_KEY`** — `enrich_linkedin_profiles.py` does not
   read local settings files; the caller is responsible for exporting the environment variable
   before running it.
@@ -180,6 +184,7 @@ First pass only; keep this intentionally simple:
 ## Data model decisions
 
 - **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn messages carry no embedded timezone — only a UTC instant — so converting to a local date requires knowing the user's timezone preference at enrichment time. Storing a bare date would make that choice permanent and irreversible; if the user's preferred timezone changes later, all stored dates would be wrong and re-enrichment would be necessary. Calendar events do carry a `start_timezone`, so a local date could in principle be computed from them, but treating calendar differently from email and LinkedIn creates an inconsistent model. The correct pattern is: store UTC, derive the display date at render time using the user's current timezone setting. This is a trivial one-line conversion at the presentation layer.
+- **Keep user-authored contact notes separate from `analysis_notes`** — raw Outlook contact `personal_notes` are copied into `contacts.notes` in the enriched database so source-authored notes remain queryable without mixing them into machine-generated provenance.
 
 ## Open questions / next iterations
 
