@@ -93,13 +93,3 @@ Running log of non-obvious design decisions so we remember why things are the wa
   tool (`Summerdawn.Evelyn.Importer`) so the ingest process is repeatable, testable, and
   ready to evolve into a user-runnable local setup later.
 
-## Enrichment POC
-
-- **Interactions no longer store a separate title** — the enriched interaction model now keeps
-  only `description` (deterministic, source-derived) and `summary` (LLM-generated, privacy-safe).
-  A separate `title` field turned out to be redundant and caused awkward duplication in LinkedIn
-  conversations where there often is no real subject line.
-- **Interaction descriptions now avoid duplicating participant lists** — email descriptions are
-  subject-centric (`Email thread '...' across N days and M messages.`), LinkedIn descriptions
-  retain the counterpart because that is the conversation anchor, and calendar descriptions are
-  reduced to `Event '...'`.

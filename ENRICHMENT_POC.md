@@ -173,45 +173,64 @@ First pass only; keep this intentionally simple:
 - Improve calendar subject parsing for multi-person and non-English events.
 - Consider a separate `contact_aliases` table if subject parsing starts needing more manual curation.
 
-## Planned LLM enrichment pass
+## LLM enrichment pass
 
-The current POC only creates deterministic interaction descriptions from source fields such as email subjects, LinkedIn conversation titles, and calendar event subjects. That is enough for provenance and coarse querying, but it is not rich enough for use cases such as "what did we discuss?", "who do I know who is into AI?", or rolling recurring topics from interactions up into contact interests.
+The current POC keeps deterministic interaction descriptions from source fields such as email subjects, LinkedIn conversation titles, and calendar event subjects, but now also runs a second semantic enrichment pass for queryable summaries and topics.
 
 The interaction model should distinguish between:
 
 - `description` — deterministic source-derived explanation of what the interaction record represents
 - `summary` — privacy-safe LLM-generated semantic summary intended for richer querying
 
-The likely next POC step is a **second local enrichment pass** that runs after `build_enrichment_db.py` has created the canonical contacts and interactions tables.
+Related interaction-model decisions:
 
-### Proposed flow
+- interactions do **not** store a separate `title`; keeping `description` plus `summary` was enough and avoided awkward duplication, especially for LinkedIn conversations
+- descriptions avoid duplicating participant lists when the source subject/title already serves as the anchor:
+  - email descriptions stay subject-centric
+  - LinkedIn descriptions keep the counterpart because that is usually the conversation anchor
+  - calendar descriptions stay minimal, e.g. `Event '...'`
+
+The actual enrichment runner is `tools\enrich_interactions_llm.py`. It runs after `build_enrichment_db.py` has created the canonical contacts and interactions tables.
+
+### Process used
 
 1. Run the existing deterministic builder exactly as today.
 2. Run a second script that reads candidate interactions from `evelyn.enriched.db`.
-3. For each interaction, load the relevant raw source text from `evelyn.db`.
-4. Ask an LLM for:
-   - a short privacy-safe summary
-   - a small set of abstract topics / tags
-   - optionally later: intent, outcome, next-step signal, or location hints
-5. Write the privacy-safe summary back onto `interactions.summary`, leaving `interactions.description` as the deterministic provenance-oriented text.
-6. Store the extracted tags in a normalized helper table rather than a JSON column.
+3. Skip interactions that already have a persisted `interactions.summary` (with the old `llm_enriched` marker still recognized as a fallback).
+4. For each remaining interaction, load minimal raw context from `evelyn.db`:
+   - email: subject plus selected `body_preview` snippets from the head and tail of the thread
+   - LinkedIn: conversation title / subject plus selected message snippets
+   - calendar: title, location, and `body_preview`
+5. Build a prompt that includes the interaction type, participants, date range, deterministic description, and the source snippets.
+6. Call the LLM for a privacy-safe summary plus a short list of broad reusable topics.
+7. Write each completed worker result immediately to SQLite rather than buffering the whole batch in memory.
 
-### Storage shape
+### Response format used
+
+The enrichment call expects a single JSON object:
+
+```json
+{
+  "summary": "<privacy-safe summary>",
+  "topics": ["<topic1>", "<topic2>"]
+}
+```
+
+The prompt explicitly requires over-redaction for personal, health, legal, financial, family, or otherwise sensitive topics, and forbids names, emails, phone numbers, URLs, order numbers, and similar identifiers in both summaries and tags.
+
+### Storage shape used
 
 Do **not** store extracted tags as a JSON array inside `interactions`. SQLite has JSON support, but a normalized table is easier to index and query for the intended use cases.
 
-Likely addition:
+Current shape:
 
 - `interaction_attributes`
-  - `id`
-  - `interaction_id`
-  - `attribute_type` such as `topic`
-  - `attribute_value`
-  - `confidence`
-  - `source_summary` or `source_method` such as `llm`
-  - `analysis_notes`
+  - one row per extracted `topic`
+  - `source_method = 'llm'`
+  - `confidence = 1.0` for the current pass
+  - a separate `llm_enriched` marker row for progress tracking / legacy compatibility
 
-This keeps the interaction layer queryable with normal joins and also makes later rollups into `contact_attributes` straightforward.
+This keeps the interaction layer queryable with normal joins and makes later rollups into `contact_attributes` straightforward.
 
 ### Privacy boundary
 
@@ -274,6 +293,21 @@ For a real non-local deployment, the raw text sent to an external model should a
 - First cleanup iteration already applied:
   - disabled name-based email matching for obviously automated sender addresses such as notification-style mailboxes
   - this removed GitHub notification false positives from the kept interaction history
+- LLM enrichment run details:
+  - `tools\enrich_interactions_llm.py` now writes each worker result immediately to SQLite and uses WAL mode so progress can be monitored live while the run is still active
+  - reruns skip rows that already have `interactions.summary`, which makes crash recovery practical
+  - the completed run enriched **4,290 / 4,290** interactions
+  - email `body_preview` is already a good plain-text source for this pass; the full email HTML body was not needed
+  - calendar event `body_preview` is usually enough, though a minority of event bodies contain additional itinerary / agenda detail after HTML stripping
+- LLM quality review:
+  - current default model is **`openai/gpt-4.1-mini`**
+  - spot checks on the persisted summaries were good enough overall: mostly accurate, privacy-safer than raw content, and useful for retrieval
+  - observed issues were mostly isolated over-specific details on sensitive topics and occasional literal output that could still be tightened later
+- Model comparison decision:
+  - a 100-row comparison against **`openai/gpt-5-nano`** was attempted as an evaluation helper
+  - ignoring parse failures, the successful nano outputs were usually worse than the existing `gpt-4.1-mini` summaries: more generic, more title-parroting, and more likely to lose the actual substance of the interaction
+  - representative failures included turning a technical `SKilstaf` thread into a staffing discussion, reducing `Relationen` to a one-line subject echo, and hallucinating `COOP Exercise 9` as a continuity-of-operations planning exercise
+  - decision: stick with **`gpt-4.1-mini`** for now; nano-class models are too small for this task, and `gpt-4.1-mini` also aligns better with a possible future move to Microsoft Foundry where it has looked faster in prior use
 - Current limitations observed from sample use-case queries:
   - `most important recruiters` already looks plausible
   - `where do I know Marco from?` already works for explicitly named calendar interactions
