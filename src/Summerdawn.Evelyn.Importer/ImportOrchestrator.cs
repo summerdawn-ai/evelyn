@@ -39,6 +39,13 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
             return;
         }
 
+        if (Directory.GetDirectories(root)
+            .Select(accountDir => Path.Combine(accountDir, "contacts"))
+            .Any(Directory.Exists))
+        {
+            await ReplaceContactsAsync(conn, ct);
+        }
+
         foreach (string accountDir in Directory.GetDirectories(root))
         {
             string account = Path.GetFileName(accountDir);
@@ -396,14 +403,14 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         cmd.CommandText = """
             INSERT OR REPLACE INTO contacts (
                 contact_id, display_name, given_name, surname,
-                company_name, job_title, mobile_phone,
+                company_name, job_title, personal_notes, mobile_phone,
                 business_phones_json, home_phones_json, email_addresses_json,
                 categories_json, parent_folder_id,
                 created_at_utc, last_modified_at_utc,
                 source_run_folder, raw_json
             ) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
-                $company_name, $job_title, $mobile_phone,
+                $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
                 $categories_json, $parent_folder_id,
                 $created_at_utc, $last_modified_at_utc,
@@ -412,7 +419,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
             """;
         AddParams(cmd,
             "$contact_id", "$display_name", "$given_name", "$surname",
-            "$company_name", "$job_title", "$mobile_phone",
+            "$company_name", "$job_title", "$personal_notes", "$mobile_phone",
             "$business_phones_json", "$home_phones_json", "$email_addresses_json",
             "$categories_json", "$parent_folder_id",
             "$created_at_utc", "$last_modified_at_utc",
@@ -434,6 +441,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
                 "$surname", c.Str("surname"),
                 "$company_name", c.Str("companyName"),
                 "$job_title", c.Str("jobTitle"),
+                "$personal_notes", c.Str("personalNotes"),
                 "$mobile_phone", c.Str("mobilePhone"),
                 "$business_phones_json", RawOrNull(c, "businessPhones"),
                 "$home_phones_json", RawOrNull(c, "homePhones"),
@@ -449,6 +457,13 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         }
 
         return count;
+    }
+
+    private static async Task ReplaceContactsAsync(SqliteConnection conn, CancellationToken ct)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM contacts;";
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     // ─── LinkedIn connections ───────────────────────────────────────────────────

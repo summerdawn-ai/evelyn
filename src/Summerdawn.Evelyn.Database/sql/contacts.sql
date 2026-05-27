@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS contacts (
     surname               TEXT,
     company_name          TEXT,
     job_title             TEXT,
+    personal_notes        TEXT,
     mobile_phone          TEXT,
     business_phones_json  TEXT,
     home_phones_json      TEXT,
