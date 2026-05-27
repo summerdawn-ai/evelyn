@@ -26,7 +26,7 @@ internal static class Program
     private static readonly ResourceDefinition ContactsResource = new(
         ManifestName: "contacts",
         EndpointSegment: "contacts",
-        DefaultSelect: "id,displayName,givenName,surname,companyName,jobTitle,emailAddresses,businessPhones,homePhones,mobilePhone,categories,createdDateTime,lastModifiedDateTime,parentFolderId");
+        DefaultSelect: "id,displayName,givenName,surname,companyName,jobTitle,emailAddresses,businessPhones,homePhones,mobilePhone,categories,personalNotes,createdDateTime,lastModifiedDateTime,parentFolderId");
 
     private static readonly ResourceDefinition CalendarResource = new(
         ManifestName: "calendar",

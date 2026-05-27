@@ -23,6 +23,8 @@ Running log of non-obvious design decisions so we remember why things are the wa
   survive sustained 429 bursts (e.g. leave running over lunch).
 - **Default `$select`** — each resource has a curated default field set; pass `--select` to
   override. All resources support `--filter` with a standard OData expression to narrow results.
+- **Microsoft contacts include `personalNotes` by default** — contact exports now request the
+  Graph `personalNotes` field so handwritten notes survive into the raw export and SQLite ingest.
 - **`changeKey` for incremental change detection** — Graph items carry a `changeKey` property
   (an opaque version token, similar to an ETag) that changes whenever an item is modified.
   Storing it allows a future partial re-import to skip unchanged items or flag updated ones for
@@ -80,6 +82,9 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **Hybrid relational + raw JSON model** — hot query fields are promoted into indexed scalar
   columns, while full source payloads are preserved in `raw_json` for traceability and
   future model iterations.
+- **Contacts import is replace-on-rerun** — before replaying Microsoft contact export runs, the
+  importer clears the `contacts` table so deleted contacts disappear from the raw database instead
+  of lingering from older export snapshots.
 - **Helper tables for repeated participants** — email recipients and calendar attendees are
   normalized into `email_participants` and `calendar_attendees` so filtering by sender,
   recipient, or attendee stays index-friendly. SQLite has JSON functions, but array
