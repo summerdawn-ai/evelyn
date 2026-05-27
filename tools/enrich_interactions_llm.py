@@ -10,7 +10,9 @@ completions API (OpenRouter by default), and writes back:
   - a privacy-safe summary onto interactions.summary
   - one row per extracted topic into interaction_attributes
 
-Progress is tracked in interaction_attributes so reruns skip already-enriched rows.
+Progress is tracked per interaction so reruns skip rows that already have a
+persisted summary, and each completed worker result is written to SQLite
+immediately.
 
 Usage:
     python tools/enrich_interactions_llm.py [--limit N] [--type email_conversation|linkedin_conversation|calendar_event]
@@ -50,6 +52,7 @@ MAX_EMAIL_MESSAGES = 10       # first N + last N messages per thread (deduped)
 MAX_EMAIL_CHARS_PER_MSG = 255 # body_preview from Graph is already ≤255 chars, clean plain text
 MAX_LINKEDIN_MESSAGES = 8
 MAX_LINKEDIN_CHARS_PER_MSG = 300
+PREFETCH_PROGRESS_EVERY = 100
 LLM_CALL_MAX_RETRIES = 5
 LLM_ENRICHMENT_SOURCE = "llm"
 PROGRESS_ATTRIBUTE_TYPE = "llm_enriched"
@@ -91,6 +94,11 @@ SYSTEM_PROMPT = textwrap.dedent("""\
 
 def utc_now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def configure_connection(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA foreign_keys = ON;")
 
 
 def format_date_range(started: str | None, ended: str | None) -> str:
@@ -281,14 +289,17 @@ def call_llm(client, model: str, user_prompt: str) -> tuple[str | None, list[str
             return summary, topics
         except RateLimitError:
             if attempt == LLM_CALL_MAX_RETRIES - 1:
-                print("  429 rate limit: giving up after max retries")
+                print("  429 rate limit: giving up after max retries", flush=True)
                 return None, []
             wait = delay + random.uniform(0, delay * 0.2)
-            print(f"  429 rate limit: retrying in {wait:.1f}s (attempt {attempt + 1}/{LLM_CALL_MAX_RETRIES})")
+            print(
+                f"  429 rate limit: retrying in {wait:.1f}s (attempt {attempt + 1}/{LLM_CALL_MAX_RETRIES})",
+                flush=True,
+            )
             time.sleep(wait)
             delay = min(delay * 2, 60)
         except Exception as exc:
-            print(f"  LLM error: {exc}")
+            print(f"  LLM error: {exc}", flush=True)
             return None, []
     return None, []
 
@@ -338,10 +349,13 @@ class LlmEnricher:
         # --- Phase 1: load candidates and pre-fetch all source data (serial, DB reads) ---
         with sqlite3.connect(self.enriched_db_path) as enriched_conn, \
              sqlite3.connect(self.raw_db_path) as raw_conn:
+            configure_connection(enriched_conn)
+            configure_connection(raw_conn)
             enriched_conn.row_factory = sqlite3.Row
             raw_conn.row_factory = sqlite3.Row
 
             already_done = self._load_done_ids(enriched_conn)
+            self.skipped = len(already_done)
 
             type_placeholders = ",".join("?" * len(self.interaction_types))
             rows = enriched_conn.execute(
@@ -370,11 +384,11 @@ class LlmEnricher:
                 candidates = candidates[: self.limit]
 
             total = len(candidates)
-            print(f"Interactions to enrich: {total} (skipping {len(already_done)} already done)")
+            print(f"Interactions to enrich: {total} (skipping {len(already_done)} already done)", flush=True)
 
             # Build (interaction_id, user_prompt) pairs — all DB reads happen here
             work_items: list[tuple[str, str]] = []
-            for row in candidates:
+            for idx, row in enumerate(candidates, 1):
                 iid = row["interaction_id"]
                 itype = row["interaction_type"]
                 subject, cal_preview, email_messages, linkedin_messages, location = self._fetch_source(raw_conn, itype, row)
@@ -392,6 +406,8 @@ class LlmEnricher:
                     location or row["location_text"],
                 )
                 work_items.append((iid, user_prompt))
+                if idx % PREFETCH_PROGRESS_EVERY == 0 or idx == total:
+                    print(f"Prepared prompts: {idx}/{total}", flush=True)
 
         if self.dry_run:
             for iid, prompt in work_items:
@@ -399,39 +415,41 @@ class LlmEnricher:
                 print(textwrap.indent(prompt, "  "))
             return
 
-        # --- Phase 2: call LLM in parallel ---
-        print(f"Calling LLM with {self.workers} parallel workers...")
-        results: dict[str, tuple[str | None, list[str]]] = {}
+        # --- Phase 2: call LLM in parallel and persist each completed result immediately ---
+        print(f"Calling LLM with {self.workers} parallel workers...", flush=True)
 
         def call_one(item: tuple[str, str]) -> tuple[str, str | None, list[str]]:
             iid, prompt = item
             summary, topics = call_llm(client, self.model, prompt)
             return iid, summary, topics
 
-        with ThreadPoolExecutor(max_workers=self.workers) as executor:
-            futures = {executor.submit(call_one, item): item[0] for item in work_items}
-            for completed_idx, future in enumerate(as_completed(futures), 1):
-                iid, summary, topics = future.result()
-                print(f"[{completed_idx}/{total}] {iid[:60]}")
-                if summary is None and not topics:
-                    print("  → no result")
-                    self.errors += 1
-                else:
-                    print(f"  summary: {(summary or '')[:80]}")
-                    print(f"  topics:  {', '.join(topics) if topics else '(none)'}")
-                    results[iid] = (summary, topics)
-
-        # --- Phase 3: write results (serial, avoid SQLite write contention) ---
-        print(f"\nWriting {len(results)} results...")
         with sqlite3.connect(self.enriched_db_path) as enriched_conn:
-            for iid, (summary, topics) in results.items():
-                self._write_result(enriched_conn, iid, summary, topics)
-                self.processed += 1
+            configure_connection(enriched_conn)
 
-        print(f"\nDone. processed={self.processed} skipped={self.skipped} errors={self.errors}")
+            with ThreadPoolExecutor(max_workers=self.workers) as executor:
+                futures = {executor.submit(call_one, item): item[0] for item in work_items}
+                for completed_idx, future in enumerate(as_completed(futures), 1):
+                    iid, summary, topics = future.result()
+                    print(f"[{completed_idx}/{total}] {iid[:60]}", flush=True)
+                    if summary is None and not topics:
+                        print("  → no result", flush=True)
+                        self.errors += 1
+                        continue
+
+                    self._write_result(enriched_conn, iid, summary, topics)
+                    self.processed += 1
+                    print(f"  summary: {(summary or '')[:80]}", flush=True)
+                    print(f"  topics:  {', '.join(topics) if topics else '(none)'}", flush=True)
+                    print(
+                        f"  persisted: processed={self.processed} remaining={total - completed_idx}",
+                        flush=True,
+                    )
+
+        print(f"\nDone. processed={self.processed} skipped={self.skipped} errors={self.errors}", flush=True)
 
     def _ensure_schema(self) -> None:
         with sqlite3.connect(self.enriched_db_path) as conn:
+            configure_connection(conn)
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS interaction_attributes (
@@ -455,6 +473,10 @@ class LlmEnricher:
     def _load_done_ids(self, enriched_conn: sqlite3.Connection) -> set[str]:
         rows = enriched_conn.execute(
             """
+            SELECT interaction_id
+            FROM interactions
+            WHERE summary IS NOT NULL AND TRIM(summary) != ''
+            UNION
             SELECT DISTINCT interaction_id
             FROM interaction_attributes
             WHERE source_method = ? AND attribute_type = ?
@@ -490,6 +512,16 @@ class LlmEnricher:
     ) -> None:
         now = utc_now()
 
+        enriched_conn.execute(
+            """
+            DELETE FROM interaction_attributes
+            WHERE interaction_id = ?
+              AND source_method = ?
+              AND attribute_type IN ('topic', ?)
+            """,
+            (interaction_id, LLM_ENRICHMENT_SOURCE, PROGRESS_ATTRIBUTE_TYPE),
+        )
+
         if summary:
             enriched_conn.execute(
                 "UPDATE interactions SET summary = ? WHERE interaction_id = ?",
@@ -516,9 +548,6 @@ class LlmEnricher:
         )
 
         enriched_conn.commit()
-        topics_str = ", ".join(topics) if topics else "(none)"
-        print(f"  summary: {(summary or '')[:80]}")
-        print(f"  topics:  {topics_str}")
 
 
 # ---------------------------------------------------------------------------
