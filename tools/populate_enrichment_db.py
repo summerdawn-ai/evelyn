@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Exploratory enrichment pipeline for building a second SQLite database.
+"""Exploratory enrichment pipeline for populating the enrichment database.
 
 This is intentionally a standalone proof-of-concept script rather than product
 code. It reads the raw ingest database in LocalAppData and writes a separate
@@ -15,17 +15,12 @@ import json
 import os
 import re
 import sqlite3
-import sys
 import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Iterable
-
-# Schema lives in create_enrichment_db so both scripts share a single DDL source.
-sys.path.insert(0, str(Path(__file__).parent))
-from create_enrichment_db import initialize_schema  # noqa: E402
 
 
 SELF_EMAILS = {
@@ -108,6 +103,35 @@ INTEREST_KEYWORDS = {
     "london": "London",
     "zurich": "Zurich",
 }
+
+REQUIRED_TABLES = {
+    "contacts",
+    "contact_identities",
+    "contact_attributes",
+    "interactions",
+    "interaction_contacts",
+    "source_processing",
+    "public_linkedin_profiles",
+}
+
+RAW_REQUIRED_TABLES = {
+    "contacts",
+    "linkedin_connections",
+    "linkedin_messages",
+    "email_messages",
+    "email_participants",
+    "calendar_events",
+    "calendar_attendees",
+}
+
+TABLES_TO_REBUILD = (
+    "interaction_contacts",
+    "interactions",
+    "source_processing",
+    "contact_attributes",
+    "contact_identities",
+    "contacts",
+)
 
 
 def utc_now() -> str:
@@ -303,7 +327,8 @@ class EnrichmentBuilder:
         self.stats = Counter()
 
     def run(self) -> None:
-        self.initialize_database()
+        self.prepare_database()
+        self.validate_raw_database()
 
         with sqlite3.connect(self.raw_db_path) as raw_conn:
             raw_conn.row_factory = sqlite3.Row
@@ -320,13 +345,52 @@ class EnrichmentBuilder:
         self.persist_interactions()
         self.persist_source_processing()
 
-    def initialize_database(self) -> None:
-        self.enriched_db_path.parent.mkdir(parents=True, exist_ok=True)
-        if self.enriched_db_path.exists():
-            self.enriched_db_path.unlink()
+    def prepare_database(self) -> None:
+        if not self.enriched_db_path.exists():
+            raise SystemExit(
+                f"Enriched DB not found: {self.enriched_db_path}. "
+                "Run tools\\create_enrichment_db.py first."
+            )
 
         with sqlite3.connect(self.enriched_db_path) as conn:
-            initialize_schema(conn)
+            conn.execute("PRAGMA journal_mode = WAL;")
+            conn.execute("PRAGMA foreign_keys = ON;")
+
+            existing_tables = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+            missing_tables = sorted(REQUIRED_TABLES - existing_tables)
+            if missing_tables:
+                missing_list = ", ".join(missing_tables)
+                raise SystemExit(
+                    f"Enriched DB is missing required tables: {missing_list}. "
+                    "Run tools\\create_enrichment_db.py first."
+                )
+
+            for table_name in TABLES_TO_REBUILD:
+                conn.execute(f"DELETE FROM {table_name}")
+
+    def validate_raw_database(self) -> None:
+        if not self.raw_db_path.exists():
+            raise SystemExit(f"Raw DB not found: {self.raw_db_path}")
+
+        with sqlite3.connect(self.raw_db_path) as conn:
+            existing_tables = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+        missing_tables = sorted(RAW_REQUIRED_TABLES - existing_tables)
+        if missing_tables:
+            missing_list = ", ".join(missing_tables)
+            raise SystemExit(
+                f"Raw DB is missing required tables: {missing_list}. "
+                f"Path: {self.raw_db_path}"
+            )
 
     def load_contacts(self, raw_conn: sqlite3.Connection) -> None:
         rows = raw_conn.execute(
@@ -1377,7 +1441,7 @@ def parse_args() -> argparse.Namespace:
     local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home()))
     base_path = local_app_data / "Summerdawn.ai" / "Evelyn"
 
-    parser = argparse.ArgumentParser(description="Build the exploratory enrichment SQLite database.")
+    parser = argparse.ArgumentParser(description="Populate the exploratory enrichment SQLite database.")
     parser.add_argument(
         "--raw-db",
         type=Path,
@@ -1388,7 +1452,7 @@ def parse_args() -> argparse.Namespace:
         "--enriched-db",
         type=Path,
         default=base_path / "evelyn.enriched.db",
-        help="Path to the enriched output SQLite database.",
+        help="Path to the enriched SQLite database. Run tools\\create_enrichment_db.py first.",
     )
     return parser.parse_args()
 

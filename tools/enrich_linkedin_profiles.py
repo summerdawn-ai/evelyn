@@ -11,11 +11,12 @@ refresh stale data rather than accumulating history.  Profiles that were
 already fetched successfully are skipped unless --force is passed.
 
 Usage:
-    python tools/enrich_linkedin_profiles.py --api-key <key>
-    python tools/enrich_linkedin_profiles.py --api-key <key> --limit 10 --force
+    set LINKDAPI_KEY=<key>
+    python tools/enrich_linkedin_profiles.py
+    python tools/enrich_linkedin_profiles.py --limit 10 --force
 
 Requires:
-    LINKDAPI_KEY environment variable  (or pass --api-key explicitly)
+    LINKDAPI_KEY environment variable
     pip install requests
 """
 
@@ -30,6 +31,7 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 # Ensure UTF-8 output on Windows consoles that default to cp1252.
 if hasattr(sys.stdout, "reconfigure"):
@@ -56,23 +58,6 @@ RATE_LIMIT_REFRESH_EVERY = 50  # re-read tier info every N requests
 RETRY_WAIT_SECONDS = 5
 MAX_RETRIES = 3
 
-
-# ---------------------------------------------------------------------------
-# API key helpers
-# ---------------------------------------------------------------------------
-
-
-def _read_key_from_appsettings(base_path: Path) -> str:
-    """Return the LinkdAPI key from appsettings.json, or an empty string."""
-    appsettings = base_path / "appsettings.json"
-    try:
-        with appsettings.open(encoding="utf-8") as f:
-            data = json.load(f)
-        return data.get("LinkdApi", data.get("LinkdAPI", {})).get("ApiKey", "")
-    except Exception:
-        return ""
-
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -93,7 +78,11 @@ def username_from_profile_url(url: str) -> str | None:
     match = re.search(r"linkedin\.com/in/([^/?#]+)", url.strip(), re.IGNORECASE)
     if not match:
         return None
-    return match.group(1).strip("/").strip()
+    return unquote(match.group(1).strip("/").strip())
+
+
+def auth_headers(api_key: str) -> dict[str, str]:
+    return {"X-linkdapi-apikey": api_key}
 
 
 def read_tier_limit(api_key: str) -> int:
@@ -101,7 +90,7 @@ def read_tier_limit(api_key: str) -> int:
     try:
         resp = requests.get(
             f"{LINKDAPI_BASE_URL}/credits/tier/k/",
-            headers={"X-AUTHAPI-Key": api_key},
+            headers=auth_headers(api_key),
             timeout=10,
         )
         if resp.ok:
@@ -122,28 +111,41 @@ def fetch_profile(username: str, api_key: str) -> tuple[int, dict | None]:
 
     Returns (http_status, response_data_dict_or_None).
     """
+    last_status = -1
+    last_payload: dict | None = None
+
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             resp = requests.get(
                 LINKDAPI_PROFILE_ENDPOINT,
                 params={"username": username},
-                headers={"X-AUTHAPI-Key": api_key},
+                headers=auth_headers(api_key),
                 timeout=30,
             )
-            if resp.status_code == 429:
-                retry_after = int(resp.headers.get("Retry-After", RETRY_WAIT_SECONDS))
-                print(f"  rate-limited, waiting {retry_after}s (attempt {attempt}/{MAX_RETRIES})")
-                time.sleep(retry_after)
-                continue
+            last_status = resp.status_code
             try:
-                return resp.status_code, resp.json()
+                last_payload = resp.json()
             except Exception:
-                return resp.status_code, None
+                last_payload = None
+
+            if resp.status_code == 429:
+                retry_after_header = resp.headers.get("Retry-After", "")
+                try:
+                    retry_after = int(retry_after_header)
+                except (TypeError, ValueError):
+                    retry_after = RETRY_WAIT_SECONDS
+
+                retry_after = max(retry_after, RETRY_WAIT_SECONDS)
+                if attempt < MAX_RETRIES:
+                    print(f"  rate-limited, waiting {retry_after}s (attempt {attempt}/{MAX_RETRIES})")
+                    time.sleep(retry_after)
+                continue
+            return resp.status_code, last_payload
         except requests.RequestException as exc:
             print(f"  request error on attempt {attempt}/{MAX_RETRIES}: {exc}")
             if attempt < MAX_RETRIES:
                 time.sleep(RETRY_WAIT_SECONDS)
-    return -1, None
+    return last_status, last_payload
 
 
 # ---------------------------------------------------------------------------
@@ -161,32 +163,13 @@ def extract_row(profile_url: str, username: str, status: int, payload: dict | No
             profile_url, username, None, None,
             status, fetched_at,
             None, None, None, None, None, None, None,
-            None, raw_json,
+            raw_json,
         )
 
     data = payload.get("data") or {}
 
     geo = data.get("geo") or {}
     industry_obj = data.get("industry") or {}
-
-    # contact_info_json bundles fields useful for the dashboard but without
-    # promoted columns of their own.
-    contact_info = {
-        "firstName": data.get("firstName"),
-        "lastName": data.get("lastName"),
-        "isCreator": data.get("isCreator"),
-        "isPremium": data.get("isPremium"),
-        "isInfluencer": data.get("isInfluencer"),
-        "isOpenToWork": data.get("isOpenToWork"),
-        "isHiring": data.get("isHiring"),
-        "profilePictures": data.get("profilePictures"),
-        "backgroundImage": data.get("backgroundImage"),
-        "currentPositions": data.get("currentPositions"),
-        "currentEducation": data.get("currentEducation"),
-        "languages": data.get("languages"),
-        "geo": geo,
-        "industryUrn": industry_obj.get("urn"),
-    }
 
     return (
         profile_url,
@@ -202,7 +185,6 @@ def extract_row(profile_url: str, username: str, status: int, payload: dict | No
         data.get("profilePicture"),
         data.get("followerCount"),
         data.get("connectionsCount"),
-        json.dumps(contact_info, ensure_ascii=False),
         raw_json,
     )
 
@@ -217,8 +199,8 @@ UPSERT_SQL = """
         fetch_status, fetched_at_utc,
         summary, headline, location, industry,
         profile_picture_url, follower_count, connections_count,
-        contact_info_json, raw_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        raw_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(linkedin_profile_url) DO UPDATE SET
         username             = excluded.username,
         linkedin_id          = excluded.linkedin_id,
@@ -232,9 +214,33 @@ UPSERT_SQL = """
         profile_picture_url  = excluded.profile_picture_url,
         follower_count       = excluded.follower_count,
         connections_count    = excluded.connections_count,
-        contact_info_json    = excluded.contact_info_json,
         raw_json             = excluded.raw_json
 """
+
+
+PUBLIC_LINKEDIN_PROFILES_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS public_linkedin_profiles (
+    linkedin_profile_url TEXT    NOT NULL PRIMARY KEY,
+    username             TEXT,
+    linkedin_id          INTEGER,
+    linkedin_urn         TEXT,
+    fetch_status         INTEGER,
+    fetched_at_utc       TEXT    NOT NULL,
+    summary              TEXT,
+    headline             TEXT,
+    location             TEXT,
+    industry             TEXT,
+    profile_picture_url  TEXT,
+    follower_count       INTEGER,
+    connections_count    INTEGER,
+    raw_json             TEXT
+)
+"""
+
+
+def ensure_profile_cache_table(conn: sqlite3.Connection) -> None:
+    """Create the LinkdAPI cache table when running against an older enriched DB."""
+    conn.execute(PUBLIC_LINKEDIN_PROFILES_SCHEMA_SQL)
 
 
 def load_pending_urls(conn: sqlite3.Connection, force: bool) -> list[str]:
@@ -265,20 +271,12 @@ def parse_args() -> argparse.Namespace:
     local_app_data = Path(os.environ.get("LOCALAPPDATA", Path.home()))
     base_path = local_app_data / "Summerdawn.ai" / "Evelyn"
 
-    # Key resolution order: --api-key flag > LINKDAPI_KEY env var > appsettings.json
-    default_key = os.environ.get("LINKDAPI_KEY", "") or _read_key_from_appsettings(base_path)
-
     parser = argparse.ArgumentParser(description="Enrich contacts with LinkdAPI public LinkedIn profile data.")
     parser.add_argument(
         "--enriched-db",
         type=Path,
         default=base_path / "evelyn.enriched.db",
         help="Path to the enriched SQLite database.",
-    )
-    parser.add_argument(
-        "--api-key",
-        default=default_key,
-        help="LinkdAPI key (or set LINKDAPI_KEY env var, or store in appsettings.json).",
     )
     parser.add_argument(
         "--limit",
@@ -296,16 +294,17 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    api_key = os.environ.get("LINKDAPI_KEY", "").strip()
 
-    if not args.api_key:
-        sys.exit("API key required: pass --api-key or set LINKDAPI_KEY env var.")
+    if not api_key:
+        sys.exit("API key required: set LINKDAPI_KEY in the environment before running the script.")
 
     if not args.enriched_db.exists():
         sys.exit(f"Enriched DB not found: {args.enriched_db}")
 
     print(f"enriched_db={args.enriched_db}")
     print("Reading tier rate limit from LinkdAPI...")
-    rate_limit_per_minute = read_tier_limit(args.api_key)
+    rate_limit_per_minute = read_tier_limit(api_key)
     # Stay slightly under the limit to absorb clock skew.
     requests_per_minute = max(1, int(rate_limit_per_minute * 0.9))
     sleep_between = 60.0 / requests_per_minute
@@ -313,6 +312,7 @@ def main() -> int:
 
     with sqlite3.connect(args.enriched_db) as conn:
         conn.row_factory = sqlite3.Row
+        ensure_profile_cache_table(conn)
         pending = load_pending_urls(conn, args.force)
 
     if args.limit:
@@ -326,6 +326,7 @@ def main() -> int:
     stats = {"fetched_ok": 0, "fetched_err": 0, "skipped_no_username": 0}
 
     with sqlite3.connect(args.enriched_db) as conn:
+        ensure_profile_cache_table(conn)
         for i, profile_url in enumerate(pending, start=1):
             username = username_from_profile_url(profile_url)
             if not username:
@@ -337,12 +338,12 @@ def main() -> int:
 
             # Refresh rate limit periodically as credits are consumed.
             if i % RATE_LIMIT_REFRESH_EVERY == 0:
-                rate_limit_per_minute = read_tier_limit(args.api_key)
+                rate_limit_per_minute = read_tier_limit(api_key)
                 requests_per_minute = max(1, int(rate_limit_per_minute * 0.9))
                 sleep_between = 60.0 / requests_per_minute
                 print(f" [tier refreshed: {rate_limit_per_minute} rpm]", end="", flush=True)
 
-            status, payload = fetch_profile(username, args.api_key)
+            status, payload = fetch_profile(username, api_key)
             row = extract_row(profile_url, username, status, payload)
             conn.execute(UPSERT_SQL, row)
             conn.commit()

@@ -160,6 +160,23 @@ First pass only; keep this intentionally simple:
 - **strength** from identity richness, interaction volume, interaction channel diversity, and recency
 - **interests** from a small keyword map over descriptions, companies, tags, and interaction summaries
 
+## Script design decisions
+
+- **Schema creation and data population are separate steps** — the enrichment workflow is
+  intentionally split into `tools\create_enrichment_db.py` and `tools\populate_enrichment_db.py`.
+  The user runs them in sequence rather than relying on one script to recreate the database.
+- **`create_enrichment_db.py` is non-destructive** — it errors out if the target database
+  already exists and never deletes or overwrites anything.
+- **Population preserves cached public profile enrichments** — `populate_enrichment_db.py`
+  rebuilds the contact and interaction tables but leaves `public_linkedin_profiles` intact so
+  LinkdAPI results can be cached independently of deterministic repopulation from raw sources.
+- **LinkdAPI auth comes only from `LINKDAPI_KEY`** — `enrich_linkedin_profiles.py` does not
+  read local settings files; the caller is responsible for exporting the environment variable
+  before running it.
+- **Public-profile enrichment self-heals its cache table** — `enrich_linkedin_profiles.py`
+  creates `public_linkedin_profiles` if it is missing so older enrichment databases can start
+  caching LinkdAPI results without recreating or overwriting the whole database file.
+
 ## Data model decisions
 
 - **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn messages carry no embedded timezone — only a UTC instant — so converting to a local date requires knowing the user's timezone preference at enrichment time. Storing a bare date would make that choice permanent and irreversible; if the user's preferred timezone changes later, all stored dates would be wrong and re-enrichment would be necessary. Calendar events do carry a `start_timezone`, so a local date could in principle be computed from them, but treating calendar differently from email and LinkedIn creates an inconsistent model. The correct pattern is: store UTC, derive the display date at render time using the user's current timezone setting. This is a trivial one-line conversion at the presentation layer.
@@ -190,7 +207,7 @@ Related interaction-model decisions:
   - LinkedIn descriptions keep the counterpart because that is usually the conversation anchor
   - calendar descriptions stay minimal, e.g. `Event '...'`
 
-The actual enrichment runner is `tools\enrich_interactions_llm.py`. It runs after `build_enrichment_db.py` has created the canonical contacts and interactions tables.
+The actual enrichment runner is `tools\enrich_interactions_llm.py`. It runs after `create_enrichment_db.py` and `populate_enrichment_db.py` have created and populated the canonical contacts and interactions tables.
 
 ### Process used
 
@@ -313,3 +330,63 @@ For a real non-local deployment, the raw text sent to an external model should a
   - `where do I know Marco from?` already works for explicitly named calendar interactions
   - `who do I know who is into AI?` is directionally interesting but still noisy because recruiters and one-off AI-adjacent conversations can still leak in
   - `who could I have lunch with in London?` is not reliable yet because there is no dedicated location extraction pass yet; `London` currently behaves more like a weak topic tag than a true location field
+
+## LinkdAPI public profile enrichment
+
+Public LinkedIn profile data is fetched from [LinkdAPI](https://linkdapi.com) and cached in the enrichment database alongside the deterministic contact/interaction data.
+
+### Architecture decision
+
+Public profile enrichment belongs in the enrichment database, not the raw ingest database:
+
+- it does not require the user's personal LinkedIn access token
+- the data is public, not sensitive
+- storing it in the enrichment database allows caching across multiple users who share the same connections
+
+### Script
+
+`tools\enrich_linkedin_profiles.py` — run after `populate_enrichment_db.py`. Reads every `linkedin_profile_url` identity from `contact_identities`, fetches the corresponding public profile from LinkdAPI, and upserts one row per URL into `public_linkedin_profiles`. Already-successful rows are skipped unless `--force` is passed.
+
+Requires `LINKDAPI_KEY` in the environment.
+
+### Schema: `public_linkedin_profiles`
+
+One row per LinkedIn profile URL. Columns:
+
+- `linkedin_profile_url` — primary key, the original URL
+- `username` — slug extracted from the URL and URL-decoded before the API call
+- `linkedin_id`, `linkedin_urn` — stable identifiers from the response
+- `fetch_status` — HTTP status of the last fetch attempt
+- `fetched_at_utc` — timestamp of the last fetch
+- `summary`, `headline`, `location`, `industry` — promoted fields for querying
+- `profile_picture_url` — primary profile picture URL
+- `follower_count`, `connections_count`
+- `raw_json` — full API response for anything not in the promoted columns
+
+### LinkdAPI field mapping
+
+From `data.*` in the full profile response:
+
+| Column | Source field |
+|---|---|
+| `summary` | `data.summary` |
+| `headline` | `data.headline` |
+| `location` | `data.geo.full` |
+| `industry` | `data.industry.name` |
+| `profile_picture_url` | `data.profilePicture` |
+| `follower_count` | `data.followerCount` |
+| `connections_count` | `data.connectionsCount` |
+
+### Rate limiting
+
+The script reads the live tier limit from `/credits/tier/k/` at startup and paces requests to 90% of that limit. As of the initial run the Testing tier allows **7 requests/min**, giving an effective rate of 6/min (~10s sleep between requests). The tier is refreshed every 50 requests.
+
+`429` responses are retried with a backoff that respects the `Retry-After` header and enforces a minimum wait. Exhausted retries surface the real `429` status code rather than a synthetic failure code.
+
+`403` responses indicate insufficient credits.
+
+### Run log
+
+- First run: **98 profiles** fetched successfully before credits were exhausted (403).
+- Remaining **130 profiles** are pending; they will be fetched on the next run once credits are topped up.
+

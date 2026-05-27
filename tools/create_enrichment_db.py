@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 
-"""Create (or recreate) the Evelyn enrichment SQLite database schema.
+"""Create the Evelyn enrichment SQLite database schema.
 
-Run this script once before running build_enrichment_db.py and the other
-enrichment scripts.  It is safe to run more than once: the database file is
-deleted and recreated from scratch each time.
+This script owns schema creation for the enrichment database. Run it before
+the population and enrichment steps. It never deletes or overwrites an
+existing database file.
 
 Usage:
     python tools/create_enrichment_db.py
@@ -125,7 +125,6 @@ CREATE TABLE public_linkedin_profiles (
     profile_picture_url  TEXT,
     follower_count       INTEGER,
     connections_count    INTEGER,
-    contact_info_json    TEXT,
     raw_json             TEXT
 );
 
@@ -158,13 +157,13 @@ def parse_args() -> argparse.Namespace:
     base_path = local_app_data / "Summerdawn.ai" / "Evelyn"
 
     parser = argparse.ArgumentParser(
-        description="Create (or recreate) the Evelyn enrichment SQLite database schema."
+        description="Create the Evelyn enrichment SQLite database schema."
     )
     parser.add_argument(
         "--enriched-db",
         type=Path,
         default=base_path / "evelyn.enriched.db",
-        help="Path to the enriched output SQLite database (will be recreated).",
+        help="Path to the enriched output SQLite database (must not already exist).",
     )
     return parser.parse_args()
 
@@ -174,8 +173,10 @@ def main() -> int:
 
     args.enriched_db.parent.mkdir(parents=True, exist_ok=True)
     if args.enriched_db.exists():
-        args.enriched_db.unlink()
-        print(f"Removed existing database: {args.enriched_db}")
+        raise SystemExit(
+            f"Refusing to overwrite existing database: {args.enriched_db}. "
+            "Choose a new path or move the existing file first."
+        )
 
     with sqlite3.connect(args.enriched_db) as conn:
         initialize_schema(conn)
