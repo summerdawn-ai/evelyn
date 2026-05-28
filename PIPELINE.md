@@ -52,6 +52,7 @@ Use LLM calls to extract structure from raw text, classify interactions, and pro
 
 - Turn raw contact notes into structured notes, topic tags, and interest signals.
 - Extract **`met_at`** candidate facts (e.g. "Met at GenAI 2026") into special candidate interaction notes, analogous to candidate participants on events. These are stored as facts on the contact for query-time correlation rather than eagerly matched.
+- Turn raw public LinkedIn profiles into structured and enriched contact data such as location, job title, interest tags inferred from summary and employment history, and a short overall summary across employment history.
 
 ### Interaction filtering
 
