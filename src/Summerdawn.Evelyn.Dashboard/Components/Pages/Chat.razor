@@ -1,0 +1,123 @@
+@page "/"
+@using Markdig
+@using Microsoft.Agents.AI
+@using Summerdawn.Evelyn.Services
+@inject AgentService AgentService
+
+@rendermode InteractiveServer
+
+<PageTitle>Evelyn Dashboard</PageTitle>
+
+<div class="chat-container">
+    <header class="chat-header">
+        <h1>Evelyn</h1>
+        <p class="subtitle">Ask a question about your contacts or interactions.</p>
+    </header>
+
+    <div class="chat-messages" @ref="messagesDiv">
+        @foreach (var message in messages)
+        {
+            <div class="message @(message.IsUser ? "user" : "agent")">
+                <div class="bubble">
+                    @if (message.IsUser)
+                    {
+                        <span>@message.Text</span>
+                    }
+                    else
+                    {
+                        @((MarkupString)RenderMarkdown(message.Text))
+                    }
+                </div>
+            </div>
+        }
+
+        @if (isThinking)
+        {
+            <div class="message agent">
+                <div class="bubble thinking">
+                    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                </div>
+            </div>
+        }
+
+        @if (errorMessage is not null)
+        {
+            <div class="message agent error">
+                <div class="bubble">⚠ @errorMessage</div>
+            </div>
+        }
+    </div>
+
+    <div class="chat-input-area">
+        <textarea @ref="inputRef"
+                  @bind="inputText"
+                  @bind:event="oninput"
+                  @onkeydown="HandleKeyDown"
+                  placeholder="Ask a question…"
+                  rows="2"
+                  disabled="@isThinking"></textarea>
+        <button @onclick="SendMessage" disabled="@(isThinking || string.IsNullOrWhiteSpace(inputText))">
+            Send
+        </button>
+    </div>
+</div>
+
+@code {
+    private sealed record ChatMessage(string Text, bool IsUser);
+
+    private readonly List<ChatMessage> messages = [];
+
+    private AgentSession? session;
+    private string inputText = string.Empty;
+    private bool isThinking;
+    private string? errorMessage;
+    private ElementReference messagesDiv;
+    private ElementReference inputRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        session = await AgentService.CreateSessionAsync();
+    }
+
+    private async Task SendMessage()
+    {
+        string question = inputText.Trim();
+        if (string.IsNullOrWhiteSpace(question) || isThinking || session is null)
+        {
+            return;
+        }
+
+        inputText = string.Empty;
+        errorMessage = null;
+        messages.Add(new ChatMessage(question, IsUser: true));
+        isThinking = true;
+        StateHasChanged();
+
+        try
+        {
+            string response = await AgentService.AskAsync(question, session);
+            messages.Add(new ChatMessage(response, IsUser: false));
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isThinking = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        // Ctrl+Enter or Shift+Enter submits; plain Enter inserts a newline.
+        if (e.Key == "Enter" && (e.CtrlKey || e.ShiftKey))
+        {
+            await SendMessage();
+        }
+    }
+
+    private static string RenderMarkdown(string text)
+        => Markdown.ToHtml(text, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+}

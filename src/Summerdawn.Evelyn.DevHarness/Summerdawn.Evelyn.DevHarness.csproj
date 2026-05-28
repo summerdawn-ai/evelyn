@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>evelyn-dev</AssemblyName>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Summerdawn.Evelyn.DevHarness</PackageId>
+    <Description>Development harness CLI for testing Evelyn agent queries.</Description>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>evelyn-dev</ToolCommandName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="System.CommandLine" Version="2.0.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Summerdawn.Evelyn.Services\Summerdawn.Evelyn.Services.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embed appsettings.json as a resource so it ships inside the executable -->
+    <Content Remove="appsettings.json" />
+    <EmbeddedResource Include="appsettings.json" />
+    <Content Update="appsettings.*.json" CopyToOutputDirectory="PreserveNewest" Pack="false" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>
