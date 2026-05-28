@@ -211,6 +211,11 @@ Related interaction-model decisions:
   - email descriptions stay subject-centric
   - LinkedIn descriptions keep the counterpart because that is usually the conversation anchor
   - calendar descriptions stay minimal, e.g. `Event '...'`
+- summary prompts should optimize for **recognizability rather than anonymized abstraction**:
+  - keep participant names when the topic is not sensitive
+  - prefer **first names** by default, using surnames only when disambiguation is genuinely needed
+  - avoid generic scaffolding such as `The email conversation involved ...`, `An email was sent ...`, or `Scheduled a ...`
+  - include explicit email direction (`from` / `to` / `exchange`) and calendar role metadata (`organizer` / `invitee`) so the summary makes it obvious who did what
 
 The actual enrichment runner is `tools\enrich_interactions_llm.py`. It runs after `create_enrichment_db.py` and `populate_enrichment_db.py` have created and populated the canonical contacts and interactions tables.
 

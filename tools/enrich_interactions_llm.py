@@ -61,26 +61,49 @@ SYSTEM_PROMPT = textwrap.dedent("""\
     You are a relationship-intelligence assistant that enriches a personal interaction history.
     Your job is to read a short description of a conversation or meeting and return:
 
-    1. A concise, privacy-safe summary of what the interaction was about (1-3 sentences).
+    1. A recognizable summary of what the interaction was about (1-3 sentences).
     2. A short list of abstract topic tags that describe the themes discussed.
 
     Rules you must always follow:
 
-    - Never include names, email addresses, phone numbers, URLs, order numbers, account numbers,
-      or any other directly identifying or sensitive details in the summary or tags.
+    - Keep participant names in the summary when they help identify the interaction.
+    - ALWAYS use first names only. Write "Ada", not "Ada Langenfeld". Write "Björn", not "Björn Jarisch".
+    - The only exception: if this same interaction involves two different people who share the same first
+      name (e.g. two people both named "Daniel"), use the surname for those two people only to tell them
+      apart. In every other case, first name only — no exceptions.
+    - The prompt may contain full names as metadata; ignore the surnames when writing the summary.
+    - Never copy surnames from email signatures, forwarded headers, quoted text, or message
+      metadata. Even when a full name appears in the raw message content, write only the first name.
+    - Never include email addresses, phone numbers, URLs, order numbers, account numbers, or
+      other technical identifiers in the summary or tags.
+    - Do not include names in topics. Topics should stay broad and reusable concepts such as
+      "job opportunity", "product feedback", "event planning", "technical discussion", or
+      "catch-up".
     - If the interaction touches on personal health, legal matters, financial details, intimate
       relationships, family conflicts, or anything embarrassing or confidential, produce only
       a vague, high-level summary such as "Discussed a personal matter." and use only broad tags
-      like "personal".
-    - When in doubt, over-redact rather than under-redact.
-    - Topics should be broad, reusable concepts (e.g. "job opportunity", "product feedback",
-      "event planning", "technical discussion", "catch-up") not specific to one person or event.
+      like "personal". In those cases, omit names as well.
+    - Write for recognizability rather than minimum length. Slightly verbose summaries are fine
+      if they help the user remember the specific interaction.
+    - Avoid generic meta phrasing such as "Scheduled a", "Had a", "Attended a", "An email was sent",
+      "The email conversation involved", "The conversation involved", "A LinkedIn conversation discussing",
+      or "A LinkedIn message was sent".
+    - Prefer direct patterns such as "Email from X about ...", "Email to X about ...",
+      "Email exchange with X about ...", "Discussion with X about ...", "Invitation to ...",
+      or a direct event description anchored on names and the concrete topic.
+    - For calendar items, if the user role is organizer, describe the event directly instead of
+      saying it was scheduled. If the user role is invitee and attendance is unclear, "Invitation to ..."
+      is acceptable. If the event is clearly a past attended event, "Attended ..." is acceptable.
+    - Use message direction and role metadata when it is provided.
+    - If the source contains little substance beyond a title or invitation, write a short,
+      recognizable summary based on the title, names, direction, and role rather than padding
+      with generic filler.
     - Do not invent details that are not present in the input.
     - Do not comment on tone, sentiment, or relationship quality.
 
     Return your response as valid JSON with exactly this shape:
     {
-      "summary": "<privacy-safe summary>",
+      "summary": "<recognizable summary>",
       "topics": ["<topic1>", "<topic2>"]
     }
 
@@ -109,6 +132,139 @@ def format_date_range(started: str | None, ended: str | None) -> str:
     return f"{started[:10]} to {ended[:10]}"
 
 
+def normalize_name(value: str | None) -> str:
+    if not value:
+        return ""
+    return " ".join(value.replace(",", " ").casefold().split())
+
+
+def extract_first_name(value: str | None) -> str:
+    if not value:
+        return ""
+
+    compact = " ".join(value.split())
+    if not compact:
+        return ""
+
+    if "," in compact:
+        after_comma = compact.split(",", 1)[1].strip()
+        if after_comma:
+            return after_comma.split()[0]
+
+    return compact.split()[0]
+
+
+def build_name_keys(name: str | None) -> set[str]:
+    normalized = normalize_name(name)
+    if not normalized:
+        return set()
+
+    tokens = normalized.split()
+    keys = {normalized}
+    if tokens:
+        keys.add(tokens[0])
+        keys.add(tokens[-1])
+    return keys
+
+
+def names_overlap(name: str | None, candidate_names: list[str]) -> bool:
+    if not name:
+        return False
+
+    name_keys = build_name_keys(name)
+    if not name_keys:
+        return False
+
+    candidate_keys: set[str] = set()
+    for candidate in candidate_names:
+        candidate_keys.update(build_name_keys(candidate))
+    return bool(name_keys & candidate_keys)
+
+
+def infer_direction(messages: list[dict] | None, participant_names: list[str], sender_key: str) -> str | None:
+    if not messages:
+        return None
+
+    participant_sent = False
+    user_sent = False
+    for message in messages:
+        sender_name = str(message.get(sender_key) or "").strip()
+        if not sender_name:
+            continue
+
+        if names_overlap(sender_name, participant_names):
+            participant_sent = True
+        else:
+            user_sent = True
+
+    if participant_sent and user_sent:
+        return "mixed"
+    if participant_sent:
+        return "incoming"
+    if user_sent:
+        return "outgoing"
+    return None
+
+
+def infer_calendar_user_role(organizer_name: str | None, participant_names: list[str]) -> str | None:
+    if not organizer_name:
+        return None
+    return "invitee" if names_overlap(organizer_name, participant_names) else "organizer"
+
+
+def build_display_name_map(names: list[str | None]) -> dict[str, str]:
+    first_name_counts: dict[str, int] = {}
+    unique_names: list[str] = []
+    seen: set[str] = set()
+
+    for name in names:
+        clean = str(name or "").strip()
+        if not clean:
+            continue
+
+        normalized = normalize_name(clean)
+        if normalized in seen:
+            continue
+
+        seen.add(normalized)
+        unique_names.append(clean)
+
+        first_name = extract_first_name(clean).casefold()
+        if first_name:
+            first_name_counts[first_name] = first_name_counts.get(first_name, 0) + 1
+
+    display_name_map: dict[str, str] = {}
+    for name in unique_names:
+        first_name = extract_first_name(name)
+        if not first_name:
+            display = name
+        elif first_name_counts.get(first_name.casefold(), 0) > 1:
+            display = name
+        else:
+            display = first_name
+
+        display_name_map[normalize_name(name)] = display
+
+    return display_name_map
+
+
+def preferred_display_name(name: str | None, display_name_map: dict[str, str]) -> str:
+    if not name:
+        return ""
+
+    clean = str(name).strip()
+    if not clean:
+        return ""
+
+    normalized = normalize_name(clean)
+    preferred = display_name_map.get(normalized)
+    if preferred:
+        return preferred
+
+    first_name = extract_first_name(clean)
+    return first_name or clean
+
+
 def build_user_prompt(
     interaction_type: str,
     participant_names: list[str],
@@ -118,36 +274,74 @@ def build_user_prompt(
     subject: str | None,
     cal_preview: str | None,
     email_messages: list[dict] | None,
-    linkedin_messages: list[str] | None,
+    linkedin_messages: list[dict] | None,
     location: str | None,
+    organizer_name: str | None,
 ) -> str:
+    prompt_names: list[str | None] = [*participant_names, organizer_name]
+    if email_messages:
+        prompt_names.extend(str(msg.get("sender_name") or "").strip() for msg in email_messages)
+    if linkedin_messages:
+        prompt_names.extend(str(msg.get("from_name") or "").strip() for msg in linkedin_messages)
+
+    display_name_map = build_display_name_map(prompt_names)
+    display_participants = [preferred_display_name(name, display_name_map) for name in participant_names]
+    display_participants = [name for name in display_participants if name]
+    display_organizer = preferred_display_name(organizer_name, display_name_map)
+
     parts: list[str] = []
     parts.append(f"Interaction type: {interaction_type.replace('_', ' ')}")
-    if participant_names:
-        parts.append(f"Participants: {', '.join(participant_names)}")
+    if display_participants:
+        parts.append(f"Participants: {', '.join(display_participants)}")
+        if len(display_participants) == 1:
+            parts.append(f"Primary counterpart: {display_participants[0]}")
     parts.append(f"Date range: {format_date_range(started_at, ended_at)}")
     if description:
         parts.append(f"Existing description: {description}")
+    parts.append("Name preference: Use first names in the summary unless a surname is required to avoid confusion.")
 
     if interaction_type == "email_conversation":
+        direction = infer_direction(email_messages, participant_names, "sender_name")
+        if direction:
+            parts.append(f"Direction: {direction}")
         if subject:
             parts.append(f"Subject: {subject}")
         if email_messages:
-            parts.append("Messages:")
+            parts.append(f"Message count: {len(email_messages)}")
+            rendered_messages: list[str] = []
             for msg in email_messages:
-                sender = msg.get("sender_name") or "unknown"
+                sender = preferred_display_name(msg.get("sender_name"), display_name_map) or "unknown"
                 preview = (msg.get("preview") or "")[:MAX_EMAIL_CHARS_PER_MSG].strip()
-                parts.append(f"  - {sender}: {preview}")
+                if preview:
+                    rendered_messages.append(f"  - {sender}: {preview}")
+            if rendered_messages:
+                parts.append("Messages:")
+                parts.extend(rendered_messages)
 
     elif interaction_type == "linkedin_conversation":
+        direction = infer_direction(linkedin_messages, participant_names, "from_name")
+        if direction:
+            parts.append(f"Direction: {direction}")
         if subject:
             parts.append(f"Subject: {subject}")
         if linkedin_messages:
-            parts.append("Messages:")
+            parts.append(f"Message count: {len(linkedin_messages)}")
+            rendered_messages = []
             for msg in linkedin_messages:
-                parts.append(f"  - {msg[:MAX_LINKEDIN_CHARS_PER_MSG].strip()}")
+                sender = preferred_display_name(msg.get("from_name"), display_name_map) or "unknown"
+                content = str(msg.get("content") or "")[:MAX_LINKEDIN_CHARS_PER_MSG].strip()
+                if content:
+                    rendered_messages.append(f"  - {sender}: {content}")
+            if rendered_messages:
+                parts.append("Messages:")
+                parts.extend(rendered_messages)
 
     elif interaction_type == "calendar_event":
+        user_role = infer_calendar_user_role(organizer_name, participant_names)
+        if user_role:
+            parts.append(f"User role: {user_role}")
+        if display_organizer:
+            parts.append(f"Organizer: {display_organizer}")
         if subject:
             parts.append(f"Title: {subject}")
         if location:
@@ -207,16 +401,15 @@ def fetch_email_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> t
     messages = [
         {"sender_name": r["sender_name"], "preview": r["body_preview"]}
         for r in selected
-        if r["body_preview"] and r["body_preview"].strip()
     ]
     return subject, messages, total
 
 
-def fetch_linkedin_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, list[str]]:
-    """Returns (conversation subject, list of message contents)."""
+def fetch_linkedin_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, list[dict]]:
+    """Returns (conversation subject, list of message dicts)."""
     rows = raw_conn.execute(
         """
-        SELECT subject, conversation_title, content
+        SELECT subject, conversation_title, from_name, content
         FROM linkedin_messages
         WHERE conversation_id = ?
         ORDER BY sent_at_utc
@@ -232,15 +425,20 @@ def fetch_linkedin_source(raw_conn: sqlite3.Connection, source_entity_id: str) -
         (r["conversation_title"] or r["subject"] for r in rows if r["conversation_title"] or r["subject"]),
         None,
     )
-    messages = [r["content"] for r in rows if r["content"] and r["content"].strip()]
+    messages = [
+        {"from_name": r["from_name"], "content": r["content"]}
+        for r in rows
+    ]
     return subject, messages
 
 
-def fetch_calendar_source(raw_conn: sqlite3.Connection, source_entity_id: str) -> tuple[str | None, str | None, str | None]:
-    """Returns (subject, body_preview, location)."""
+def fetch_calendar_source(
+    raw_conn: sqlite3.Connection, source_entity_id: str
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """Returns (subject, body_preview, location, organizer_name)."""
     row = raw_conn.execute(
         """
-        SELECT subject, body_preview, location_display_name
+        SELECT subject, body_preview, location_display_name, organizer_name
         FROM calendar_events
         WHERE event_id = ?
         """,
@@ -248,8 +446,8 @@ def fetch_calendar_source(raw_conn: sqlite3.Connection, source_entity_id: str) -
     ).fetchone()
 
     if not row:
-        return None, None, None
-    return row["subject"], row["body_preview"], row["location_display_name"]
+        return None, None, None, None
+    return row["subject"], row["body_preview"], row["location_display_name"], row["organizer_name"]
 
 
 # ---------------------------------------------------------------------------
@@ -391,7 +589,7 @@ class LlmEnricher:
             for idx, row in enumerate(candidates, 1):
                 iid = row["interaction_id"]
                 itype = row["interaction_type"]
-                subject, cal_preview, email_messages, linkedin_messages, location = self._fetch_source(raw_conn, itype, row)
+                subject, cal_preview, email_messages, linkedin_messages, location, organizer_name = self._fetch_source(raw_conn, itype, row)
                 participant_names = [n.strip() for n in (row["participant_names"] or "").split(",") if n.strip()]
                 user_prompt = build_user_prompt(
                     itype,
@@ -404,6 +602,7 @@ class LlmEnricher:
                     email_messages,
                     linkedin_messages,
                     location or row["location_text"],
+                    organizer_name,
                 )
                 work_items.append((iid, user_prompt))
                 if idx % PREFETCH_PROGRESS_EVERY == 0 or idx == total:
@@ -487,21 +686,21 @@ class LlmEnricher:
 
     def _fetch_source(
         self, raw_conn: sqlite3.Connection, itype: str, row: sqlite3.Row
-    ) -> tuple[str | None, str | None, list[dict] | None, list[str] | None, str | None]:
-        """Returns (subject, cal_preview, email_messages, linkedin_messages, location)."""
+    ) -> tuple[str | None, str | None, list[dict] | None, list[dict] | None, str | None, str | None]:
+        """Returns (subject, cal_preview, email_messages, linkedin_messages, location, organizer_name)."""
         source_id = row["source_entity_id"]
         base_id = source_id.split("#segment")[0]
 
         if itype == "email_conversation":
             subject, email_messages, _count = fetch_email_source(raw_conn, base_id)
-            return subject, None, email_messages, None, None
+            return subject, None, email_messages, None, None, None
         elif itype == "linkedin_conversation":
             subject, messages = fetch_linkedin_source(raw_conn, base_id)
-            return subject, None, None, messages, None
+            return subject, None, None, messages, None, None
         elif itype == "calendar_event":
-            subject, preview, location = fetch_calendar_source(raw_conn, base_id)
-            return subject, preview, None, None, location
-        return None, None, None, None, None
+            subject, preview, location, organizer_name = fetch_calendar_source(raw_conn, base_id)
+            return subject, preview, None, None, location, organizer_name
+        return None, None, None, None, None, None
 
     def _write_result(
         self,
