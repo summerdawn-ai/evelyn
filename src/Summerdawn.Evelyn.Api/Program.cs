@@ -1,5 +1,5 @@
+using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Services;
-using Summerdawn.Evelyn.Services.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 

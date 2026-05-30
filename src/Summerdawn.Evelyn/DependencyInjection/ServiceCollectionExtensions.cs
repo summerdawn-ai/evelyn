@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-using Summerdawn.Evelyn.Services.Agents;
-using Summerdawn.Evelyn.Services.Configuration;
-using Summerdawn.Evelyn.Services.Data;
+using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Data;
+using Summerdawn.Evelyn.Services;
 
-namespace Summerdawn.Evelyn.Services.DependencyInjection;
+namespace Summerdawn.Evelyn.DependencyInjection;
 
 /// <summary>
 /// Extension methods for <see cref="IServiceCollection"/> to configure Evelyn services.

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-using Summerdawn.Evelyn.Services.DependencyInjection;
+using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.DevHarness;
 

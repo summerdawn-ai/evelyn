@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Services.Configuration;
+namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
 /// Represents top-level configuration options for Evelyn services.

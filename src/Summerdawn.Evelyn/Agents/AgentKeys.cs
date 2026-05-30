@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Services.Agents;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Well-known agent keys as defined in <c>agents.json</c>.

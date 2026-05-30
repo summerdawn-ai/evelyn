@@ -1,6 +1,6 @@
 using Microsoft.Agents.AI;
 
-namespace Summerdawn.Evelyn.Services.Agents;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Creates configured <see cref="AIAgent"/> instances by key.

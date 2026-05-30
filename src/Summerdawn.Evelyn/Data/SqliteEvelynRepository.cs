@@ -1,8 +1,8 @@
 using Microsoft.Data.Sqlite;
 
-using Summerdawn.Evelyn.Services.Configuration;
+using Summerdawn.Evelyn.Configuration;
 
-namespace Summerdawn.Evelyn.Services.Data;
+namespace Summerdawn.Evelyn.Data;
 
 /// <summary>
 /// Executes read-only queries against the Evelyn enriched SQLite database.

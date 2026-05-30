@@ -8,8 +8,9 @@ Running log of non-obvious design decisions so we remember why things are the wa
   logic centralized and split projects only where the boundary is real.
   - **`Summerdawn.Evelyn`** — main product library for query, ingest, enrich, sync,
     agents, hosted services, and shared configuration. Keep it as one assembly for now,
-    organized by namespaces such as `Summerdawn.Evelyn.Query` and
-    `Summerdawn.Evelyn.Ingest`, to avoid premature `Core` / `Abstractions` project churn.
+    with folders and namespaces such as `Summerdawn.Evelyn.Agents`,
+    `Summerdawn.Evelyn.Services`, `Summerdawn.Evelyn.Configuration`, and
+    `Summerdawn.Evelyn.Data`, to avoid premature `Core` / `Abstractions` project churn.
   - **`Summerdawn.Evelyn.Database`** — separate data boundary that owns SQL files,
     entities, and repository implementations. Keep it separate because it is already a
     natural encapsulation boundary and keeps SQL as a first-class part of the codebase.

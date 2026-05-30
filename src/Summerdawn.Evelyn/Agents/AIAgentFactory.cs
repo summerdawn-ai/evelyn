@@ -8,10 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenAI;
 
-using Summerdawn.Evelyn.Services.Configuration;
-using Summerdawn.Evelyn.Services.Data;
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Data;
 
-namespace Summerdawn.Evelyn.Services.Agents;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Singleton factory that creates configured <see cref="AIAgent"/> instances.
@@ -22,7 +22,7 @@ namespace Summerdawn.Evelyn.Services.Agents;
 public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFactory
 {
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
-    private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Services.Agents";
+    private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
 
     private static readonly JsonSerializerOptions RowSerializerOptions = new(JsonSerializerDefaults.Web)
     {

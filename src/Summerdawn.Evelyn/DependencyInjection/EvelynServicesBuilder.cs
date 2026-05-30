@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Summerdawn.Evelyn.Services.DependencyInjection;
+namespace Summerdawn.Evelyn.DependencyInjection;
 
 /// <summary>
 /// Service builder for Evelyn services.

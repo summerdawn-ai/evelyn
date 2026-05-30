@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Services.Agents;
+namespace Summerdawn.Evelyn.Agents;
 
 internal sealed record AgentConfig
 {

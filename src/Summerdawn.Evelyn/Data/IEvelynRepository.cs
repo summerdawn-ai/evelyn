@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Services.Data;
+namespace Summerdawn.Evelyn.Data;
 
 /// <summary>
 /// Data-access abstraction for the Evelyn enriched database.

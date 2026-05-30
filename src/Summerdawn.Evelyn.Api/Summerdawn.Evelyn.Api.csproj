@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Summerdawn.Evelyn.Services\Summerdawn.Evelyn.Services.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
   </ItemGroup>
 
 </Project>
