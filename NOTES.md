@@ -98,3 +98,127 @@ Running log of non-obvious design decisions so we remember why things are the wa
   tool (`Summerdawn.Evelyn.Importer`) so the ingest process is repeatable, testable, and
   ready to evolve into a user-runnable local setup later.
 
+## Agent Chat Dashboard (MVP)
+
+### Architecture decisions
+
+- **Blazor Server (not WASM + separate Web API)** — Blazor Server renders on the server and
+  uses SignalR for DOM updates, eliminating the need for a separate HTTP API layer between
+  the frontend and the agent service. The entire server-side stack is one process, which is
+  simpler to deploy and debug during the MVP phase. WASM is better suited once you need
+  offline capability or true CDN-hosted frontend deployment.
+
+- **Microsoft Agent Framework (MAF), not Semantic Kernel** — MAF (`Microsoft.Agents.AI` /
+  `Microsoft.Agents.AI.OpenAI` 1.7.0) is the current Microsoft abstraction for agentic
+  patterns. The key call chain is:
+  `new OpenAIClient(...)` → `.GetChatClient(model)` → `.AsIChatClient()` → `.AsAIAgent(instructions, name, tools)`
+  `agent.CreateSessionAsync()` maintains per-session history; `agent.RunAsync(message, session)` runs one turn.
+  MAF handles the tool-call loop automatically — it detects when the LLM returns a tool-call
+  response, invokes the registered C# function, and feeds the result back in the same `RunAsync` call.
+
+- **`AsIChatClient()` bridge is essential** — `AsAIAgent()` expects `IChatClient` from
+  `Microsoft.Extensions.AI`, not OpenAI's `ChatClient`. The `.AsIChatClient()` extension
+  method (provided by `Microsoft.Extensions.AI.OpenAI`, pulled in transitively by
+  `Microsoft.Agents.AI.OpenAI`) bridges the two. Do **not** add an explicit `OpenAI`
+  package reference — MAF already pins `OpenAI 2.10.0` and adding it causes a NU1605
+  downgrade warning.
+
+- **Tool registration via `AIFunctionFactory.Create`** — the `execute_sql` tool is a plain
+  async `Task<string>` local function that closes over the injected `IEvelynQueryRepository`.
+  `AIFunctionFactory.Create` wraps it into an `AIFunction : AITool` that MAF passes to the LLM
+  as a JSON schema-described function.
+
+- **`IEvelynQueryRepository` abstraction** — the repository interface exposes only
+  `ExecuteQueryAsync(sql)`. This decouples `AgentService` from SQLite specifically and makes
+  the dependency easy to mock in tests. SQLite syntax may still appear in the LLM-generated
+  queries, but the C# code itself is storage-agnostic.
+
+- **`Summerdawn.Evelyn.Services` as shared library** — `AgentService` and the repository live
+  in a separate class library so they can be referenced by both the Dashboard and any future
+  CLI or background service (e.g., the DevHarness already uses it today).
+
+- **DI extension method `AddEvelynServices(IConfiguration)`** — follows the MCPifier
+  pattern: a single call in `Program.cs` registers everything. Internally it binds
+  `Evelyn:Agent:*` config and adds a `PostConfigure` fallback that reads `OpenRouter:ApiKey`
+  so the existing local `appsettings.json` (which uses that key name) works without changes.
+
+- **Schema as embedded Markdown resource** — the enriched DB schema and query tips are
+  embedded in `Prompts/agent-system-prompt.md` and loaded at startup. This keeps the
+  schema description version-controlled alongside the code and avoids a runtime database
+  introspection call on every request.
+
+- **`AgentService` is Scoped, repository is Singleton** — in Blazor Server each browser
+  circuit (tab) gets its own scoped `AgentService`, giving each tab an isolated `AgentSession`
+  with its own conversation history. The repository has no per-request state and is safe as
+  a singleton.
+
+## Dev Harness
+
+- **Dev harness commands are intentionally thin and loosely typed** — `Summerdawn.Evelyn.DevHarness`
+  keeps `Program.cs` as a one-line-per-command registry with shared `--arguments`, `--settings`,
+  and `--verbose` options. Each command method on `CommandHandler` parses its own raw argument
+  array and is allowed to fail fast with normal parsing/index errors because the harness is for
+  developer use, not polished end-user CLI workflows.
+
+## Services: Agent layer design
+
+- **`AIAgentFactory` (singleton) + domain services (scoped)** — `AgentService` does too much:
+  it owns OpenAI client construction, agent definition, session lifecycle, and query execution
+  all at once. Instead: `AIAgentFactory` is a singleton responsible for reading agent definitions
+  and constructing `AIAgent` instances; scoped domain services (e.g. `QueryService`) own
+  the session and shape the input/output for their specific use case.
+
+- **`AIAgentFactory` named for what it creates** — the factory is named `AIAgentFactory` (not
+  `AgentFactory`) because it creates `AIAgent` instances — the concrete class from the Microsoft
+  Agent Framework.
+
+- **Agent definitions in `agents.json` (embedded resource)** — agent configuration (key,
+  description, model, system prompt, tool list) lives in `Summerdawn.Evelyn.Services/Agents/agents.json`,
+  compiled into the assembly as an embedded resource. System prompts can be inline
+  (`"SystemPrompt": "..."`) or in a separate file referenced by filename (`"SystemPromptFile": "query-system-prompt.md"`),
+  loaded from the same `Agents/` embedded resource folder. This keeps agent config version-controlled
+  and visible as plain files without requiring a runtime file path. The `Name` field from Pergamon
+  is omitted — agents here are not registered in a remote service (Azure Foundry), so only `Key` is needed.
+
+- **Model defined per agent in `agents.json`, not in app settings** — each agent entry carries
+  its own `"Model"` field. There is no global fallback model in app settings. A future enhancement
+  will allow per-key model overrides in app settings (resolved at `CreateAsync` time via `IOptions`)
+  so operators can swap models for specific agents without changing the embedded config.
+
+- **Tools defined in code, composed in `agents.json`** — tool implementations are a private
+  `static readonly Dictionary<string, Func<IServiceProvider, AIFunction>>` on `AIAgentFactory`.
+  Each agent definition in `agents.json` declares which tool keys it uses (`"Tools": ["execute_sql"]`).
+  This lets multiple agents share the same tool implementation while keeping agent config data-driven.
+
+- **`IServiceProvider` passed to `CreateAsync`** — `IAIAgentFactory.CreateAsync(key, scopedServices)`
+  receives the caller's scoped `IServiceProvider`. Each tool factory lambda resolves exactly what
+  it needs from that scope (e.g. `IEvelynRepository` for `execute_sql`). This way the singleton
+  factory never holds scoped dependencies, and agents that need different services (a client, a
+  different repository, etc.) are fully self-describing in their tool lambdas.
+
+- **`AIAgent` is testable via `IChatClient`** — `AIAgent` is a concrete MAF class with no
+  interface, but it is constructed from `IChatClient` (a `Microsoft.Extensions.AI` interface)
+  via `.AsAIAgent(...)`. Tests can therefore mock `IChatClient`, pass it through `.AsAIAgent()`,
+  and get a real `AIAgent` back — or mock `IAIAgentFactory` entirely to return a pre-configured
+  agent. Both seams are available: mock the factory for coarse `QueryService` unit tests, mock
+  `IChatClient` for fine-grained tool-call loop tests.
+
+- **`IEvelynRepository` is scoped, not singleton** — the repository follows the same lifecycle
+  convention as EF Core `DbContext`: one instance per scope (per browser circuit in Blazor Server,
+  per request in API contexts). It should not be a singleton because connection pooling, transactions,
+  and future multi-tenancy all assume per-scope lifetime. The repository interface is named
+  `IEvelynRepository` (not `IEvelynQueryRepository`) because it is the general data-access
+  abstraction for Evelyn — raw SQL execution is one method among potentially many, not the
+  defining characteristic of the interface.
+
+- **`@bind:event="oninput"` for the chat textarea** — the default `@bind` uses `onchange`,
+  which only fires on blur, leaving `inputText` empty until the user clicks away. Using
+  `oninput` keeps the bound field in sync as the user types, so the Send button enable/disable
+  state and Ctrl+Enter submission work correctly.
+
+- **Local `appsettings.json` loaded automatically** — the Dashboard's `Program.cs` prepends
+  `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` to the configuration chain, so the
+  same local credentials file used by the DevHarness and other tools is picked up without
+  any extra environment variables or CLI flags.
+
+
