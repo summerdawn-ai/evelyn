@@ -152,6 +152,14 @@ Running log of non-obvious design decisions so we remember why things are the wa
   with its own conversation history. The repository has no per-request state and is safe as
   a singleton.
 
+## Dev Harness
+
+- **Dev harness commands are intentionally thin and loosely typed** — `Summerdawn.Evelyn.DevHarness`
+  keeps `Program.cs` as a one-line-per-command registry with shared `--arguments`, `--settings`,
+  and `--verbose` options. Each command method on `CommandHandler` parses its own raw argument
+  array and is allowed to fail fast with normal parsing/index errors because the harness is for
+  developer use, not polished end-user CLI workflows.
+
 ## Services: Agent layer design
 
 - **`AIAgentFactory` (singleton) + domain services (scoped)** — `AgentService` does too much:

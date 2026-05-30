@@ -4,15 +4,35 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-using Summerdawn.Evelyn.DevHarness;
-using Summerdawn.Evelyn.Services;
 using Summerdawn.Evelyn.Services.DependencyInjection;
 
+namespace Summerdawn.Evelyn.DevHarness;
+
 /// <summary>
-/// Entry point for the Evelyn dev harness CLI.
+/// Entry point for the Evelyn dev harness.
 /// </summary>
-public class Program
+public static class Program
 {
+    private static readonly Option<string[]> ArgumentsOption = new("--arguments")
+    {
+        Description = "Command arguments",
+        Arity = ArgumentArity.ZeroOrMore,
+        AllowMultipleArgumentsPerToken = true,
+    };
+
+    private static readonly Option<string[]> SettingsOption = new("--settings")
+    {
+        Description = "Additional settings files",
+        Arity = ArgumentArity.ZeroOrMore,
+        AllowMultipleArgumentsPerToken = true,
+    };
+
+    private static readonly Option<bool> VerboseOption = new("--verbose")
+    {
+        Description = "Enable verbose logging",
+        Arity = ArgumentArity.Zero,
+    };
+
     /// <summary>
     /// Entry point.
     /// </summary>
@@ -20,18 +40,11 @@ public class Program
     /// <returns>Exit code.</returns>
     public static int Main(string[] args)
     {
-        var settingsOption = new Option<string[]>("--settings")
+        var rootCommand = new RootCommand("Evelyn dev harness")
         {
-            Description = "Path(s) to additional JSON settings files to load",
-            Arity = ArgumentArity.ZeroOrMore,
-            AllowMultipleArgumentsPerToken = true,
-        };
-
-        var queryCommand = CreateQueryCommand(settingsOption);
-
-        var rootCommand = new RootCommand("Evelyn dev harness — test agent queries from the command line")
-        {
-            queryCommand
+            SettingsOption,
+            VerboseOption,
+            CreateCommand("query", "Send a query to the Evelyn agent and print the response. Usage: query --arguments <input>", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
         };
 
         try
@@ -45,52 +58,52 @@ public class Program
         }
     }
 
-    private static Command CreateQueryCommand(Option<string[]> settingsOption)
+    private static Command CreateCommand(
+        string name,
+        string description,
+        Func<CommandHandler, string[], CancellationToken, Task> action)
     {
-        var inputOption = new Option<string>("--input", "-i")
+        var command = new Command(name, description)
         {
-            Description = "The natural-language query to send to the agent",
-            Required = true,
+            ArgumentsOption,
         };
 
-        var queryCommand = new Command("query", "Send a query to the Evelyn agent and print the response")
+        command.SetAction(async (parseResult, cancellationToken) =>
         {
-            inputOption,
-            settingsOption,
-        };
+            string[] arguments = parseResult.GetValue(ArgumentsOption) ?? [];
+            string[] settingsFiles = parseResult.GetValue(SettingsOption) ?? [];
+            bool verbose = parseResult.GetValue(VerboseOption);
 
-        queryCommand.SetAction(async parseResult =>
-        {
-            string input = parseResult.GetValue(inputOption)!;
-            string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
+            await using var provider = BuildServiceProvider(settingsFiles, verbose);
+            var handler = provider.GetRequiredService<CommandHandler>();
 
-            await RunQueryAsync(input, settingsFiles);
+            await action(handler, arguments, cancellationToken);
         });
 
-        return queryCommand;
+        return command;
     }
 
-    private static async Task RunQueryAsync(string input, string[] settingsFiles)
+    private static ServiceProvider BuildServiceProvider(string[] settingsFiles, bool verbose)
     {
         var builder = Host.CreateApplicationBuilder();
 
         // Load embedded defaults at position 0, then any --settings files on top.
         builder.Configuration.AddEvelynHarnessSettings(settingsFiles);
 
-        // All log output goes to stderr so stdout stays clean for the agent response.
         builder.Logging.AddConsole(options =>
         {
             options.LogToStandardErrorThreshold = LogLevel.Trace;
         });
+        builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+
+        if (verbose)
+        {
+            builder.Logging.SetMinimumLevel(LogLevel.Trace);
+        }
 
         builder.Services.AddEvelynServices(builder.Configuration);
+        builder.Services.AddTransient<CommandHandler>();
 
-        using var app = builder.Build();
-
-        using var scope = app.Services.CreateScope();
-        var queryService = scope.ServiceProvider.GetRequiredService<QueryService>();
-        string response = await queryService.AskAsync(input);
-
-        Console.WriteLine(response);
+        return builder.Services.BuildServiceProvider();
     }
 }
