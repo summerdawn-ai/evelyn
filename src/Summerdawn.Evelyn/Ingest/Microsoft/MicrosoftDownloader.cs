@@ -1,12 +1,9 @@
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-using Azure.Core;
+namespace Summerdawn.Evelyn.Ingest;
 
-namespace Summerdawn.Evelyn.Downloader.Microsoft;
-
-internal sealed class MicrosoftDownloader(HttpClient client)
+public sealed class MicrosoftDownloader(HttpClient client)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -14,7 +11,7 @@ internal sealed class MicrosoftDownloader(HttpClient client)
         WriteIndented = false,
     };
 
-    public async Task DownloadAsync(Run run, CancellationToken cancellationToken = default)
+    public async Task DownloadAsync(MicrosoftRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");
         await PersistRunAsync(run, runJsonPath, cancellationToken);
@@ -65,7 +62,7 @@ internal sealed class MicrosoftDownloader(HttpClient client)
         return content;
     }
 
-    private static async Task PersistRunAsync(Run run, string runJsonPath, CancellationToken cancellationToken)
+    private static async Task PersistRunAsync(MicrosoftRun run, string runJsonPath, CancellationToken cancellationToken)
     {
         string json = JsonSerializer.Serialize(run, JsonOptions);
         await WriteTextAtomicallyAsync(runJsonPath, json, cancellationToken);
@@ -99,17 +96,5 @@ internal sealed class MicrosoftDownloader(HttpClient client)
         }
 
         return valueElement.GetArrayLength();
-    }
-}
-
-internal sealed class GraphAuthenticationHandler(TokenCredential credential) : DelegatingHandler
-{
-    private const string GraphScope = "https://graph.microsoft.com/.default";
-
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        var accessToken = await credential.GetTokenAsync(new TokenRequestContext([GraphScope]), cancellationToken);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Token);
-        return await base.SendAsync(request, cancellationToken);
     }
 }

@@ -310,3 +310,29 @@ Running log of non-obvious design decisions so we remember why things are the wa
   what `curl` already does trivially, and blur the harness's purpose as a direct-service tool.
 
 
+
+## Ingest consolidation (2025-05-30)
+
+- **Consolidated three standalone CLI tools into `Summerdawn.Evelyn/Ingest/`** — the LinkedIn
+  downloader, Microsoft downloader, and importer were early prototypes living as independent
+  projects (`tools/Summerdawn.Evelyn.Downloader.LinkedIn`, `tools/Summerdawn.Evelyn.Downloader.Microsoft`,
+  `src/Summerdawn.Evelyn.Importer`). They have been merged into the main library under
+  `Summerdawn.Evelyn.Ingest` and exposed as four new `evelyn-dev` subcommands:
+  `download-linkedin`, `download-microsoft`, `import-linkedin`, `import-microsoft`.
+- **`Run` records renamed to `LinkedInRun` / `MicrosoftRun`** — both downloaders had a
+  private record named `Run`. Disambiguating them was required once they shared a namespace,
+  and named types are clearer in serialized run.json files anyway.
+- **Download commands build their own minimal `ServiceProvider`** — the download commands
+  need a typed `HttpClient` with retry/auth handlers (Polly via `Microsoft.Extensions.Http.Resilience`)
+  but do not need the full Evelyn DI stack. They construct an isolated `ServiceProvider` for
+  just their HTTP client and tear it down on completion.
+- **Import commands use `EvelynDatabase` directly** — imports do not go through the full
+  Evelyn agent DI; they open a connection, call `InitializeAsync`, and hand the database to
+  `ImportOrchestrator`. This matches the prototype behavior and avoids needing credentials.
+- **Expected export folder structure** — the importer expects exports under
+  `{exportRoot}/Microsoft/{userId}/...` and `{exportRoot}/LinkedIn/{userId}/...`. When using
+  `download-microsoft` or `download-linkedin`, pass the provider-specific subdirectory as
+  `--output` (e.g. `--output "{dir}/Microsoft"`) so the import paths line up correctly.
+- **`Summerdawn.Evelyn` now depends on `Summerdawn.Evelyn.Database`** — `ImportOrchestrator`
+  uses `EvelynDatabase`. This new edge was necessary and is appropriate: ingest is a
+  first-class product capability, not a test or tooling concern.

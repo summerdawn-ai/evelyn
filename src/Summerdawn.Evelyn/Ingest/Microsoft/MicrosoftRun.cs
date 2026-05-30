@@ -1,14 +1,16 @@
-namespace Summerdawn.Evelyn.Downloader.LinkedIn;
+namespace Summerdawn.Evelyn.Ingest;
 
-internal sealed record Run
+public sealed record MicrosoftRun
 {
     public required string Status { get; set; }
 
     public required string Resource { get; init; }
 
-    public required string Domain { get; init; }
+    public required string EndpointSegment { get; init; }
 
     public required string UserId { get; init; }
+
+    public required string TenantId { get; init; }
 
     public required string OutputRoot { get; init; }
 
@@ -16,11 +18,15 @@ internal sealed record Run
 
     public required string RunFolder { get; init; }
 
-    /// <summary>
-    /// The LinkedIn snapshot API start offset for the next page to fetch.
-    /// Null means the run is done.
-    /// </summary>
-    public int? NextStart { get; set; }
+    public string? Filter { get; init; }
+
+    public string? StartDateTime { get; init; }
+
+    public string? EndDateTime { get; init; }
+
+    public required string Select { get; init; }
+
+    public string? NextLink { get; set; }
 
     public int LastCompletedPageNumber { get; set; }
 
@@ -29,4 +35,6 @@ internal sealed record Run
     public DateTimeOffset? CompletedAtUtc { get; set; }
 
     public string? SourceRunFolder { get; init; }
+
+    public int PageSize { get; init; }
 }

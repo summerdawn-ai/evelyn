@@ -2,9 +2,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Summerdawn.Evelyn.Downloader.LinkedIn;
+namespace Summerdawn.Evelyn.Ingest;
 
-internal sealed class LinkedInDownloader(HttpClient client)
+public sealed class LinkedInDownloader(HttpClient client)
 {
     private const string BaseUrl = "https://api.linkedin.com/rest/memberSnapshotData";
 
@@ -14,7 +14,7 @@ internal sealed class LinkedInDownloader(HttpClient client)
         WriteIndented = false,
     };
 
-    public async Task DownloadAsync(Run run, CancellationToken cancellationToken = default)
+    public async Task DownloadAsync(LinkedInRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");
         await PersistRunAsync(run, runJsonPath, cancellationToken);
@@ -143,7 +143,7 @@ internal sealed class LinkedInDownloader(HttpClient client)
         return (itemCount, nextStart);
     }
 
-    private static async Task PersistRunAsync(Run run, string runJsonPath, CancellationToken cancellationToken)
+    private static async Task PersistRunAsync(LinkedInRun run, string runJsonPath, CancellationToken cancellationToken)
     {
         string json = JsonSerializer.Serialize(run, JsonOptions);
         await WriteTextAtomicallyAsync(runJsonPath, json, cancellationToken);

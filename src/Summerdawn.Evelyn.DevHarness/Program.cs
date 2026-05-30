@@ -45,6 +45,10 @@ public static class Program
             SettingsOption,
             VerboseOption,
             CreateCommand("query", "Send a query to the Evelyn agent and print the response. Usage: query --arguments <input>", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
+            IngestCommands.BuildDownloadLinkedIn(SettingsOption),
+            IngestCommands.BuildDownloadMicrosoft(SettingsOption),
+            IngestCommands.BuildImportLinkedIn(),
+            IngestCommands.BuildImportMicrosoft(),
         };
 
         try

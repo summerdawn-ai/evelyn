@@ -5,22 +5,64 @@ using Microsoft.Data.Sqlite;
 
 using Summerdawn.Evelyn.Database;
 
-namespace Summerdawn.Evelyn.Importer;
+namespace Summerdawn.Evelyn.Ingest;
 
+/// <summary>
+/// Imports downloaded export data from all sources into the Evelyn SQLite database.
+/// </summary>
 public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
+    /// <summary>
+    /// Imports all sources (Microsoft and LinkedIn), rebuilds FTS indexes, and prints a row-count summary.
+    /// </summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
         await using var conn = db.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("Microsoft:");
-        await ImportMicrosoftAsync(conn, ct);
+        await ImportMicrosoftCoreAsync(conn, ct);
 
         Console.WriteLine("\nLinkedIn:");
-        await ImportLinkedInAsync(conn, ct);
+        await ImportLinkedInCoreAsync(conn, ct);
+
+        Console.WriteLine("\nRebuilding full-text search indexes...");
+        await RebuildFtsAsync(conn, ct);
+
+        Console.WriteLine();
+        await PrintSummaryAsync(conn, ct);
+    }
+
+    /// <summary>
+    /// Imports only Microsoft data, rebuilds FTS indexes, and prints a row-count summary.
+    /// </summary>
+    public async Task RunMicrosoftAsync(CancellationToken ct = default)
+    {
+        await using var conn = db.OpenConnection();
+        await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
+
+        Console.WriteLine("Microsoft:");
+        await ImportMicrosoftCoreAsync(conn, ct);
+
+        Console.WriteLine("\nRebuilding full-text search indexes...");
+        await RebuildFtsAsync(conn, ct);
+
+        Console.WriteLine();
+        await PrintSummaryAsync(conn, ct);
+    }
+
+    /// <summary>
+    /// Imports only LinkedIn data, rebuilds FTS indexes, and prints a row-count summary.
+    /// </summary>
+    public async Task RunLinkedInAsync(CancellationToken ct = default)
+    {
+        await using var conn = db.OpenConnection();
+        await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
+
+        Console.WriteLine("LinkedIn:");
+        await ImportLinkedInCoreAsync(conn, ct);
 
         Console.WriteLine("\nRebuilding full-text search indexes...");
         await RebuildFtsAsync(conn, ct);
@@ -31,7 +73,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
 
     // ─── Top-level dispatchers ──────────────────────────────────────────────────
 
-    private async Task ImportMicrosoftAsync(SqliteConnection conn, CancellationToken ct)
+    private async Task ImportMicrosoftCoreAsync(SqliteConnection conn, CancellationToken ct)
     {
         string root = Path.Combine(exportRoot, "Microsoft");
         if (!Directory.Exists(root))
@@ -55,7 +97,7 @@ public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
         }
     }
 
-    private async Task ImportLinkedInAsync(SqliteConnection conn, CancellationToken ct)
+    private async Task ImportLinkedInCoreAsync(SqliteConnection conn, CancellationToken ct)
     {
         string root = Path.Combine(exportRoot, "LinkedIn");
         if (!Directory.Exists(root))
