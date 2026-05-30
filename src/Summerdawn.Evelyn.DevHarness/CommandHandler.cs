@@ -1,3 +1,8 @@
+using System.Globalization;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Services;
 
 namespace Summerdawn.Evelyn.DevHarness;
@@ -5,7 +10,7 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// <summary>
 /// Executes Evelyn dev harness commands.
 /// </summary>
-internal sealed class CommandHandler(QueryService queryService)
+internal sealed class CommandHandler(IServiceProvider services)
 {
     /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
@@ -16,9 +21,117 @@ internal sealed class CommandHandler(QueryService queryService)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        string input = arguments[0];
-        string response = await queryService.AskAsync(input);
-
+        string response = await services.GetRequiredService<QueryService>().AskAsync(arguments[0]);
         Console.WriteLine(response);
+    }
+
+    /// <summary>
+    /// Downloads LinkedIn export data.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task DownloadLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<LinkedInDownloadService>();
+        string? continueFrom = GetOptionalTypedArgument<string>(arguments, 2);
+
+        return continueFrom is not null
+            ? service.ContinueAsync(continueFrom, cancellationToken)
+            : service.DownloadAsync(
+                GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+                GetOptionalTypedArgument<string>(arguments, 1),
+                cancellationToken);
+    }
+
+    /// <summary>
+    /// Downloads Microsoft Graph export data.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<MicrosoftDownloadService>();
+        string? continueFrom = GetOptionalTypedArgument<string>(arguments, 6);
+
+        return continueFrom is not null
+            ? service.ContinueAsync(continueFrom, cancellationToken)
+            : service.DownloadAsync(
+                GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+                GetOptionalTypedArgument<string>(arguments, 1),
+                GetOptionalTypedArgument<string>(arguments, 2),
+                GetOptionalTypedArgument<string>(arguments, 3),
+                GetOptionalTypedArgument<DateTimeOffset>(arguments, 4),
+                GetOptionalTypedArgument<DateTimeOffset>(arguments, 5),
+                cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports LinkedIn export data into the Evelyn database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
+        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            GetOptionalTypedArgument<string>(arguments, 1),
+            cancellationToken);
+
+    /// <summary>
+    /// Imports Microsoft export data into the Evelyn database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
+        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            GetOptionalTypedArgument<string>(arguments, 1),
+            cancellationToken);
+
+    private static T GetTypedArgument<T>(string[] arguments, int index)
+    {
+        if (arguments.Length <= index)
+        {
+            throw new IndexOutOfRangeException($"Missing required argument at index {index}.");
+        }
+
+        return ConvertArgument<T>(arguments[index]);
+    }
+
+    private static T? GetOptionalTypedArgument<T>(string[] arguments, int index)
+    {
+        if (arguments.Length <= index)
+        {
+            return default;
+        }
+
+        return ConvertArgument<T>(arguments[index]);
+    }
+
+    private static T ConvertArgument<T>(string value)
+    {
+        var targetType = typeof(T);
+
+        if (targetType == typeof(string))
+        {
+            return (T)(object)value;
+        }
+
+        if (targetType == typeof(DateTimeOffset))
+        {
+            return (T)(object)DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+        }
+
+        if (targetType == typeof(LinkedInDownloadResource)
+            && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
+        {
+            return (T)(object)LinkedInDownloadResource.Inbox;
+        }
+
+        if (targetType.IsEnum)
+        {
+            return (T)Enum.Parse(targetType, value, ignoreCase: true);
+        }
+
+        return (T)Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
     }
 }

@@ -45,6 +45,8 @@ public static class ServiceCollectionExtensions
         // QueryService is scoped: each scope gets its own agent instance and default session.
         services.AddScoped<QueryService>();
 
+        services.AddEvelynIngestServices(configuration);
+
         return new EvelynServicesBuilder(services);
     }
 }

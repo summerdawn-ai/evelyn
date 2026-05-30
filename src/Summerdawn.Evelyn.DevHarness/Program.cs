@@ -13,26 +13,6 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// </summary>
 public static class Program
 {
-    private static readonly Option<string[]> ArgumentsOption = new("--arguments")
-    {
-        Description = "Command arguments",
-        Arity = ArgumentArity.ZeroOrMore,
-        AllowMultipleArgumentsPerToken = true,
-    };
-
-    private static readonly Option<string[]> SettingsOption = new("--settings")
-    {
-        Description = "Additional settings files",
-        Arity = ArgumentArity.ZeroOrMore,
-        AllowMultipleArgumentsPerToken = true,
-    };
-
-    private static readonly Option<bool> VerboseOption = new("--verbose")
-    {
-        Description = "Enable verbose logging",
-        Arity = ArgumentArity.Zero,
-    };
-
     /// <summary>
     /// Entry point.
     /// </summary>
@@ -42,13 +22,11 @@ public static class Program
     {
         var rootCommand = new RootCommand("Evelyn dev harness")
         {
-            SettingsOption,
-            VerboseOption,
-            CreateCommand("query", "Send a query to the Evelyn agent and print the response. Usage: query --arguments <input>", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
-            IngestCommands.BuildDownloadLinkedIn(SettingsOption),
-            IngestCommands.BuildDownloadMicrosoft(SettingsOption),
-            IngestCommands.BuildImportLinkedIn(),
-            IngestCommands.BuildImportMicrosoft(),
+            CreateCommand("query", "Send a query to the Evelyn agent and print the response.", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
+            CreateCommand("download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) => handler.DownloadLinkedInAsync(arguments, cancellationToken)),
+            CreateCommand("download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
+            CreateCommand("import-linkedin", "Import LinkedIn export data.", static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
+            CreateCommand("import-microsoft", "Import Microsoft export data.", static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
         };
 
         try
@@ -67,16 +45,38 @@ public static class Program
         string description,
         Func<CommandHandler, string[], CancellationToken, Task> action)
     {
+        var argumentsOption = new Option<string[]>("--arguments")
+        {
+            Description = "Raw command arguments.",
+            Arity = ArgumentArity.ZeroOrMore,
+            AllowMultipleArgumentsPerToken = true,
+        };
+
+        var settingsOption = new Option<string[]>("--settings")
+        {
+            Description = "Additional settings files.",
+            Arity = ArgumentArity.ZeroOrMore,
+            AllowMultipleArgumentsPerToken = true,
+        };
+
+        var verboseOption = new Option<bool>("--verbose")
+        {
+            Description = "Enable verbose logging.",
+            Arity = ArgumentArity.Zero,
+        };
+
         var command = new Command(name, description)
         {
-            ArgumentsOption,
+            argumentsOption,
+            settingsOption,
+            verboseOption,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
-            string[] arguments = parseResult.GetValue(ArgumentsOption) ?? [];
-            string[] settingsFiles = parseResult.GetValue(SettingsOption) ?? [];
-            bool verbose = parseResult.GetValue(VerboseOption);
+            string[] arguments = parseResult.GetValue(argumentsOption) ?? [];
+            string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
+            bool verbose = parseResult.GetValue(verboseOption);
 
             await using var provider = BuildServiceProvider(settingsFiles, verbose);
             var handler = provider.GetRequiredService<CommandHandler>();
@@ -91,7 +91,6 @@ public static class Program
     {
         var builder = Host.CreateApplicationBuilder();
 
-        // Load embedded defaults at position 0, then any --settings files on top.
         builder.Configuration.AddEvelynHarnessSettings(settingsFiles);
 
         builder.Logging.AddConsole(options =>

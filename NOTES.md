@@ -28,8 +28,11 @@ Running log of non-obvious design decisions so we remember why things are the wa
   - **`Summerdawn.Evelyn.Server`** — the main `evelyn` executable and standalone
     composition root. It owns `serve` plus CLI commands for continuity with existing
     projects.
-  - **`Summerdawn.Evelyn.DevHarness`** — thin developer-facing wrapper over the real
-    libraries for ad-hoc testing and diagnostics.
+- **`Summerdawn.Evelyn.DevHarness`** — thin developer-facing wrapper over the real
+  libraries for ad-hoc testing and diagnostics.
+- **Dev harness parses, core stays typed** — `Summerdawn.Evelyn.DevHarness` owns raw
+  string coercion from `--arguments`, while `Summerdawn.Evelyn` services expose
+  normal typed APIs that do not know the harness exists.
 - **Standalone vs multi-user, not local vs cloud** — the same standalone stack may run on
   a local machine, a VM, or a container; the real architectural split is between a
   single-user standalone deployment and a shared multi-user cloud deployment.
@@ -308,6 +311,15 @@ Running log of non-obvious design decisions so we remember why things are the wa
   surface is done separately with `curl` or by opening the dashboard. There is no good reason
   to add API client calls to the harness: it would require the API to be running, duplicate
   what `curl` already does trivially, and blur the harness's purpose as a direct-service tool.
+- **Dev harness stays string-array based** — `Summerdawn.Evelyn.DevHarness` is intentionally
+  a minimal internal validation surface, not a polished CLI product. Commands are registered in
+  `Program.cs`, implemented in `CommandHandler`, and take raw `--arguments` plus per-command
+  `--settings` / `--verbose` options rather than typed command-specific option models.
+- **Ingest orchestration belongs in core, not in the dev harness** — the harness should only
+  map raw argument positions to a small number of service calls. Run creation/resume logic,
+  downloader wrappers, import wrappers, and ingest-specific HTTP client wiring live in
+  `Summerdawn.Evelyn.Ingest` and are registered by the core DI extensions so future harness
+  edits do not drift back into hand-built CLI logic.
 
 
 
