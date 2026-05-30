@@ -1,10 +1,6 @@
 @page "/"
 @using Markdig
-@using Microsoft.Agents.AI
-@using Summerdawn.Evelyn.Services
-@inject QueryService QueryService
-
-@rendermode InteractiveServer
+@inject EvelynApiClient ApiClient
 
 <PageTitle>Evelyn Dashboard</PageTitle>
 
@@ -89,7 +85,7 @@
 
         try
         {
-            string response = await QueryService.AskAsync(question);
+            string response = await ApiClient.AskAsync(question);
             messages.Add(new ChatMessage(response, IsUser: false));
         }
         catch (Exception ex)

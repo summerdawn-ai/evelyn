@@ -253,6 +253,18 @@ Running log of non-obvious design decisions so we remember why things are the wa
   exposure, but not the fact that it is still the same single-user standalone server
   shape.
 
+## API
+
+- **Minimal routing, not controllers** — the API is a thin adapter over services; each
+  endpoint delegates straight to a service method. Controllers add ceremony and discovery
+  magic that only pays off when you have many grouped resources with many actions. Minimal
+  routing is clearer, has less overhead, and can be migrated incrementally if the endpoint
+  count grows significantly.
+- **API surface is query-only** — ingest and enrich happen exclusively in the Server through
+  scheduled hosted services. The API only exposes what the Dashboard and mobile app need:
+  querying, asking agents, creating reminders, and managing widgets. It does not expose raw
+  data or pipeline control endpoints.
+
 ## Dashboard
 
 - **Blazor Server (not WASM + separate Web API)** — Blazor Server renders on the server and
@@ -271,10 +283,10 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **Dashboard stays separate from the main product library** — Blazor dependencies,
   static assets, and UI concerns justify their own project even when the standalone
   server hosts the dashboard.
-- **Long-term direction is API-backed UI** — the current Blazor Server setup is
-  acceptable for the MVP and standalone streaming, but the target shape is a dashboard
-  that consumes the same API surface used by remote standalone deployments and the future
-  mobile app.
+- **Switched to Blazor WASM + separate API** — the Dashboard is now a standalone WebAssembly
+  app that calls `Summerdawn.Evelyn.Api` over HTTP. This is the right shape for standalone
+  remote deployments and the future mobile app, both of which need the same API surface
+  without being co-hosted with the server process.
 
 ## Dev Harness
 
@@ -287,5 +299,10 @@ Running log of non-obvious design decisions so we remember why things are the wa
   existing standalone tools can stay as they are for now, but the target shape is for
   developer workflows such as download, ingest, and query to be surfaced here once their
   logic is folded into `Summerdawn.Evelyn`.
+- **Dev harness calls services directly, not the API** — the harness exercises business
+  logic through the service layer in-process (fast, no ports required). Validating the API
+  surface is done separately with `curl` or by opening the dashboard. There is no good reason
+  to add API client calls to the harness: it would require the API to be running, duplicate
+  what `curl` already does trivially, and blur the harness's purpose as a direct-service tool.
 
 
