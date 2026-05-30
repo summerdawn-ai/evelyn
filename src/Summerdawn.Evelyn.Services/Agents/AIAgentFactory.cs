@@ -1,4 +1,4 @@
-﻿using System.ClientModel;
+using System.ClientModel;
 using System.Reflection;
 using System.Text.Json;
 
@@ -8,16 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenAI;
 
-using Summerdawn.Evelyn.Services.Agents;
 using Summerdawn.Evelyn.Services.Configuration;
 using Summerdawn.Evelyn.Services.Data;
 
-namespace Summerdawn.Evelyn.Services;
+namespace Summerdawn.Evelyn.Services.Agents;
 
 /// <summary>
 /// Singleton factory that creates configured <see cref="AIAgent"/> instances.
 /// Agent definitions (key, description, model, system prompt, tools) are loaded from the
-/// embedded <c>Agents/agents.json</c> resource. Tool implementations are registered in code
+/// embedded <c>agents.json</c> resource. Tool implementations are registered in code
 /// and composed per agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
 public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFactory
@@ -67,7 +66,7 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
     {
         if (!AgentConfigs.TryGetValue(key, out var config))
         {
-            throw new KeyNotFoundException($"No agent defined for key '{key}'. Check Agents/agents.json.");
+            throw new KeyNotFoundException($"No agent defined for key '{key}'. Check agents.json.");
         }
 
         string systemPrompt = ResolveSystemPrompt(config);
@@ -121,7 +120,7 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
     {
         string json = LoadEmbeddedResource($"{AgentsResourceNamespace}.agents.json");
         var file = JsonSerializer.Deserialize<AgentsFileConfig>(json, JsonOptions)
-            ?? throw new InvalidOperationException("Failed to deserialize Agents/agents.json.");
+            ?? throw new InvalidOperationException("Failed to deserialize agents.json.");
         return file.Agents.ToDictionary(a => a.Key, StringComparer.OrdinalIgnoreCase);
     }
 }

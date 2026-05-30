@@ -1,4 +1,6 @@
-﻿using Microsoft.Agents.AI;
+using Microsoft.Agents.AI;
+
+using Summerdawn.Evelyn.Services.Agents;
 
 namespace Summerdawn.Evelyn.Services;
 

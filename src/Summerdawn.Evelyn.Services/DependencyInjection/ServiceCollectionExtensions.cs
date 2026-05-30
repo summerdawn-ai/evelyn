@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Summerdawn.Evelyn.Services.Agents;
 using Summerdawn.Evelyn.Services.Configuration;
 using Summerdawn.Evelyn.Services.Data;
 
