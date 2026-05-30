@@ -31,11 +31,6 @@ public class AgentOptions
     public string BaseUrl { get; set; } = "https://openrouter.ai/api/v1";
 
     /// <summary>
-    /// Gets or sets the model identifier to use for chat completions.
-    /// </summary>
-    public string Model { get; set; } = "openai/gpt-4.1-mini";
-
-    /// <summary>
     /// Gets or sets the API key directly. When set, takes precedence over <see cref="ApiKeyEnvironmentVariable"/>.
     /// </summary>
     public string? ApiKey { get; set; }

@@ -2,7 +2,7 @@
 @using Markdig
 @using Microsoft.Agents.AI
 @using Summerdawn.Evelyn.Services
-@inject AgentService AgentService
+@inject QueryService QueryService
 
 @rendermode InteractiveServer
 
@@ -67,22 +67,16 @@
 
     private readonly List<ChatMessage> messages = [];
 
-    private AgentSession? session;
     private string inputText = string.Empty;
     private bool isThinking;
     private string? errorMessage;
     private ElementReference messagesDiv;
     private ElementReference inputRef;
 
-    protected override async Task OnInitializedAsync()
-    {
-        session = await AgentService.CreateSessionAsync();
-    }
-
     private async Task SendMessage()
     {
         string question = inputText.Trim();
-        if (string.IsNullOrWhiteSpace(question) || isThinking || session is null)
+        if (string.IsNullOrWhiteSpace(question) || isThinking)
         {
             return;
         }
@@ -95,7 +89,7 @@
 
         try
         {
-            string response = await AgentService.AskAsync(question, session);
+            string response = await QueryService.AskAsync(question);
             messages.Add(new ChatMessage(response, IsUser: false));
         }
         catch (Exception ex)

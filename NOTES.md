@@ -152,6 +152,57 @@ Running log of non-obvious design decisions so we remember why things are the wa
   with its own conversation history. The repository has no per-request state and is safe as
   a singleton.
 
+## Services: Agent layer design
+
+- **`AIAgentFactory` (singleton) + domain services (scoped)** — `AgentService` does too much:
+  it owns OpenAI client construction, agent definition, session lifecycle, and query execution
+  all at once. Instead: `AIAgentFactory` is a singleton responsible for reading agent definitions
+  and constructing `AIAgent` instances; scoped domain services (e.g. `QueryService`) own
+  the session and shape the input/output for their specific use case.
+
+- **`AIAgentFactory` named for what it creates** — the factory is named `AIAgentFactory` (not
+  `AgentFactory`) because it creates `AIAgent` instances — the concrete class from the Microsoft
+  Agent Framework.
+
+- **Agent definitions in `agents.json` (embedded resource)** — agent configuration (key,
+  description, model, system prompt, tool list) lives in `Summerdawn.Evelyn.Services/Agents/agents.json`,
+  compiled into the assembly as an embedded resource. System prompts can be inline
+  (`"SystemPrompt": "..."`) or in a separate file referenced by filename (`"SystemPromptFile": "query-system-prompt.md"`),
+  loaded from the same `Agents/` embedded resource folder. This keeps agent config version-controlled
+  and visible as plain files without requiring a runtime file path. The `Name` field from Pergamon
+  is omitted — agents here are not registered in a remote service (Azure Foundry), so only `Key` is needed.
+
+- **Model defined per agent in `agents.json`, not in app settings** — each agent entry carries
+  its own `"Model"` field. There is no global fallback model in app settings. A future enhancement
+  will allow per-key model overrides in app settings (resolved at `CreateAsync` time via `IOptions`)
+  so operators can swap models for specific agents without changing the embedded config.
+
+- **Tools defined in code, composed in `agents.json`** — tool implementations are a private
+  `static readonly Dictionary<string, Func<IServiceProvider, AIFunction>>` on `AIAgentFactory`.
+  Each agent definition in `agents.json` declares which tool keys it uses (`"Tools": ["execute_sql"]`).
+  This lets multiple agents share the same tool implementation while keeping agent config data-driven.
+
+- **`IServiceProvider` passed to `CreateAsync`** — `IAIAgentFactory.CreateAsync(key, scopedServices)`
+  receives the caller's scoped `IServiceProvider`. Each tool factory lambda resolves exactly what
+  it needs from that scope (e.g. `IEvelynRepository` for `execute_sql`). This way the singleton
+  factory never holds scoped dependencies, and agents that need different services (a client, a
+  different repository, etc.) are fully self-describing in their tool lambdas.
+
+- **`AIAgent` is testable via `IChatClient`** — `AIAgent` is a concrete MAF class with no
+  interface, but it is constructed from `IChatClient` (a `Microsoft.Extensions.AI` interface)
+  via `.AsAIAgent(...)`. Tests can therefore mock `IChatClient`, pass it through `.AsAIAgent()`,
+  and get a real `AIAgent` back — or mock `IAIAgentFactory` entirely to return a pre-configured
+  agent. Both seams are available: mock the factory for coarse `QueryService` unit tests, mock
+  `IChatClient` for fine-grained tool-call loop tests.
+
+- **`IEvelynRepository` is scoped, not singleton** — the repository follows the same lifecycle
+  convention as EF Core `DbContext`: one instance per scope (per browser circuit in Blazor Server,
+  per request in API contexts). It should not be a singleton because connection pooling, transactions,
+  and future multi-tenancy all assume per-scope lifetime. The repository interface is named
+  `IEvelynRepository` (not `IEvelynQueryRepository`) because it is the general data-access
+  abstraction for Evelyn — raw SQL execution is one method among potentially many, not the
+  defining characteristic of the interface.
+
 - **`@bind:event="oninput"` for the chat textarea** — the default `@bind` uses `onchange`,
   which only fires on blur, leaving `inputText` empty until the user clicks away. Using
   `oninput` keeps the bound field in sync as the user types, so the Send button enable/disable

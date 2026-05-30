@@ -1,0 +1,11 @@
+{
+  "Agents": [
+    {
+      "Key": "query",
+      "Description": "Personal relationship-intelligence assistant",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "query-system-prompt.md",
+      "Tools": [ "execute_sql" ]
+    }
+  ]
+}

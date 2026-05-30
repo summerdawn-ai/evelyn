@@ -7,8 +7,8 @@ namespace Summerdawn.Evelyn.Services.Data;
 /// <summary>
 /// Executes read-only queries against the Evelyn enriched SQLite database.
 /// </summary>
-public class SqliteEvelynQueryRepository(IOptions<EvelynOptions> options, ILogger<SqliteEvelynQueryRepository> logger)
-    : IEvelynQueryRepository
+public class SqliteEvelynRepository(IOptions<EvelynOptions> options, ILogger<SqliteEvelynRepository> logger)
+    : IEvelynRepository
 {
     private readonly string connectionString = BuildConnectionString(options.Value.DatabasePath);
 
@@ -46,16 +46,13 @@ public class SqliteEvelynQueryRepository(IOptions<EvelynOptions> options, ILogge
 
     private static string BuildConnectionString(string databasePath)
     {
-        // WAL mode is enabled per-connection; foreign keys needed for joins to work correctly.
         return $"Data Source={databasePath};Foreign Keys=True;";
     }
 
     private static void EnforceSelectOnly(string sql)
     {
-        // Strip leading whitespace and comments to find the first keyword.
         var trimmed = sql.AsSpan().TrimStart();
 
-        // Skip line comments (-- ...) and block comments (/* ... */)
         while (trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal))
         {
             if (trimmed.StartsWith("--", StringComparison.Ordinal))

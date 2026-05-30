@@ -1,14 +1,14 @@
 namespace Summerdawn.Evelyn.Services.Data;
 
 /// <summary>
-/// Provides read-only query access to the Evelyn enriched database.
+/// Data-access abstraction for the Evelyn enriched database.
 /// </summary>
-public interface IEvelynQueryRepository
+public interface IEvelynRepository
 {
     /// <summary>
-    /// Executes a SQL SELECT query and returns the results as a list of row dictionaries.
+    /// Executes a SQL SELECT query (or CTE) and returns the results as a list of row dictionaries.
     /// </summary>
-    /// <param name="sql">A SQLite SELECT statement.</param>
+    /// <param name="sql">A SQLite SELECT statement or a CTE starting with <c>WITH</c>.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>
     /// A list where each element is a dictionary mapping column names to their values.

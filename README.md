@@ -31,13 +31,9 @@ The product is aimed at people who want to improve their networking and relation
 - Relationship data should remain portable and user-owned.
 - AI should assist with maintaining relationships, not automate relationships themselves.
 
-## Use cases
+### Use cases
 
 Concrete end-user and federation scenarios live in [USECASES.md](USECASES.md).
-
-## Data ingestion pipeline
-
-The pipeline that turns raw Outlook and LinkedIn data into a clean, queryable relationship graph is described in [PIPELINE.md](PIPELINE.md). It runs in five stages — Ingest, Collate, Enrich, Build, and Publish — keeping all sensitive and raw data local and only pushing clean metadata online.
 
 ### Competition
 
@@ -46,3 +42,55 @@ Existing relationship intelligence tools such as Mesh, Dex, Affinity, Rings AI, 
 In contrast, Evelyn is an ambient, agent-native relationship intelligence layer that integrates into the tools people already use instead of replacing them. Through open APIs, MCP-style integrations, and Agent2Agent-style interaction, agents can directly read, enrich, query, and act on relationship context inside Outlook, LinkedIn, browser extensions, and personal assistants.
 
 Unlike personal CRM tools such as Monica, which focus on being the CRM itself, Evelyn focuses on the intelligence and integration layer. Such systems can still be used as storage backends, but the value comes from portable graph enrichment, proactive relationship intelligence, and deep integration into the agent ecosystem rather than another standalone app or silo.
+
+## Data ingestion pipeline
+
+The pipeline that turns raw Outlook and LinkedIn data into a clean, queryable relationship graph is described in [PIPELINE.md](PIPELINE.md). It runs in five stages — Ingest, Collate, Enrich, Build, and Publish — keeping all sensitive and raw data local and only pushing clean metadata online.
+
+## Development
+
+### Local data directory
+
+All per-user runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
+
+| File | Purpose |
+|---|---|
+| `evelyn.db` | Raw ingest database (contacts, emails, calendar, LinkedIn) |
+| `evelyn.enriched.db` | Enriched query database used by the agent |
+| `appsettings.json` | Local configuration overrides (API keys, endpoint, etc.) |
+
+The enriched database path is the default value of `Evelyn:DatabasePath` in configuration. Override it in `appsettings.json` if needed.
+
+### Configuration and API keys
+
+The Dashboard and DevHarness both automatically load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` as the first configuration source. This means you can place your local API keys and any setting overrides there without modifying any file tracked by Git.
+
+A minimal `appsettings.json` for running against [OpenRouter](https://openrouter.ai) looks like:
+
+```json
+{
+  "Evelyn": {
+    "Agent": {
+      "ApiKey": "sk-or-..."
+    }
+  }
+}
+```
+
+Alternatively, set the `OPENROUTER_API_KEY` environment variable — the configuration chain falls back to it automatically.
+
+### Running the DevHarness
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.DevHarness
+```
+
+Type a natural-language question at the prompt (e.g. *"Who have I emailed most in the last 3 months?"*) and press Enter to validate that the agent can query the enriched database and return a response.
+
+### Running the Dashboard
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Dashboard
+```
+
+Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. A response confirms the full stack — Blazor → `QueryService` → `AIAgentFactory` → OpenRouter → SQLite — is working end to end.

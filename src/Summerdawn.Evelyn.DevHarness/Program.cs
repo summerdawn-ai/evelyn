@@ -88,9 +88,8 @@ public class Program
         using var app = builder.Build();
 
         using var scope = app.Services.CreateScope();
-        var agentService = scope.ServiceProvider.GetRequiredService<AgentService>();
-        var session = await agentService.CreateSessionAsync();
-        string response = await agentService.AskAsync(input, session);
+        var queryService = scope.ServiceProvider.GetRequiredService<QueryService>();
+        string response = await queryService.AskAsync(input);
 
         Console.WriteLine(response);
     }

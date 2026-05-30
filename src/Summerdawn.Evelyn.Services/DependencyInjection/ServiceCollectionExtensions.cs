@@ -32,13 +32,16 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        // The repository is a singleton: one connection-factory wrapper per process,
-        // opening a fresh connection per query.
-        services.AddSingleton<IEvelynQueryRepository, SqliteEvelynQueryRepository>();
+        // The repository is scoped: one instance per scope (browser circuit, CLI invocation),
+        // matching the lifetime convention of EF Core DbContext.
+        services.AddScoped<IEvelynRepository, SqliteEvelynRepository>();
 
-        // AgentService is scoped: each scope (browser circuit, CLI invocation) gets
-        // its own agent instance with isolated session state.
-        services.AddScoped<AgentService>();
+        // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
+        // Tool deps are resolved from the caller's scope at CreateAsync time.
+        services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
+
+        // QueryService is scoped: each scope gets its own agent instance and default session.
+        services.AddScoped<QueryService>();
 
         return new EvelynServicesBuilder(services);
     }
