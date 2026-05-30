@@ -32,6 +32,9 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **Standalone vs multi-user, not local vs cloud** — the same standalone stack may run on
   a local machine, a VM, or a container; the real architectural split is between a
   single-user standalone deployment and a shared multi-user cloud deployment.
+- **No checked-in solution file** — `Evelyn.slnx` was removed because keeping the project
+  list and virtual folders in sync with the repo was needless maintenance. Building
+  `src\` directly with `dotnet build` / `dotnet test` is enough.
 
 ## Core
 
