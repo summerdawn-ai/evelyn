@@ -18,11 +18,12 @@ For background on goals, capabilities, and the competitive landscape see [docs/V
 
 ## Repository Structure
 
-- [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
-- [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories for `raw.db` and `clean.db`
-- [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — Minimal ASP.NET Core host exposing `POST /api/query`
-- [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
-- [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool (`evelyn-dev`)
+- `src/`
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
+  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories
+  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
+  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
+  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool
 - `tools/` — Standalone import tools
 - `docs/` — Background reference documents
 
