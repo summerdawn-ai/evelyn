@@ -32,6 +32,12 @@ public static class ServiceCollectionExtensions
             {
                 opts.Agent.ApiKey = openRouterKey;
             }
+
+            if (string.IsNullOrWhiteSpace(opts.Enrichment.LinkedInProfiles.ApiKey) &&
+                configuration["LinkdApi:ApiKey"] is { Length: > 0 } linkdApiKey)
+            {
+                opts.Enrichment.LinkedInProfiles.ApiKey = linkdApiKey;
+            }
         });
 
         // The clean repository is scoped: one instance per scope (browser circuit, CLI invocation),
@@ -47,6 +53,13 @@ public static class ServiceCollectionExtensions
 
         // QueryService is scoped: each scope gets its own agent instance and default session.
         services.AddScoped<QueryService>();
+        services.AddScoped<EnrichmentBuildService>();
+        services.AddScoped<InteractionEnrichmentService>();
+        services.AddHttpClient<LinkedInProfileEnrichmentService>((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
+            client.BaseAddress = new Uri(options.Enrichment.LinkedInProfiles.BaseUrl.TrimEnd('/') + "/");
+        });
 
         services.AddEvelynIngestServices(configuration);
 

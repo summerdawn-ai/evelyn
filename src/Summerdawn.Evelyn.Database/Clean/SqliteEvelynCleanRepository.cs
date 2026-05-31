@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Database.Clean;
 /// <summary>
 /// Executes read-only queries against the clean Evelyn SQLite database.
 /// </summary>
-public sealed class SqliteEvelynCleanRepository(string databasePath, ILogger<SqliteEvelynCleanRepository> logger)
+public sealed partial class SqliteEvelynCleanRepository(string databasePath, ILogger<SqliteEvelynCleanRepository> logger)
     : SqliteManifestRepository(databasePath), IEvelynCleanRepository
 {
     /// <inheritdoc/>

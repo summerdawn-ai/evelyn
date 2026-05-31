@@ -11,7 +11,14 @@ Evelyn uses two separate SQLite database files:
 | `raw.db` | Raw ingest data: emails, calendar events, contacts, LinkedIn connections and messages |
 | `clean.db` | Enriched query graph: contacts, interactions, identities, attributes, LinkedIn profiles |
 
-The files are stored in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` by default. Cross-database queries can be performed at runtime by attaching one database to the other with `ATTACH DATABASE` — for example, an enrichment pipeline reading from `raw.db` and writing to `clean.db`.
+The files are stored in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` by default. Cross-database
+queries can be performed at runtime by attaching one database to the other with
+`ATTACH DATABASE` — for example, an enrichment pipeline reading from `raw.db` and writing to
+`clean.db`.
+
+The clean repository also owns the batch enrichment bridge between those databases: it reads raw
+snapshots, performs cross-database loads with `ATTACH DATABASE`, and writes deterministic or
+LLM-enriched results back into `clean.db`.
 
 ## Structure
 
@@ -69,6 +76,22 @@ SQL files are resolved as embedded resources, namespaced by the subclass's assem
 | `interaction_attributes` | Key-value attributes attached to interactions |
 | `source_processing` | Tracks which raw source items have been processed into clean data |
 | `public_linkedin_profiles` | Public LinkedIn profile data per contact |
+
+## Enrichment repository surface
+
+`IEvelynCleanRepository` is intentionally broader than ad-hoc query execution. In addition to
+`ExecuteQueryAsync`, it exposes enrichment-focused batch methods such as:
+
+- `LoadRawEnrichmentSnapshotAsync`
+- `ReplaceDeterministicBuildAsync`
+- `LoadInteractionEnrichmentCandidatesAsync`
+- `LoadInteractionEnrichmentSourceAsync`
+- `SaveInteractionEnrichmentAsync`
+- `LoadPendingLinkedInProfileUrlsAsync`
+- `UpsertLinkedInProfileAsync`
+
+This keeps raw/clean SQL in the repository layer and lets the service layer orchestrate
+high-level enrichment phases without embedding SQL strings in the core services.
 
 ## Adding tables
 

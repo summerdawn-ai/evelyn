@@ -1,6 +1,6 @@
 # Data Ingestion Pipeline
 
-This document describes the intended data ingestion pipeline from raw source data to the clean online system.
+This document describes the intended data ingestion pipeline from raw source data to the clean online system. For the non-deterministic (LLM-based) enrichment stages, see [ENRICHMENT.md](ENRICHMENT.md).
 
 Raw and draft data only ever stays local. Agentic work on sensitive data is done locally and only where an LLM is needed. Clean data is the only data pushed online.
 

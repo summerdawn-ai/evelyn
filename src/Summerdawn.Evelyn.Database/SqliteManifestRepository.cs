@@ -93,7 +93,9 @@ public abstract class SqliteManifestRepository(string databasePath)
     }
 
     private static string BuildConnectionString(string databasePath) =>
-        $"Data Source={databasePath};Foreign Keys=True;";
+        // Pooling=False prevents stale ATTACH aliases bleeding across pooled connections.
+        // Connection pooling provides negligible benefit for an in-process SQLite file.
+        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 
     private void EnsureDatabaseDirectoryExists()
     {

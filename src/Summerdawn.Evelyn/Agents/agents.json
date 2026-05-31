@@ -6,6 +6,13 @@
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "query-system-prompt.md",
       "Tools": [ "execute_sql" ]
+    },
+    {
+      "Key": "interaction-enrichment",
+      "Description": "Summarises interaction history and extracts reusable topic tags",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "interaction-enrichment-system-prompt.md",
+      "Tools": []
     }
   ]
 }

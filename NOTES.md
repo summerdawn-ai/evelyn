@@ -102,6 +102,44 @@ Running log of non-obvious design decisions so we remember why things are the wa
   to construct the output path (`<output>/<userId>/Connections|Inbox/...`). It is never
   sent in an API request.
 
+### Enrichment
+
+- **Repository owns enrichment SQL; services orchestrate coarse phases** — raw-to-clean batch
+  loading, cross-database `ATTACH DATABASE`, deterministic projection replacement, interaction
+  enrichment reads/writes, and LinkedIn profile upserts belong in
+  `SqliteEvelynCleanRepository`. `EnrichmentBuildService`, `InteractionEnrichmentService`, and
+  `LinkedInProfileEnrichmentService` coordinate those repository calls rather than building
+  their own ad-hoc SQL.
+- **Enrichment prompts and config are embedded in the core agent surface** — the
+  interaction-summary system prompt lives in
+  `Summerdawn.Evelyn\Agents\interaction-enrichment-system-prompt.md` and is wired through the
+  embedded `agents.json` entry `interaction-enrichment`. Model selection follows the same
+  per-agent `agents.json` pattern as every other agent.
+- **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than
+  `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn
+  messages carry only a UTC instant; converting to a local date requires the user's timezone
+  preference at render time. Storing a bare date makes that choice permanent and impossible
+  to correct if the preference changes. Store UTC; derive display dates at the presentation
+  layer.
+- **User-authored contact notes stay separate from `analysis_notes`** — raw Outlook
+  `personal_notes` are copied into `contacts.notes` so source-authored text remains queryable
+  without mixing it with machine-generated provenance.
+- **LinkedIn public profiles belong in the clean database, not raw** — public profile data
+  does not require the user's LinkedIn access token and is not sensitive. Keeping it in the
+  clean database allows the cache to survive raw database rebuilds and could in principle be
+  shared across multiple users who know the same contact.
+- **Enrichment validation uses a tiny AppData smoke fixture, not a checked-in test project** —
+  to avoid churn from maintaining automated integration fixtures during active schema/pipeline
+  work, the validation path is: create a small raw SQLite fixture in `%LOCALAPPDATA%`, create a
+  fresh clean SQLite database, and run the dev harness commands against those files.
+- **SQLite connection pooling is disabled (`Pooling=False`)** — `Microsoft.Data.Sqlite` pools
+  connections by connection string. Disposing a `SqliteConnection` returns it to the pool rather
+  than closing it, so any `ATTACH DATABASE ... AS raw` alias persists on the pooled handle. The
+  next call opens what appears to be a fresh connection but is actually the same pooled one, and
+  the second `ATTACH ... AS raw` throws "database raw is already in use". Because this is a
+  single-user in-process SQLite file, connection pooling provides negligible benefit, so the
+  fix is a one-line `Pooling=False` in `SqliteManifestRepository.BuildConnectionString`.
+
 ### AI agent layer design
 
 - **Microsoft Agent Framework (MAF), not Semantic Kernel** — MAF (`Microsoft.Agents.AI` /
@@ -199,7 +237,7 @@ Running log of non-obvious design decisions so we remember why things are the wa
 
 ## Database
 
-### SQLite ingest
+### SQLite
 
 - **SQLite over SQL Server Compact / LocalDB** — SQLite is embedded, file-based, actively
   maintained, cross-platform, and requires no service installation. SQL Server Compact is
@@ -265,22 +303,6 @@ Running log of non-obvious design decisions so we remember why things are the wa
   using each subclass's namespace so `Raw/` and `Clean/` resources stay isolated without
   any path configuration.
 
-## Server
-
-- **`Summerdawn.Evelyn.Server` is the standalone composition root** — it is the project
-  that serves the standalone user experience and composes dashboard, API, MCP, and hosted
-  services against the standalone database.
-- **One executable serves and runs commands** — `evelyn serve` runs the standalone stack,
-  while CLI commands such as query, ingest, enrich, and sync should also live here for
-  continuity with existing projects and with the MCPifier-style command surface.
-- **Remote mode is a first-class CLI path** — commands should be able to switch from
-  in-process standalone services to remote API calls (for example via `--remote`) so the
-  same CLI can front either a local standalone instance or a user-hosted standalone
-  deployment.
-- **Standalone can be local or remote** — deployment location changes auth, URLs, and
-  exposure, but not the fact that it is still the same single-user standalone server
-  shape.
-
 ## API
 
 - **Minimal routing, not controllers** — the API is a thin adapter over services; each
@@ -316,6 +338,22 @@ Running log of non-obvious design decisions so we remember why things are the wa
   remote deployments and the future mobile app, both of which need the same API surface
   without being co-hosted with the server process.
 
+## Server
+
+- **`Summerdawn.Evelyn.Server` is the standalone composition root** — it is the project
+  that serves the standalone user experience and composes dashboard, API, MCP, and hosted
+  services against the standalone database.
+- **One executable serves and runs commands** — `evelyn serve` runs the standalone stack,
+  while CLI commands such as query, ingest, enrich, and sync should also live here for
+  continuity with existing projects and with the MCPifier-style command surface.
+- **Remote mode is a first-class CLI path** — commands should be able to switch from
+  in-process standalone services to remote API calls (for example via `--remote`) so the
+  same CLI can front either a local standalone instance or a user-hosted standalone
+  deployment.
+- **Standalone can be local or remote** — deployment location changes auth, URLs, and
+  exposure, but not the fact that it is still the same single-user standalone server
+  shape.
+
 ## Dev Harness
 
 - **Dev harness commands are intentionally thin and loosely typed** — `Summerdawn.Evelyn.DevHarness`
@@ -342,30 +380,3 @@ Running log of non-obvious design decisions so we remember why things are the wa
   `Summerdawn.Evelyn.Ingest` and are registered by the core DI extensions so future harness
   edits do not drift back into hand-built CLI logic.
 
-
-
-## Ingest consolidation (2025-05-30)
-
-- **Consolidated three standalone CLI tools into `Summerdawn.Evelyn/Ingest/`** — the LinkedIn
-  downloader, Microsoft downloader, and importer were early prototypes living as independent
-  projects (`tools/Summerdawn.Evelyn.Downloader.LinkedIn`, `tools/Summerdawn.Evelyn.Downloader.Microsoft`,
-  `src/Summerdawn.Evelyn.Importer`). They have been merged into the main library under
-  `Summerdawn.Evelyn.Ingest` and exposed as four new `evelyn-dev` subcommands:
-  `download-linkedin`, `download-microsoft`, `import-linkedin`, `import-microsoft`.
-- **`Run` records renamed to `LinkedInRun` / `MicrosoftRun`** — both downloaders had a
-  private record named `Run`. Disambiguating them was required once they shared a namespace,
-  and named types are clearer in serialized run.json files anyway.
-- **Download commands build their own minimal `ServiceProvider`** — the download commands
-  need a typed `HttpClient` with retry/auth handlers (Polly via `Microsoft.Extensions.Http.Resilience`)
-  but do not need the full Evelyn DI stack. They construct an isolated `ServiceProvider` for
-  just their HTTP client and tear it down on completion.
-- **Import commands use `SqliteEvelynRawRepository` directly** — imports do not go through the full
-  Evelyn agent DI; they open a connection, call `CreateAsync`/`MigrateAsync`, and hand the
-  repository to `ImportOrchestrator`. This matches the prototype behavior and avoids needing credentials.
-- **Expected export folder structure** — the importer expects exports under
-  `{exportRoot}/Microsoft/{userId}/...` and `{exportRoot}/LinkedIn/{userId}/...`. When using
-  `download-microsoft` or `download-linkedin`, pass the provider-specific subdirectory as
-  `--output` (e.g. `--output "{dir}/Microsoft"`) so the import paths line up correctly.
-- **`Summerdawn.Evelyn` now depends on `Summerdawn.Evelyn.Database`** — `ImportOrchestrator`
-  uses `IEvelynRawRepository` / `SqliteEvelynRawRepository`. This new edge was necessary and
-  is appropriate: ingest is a first-class product capability, not a test or tooling concern.
