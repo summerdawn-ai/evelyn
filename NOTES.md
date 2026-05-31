@@ -343,54 +343,33 @@ Running log of non-obvious design decisions so we remember why things are the wa
   edits do not drift back into hand-built CLI logic.
 
 
+## Enrichment
 
-## Enrichment consolidation (2025-05-31)
-
-- **Port the existing Python enrichment behavior before redesigning the model** — this step is
-  about removing the `tools\` POC and putting the current deterministic build, interaction
-  summarization, and LinkedIn profile enrichment into the real C# project layout. Schema and
-  pipeline redesign are intentionally deferred to a later step.
-- **No schema changes for the C# enrichment port** — the current clean schema already supports
-  the Python POC output shape, so the port writes into the existing `contacts`,
-  `contact_identities`, `contact_attributes`, `interactions`, `interaction_contacts`,
-  `interaction_attributes`, `source_processing`, and `public_linkedin_profiles` tables as-is.
 - **Repository owns enrichment SQL; services orchestrate coarse phases** — raw-to-clean batch
   loading, cross-database `ATTACH DATABASE`, deterministic projection replacement, interaction
   enrichment reads/writes, and LinkedIn profile upserts belong in
   `SqliteEvelynCleanRepository`. `EnrichmentBuildService`, `InteractionEnrichmentService`, and
   `LinkedInProfileEnrichmentService` coordinate those repository calls rather than building
   their own ad-hoc SQL.
-- **Prompt/config moved into the core agent surface** — the interaction-summary prompt now lives
-  in `Summerdawn.Evelyn\Agents\interaction-enrichment-system-prompt.md` and is wired through the
-  embedded `agents.json` entry `interaction-enrichment`, instead of being left as loose markdown
-  beside Python scripts.
+- **Enrichment prompts and config are embedded in the core agent surface** — the
+  interaction-summary system prompt lives in
+  `Summerdawn.Evelyn\Agents\interaction-enrichment-system-prompt.md` and is wired through the
+  embedded `agents.json` entry `interaction-enrichment`. Model selection follows the same
+  per-agent `agents.json` pattern as every other agent.
+- **UTC timestamps, not dates** — interaction history stores UTC timestamps rather than
+  `DateOnly` values, even though the UI only needs date-level granularity. Email and LinkedIn
+  messages carry only a UTC instant; converting to a local date requires the user's timezone
+  preference at render time. Storing a bare date makes that choice permanent and impossible
+  to correct if the preference changes. Store UTC; derive display dates at the presentation
+  layer.
+- **User-authored contact notes stay separate from `analysis_notes`** — raw Outlook
+  `personal_notes` are copied into `contacts.notes` so source-authored text remains queryable
+  without mixing it with machine-generated provenance.
+- **LinkedIn public profiles belong in the clean database, not raw** — public profile data
+  does not require the user's LinkedIn access token and is not sensitive. Keeping it in the
+  clean database allows the cache to survive raw database rebuilds and could in principle be
+  shared across multiple users who know the same contact.
 - **Enrichment validation uses a tiny AppData smoke fixture, not a checked-in test project** —
   to avoid churn from maintaining automated integration fixtures during active schema/pipeline
-  work, the validation path is: create a tiny raw SQLite fixture in `%LOCALAPPDATA%`, create a
+  work, the validation path is: create a small raw SQLite fixture in `%LOCALAPPDATA%`, create a
   fresh clean SQLite database, and run the dev harness commands against those files.
-
-## Ingest consolidation (2025-05-30)
-
-- **Consolidated three standalone CLI tools into `Summerdawn.Evelyn/Ingest/`** — the LinkedIn
-  downloader, Microsoft downloader, and importer were early prototypes living as independent
-  projects (`tools/Summerdawn.Evelyn.Downloader.LinkedIn`, `tools/Summerdawn.Evelyn.Downloader.Microsoft`,
-  `src/Summerdawn.Evelyn.Importer`). They have been merged into the main library under
-  `Summerdawn.Evelyn.Ingest` and exposed as four new `evelyn-dev` subcommands:
-  `download-linkedin`, `download-microsoft`, `import-linkedin`, `import-microsoft`.
-- **`Run` records renamed to `LinkedInRun` / `MicrosoftRun`** — both downloaders had a
-  private record named `Run`. Disambiguating them was required once they shared a namespace,
-  and named types are clearer in serialized run.json files anyway.
-- **Download commands build their own minimal `ServiceProvider`** — the download commands
-  need a typed `HttpClient` with retry/auth handlers (Polly via `Microsoft.Extensions.Http.Resilience`)
-  but do not need the full Evelyn DI stack. They construct an isolated `ServiceProvider` for
-  just their HTTP client and tear it down on completion.
-- **Import commands use `SqliteEvelynRawRepository` directly** — imports do not go through the full
-  Evelyn agent DI; they open a connection, call `CreateAsync`/`MigrateAsync`, and hand the
-  repository to `ImportOrchestrator`. This matches the prototype behavior and avoids needing credentials.
-- **Expected export folder structure** — the importer expects exports under
-  `{exportRoot}/Microsoft/{userId}/...` and `{exportRoot}/LinkedIn/{userId}/...`. When using
-  `download-microsoft` or `download-linkedin`, pass the provider-specific subdirectory as
-  `--output` (e.g. `--output "{dir}/Microsoft"`) so the import paths line up correctly.
-- **`Summerdawn.Evelyn` now depends on `Summerdawn.Evelyn.Database`** — `ImportOrchestrator`
-  uses `IEvelynRawRepository` / `SqliteEvelynRawRepository`. This new edge was necessary and
-  is appropriate: ingest is a first-class product capability, not a test or tooling concern.

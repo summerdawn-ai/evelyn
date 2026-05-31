@@ -56,6 +56,7 @@ public sealed class InteractionEnrichmentService(
                 limit,
                 cancellationToken);
 
+        // --- Dry runs stop after prompt construction so the caller can inspect the exact agent inputs ---
         if (dryRun)
         {
             var prompts = new List<InteractionPromptPreview>(candidates.Count);
@@ -79,6 +80,7 @@ public sealed class InteractionEnrichmentService(
         int errors = 0;
         var previews = new List<InteractionPromptPreview>();
 
+        // --- Live runs fetch the raw source context, invoke the agent, and persist usable results ---
         foreach (var candidate in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -140,6 +142,9 @@ public sealed class InteractionEnrichmentService(
         }
     }
 
+    /// <summary>
+    /// Parses the agent response into the constrained enrichment payload expected by the repository.
+    /// </summary>
     private static InteractionEnrichmentPayload? TryParsePayload(string rawResponse)
     {
         string trimmed = rawResponse.Trim();
@@ -192,10 +197,14 @@ public sealed class InteractionEnrichmentService(
         }
     }
 
+    /// <summary>
+    /// Builds a compact, human-readable prompt from the clean interaction row plus selected raw source details.
+    /// </summary>
     private static string BuildUserPrompt(
         InteractionEnrichmentCandidate candidate,
         InteractionEnrichmentSource source)
     {
+        // --- Normalize how people are referred to before composing the prompt body ---
         var promptNames = new List<string?>();
         promptNames.AddRange(candidate.ParticipantNames);
         promptNames.Add(source.OrganizerName);
@@ -212,6 +221,8 @@ public sealed class InteractionEnrichmentService(
         string displayOrganizer = PreferredDisplayName(source.OrganizerName, displayNameMap);
 
         var builder = new StringBuilder();
+
+        // --- Write the common interaction metadata shared by all source types ---
         builder.AppendLine($"Interaction type: {candidate.InteractionType.Replace('_', ' ')}");
         if (displayParticipants.Length > 0)
         {
@@ -230,6 +241,7 @@ public sealed class InteractionEnrichmentService(
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
+        // --- Append the source-type-specific evidence that the agent should summarize ---
         if (candidate.InteractionType == "email_conversation")
         {
             string? direction = InferDirection(
@@ -337,6 +349,9 @@ public sealed class InteractionEnrichmentService(
         return builder.ToString().TrimEnd();
     }
 
+    /// <summary>
+    /// Chooses a representative subset of email messages so long threads still fit into the prompt budget.
+    /// </summary>
     private static IReadOnlyList<RawEmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<RawEmailMessageRecord> messages)
     {
         if (messages.Count <= MaxEmailMessages * 2)
@@ -374,6 +389,9 @@ public sealed class InteractionEnrichmentService(
         return $"{startedAtUtc[..Math.Min(10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
     }
 
+    /// <summary>
+    /// Infers whether the conversation reads as incoming, outgoing, or mixed from the visible sender names.
+    /// </summary>
     private static string? InferDirection<TMessage>(
         IEnumerable<TMessage> messages,
         IReadOnlyList<string> participantNames,
@@ -416,6 +434,9 @@ public sealed class InteractionEnrichmentService(
                 ? "invitee"
                 : "organizer";
 
+    /// <summary>
+    /// Builds the preferred display form for each known name so prompts use first names when they are unambiguous.
+    /// </summary>
     private static Dictionary<string, string> BuildDisplayNameMap(IEnumerable<string?> names)
     {
         var firstNameCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -472,6 +493,9 @@ public sealed class InteractionEnrichmentService(
                 : clean;
     }
 
+    /// <summary>
+    /// Determines whether two name sets likely refer to the same person after lightweight normalization.
+    /// </summary>
     private static bool NamesOverlap(string? name, IEnumerable<string> candidateNames)
     {
         var nameKeys = BuildNameKeys(name);

@@ -57,6 +57,9 @@ public sealed record DeterministicBuildRunResult(
     int SourceProcessingCount,
     DeterministicBuildResult Projection);
 
+/// <summary>
+/// Builds the in-memory deterministic projection before it is written back to the clean database.
+/// </summary>
 internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset now)
 {
     private static readonly HashSet<string> SelfEmails = new(StringComparer.OrdinalIgnoreCase)
@@ -159,14 +162,22 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
     private readonly List<CleanInteractionContactRecord> interactionContactRows = [];
     private readonly Dictionary<string, int> stats = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Builds the clean projection by seeding contacts, matching source data, and deriving summary fields.
+    /// </summary>
     public DeterministicBuildRunResult Build(RawEnrichmentSnapshot snapshot)
     {
+        // --- Phase 1: seed the working contact graph from raw sources ---
         LoadContacts(snapshot.Contacts);
         LoadLinkedInConnections(snapshot.LinkedInConnections);
         RebuildMatchingIndexes();
+
+        // --- Phase 2: project raw activities into clean interactions ---
         ProcessLinkedInConversations(snapshot.LinkedInMessages);
         ProcessEmailConversations(snapshot.EmailMessages, snapshot.EmailParticipants);
         ProcessCalendarEvents(snapshot.CalendarEvents, snapshot.CalendarAttendees);
+
+        // --- Phase 3: derive contact-level rollups once all interactions are linked ---
         EnrichContacts();
 
         var projection = new DeterministicBuildResult(
@@ -209,6 +220,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
             projection);
     }
 
+    /// <summary>
+    /// Seeds working contacts from Outlook contacts and preserves their stable identities and tags.
+    /// </summary>
     private void LoadContacts(IReadOnlyList<RawContactRecord> rows)
     {
         foreach (var row in rows)
@@ -287,6 +301,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Merges LinkedIn connections into existing contacts when the match is unique, otherwise creates LinkedIn-only contacts.
+    /// </summary>
     private void LoadLinkedInConnections(IReadOnlyList<RawLinkedInConnectionRecord> rows)
     {
         RebuildMatchingIndexes();
@@ -372,6 +389,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Rebuilds the lookup indexes used for deterministic identity and name matching.
+    /// </summary>
     private void RebuildMatchingIndexes()
     {
         identityIndex.Clear();
@@ -438,6 +458,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Matches a person-like source reference to a known contact using the strongest available evidence first.
+    /// </summary>
     private MatchResult? MatchContact(string? address, string? displayName, string? profileUrl = null)
     {
         if (IsSelf(address, displayName, profileUrl))
@@ -501,6 +524,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         return null;
     }
 
+    /// <summary>
+    /// Groups LinkedIn messages into clean conversation interactions and records how each source row was handled.
+    /// </summary>
     private void ProcessLinkedInConversations(IReadOnlyList<RawLinkedInMessageRecord> rows)
     {
         foreach (var group in rows.GroupBy(row => row.ConversationId))
@@ -509,6 +535,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
             var matched = new Dictionary<string, MatchResult>(StringComparer.OrdinalIgnoreCase);
             var externalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            // --- Match senders and recipients across the full conversation ---
             foreach (var message in messages)
             {
                 var senderMatch = MatchContact(null, message.FromName, message.SenderProfileUrl);
@@ -553,6 +580,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                 }
             }
 
+            // --- Convert the matched conversation into one clean interaction or discard it with a reason ---
             string? sourceTitle = SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject));
 
             if (matched.Count == 0)
@@ -610,6 +638,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Collapses email threads into relationship interactions while filtering out noisy or transactional conversations.
+    /// </summary>
     private void ProcessEmailConversations(
         IReadOnlyList<RawEmailMessageRecord> messages,
         IReadOnlyList<RawEmailParticipantRecord> participants)
@@ -631,6 +662,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
             var externalPeopleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var allExternalEntries = new List<(string? Address, string? DisplayName)>();
 
+            // --- Accumulate the non-self participants and keep the strongest match for each contact ---
             foreach (var message in conversationMessages)
             {
                 if (!participantsByMessage.TryGetValue(message.MessageId, out var messageParticipants))
@@ -675,6 +707,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                 }
             }
 
+            // --- Apply the POC-style discard rules before creating a clean interaction ---
             string? subject = SummarizeSubjects(conversationMessages.Select(message => message.Subject));
 
             if (matched.Count == 0)
@@ -719,6 +752,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                 continue;
             }
 
+            // --- Persist the surviving thread as a clean interaction with participant evidence ---
             string? startedAt = conversationMessages[0].SentAtUtc ??
                 conversationMessages[0].ReceivedAtUtc ??
                 conversationMessages[0].CreatedAtUtc;
@@ -767,6 +801,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Projects calendar events into clean interactions using attendee, organizer, and subject-based matching.
+    /// </summary>
     private void ProcessCalendarEvents(
         IReadOnlyList<RawCalendarEventRecord> events,
         IReadOnlyList<RawCalendarAttendeeRecord> attendees)
@@ -791,6 +828,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                 continue;
             }
 
+            // --- Prefer attendee and organizer matches, then fall back to parsing the event subject ---
             var matched = new Dictionary<string, MatchResult>(StringComparer.OrdinalIgnoreCase);
             var evidence = new List<string>();
 
@@ -818,6 +856,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                 }
             }
 
+            // --- Either record the mapped event or explain why it was discarded ---
             if (matched.Count == 0)
             {
                 foreach (var subjectMatch in MatchContactsFromCalendarSubject(calendarEvent.Subject))
@@ -879,6 +918,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         }
     }
 
+    /// <summary>
+    /// Extracts candidate contacts from event titles when attendee and organizer data are insufficient.
+    /// </summary>
     private IReadOnlyList<MatchResult> MatchContactsFromCalendarSubject(string? subject)
     {
         if (string.IsNullOrWhiteSpace(subject))
@@ -951,6 +993,9 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
         return found.Values.ToArray();
     }
 
+    /// <summary>
+    /// Computes contact-level category, strength, interests, and summary fields from the linked interactions.
+    /// </summary>
     private void EnrichContacts()
     {
         foreach (var contact in contacts.Values)
@@ -960,6 +1005,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                     ? linkedInteractions
                     : [];
 
+            // --- Score the contact using breadth, activity, and recency from the deterministic projection ---
             int interactionCount = interactions.Count;
             int sourceCount = contact.Sources.Count;
             int channelCount = interactions.Select(interaction => interaction.InteractionType).Distinct(StringComparer.OrdinalIgnoreCase).Count();
@@ -1008,6 +1054,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
 
             contact.Category = category;
 
+            // --- Derive lightweight interest tags from profile fragments and repeated interaction themes ---
             var profileFragments = new List<string?>
             {
                 contact.DisplayName,
@@ -1048,9 +1095,10 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
                     keywordInProfile ? 0.7 : 0.55,
                     "Keyword match across profile fields or repeated interaction titles.",
                     null,
-                    $"Derived interest '{interest}' from keyword '{keyword}'.");
+                     $"Derived interest '{interest}' from keyword '{keyword}'.");
             }
 
+            // --- Build a compact summary string for the current deterministic view of the contact ---
             string companySuffix = contact.PrimaryCompany is null ? string.Empty : $" at {contact.PrimaryCompany}";
             string title = contact.PrimaryTitle ?? "Contact";
             var summaryBits = new List<string> { title + companySuffix };

@@ -44,6 +44,7 @@ public sealed class LinkedInProfileEnrichmentService(
         int fetchedErr = 0;
         int skippedNoUsername = 0;
 
+        // --- Refresh the rate limit periodically and persist every fetch attempt, successful or not ---
         for (int index = 0; index < pendingUrls.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -100,6 +101,9 @@ public sealed class LinkedInProfileEnrichmentService(
         return new LinkedInProfileEnrichmentRunResult(fetchedOk, fetchedErr, skippedNoUsername);
     }
 
+    /// <summary>
+    /// Reads the current LinkdAPI tier limit and falls back to the configured default when unavailable.
+    /// </summary>
     private async Task<int> ReadTierLimitAsync(
         LinkedInProfileOptions profileOptions,
         string apiKey,
@@ -134,6 +138,9 @@ public sealed class LinkedInProfileEnrichmentService(
         return profileOptions.DefaultRequestsPerMinute;
     }
 
+    /// <summary>
+    /// Fetches a LinkedIn profile payload with retry handling for throttling and transient request failures.
+    /// </summary>
     private async Task<(int Status, JsonDocument? Payload)> FetchProfileAsync(
         LinkedInProfileOptions profileOptions,
         string apiKey,
@@ -145,6 +152,7 @@ public sealed class LinkedInProfileEnrichmentService(
 
         for (int attempt = 1; attempt <= Math.Max(profileOptions.MaxRetries, 1); attempt++)
         {
+            // --- Keep the last status and payload text so failed runs can still be recorded in the database ---
             using var request = new HttpRequestMessage(HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
             request.Headers.Add("X-linkdapi-apikey", apiKey);
 
@@ -192,6 +200,9 @@ public sealed class LinkedInProfileEnrichmentService(
         return (lastStatus, lastPayloadText is null ? null : TryParseJson(lastPayloadText));
     }
 
+    /// <summary>
+    /// Extracts the clean record shape stored for a fetched LinkedIn profile, including unsuccessful fetches.
+    /// </summary>
     private static LinkedInProfileRecord ExtractProfileRecord(
         string profileUrl,
         string username,
