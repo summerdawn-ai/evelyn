@@ -28,7 +28,9 @@ The product is aimed at people who want to improve their networking and relation
 ## Competition
 
 Existing relationship intelligence tools such as Mesh, Dex, Affinity, Rings AI, LeadDelta, and Covve are primarily standalone CRM or relationship-management products optimized for sales, recruiting, or structured contact tracking. While some expose AI features, synchronization capabilities, or limited APIs, they generally expect users to actively work inside their application and are not designed as open, agent-native relational infrastructure.
-
-In contrast, Evelyn is an ambient, agent-native relationship intelligence layer that integrates into the tools people already use instead of replacing them. Through open APIs, MCP-style integrations, and Agent2Agent-style interaction, agents can directly read, enrich, query, and act on relationship context inside Outlook, LinkedIn, browser extensions, and personal assistants.
+ 
+ In contrast, Evelyn is an ambient, agent-native relationship intelligence layer that integrates into the tools people already use instead of replacing them. Through open APIs, MCP-style integrations, and Agent2Agent-style interaction, agents can directly read, enrich, query, and act on relationship context inside Outlook, LinkedIn, browser extensions, and personal assistants.
+ 
+ When paired with a general-purpose agent harness such as OpenClaw, Evelyn adds the missing memory and intelligence layer that raw connectors alone do not provide. Instead of making the agent reach into Outlook, LinkedIn, calendars, and contacts as separate live systems on every task, Evelyn aggregates that data into a single enriched relationship graph with summarized interaction history, derived signals, and cross-source correlation that support higher-level analysis the raw systems cannot do on their own. The result is a simpler integration surface for agents and a much richer foundation for continuity, recall, prioritization, and relationship-aware assistance.
 
 Unlike personal CRM tools such as Monica, which focus on being the CRM itself, Evelyn focuses on the intelligence and integration layer. Such systems can still be used as storage backends, but the value comes from portable graph enrichment, proactive relationship intelligence, and deep integration into the agent ecosystem rather than another standalone app or silo.
