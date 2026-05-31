@@ -18,14 +18,13 @@ For background on goals, capabilities, and the competitive landscape see [docs/V
 
 ## Repository Structure
 
-- [src](src/)
-  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
-  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories for `raw.db` and `clean.db`
-  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — Minimal ASP.NET Core host exposing `POST /api/query`
-  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
-  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool (`evelyn-dev`)
-- [tools](tools/) — Standalone import tools (LinkedIn DMA downloader, Microsoft Graph importer)
-- [docs](docs/) — Background reference: [VISION.md](docs/VISION.md), [PIPELINE.md](docs/PIPELINE.md), [USECASES.md](docs/USECASES.md)
+- [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
+- [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories for `raw.db` and `clean.db`
+- [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — Minimal ASP.NET Core host exposing `POST /api/query`
+- [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
+- [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool (`evelyn-dev`)
+- `tools/` — Standalone import tools
+- `docs/` — Background reference documents
 
 ## Development
 
