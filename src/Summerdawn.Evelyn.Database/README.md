@@ -1,0 +1,89 @@
+# Summerdawn.Evelyn.Database
+
+Owns all SQLite database definitions and repository implementations for Evelyn. SQL files are compiled as embedded resources; no runtime file paths to SQL are required.
+
+## Databases
+
+Evelyn uses two separate SQLite database files:
+
+| File | Purpose |
+|---|---|
+| `raw.db` | Raw ingest data: emails, calendar events, contacts, LinkedIn connections and messages |
+| `clean.db` | Enriched query graph: contacts, interactions, identities, attributes, LinkedIn profiles |
+
+The files are stored in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` by default. Cross-database queries can be performed at runtime by attaching one database to the other with `ATTACH DATABASE` — for example, an enrichment pipeline reading from `raw.db` and writing to `clean.db`.
+
+## Structure
+
+```
+Summerdawn.Evelyn.Database/
+├── SqliteManifestRepository.cs   # Abstract base class for both repositories
+├── Raw/
+│   ├── IEvelynRawRepository.cs
+│   ├── SqliteEvelynRawRepository.cs
+│   ├── schema.json               # Ordered list of SQL files run by CreateAsync
+│   ├── migrations.json           # Ordered list of migration SQL files
+│   └── sql/                      # Table definitions, indexes, and FTS
+└── Clean/
+    ├── IEvelynCleanRepository.cs
+    ├── SqliteEvelynCleanRepository.cs
+    ├── schema.json
+    ├── migrations.json
+    └── sql/
+```
+
+## SqliteManifestRepository
+
+Abstract base class inherited by both `SqliteEvelynRawRepository` and `SqliteEvelynCleanRepository`. Provides:
+
+- **`CreateAsync`** — runs all SQL files listed in `schema.json` using `IF NOT EXISTS` guards, making it safe to call against an existing database.
+- **`MigrateAsync`** — applies migration files listed in `migrations.json` that have not yet been run. Applied migrations are tracked in a `_migrations` table created automatically on first use.
+- **`OpenConnection`** — opens a SQLite connection with `PRAGMA foreign_keys = ON`.
+
+SQL files are resolved as embedded resources, namespaced by the subclass's assembly namespace (e.g. `Summerdawn.Evelyn.Database.Raw.sql.contacts.sql`).
+
+## Raw tables
+
+| Table | Description |
+|---|---|
+| `import_runs` | Tracks import run metadata |
+| `email_messages` | Raw email messages |
+| `email_participants` | Participants for each email |
+| `calendar_events` | Raw calendar events |
+| `calendar_attendees` | Attendees for each calendar event |
+| `contacts` | Raw contacts (including personal notes) |
+| `linkedin_connections` | LinkedIn connections |
+| `linkedin_messages` | LinkedIn inbox messages |
+| `email_search` | FTS5 virtual table over email messages |
+| `calendar_search` | FTS5 virtual table over calendar events |
+
+## Clean tables
+
+| Table | Description |
+|---|---|
+| `contacts` | Enriched contact records |
+| `contact_identities` | Email addresses, phone numbers, and other identifiers per contact |
+| `contact_attributes` | Key-value attributes attached to contacts |
+| `interactions` | Emails, meetings, messages, and other interaction events |
+| `interaction_contacts` | Links interactions to participants |
+| `interaction_attributes` | Key-value attributes attached to interactions |
+| `source_processing` | Tracks which raw source items have been processed into clean data |
+| `public_linkedin_profiles` | Public LinkedIn profile data per contact |
+
+## Adding tables
+
+1. Add a `.sql` file to `Raw/sql/` or `Clean/sql/` using `CREATE TABLE IF NOT EXISTS`.
+2. Add the filename to the corresponding `schema.json` at the appropriate position.
+3. Run `dotnet build` to confirm the resource embeds without errors.
+
+## Adding migrations
+
+1. Add a numbered `.sql` file to `Raw/sql/migrations/` or `Clean/sql/migrations/` (e.g. `003_add_foo.sql`).
+2. Append the filename to the corresponding `migrations.json`.
+
+Migrations are applied once per database file and skipped on subsequent runs. They are tracked by filename in the `_migrations` table.
+
+## Dependencies
+
+- **Microsoft.Data.Sqlite** — SQLite access
+- **Microsoft.Extensions.Logging.Abstractions** — `ILogger` abstractions for repository constructors

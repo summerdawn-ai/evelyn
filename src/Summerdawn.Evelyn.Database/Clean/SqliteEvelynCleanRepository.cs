@@ -1,0 +1,66 @@
+using Microsoft.Extensions.Logging;
+
+namespace Summerdawn.Evelyn.Database.Clean;
+
+/// <summary>
+/// Executes read-only queries against the clean Evelyn SQLite database.
+/// </summary>
+public sealed class SqliteEvelynCleanRepository(string databasePath, ILogger<SqliteEvelynCleanRepository> logger)
+    : SqliteManifestRepository(databasePath), IEvelynCleanRepository
+{
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteQueryAsync(
+        string sql, CancellationToken cancellationToken = default)
+    {
+        EnforceSelectOnly(sql);
+
+        logger.LogDebug("Executing query: {Sql}", sql);
+
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var row = new Dictionary<string, object?>(reader.FieldCount);
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+            }
+            rows.Add(row);
+        }
+
+        logger.LogDebug("Query returned {RowCount} row(s)", rows.Count);
+        return rows;
+    }
+
+    private static void EnforceSelectOnly(string sql)
+    {
+        var trimmed = sql.AsSpan().TrimStart();
+
+        while (trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal))
+        {
+            if (trimmed.StartsWith("--", StringComparison.Ordinal))
+            {
+                int nl = trimmed.IndexOf('\n');
+                trimmed = nl < 0 ? [] : trimmed[(nl + 1)..].TrimStart();
+            }
+            else
+            {
+                int end = trimmed.IndexOf("*/", StringComparison.Ordinal);
+                trimmed = end < 0 ? [] : trimmed[(end + 2)..].TrimStart();
+            }
+        }
+
+        if (!trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Only SELECT statements (and CTEs starting with WITH) are permitted.");
+        }
+    }
+}

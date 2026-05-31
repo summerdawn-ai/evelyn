@@ -1,0 +1,55 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Database.Clean;
+using Summerdawn.Evelyn.Services;
+
+namespace Summerdawn.Evelyn.DependencyInjection;
+
+/// <summary>
+/// Extension methods for <see cref="IServiceCollection"/> to configure Evelyn services.
+/// </summary>
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Adds Evelyn services to the service collection with configuration from the specified section.
+    /// </summary>
+    /// <param name="services">The service collection to add services to.</param>
+    /// <param name="configuration">The configuration section containing Evelyn settings.</param>
+    /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
+    public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<EvelynOptions>(configuration.GetSection("Evelyn"));
+
+        // Bridge the existing OpenRouter:ApiKey config entry for backwards-compatibility
+        // when no Evelyn:Agent:ApiKey is explicitly set.
+        services.PostConfigure<EvelynOptions>(opts =>
+        {
+            if (string.IsNullOrWhiteSpace(opts.Agent.ApiKey) &&
+                configuration["OpenRouter:ApiKey"] is { Length: > 0 } openRouterKey)
+            {
+                opts.Agent.ApiKey = openRouterKey;
+            }
+        });
+
+        // The clean repository is scoped: one instance per scope (browser circuit, CLI invocation),
+        // matching the lifetime convention of EF Core DbContext.
+        services.AddScoped<IEvelynCleanRepository>(serviceProvider =>
+            new SqliteEvelynCleanRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath,
+                serviceProvider.GetRequiredService<ILogger<SqliteEvelynCleanRepository>>()));
+
+        // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
+        // Tool deps are resolved from the caller's scope at CreateAsync time.
+        services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
+
+        // QueryService is scoped: each scope gets its own agent instance and default session.
+        services.AddScoped<QueryService>();
+
+        services.AddEvelynIngestServices(configuration);
+
+        return new EvelynServicesBuilder(services);
+    }
+}

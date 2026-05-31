@@ -19,11 +19,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.5.0" />
     <PackageReference Include="System.CommandLine" Version="2.0.6" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Summerdawn.Evelyn.Services\Summerdawn.Evelyn.Services.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
   </ItemGroup>
 
   <ItemGroup>

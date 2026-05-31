@@ -1,7 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj" />
-    <Project Path="src/Summerdawn.Evelyn.DevHarness/Summerdawn.Evelyn.DevHarness.csproj" />
-    <Project Path="src/Summerdawn.Evelyn.Services/Summerdawn.Evelyn.Services.csproj" />
-  </Folder>
-</Solution>
