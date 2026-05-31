@@ -344,6 +344,31 @@ Running log of non-obvious design decisions so we remember why things are the wa
 
 
 
+## Enrichment consolidation (2025-05-31)
+
+- **Port the existing Python enrichment behavior before redesigning the model** — this step is
+  about removing the `tools\` POC and putting the current deterministic build, interaction
+  summarization, and LinkedIn profile enrichment into the real C# project layout. Schema and
+  pipeline redesign are intentionally deferred to a later step.
+- **No schema changes for the C# enrichment port** — the current clean schema already supports
+  the Python POC output shape, so the port writes into the existing `contacts`,
+  `contact_identities`, `contact_attributes`, `interactions`, `interaction_contacts`,
+  `interaction_attributes`, `source_processing`, and `public_linkedin_profiles` tables as-is.
+- **Repository owns enrichment SQL; services orchestrate coarse phases** — raw-to-clean batch
+  loading, cross-database `ATTACH DATABASE`, deterministic projection replacement, interaction
+  enrichment reads/writes, and LinkedIn profile upserts belong in
+  `SqliteEvelynCleanRepository`. `EnrichmentBuildService`, `InteractionEnrichmentService`, and
+  `LinkedInProfileEnrichmentService` coordinate those repository calls rather than building
+  their own ad-hoc SQL.
+- **Prompt/config moved into the core agent surface** — the interaction-summary prompt now lives
+  in `Summerdawn.Evelyn\Agents\interaction-enrichment-system-prompt.md` and is wired through the
+  embedded `agents.json` entry `interaction-enrichment`, instead of being left as loose markdown
+  beside Python scripts.
+- **Enrichment validation uses a tiny AppData smoke fixture, not a checked-in test project** —
+  to avoid churn from maintaining automated integration fixtures during active schema/pipeline
+  work, the validation path is: create a tiny raw SQLite fixture in `%LOCALAPPDATA%`, create a
+  fresh clean SQLite database, and run the dev harness commands against those files.
+
 ## Ingest consolidation (2025-05-30)
 
 - **Consolidated three standalone CLI tools into `Summerdawn.Evelyn/Ingest/`** — the LinkedIn

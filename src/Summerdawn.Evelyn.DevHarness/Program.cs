@@ -28,6 +28,9 @@ public static class Program
             CreateCommand("download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin", "Import LinkedIn export data.", static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("import-microsoft", "Import Microsoft export data.", static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
+            CreateCommand("build-enrichment", "Rebuild deterministic clean enrichment data from the raw database.", static (handler, arguments, cancellationToken) => handler.BuildEnrichmentAsync(arguments, cancellationToken)),
+            CreateCommand("enrich-interactions", "Run LLM interaction enrichment.", static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
+            CreateCommand("enrich-linkedin-profiles", "Fetch public LinkedIn profile data into the clean database.", static (handler, arguments, cancellationToken) => handler.EnrichLinkedInProfilesAsync(arguments, cancellationToken)),
         };
 
         try

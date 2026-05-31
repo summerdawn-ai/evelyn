@@ -104,6 +104,72 @@ internal sealed class CommandHandler(IServiceProvider services)
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 
+    /// <summary>
+    /// Rebuilds deterministic clean enrichment data from the raw database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task BuildEnrichmentAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<EnrichmentBuildService>().RebuildAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            cancellationToken);
+
+        Console.WriteLine($"contacts_total={result.ContactCount}");
+        Console.WriteLine($"interactions_total={result.InteractionCount}");
+        Console.WriteLine($"source_processing_total={result.SourceProcessingCount}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs LLM interaction enrichment.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichInteractionsAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        bool dryRun = arguments.Length > 3 && GetTypedArgument<bool>(arguments, 3);
+        var result = await services.GetRequiredService<InteractionEnrichmentService>().EnrichAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            ParseOptionalCsvArgument(arguments, 1),
+            GetOptionalTypedArgument<int>(arguments, 2),
+            dryRun,
+            cancellationToken);
+
+        Console.WriteLine($"processed={result.Processed}");
+        Console.WriteLine($"skipped={result.Skipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        if (dryRun)
+        {
+            foreach (var prompt in result.PreparedPrompts)
+            {
+                Console.WriteLine($"--- {prompt.InteractionId} ---");
+                Console.WriteLine(prompt.Prompt);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fetches public LinkedIn profiles and stores the results in the clean database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichLinkedInProfilesAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        bool force = arguments.Length > 1 && GetTypedArgument<bool>(arguments, 1);
+        var result = await services.GetRequiredService<LinkedInProfileEnrichmentService>().EnrichAsync(
+            force,
+            GetOptionalTypedArgument<int>(arguments, 0),
+            cancellationToken);
+
+        Console.WriteLine($"fetched_ok={result.FetchedOk}");
+        Console.WriteLine($"fetched_err={result.FetchedErrors}");
+        Console.WriteLine($"skipped_no_username={result.SkippedNoUsername}");
+    }
+
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {
         if (arguments.Length <= index)
@@ -122,6 +188,14 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return ConvertArgument<T>(arguments[index]);
+    }
+
+    private static string[]? ParseOptionalCsvArgument(string[] arguments, int index)
+    {
+        string? value = GetOptionalTypedArgument<string>(arguments, index);
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static T ConvertArgument<T>(string value)
