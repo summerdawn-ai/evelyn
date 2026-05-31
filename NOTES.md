@@ -156,7 +156,7 @@ Running log of non-obvious design decisions so we remember why things are the wa
 
 - **`IServiceProvider` passed to `CreateAsync`** — `IAIAgentFactory.CreateAsync(key, scopedServices)`
   receives the caller's scoped `IServiceProvider`. Each tool factory lambda resolves exactly what
-  it needs from that scope (e.g. `IEvelynRepository` for `execute_sql`). This way the singleton
+  it needs from that scope (e.g. `IEvelynCleanRepository` for `execute_sql`). This way the singleton
   factory never holds scoped dependencies, and agents that need different services (a client, a
   different repository, etc.) are fully self-describing in their tool lambdas.
 
@@ -191,7 +191,7 @@ Running log of non-obvious design decisions so we remember why things are the wa
   convention as EF Core `DbContext`: one instance per scope (per browser circuit in Blazor Server,
   per request in API contexts). It should not be a singleton because connection pooling, transactions,
   and future multi-tenancy all assume per-scope lifetime. The repository interface is named
-  `IEvelynRepository` (not `IEvelynQueryRepository`) because it is the general data-access
+  `IEvelynCleanRepository` (not `IEvelynQueryRepository`) because it is the general data-access
   abstraction for Evelyn — raw SQL execution is one method among potentially many, not the
   defining characteristic of the interface.
 
@@ -207,13 +207,14 @@ Running log of non-obvious design decisions so we remember why things are the wa
   maintained, cross-platform, and requires no service installation. SQL Server Compact is
   effectively dead, and LocalDB still pulls in SQL Server-specific tooling/runtime
   assumptions that are unnecessary for a standalone prototype.
-- **Database path in LocalAppData** — in standalone local deployments the ingest database
+- **Database path in LocalAppData** — in standalone local deployments the raw ingest database
   lives at
-  `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.db` so it behaves like per-user application
+  `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\raw.db` and the clean query database lives at
+  `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db`, so both behave like per-user application
   state rather than repo data.
 - **SQL treated as a first-class language** — each table or FTS object lives in its own
-  `.sql` file under `src/Summerdawn.Evelyn.Database\sql`, and `schema.json` defines the
-  exact execution order for database creation.
+  `.sql` file under `src/Summerdawn.Evelyn.Database/Raw/sql/` or `Clean/sql/`, and
+  `schema.json` in each subfolder defines the exact execution order for database creation.
 - **Schema-driven initialization** — the database library loads `schema.json` plus embedded
   SQL resources and executes them idempotently. This keeps schema definition in SQL while
   avoiding a separate database-project build step.
@@ -237,12 +238,34 @@ Running log of non-obvious design decisions so we remember why things are the wa
   ready to evolve into a user-runnable local setup later.
 
 - **`Summerdawn.Evelyn.Database` stays separate** — it owns SQL files, entities, and
-  repository implementations, so it is a natural project boundary instead of an
-  artificial layer.
+  repository implementations for both the raw and clean databases, so it is a natural
+  project boundary instead of an artificial layer.
 - **Shared repository shape, provider-specific behavior** — standalone uses SQLite,
   while the future multi-user deployment can swap in SQL Server through DI. Unsupported
   raw-data operations may remain provider-specific and throw where they do not make
   sense.
+- **Two separate SQLite files over schema prefixes** — SQLite does not support native
+  schemas or owners. Rather than using table-name prefixes (e.g. `raw_contacts`) or a
+  single monolithic file, the project uses two separate `.db` files: `raw.db` for ingested
+  source data and `clean.db` for the enriched query graph. SQLite `ATTACH DATABASE` is
+  available for cross-database joins when needed (e.g. finding emails whose senders are not
+  yet in the clean contacts table), and cross-db queries with indexes perform acceptably
+  for this use case.
+- **Raw vs clean split rationale** — `raw.db` holds verbatim source data (contacts, emails,
+  calendar, LinkedIn) and is append-friendly and reproducible. `clean.db` holds the
+  enriched, deduplicated relationship graph that the AI agent queries. Keeping them separate
+  maintains a clean data boundary, lets both databases evolve independently, and makes it
+  easy to wipe and rebuild `clean.db` without touching raw imports.
+- **Clean schema source of truth is the live database** — the clean schema is derived from
+  the actual live `clean.db` (formerly `evelyn.enriched.db`) and the agent's
+  `query-system-prompt.md`, not the old `create_enrichment_db.py` Python script, which is
+  now superseded. The Python script and the live database had diverged; the live DB is
+  authoritative.
+- **`SqliteManifestRepository` base class** — both `SqliteEvelynRawRepository` and
+  `SqliteEvelynCleanRepository` inherit from this shared abstract base, which provides
+  `CreateAsync`, `MigrateAsync`, and `OpenConnection`. Embedded SQL resources are resolved
+  using each subclass's namespace so `Raw/` and `Clean/` resources stay isolated without
+  any path configuration.
 
 ## Server
 
@@ -338,13 +361,13 @@ Running log of non-obvious design decisions so we remember why things are the wa
   need a typed `HttpClient` with retry/auth handlers (Polly via `Microsoft.Extensions.Http.Resilience`)
   but do not need the full Evelyn DI stack. They construct an isolated `ServiceProvider` for
   just their HTTP client and tear it down on completion.
-- **Import commands use `EvelynDatabase` directly** — imports do not go through the full
-  Evelyn agent DI; they open a connection, call `InitializeAsync`, and hand the database to
-  `ImportOrchestrator`. This matches the prototype behavior and avoids needing credentials.
+- **Import commands use `SqliteEvelynRawRepository` directly** — imports do not go through the full
+  Evelyn agent DI; they open a connection, call `CreateAsync`/`MigrateAsync`, and hand the
+  repository to `ImportOrchestrator`. This matches the prototype behavior and avoids needing credentials.
 - **Expected export folder structure** — the importer expects exports under
   `{exportRoot}/Microsoft/{userId}/...` and `{exportRoot}/LinkedIn/{userId}/...`. When using
   `download-microsoft` or `download-linkedin`, pass the provider-specific subdirectory as
   `--output` (e.g. `--output "{dir}/Microsoft"`) so the import paths line up correctly.
 - **`Summerdawn.Evelyn` now depends on `Summerdawn.Evelyn.Database`** — `ImportOrchestrator`
-  uses `EvelynDatabase`. This new edge was necessary and is appropriate: ingest is a
-  first-class product capability, not a test or tooling concern.
+  uses `IEvelynRawRepository` / `SqliteEvelynRawRepository`. This new edge was necessary and
+  is appropriate: ingest is a first-class product capability, not a test or tooling concern.

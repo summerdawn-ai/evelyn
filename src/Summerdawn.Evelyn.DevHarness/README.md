@@ -15,6 +15,9 @@ Minimal validation surface for internal Evelyn components.
 evelyn-dev query --arguments <question>
 evelyn-dev query --arguments "Who did I email last week?"
 
+# init-db
+evelyn-dev init-db
+
 # download-linkedin
 evelyn-dev download-linkedin --arguments <resource> [output] [continue-from]
 evelyn-dev download-linkedin --arguments Connections "C:\Export\LinkedIn"
@@ -28,11 +31,11 @@ evelyn-dev download-microsoft --arguments Calendar "C:\Export\Microsoft" "" "" 2
 
 # import-linkedin
 evelyn-dev import-linkedin --arguments [export-dir] [db-path]
-evelyn-dev import-linkedin --arguments "C:\Export\LinkedIn" "C:\Data\evelyn.db"
+evelyn-dev import-linkedin --arguments "C:\Export\LinkedIn" "C:\Data\raw.db"
 
 # import-microsoft
 evelyn-dev import-microsoft --arguments [export-dir] [db-path]
-evelyn-dev import-microsoft --arguments "C:\Export\Microsoft" "C:\Data\evelyn.db"
+evelyn-dev import-microsoft --arguments "C:\Export\Microsoft" "C:\Data\raw.db"
 ```
 
 Resources: `Connections`, `Inbox` (LinkedIn); `Contacts`, `Email`, `Calendar` (Microsoft).  

@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Ingest;
 
@@ -18,7 +18,7 @@ public sealed class IngestImportService
         string? dbPath = null,
         CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
-            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "evelyn.db"),
+            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
             static (orchestrator, ct) => orchestrator.RunLinkedInAsync(ct),
             cancellationToken);
@@ -34,7 +34,7 @@ public sealed class IngestImportService
         string? dbPath = null,
         CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
-            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "evelyn.db"),
+            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
             static (orchestrator, ct) => orchestrator.RunMicrosoftAsync(ct),
             cancellationToken);
@@ -49,9 +49,10 @@ public sealed class IngestImportService
         Console.WriteLine($"Export   : {exportDir}");
         Console.WriteLine();
 
-        var database = new EvelynDatabase(dbPath);
+        IEvelynRawRepository database = new SqliteEvelynRawRepository(dbPath);
         Console.Write("Initializing schema... ");
-        await database.InitializeAsync(cancellationToken);
+        await database.CreateAsync(cancellationToken);
+        await database.MigrateAsync(cancellationToken);
         Console.WriteLine("done.\n");
 
         await importAction(new ImportOrchestrator(database, exportDir), cancellationToken);

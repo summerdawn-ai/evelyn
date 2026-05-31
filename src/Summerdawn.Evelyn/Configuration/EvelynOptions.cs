@@ -6,12 +6,12 @@ namespace Summerdawn.Evelyn.Configuration;
 public class EvelynOptions
 {
     /// <summary>
-    /// Gets or sets the path to the enriched SQLite database file.
-    /// Defaults to <c>%LOCALAPPDATA%\Summerdawn.ai\Evelyn\evelyn.enriched.db</c>.
+    /// Gets or sets the path to the clean SQLite database file.
+    /// Defaults to <c>%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db</c>.
     /// </summary>
     public string DatabasePath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Summerdawn.ai", "Evelyn", "evelyn.enriched.db");
+        "Summerdawn.ai", "Evelyn", "clean.db");
 
     /// <summary>
     /// Gets or sets the agent configuration.

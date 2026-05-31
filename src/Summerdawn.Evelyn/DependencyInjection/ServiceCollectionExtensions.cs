@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Data;
+using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Services;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
@@ -34,9 +34,12 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        // The repository is scoped: one instance per scope (browser circuit, CLI invocation),
+        // The clean repository is scoped: one instance per scope (browser circuit, CLI invocation),
         // matching the lifetime convention of EF Core DbContext.
-        services.AddScoped<IEvelynRepository, SqliteEvelynRepository>();
+        services.AddScoped<IEvelynCleanRepository>(serviceProvider =>
+            new SqliteEvelynCleanRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath,
+                serviceProvider.GetRequiredService<ILogger<SqliteEvelynCleanRepository>>()));
 
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
         // Tool deps are resolved from the caller's scope at CreateAsync time.

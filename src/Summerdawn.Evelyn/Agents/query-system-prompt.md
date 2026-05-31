@@ -25,11 +25,11 @@ CREATE TABLE contacts (
     strength_score  REAL,           -- 0.0–1.0 relationship strength
     strength_label  TEXT,           -- e.g. 'strong', 'moderate', 'weak'
     location_text   TEXT,
-    notes           TEXT,
     summary         TEXT,
     analysis_notes  TEXT,
     created_at_utc  TEXT NOT NULL,
-    updated_at_utc  TEXT NOT NULL
+    updated_at_utc  TEXT NOT NULL,
+    notes           TEXT
 );
 ```
 
@@ -39,13 +39,14 @@ Email addresses, LinkedIn URLs, and other identifiers for each contact.
 ```sql
 CREATE TABLE contact_identities (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    contact_id     TEXT    NOT NULL REFERENCES contacts(contact_id),
+    contact_id     TEXT    NOT NULL REFERENCES contacts(contact_id) ON DELETE CASCADE,
     identity_type  TEXT    NOT NULL,   -- e.g. 'email', 'linkedin_url'
     identity_value TEXT    NOT NULL,
     source_system  TEXT,
     is_primary     INTEGER NOT NULL DEFAULT 0,
     confidence     REAL,
-    analysis_notes TEXT
+    analysis_notes TEXT,
+    UNIQUE(identity_type, identity_value)
 );
 ```
 
@@ -55,7 +56,7 @@ Structured facts about contacts (skills, interests, topics discussed, etc.).
 ```sql
 CREATE TABLE contact_attributes (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    contact_id            TEXT NOT NULL REFERENCES contacts(contact_id),
+    contact_id            TEXT NOT NULL REFERENCES contacts(contact_id) ON DELETE CASCADE,
     attribute_type        TEXT NOT NULL,    -- e.g. 'skill', 'topic', 'interest'
     attribute_value       TEXT NOT NULL,
     attribute_status      TEXT NOT NULL,    -- e.g. 'active', 'past'
@@ -94,12 +95,27 @@ Which contacts participated in which interactions, and in what role.
 
 ```sql
 CREATE TABLE interaction_contacts (
-    interaction_id TEXT NOT NULL REFERENCES interactions(interaction_id),
-    contact_id     TEXT NOT NULL REFERENCES contacts(contact_id),
+    interaction_id TEXT NOT NULL REFERENCES interactions(interaction_id) ON DELETE CASCADE,
+    contact_id     TEXT NOT NULL REFERENCES contacts(contact_id) ON DELETE CASCADE,
     role           TEXT,       -- e.g. 'organizer', 'attendee', 'sender', 'recipient'
     confidence     REAL,
     evidence       TEXT,
     PRIMARY KEY (interaction_id, contact_id)
+);
+```
+
+### interaction_attributes
+Structured tags and attributes extracted for interactions.
+
+```sql
+CREATE TABLE interaction_attributes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    interaction_id  TEXT NOT NULL REFERENCES interactions(interaction_id) ON DELETE CASCADE,
+    attribute_type  TEXT NOT NULL,   -- e.g. 'topic'
+    attribute_value TEXT NOT NULL,
+    confidence      REAL,
+    source_method   TEXT,            -- e.g. 'llm'
+    analysis_notes  TEXT
 );
 ```
 
@@ -148,4 +164,5 @@ CREATE TABLE public_linkedin_profiles (
 - `matched_contact_ids_json` in `source_processing` is a JSON array; use `json_each()` to expand it.
 - Join `contacts` → `contact_identities` to find contacts by email address.
 - Join `contacts` → `interaction_contacts` → `interactions` to find all interactions for a person.
+- Join `interactions` → `interaction_attributes` to filter by extracted topics or other interaction tags.
 - `strength_score` ranges from 0.0 (no relationship) to 1.0 (very strong). Order by `strength_score DESC` to find closest contacts.

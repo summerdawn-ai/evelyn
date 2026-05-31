@@ -3,14 +3,14 @@ using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
-using Summerdawn.Evelyn.Database;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Ingest;
 
 /// <summary>
 /// Imports downloaded export data from all sources into the Evelyn SQLite database.
 /// </summary>
-public sealed class ImportOrchestrator(EvelynDatabase db, string exportRoot)
+public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 

@@ -1,7 +1,10 @@
 using System.Globalization;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Services;
 
@@ -12,6 +15,20 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// </summary>
 internal sealed class CommandHandler(IServiceProvider services)
 {
+    /// <summary>
+    /// Creates and migrates the clean Evelyn database.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task InitDbAsync(CancellationToken cancellationToken)
+    {
+        var repo = services.GetRequiredService<IEvelynCleanRepository>();
+        await repo.CreateAsync(cancellationToken);
+        await repo.MigrateAsync(cancellationToken);
+
+        string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath;
+        Console.WriteLine($"Database initialised at: {path}");
+    }
+
     /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>

@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenAI;
 
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Data;
+using Summerdawn.Evelyn.Database.Clean;
 
 namespace Summerdawn.Evelyn.Agents;
 
@@ -38,7 +38,7 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
         {
             ["execute_sql"] = sp =>
             {
-                var repo = sp.GetRequiredService<IEvelynRepository>();
+                var repo = sp.GetRequiredService<IEvelynCleanRepository>();
 
                 async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
                 {
@@ -49,7 +49,7 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
                 return AIFunctionFactory.Create(
                     ExecuteSql,
                     name: "execute_sql",
-                    description: "Execute a SQLite SELECT query (or CTE) against the Evelyn enriched database. " +
+                    description: "Execute a SQLite SELECT query (or CTE) against the Evelyn clean database. " +
                                  "Returns a JSON array of row objects. The 'query' parameter must be a valid SQLite SELECT statement.");
             }
         };

@@ -1,17 +1,13 @@
-using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
-using Summerdawn.Evelyn.Configuration;
-
-namespace Summerdawn.Evelyn.Data;
+namespace Summerdawn.Evelyn.Database.Clean;
 
 /// <summary>
-/// Executes read-only queries against the Evelyn enriched SQLite database.
+/// Executes read-only queries against the clean Evelyn SQLite database.
 /// </summary>
-public class SqliteEvelynRepository(IOptions<EvelynOptions> options, ILogger<SqliteEvelynRepository> logger)
-    : IEvelynRepository
+public sealed class SqliteEvelynCleanRepository(string databasePath, ILogger<SqliteEvelynCleanRepository> logger)
+    : SqliteManifestRepository(databasePath), IEvelynCleanRepository
 {
-    private readonly string connectionString = BuildConnectionString(options.Value.DatabasePath);
-
     /// <inheritdoc/>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteQueryAsync(
         string sql, CancellationToken cancellationToken = default)
@@ -20,9 +16,7 @@ public class SqliteEvelynRepository(IOptions<EvelynOptions> options, ILogger<Sql
 
         logger.LogDebug("Executing query: {Sql}", sql);
 
-        await using var connection = new SqliteConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
-
+        await using var connection = OpenConnection();
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
 
@@ -42,11 +36,6 @@ public class SqliteEvelynRepository(IOptions<EvelynOptions> options, ILogger<Sql
 
         logger.LogDebug("Query returned {RowCount} row(s)", rows.Count);
         return rows;
-    }
-
-    private static string BuildConnectionString(string databasePath)
-    {
-        return $"Data Source={databasePath};Foreign Keys=True;";
     }
 
     private static void EnforceSelectOnly(string sql)

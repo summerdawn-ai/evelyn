@@ -55,11 +55,11 @@ All per-user runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 | File | Purpose |
 |---|---|
-| `evelyn.db` | Raw ingest database (contacts, emails, calendar, LinkedIn) |
-| `evelyn.enriched.db` | Enriched query database used by the agent |
+| `raw.db` | Raw ingest database (contacts, emails, calendar, LinkedIn) |
+| `clean.db` | Enriched query database used by the agent |
 | `appsettings.json` | Local configuration overrides (API keys, endpoint, etc.) |
 
-The enriched database path is the default value of `Evelyn:DatabasePath` in configuration. Override it in `appsettings.json` if needed.
+The clean database path is the default value of `Evelyn:DatabasePath` in configuration. Override it in `appsettings.json` if needed.
 
 ### Configuration and API keys
 

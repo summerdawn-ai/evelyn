@@ -1,0 +1,11 @@
+[
+  "sql/pragmas.sql",
+  "sql/contacts.sql",
+  "sql/contact_identities.sql",
+  "sql/contact_attributes.sql",
+  "sql/interactions.sql",
+  "sql/interaction_contacts.sql",
+  "sql/interaction_attributes.sql",
+  "sql/source_processing.sql",
+  "sql/public_linkedin_profiles.sql"
+]
