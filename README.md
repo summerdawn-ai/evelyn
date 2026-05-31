@@ -2,24 +2,30 @@
 
 Evelyn is an ambient, agent-native relationship intelligence layer — passively enriching your relationship graph from LinkedIn, email, calendars, and contacts, then making it queryable through natural language. The name is a reference to John Evelyn, the famous English diarist.
 
+## Overview
+
+Evelyn aggregates raw data from LinkedIn, Outlook email and calendar, and contacts into a local SQLite relationship graph, then exposes that graph through a natural-language query agent. It is designed to run quietly in the background without requiring active CRM maintenance.
+
 For background on goals, capabilities, and the competitive landscape see [docs/VISION.md](docs/VISION.md). For concrete end-user scenarios see [docs/USECASES.md](docs/USECASES.md). The enrichment pipeline from raw ingest to queryable graph is described in [docs/PIPELINE.md](docs/PIPELINE.md).
 
-## Repository structure
+### Features
 
-```
-src/
-  Summerdawn.Evelyn/               # Core library — services, ingest, agent
-  Summerdawn.Evelyn.Database/      # SQLite database definitions (raw + clean)
-  Summerdawn.Evelyn.Api/           # ASP.NET Core host — POST /api/query
-  Summerdawn.Evelyn.Dashboard/     # Blazor WASM chat interface
-  Summerdawn.Evelyn.DevHarness/    # CLI dev tool — evelyn-dev
-tools/
-  download-linkedin/               # LinkedIn DMA snapshot downloader
-  import-graph/                    # Microsoft Graph importer (email, calendar, contacts)
-docs/                              # Background reference: VISION, PIPELINE, USECASES
-```
+- **Natural-language queries** — ask questions about your contacts and interactions in plain English; the agent translates them to SQL and returns a formatted answer
+- **Passive enrichment** — raw data is imported once and progressively enriched into a clean relationship graph without manual CRM work
+- **Two-database design** — raw ingest data (`raw.db`) is kept separate from the enriched query graph (`clean.db`); they can be cross-queried via SQLite `ATTACH`
+- **Local-first and private** — all data stays on your machine; no cloud sync
+- **Agent-native** — the query endpoint is an HTTP API suitable for use as an MCP tool or from any agent framework
 
-Each project has its own README with structure, key types, configuration, and development notes.
+## Repository Structure
+
+- [src](src/)
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
+  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories for `raw.db` and `clean.db`
+  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — Minimal ASP.NET Core host exposing `POST /api/query`
+  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
+  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool (`evelyn-dev`)
+- [tools](tools/) — Standalone import tools (LinkedIn DMA downloader, Microsoft Graph importer)
+- [docs](docs/) — Background reference: [VISION.md](docs/VISION.md), [PIPELINE.md](docs/PIPELINE.md), [USECASES.md](docs/USECASES.md)
 
 ## Development
 
