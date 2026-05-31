@@ -92,10 +92,8 @@ Running log of non-obvious design decisions so we remember why things are the wa
 - **Bearer token only** — LinkedIn's Member Data Portability API uses a long-lived access
   token; there is no token-refresh flow implemented. Regenerate the token if it expires.
 - **Pagination follows `rel=next` links exclusively** — LinkedIn's `paging.count` and
-  `paging.total` fields are unreliable (see
-  [tools/Summerdawn.Evelyn.Downloader.LinkedIn/README.md](tools/Summerdawn.Evelyn.Downloader.LinkedIn/README.md)
-  for a full explanation of the API's unusual behaviour). The only correct termination
-  signal is a 404 response.
+  `paging.total` fields are unreliable (see `LinkedInDownloader.cs` for a full explanation
+  of the API's unusual behaviour). The only correct termination signal is a 404 response.
 - **`start` is a page index, not an item offset** — do not multiply by `count`. The API
   stores data as fixed-size (~802 KB) JSON blobs; page item counts vary accordingly.
 - **Domains supported**: `CONNECTIONS` (`--connections`) and `INBOX` (`--messages`).

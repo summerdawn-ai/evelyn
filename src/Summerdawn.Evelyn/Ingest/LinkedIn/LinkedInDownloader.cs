@@ -4,6 +4,50 @@ using System.Text.RegularExpressions;
 
 namespace Summerdawn.Evelyn.Ingest;
 
+/// <summary>
+/// Downloads LinkedIn member snapshot data (connections, inbox messages) using the Member Data Portability API.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The LinkedIn Member Data Portability API has several non-standard behaviours that the downloader
+/// works around:
+/// </para>
+/// <list type="bullet">
+///   <item>
+///     <description>
+///       <b>paging.count and paging.total are meaningless.</b> <c>count</c> is a page-size hint echoed back
+///       verbatim; it bears no relation to the number of items in <c>snapshotData</c>. <c>total</c> does not
+///       correspond to pages, items, or anything observable — treat both as noise.
+///     </description>
+///   </item>
+///   <item>
+///     <description>
+///       <b>start is a page index, not an item offset.</b> The values 0, 1, 2 … identify whole pages.
+///       Do not multiply <c>start</c> by <c>count</c>.
+///     </description>
+///   </item>
+///   <item>
+///     <description>
+///       <b>Pagination follows rel=next links exclusively.</b> Extract the <c>start=N</c> parameter from
+///       <c>paging.links[rel=next].href</c> and use that for the next request. There is no reliable way to
+///       compute the next start value from numeric fields alone.
+///     </description>
+///   </item>
+///   <item>
+///     <description>
+///       <b>Pages are fixed-size (~802 KB) JSON blobs.</b> LinkedIn stores snapshot data as pre-built files
+///       of a fixed byte size; item counts per page vary depending on individual item sizes. You cannot infer
+///       whether you are on the last page from the item count.
+///     </description>
+///   </item>
+///   <item>
+///     <description>
+///       <b>End of data is signalled by a 404 (sometimes a 400 with "no data found").</b> Keep following
+///       <c>rel=next</c> links until a non-success status is received, then pagination is complete.
+///     </description>
+///   </item>
+/// </list>
+/// </remarks>
 public sealed class LinkedInDownloader(HttpClient client)
 {
     private const string BaseUrl = "https://api.linkedin.com/rest/memberSnapshotData";
