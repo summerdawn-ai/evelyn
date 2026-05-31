@@ -373,3 +373,10 @@ Running log of non-obvious design decisions so we remember why things are the wa
   to avoid churn from maintaining automated integration fixtures during active schema/pipeline
   work, the validation path is: create a small raw SQLite fixture in `%LOCALAPPDATA%`, create a
   fresh clean SQLite database, and run the dev harness commands against those files.
+- **SQLite connection pooling is disabled (`Pooling=False`)** — `Microsoft.Data.Sqlite` pools
+  connections by connection string. Disposing a `SqliteConnection` returns it to the pool rather
+  than closing it, so any `ATTACH DATABASE ... AS raw` alias persists on the pooled handle. The
+  next call opens what appears to be a fresh connection but is actually the same pooled one, and
+  the second `ATTACH ... AS raw` throws "database raw is already in use". Because this is a
+  single-user in-process SQLite file, connection pooling provides negligible benefit, so the
+  fix is a one-line `Pooling=False` in `SqliteManifestRepository.BuildConnectionString`.
