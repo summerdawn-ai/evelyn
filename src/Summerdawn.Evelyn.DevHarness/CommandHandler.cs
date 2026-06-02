@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Ingest;
@@ -42,6 +43,26 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath;
         Console.WriteLine($"Derived database initialised at: {path}");
+    }
+
+    /// <summary>
+    /// Runs the stage-two conversion from the raw database into the derived database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task ConvertDerivedAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<ConvertService>().RunAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            cancellationToken);
+
+        Console.WriteLine($"contacts_total={result.ContactCount}");
+        Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
+        Console.WriteLine($"interactions_total={result.InteractionCount}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
     }
 
     /// <summary>
@@ -238,6 +259,6 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)Enum.Parse(targetType, value, ignoreCase: true);
         }
 
-        return (T)Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
+        return (T)System.Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
     }
 }

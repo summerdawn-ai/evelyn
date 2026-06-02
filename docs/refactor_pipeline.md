@@ -29,7 +29,7 @@ Pull raw data from Outlook and LinkedIn into the raw local database.
 
 ---
 
-## Stage 2 - Collate (deterministic, in place)
+## Stage 2 - Convert (deterministic, in place)
 
 Create initial derived contacts, interactions, and participations directly in the derived database.
 
@@ -39,13 +39,13 @@ Create initial derived contacts, interactions, and participations directly in th
 - Group LinkedIn messages into interaction-level LinkedIn conversations.
 - Project calendar events into interaction-level calendar interactions.
 - Store raw source references so later stages can reload detailed source context.
-- Mark these interactions as collated but not yet query-ready.
+- Mark these interactions as stage-two derived rows, not yet query-ready.
 
 ### Contacts
 
 - Seed contacts from usable Outlook contacts.
 - Seed contacts from LinkedIn connections.
-- Reuse or create provisional contacts during collation through a shared contact manager.
+- Reuse or create provisional contacts during conversion through a shared contact manager.
 - Keep contacts in the derived database even when they are still provisional.
 
 ### Participations
@@ -59,7 +59,7 @@ Create initial derived contacts, interactions, and participations directly in th
 
 ## Stage 3 - Enrich, summarize, and filter (agentic)
 
-Run filtering and LLM enrichment against the collated interactions already stored in the derived database.
+Run filtering and LLM enrichment against the stage-two interactions already stored in the derived database.
 
 ### Filtering
 
@@ -119,7 +119,7 @@ Use the full interaction history now available in the derived database to resolv
 
 Fetch public profile data for resolved contacts and store it in the derived database.
 
-- This is not required for the core collate / enrich / finalize loop.
+- This is not required for the core convert / enrich / finalize loop.
 - It should enrich already-resolved contacts rather than block the primary pipeline.
 
 **State after this stage:** resolved contacts may have additional public metadata attached.
@@ -144,19 +144,19 @@ Expose only the query-ready subset of the derived database.
 
 The current preferred worker shape is:
 
-1. source-specific collators
+1. source-specific converters
 2. interaction enrichment workers
 3. contact cleanup / finalization workers
 
-For now, the intended source-specific collators are:
+For now, the intended source-specific converters are:
 
-- Email Conversation Collator
-- LinkedIn Conversation Collator
-- Calendar Event Collator
+- Email Interaction Converter
+- LinkedIn Interaction Converter
+- Event Interaction Converter
 
 And the key shared helper is:
 
-- **Contact Manager** - owns contact lookup / provisional creation and keeps the in-memory index and database synchronized during collation and enrichment.
+- **Contact Manager** - owns contact lookup / provisional creation and keeps the in-memory index and database synchronized during conversion and enrichment.
 
 The later graph-cleanup step is intentionally separate:
 

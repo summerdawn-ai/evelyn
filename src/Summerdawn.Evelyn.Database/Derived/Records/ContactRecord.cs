@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -18,7 +20,7 @@ namespace Summerdawn.Evelyn.Database.Derived;
 /// <param name="Notes">Gets the user-authored or imported notes for the contact.</param>
 /// <param name="CreatedAtUtc">Gets the UTC timestamp when the contact row was created.</param>
 /// <param name="UpdatedAtUtc">Gets the UTC timestamp when the contact row was last updated.</param>
-public sealed record ContactRecord(
+public record ContactRecord(
     string Id,
     string ProcessingState,
     string SourceKind,
@@ -33,4 +35,56 @@ public sealed record ContactRecord(
     string? Summary,
     string? Notes,
     string CreatedAtUtc,
-    string UpdatedAtUtc);
+    string UpdatedAtUtc)
+{
+    /// <summary>
+    /// Creates a new contact record with generated persistence fields.
+    /// </summary>
+    /// <param name="processingState">The initial workflow state of the contact.</param>
+    /// <param name="sourceKind">The source classification that produced the contact.</param>
+    /// <param name="displayName">The preferred display name of the contact.</param>
+    /// <param name="givenName">The given name of the contact.</param>
+    /// <param name="familyName">The family name of the contact.</param>
+    /// <param name="primaryCompany">The primary company associated with the contact.</param>
+    /// <param name="primaryTitle">The primary title associated with the contact.</param>
+    /// <param name="category">The derived category of the contact.</param>
+    /// <param name="strengthScore">The derived relationship strength score.</param>
+    /// <param name="strengthLabel">The derived relationship strength label.</param>
+    /// <param name="summary">The derived summary of the contact.</param>
+    /// <param name="notes">The user-authored or imported notes for the contact.</param>
+    /// <param name="timestampUtc">The timestamp to stamp onto the new row.</param>
+    /// <returns>The newly created contact record.</returns>
+    public static ContactRecord Create(
+        string processingState,
+        string sourceKind,
+        string displayName,
+        string? givenName,
+        string? familyName,
+        string? primaryCompany,
+        string? primaryTitle,
+        string? category,
+        double? strengthScore,
+        string? strengthLabel,
+        string? summary,
+        string? notes,
+        DateTimeOffset timestampUtc) =>
+        new(
+            Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            processingState,
+            sourceKind,
+            displayName,
+            givenName,
+            familyName,
+            primaryCompany,
+            primaryTitle,
+            category,
+            strengthScore,
+            strengthLabel,
+            summary,
+            notes,
+            FormatUtc(timestampUtc),
+            FormatUtc(timestampUtc));
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+}

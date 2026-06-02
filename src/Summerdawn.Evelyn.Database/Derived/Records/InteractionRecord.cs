@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -14,13 +16,10 @@ namespace Summerdawn.Evelyn.Database.Derived;
 /// <param name="StartedAtUtc">Gets the UTC timestamp when the interaction started.</param>
 /// <param name="EndedAtUtc">Gets the UTC timestamp when the interaction ended.</param>
 /// <param name="LocationText">Gets the human-readable location text of the interaction.</param>
-/// <param name="SourceSystem">Gets the source system that produced the interaction.</param>
-/// <param name="SourceEntityType">Gets the source entity type that produced the interaction.</param>
-/// <param name="SourceEntityId">Gets the source entity identifier that produced the interaction.</param>
-/// <param name="SourceReferenceJson">Gets the serialized source reference payload for the interaction.</param>
+/// <param name="SourceReference">Gets the opaque source reference used to reload the raw source later.</param>
 /// <param name="CreatedAtUtc">Gets the UTC timestamp when the interaction row was created.</param>
 /// <param name="UpdatedAtUtc">Gets the UTC timestamp when the interaction row was last updated.</param>
-public sealed record InteractionRecord(
+public record InteractionRecord(
     string Id,
     string ProcessingState,
     string Type,
@@ -32,9 +31,55 @@ public sealed record InteractionRecord(
     string? StartedAtUtc,
     string? EndedAtUtc,
     string? LocationText,
-    string SourceSystem,
-    string SourceEntityType,
-    string SourceEntityId,
-    string? SourceReferenceJson,
+    string SourceReference,
     string CreatedAtUtc,
-    string UpdatedAtUtc);
+    string UpdatedAtUtc)
+{
+    /// <summary>
+    /// Creates a new interaction record with generated persistence fields.
+    /// </summary>
+    /// <param name="processingState">The initial workflow state of the interaction.</param>
+    /// <param name="type">The interaction type.</param>
+    /// <param name="title">The short title of the interaction.</param>
+    /// <param name="description">The deterministic description of the interaction.</param>
+    /// <param name="summary">The enriched summary of the interaction.</param>
+    /// <param name="isConfidential">Indicates whether the interaction is confidential.</param>
+    /// <param name="isIrrelevant">Indicates whether the interaction is irrelevant for querying.</param>
+    /// <param name="startedAtUtc">The UTC timestamp when the interaction started.</param>
+    /// <param name="endedAtUtc">The UTC timestamp when the interaction ended.</param>
+    /// <param name="locationText">The human-readable location text of the interaction.</param>
+    /// <param name="sourceReference">The opaque source reference used to reload the raw source later.</param>
+    /// <param name="timestampUtc">The timestamp to stamp onto the new row.</param>
+    /// <returns>The newly created interaction record.</returns>
+    public static InteractionRecord Create(
+        string processingState,
+        string type,
+        string? title,
+        string? description,
+        string? summary,
+        bool isConfidential,
+        bool isIrrelevant,
+        string? startedAtUtc,
+        string? endedAtUtc,
+        string? locationText,
+        string sourceReference,
+        DateTimeOffset timestampUtc) =>
+        new(
+            Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            processingState,
+            type,
+            title,
+            description,
+            summary,
+            isConfidential,
+            isIrrelevant,
+            startedAtUtc,
+            endedAtUtc,
+            locationText,
+            sourceReference,
+            FormatUtc(timestampUtc),
+            FormatUtc(timestampUtc));
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+}

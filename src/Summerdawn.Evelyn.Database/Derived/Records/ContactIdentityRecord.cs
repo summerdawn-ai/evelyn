@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -21,4 +23,40 @@ public sealed record ContactIdentityRecord(
     bool IsPrimary,
     double? Confidence,
     string? Evidence,
-    string CreatedAtUtc);
+    string CreatedAtUtc)
+{
+    /// <summary>
+    /// Creates a new contact identity record with a generated identifier.
+    /// </summary>
+    /// <param name="contactId">The identifier of the contact that owns the identity.</param>
+    /// <param name="kind">The kind of identity.</param>
+    /// <param name="value">The identity value.</param>
+    /// <param name="sourceKind">The source classification that produced the identity.</param>
+    /// <param name="isPrimary">Indicates whether this is the primary identity of its kind.</param>
+    /// <param name="confidence">The confidence score of the identity mapping.</param>
+    /// <param name="evidence">The evidence explaining why the identity exists.</param>
+    /// <param name="timestampUtc">The timestamp to stamp onto the new row.</param>
+    /// <returns>The newly created contact identity record.</returns>
+    public static ContactIdentityRecord Create(
+        string contactId,
+        string kind,
+        string value,
+        string sourceKind,
+        bool isPrimary,
+        double? confidence,
+        string? evidence,
+        DateTimeOffset timestampUtc) =>
+        new(
+            Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            contactId,
+            kind,
+            value,
+            sourceKind,
+            isPrimary,
+            confidence,
+            evidence,
+            FormatUtc(timestampUtc));
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+}

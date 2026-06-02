@@ -1362,7 +1362,7 @@ internal sealed class DeterministicEnrichmentProjectionBuilder(DateTimeOffset no
     private static string Sha1Short(string value)
     {
         byte[] bytes = SHA1.HashData(Encoding.UTF8.GetBytes(value));
-        return Convert.ToHexString(bytes).ToLowerInvariant()[..16];
+        return System.Convert.ToHexString(bytes).ToLowerInvariant()[..16];
     }
 
     private static string NormalizeWhitespace(string? value) =>

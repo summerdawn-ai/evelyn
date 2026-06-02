@@ -21,19 +21,64 @@ Summerdawn.Evelyn/
     └── LinkedInProfileEnrichmentService.cs
 ```
 
-## Key types
+## Key namespaces
 
-| Type | Description |
-|---|---|
-| `QueryService` | Executes a natural-language question against the clean database. Builds schema context, creates an agent via `AIAgentFactory`, and returns the response. |
-| `AIAgentFactory` | Creates and configures Microsoft Agent Framework agents from embedded `Agents\agents.json` definitions. |
-| `IngestImportService` | Orchestrates ingest from Microsoft Graph and LinkedIn into `raw.db`. |
-| `ImportOrchestrator` | Coordinates ingest runs end to end, persisting progress for resumable imports. |
-| `EnrichmentBuildService` | Rebuilds the deterministic clean projection by reading `raw.db` and replacing the relevant clean tables in one repository-backed batch. |
-| `InteractionEnrichmentService` | Runs the `interaction-enrichment` agent over clean interactions and stores summaries/topic tags back into `clean.db`. |
-| `LinkedInProfileEnrichmentService` | Fetches public LinkedIn profile data and upserts it into `public_linkedin_profiles`. |
-| `AddEvelynServices` | Registers query, ingest, and enrichment services plus the clean database repository. |
-| `AddEvelynIngestServices` | Registers ingest services and the raw database repository. |
+### Agents
+
+The `Agents` namespace contains the agent-facing infrastructure rather than business workflow logic.
+`AIAgentFactory` reads the embedded `Agents\agents.json` definitions, wires them up through
+Microsoft Agent Framework, and gives the rest of the core library a stable way to create named
+agents such as the interaction-enrichment worker.
+
+### Ingest
+
+The `Ingest` namespace owns the raw-data acquisition pipeline. `ImportOrchestrator` coordinates a
+complete ingest run, while source-specific import services and downloaders handle Microsoft Graph
+and LinkedIn data acquisition, normalization, progress tracking, and persistence into `raw.db`.
+This stage stops at raw storage; it does not build derived contacts or interactions.
+
+### Convert
+
+The `Convert` namespace is the deterministic stage-two pipeline that turns raw data into derived
+contacts, participations, and interactions inside `derived.db`.
+
+`ConvertService` is the stage orchestrator. It loads a raw snapshot, converts source contacts,
+builds deterministic contact-seed interactions, initializes the shared contact manager, converts
+emails / LinkedIn conversations / calendar events into interaction records, checks that all
+participation links point at known contacts, and then persists the result.
+
+The convert actors are intentionally small and specialized:
+
+- `ContactConverter` turns Outlook contacts and LinkedIn connections into
+  `ContactRecordWithIdentities`.
+- `ContactSeedInteractionBuilder` creates the synthetic `OutlookContactCreated` and
+  `LinkedInConnectionCreated` interactions from those converted contacts.
+- `ContactManager`, `ContactComparer`, and `ContactLookupIndex` provide the shared lookup and
+  resolve-or-create behavior used by the interaction converters.
+- `EmailConversationSplitter` and `LinkedInConversationSplitter` split raw message streams into
+  conversation windows using the deterministic gap rules.
+- `EmailInteractionConverter`, `LinkedInInteractionConverter`, and `EventInteractionConverter`
+  convert those source-specific inputs into `InteractionRecordWithParticipations`.
+- `ConvertHeuristics` and `DerivedProcessingStates` hold shared deterministic rules and workflow
+  labels used across the stage.
+
+### Services
+
+The `Services` namespace contains the runtime workflows that sit around ingest / convert rather
+than inside those namespaces. The main ones are:
+
+- `QueryService` executes natural-language questions against the clean query database.
+- `EnrichmentBuildService` is the legacy deterministic clean-projection builder and remains useful
+  as a reference while the newer convert pipeline is being adopted.
+- `InteractionEnrichmentService` runs the `interaction-enrichment` agent over interactions and
+  stores summaries and topic tags back into the database.
+- `LinkedInProfileEnrichmentService` fetches public LinkedIn profile data and upserts it into
+  `public_linkedin_profiles`.
+
+### DependencyInjection
+
+`AddEvelynServices` registers the core query, convert, enrich, and supporting database services.
+`AddEvelynIngestServices` registers the raw-ingest pipeline and its repository dependencies.
 
 ## Configuration
 

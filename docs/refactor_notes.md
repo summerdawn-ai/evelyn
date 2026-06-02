@@ -18,6 +18,8 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
 - Candidate / inferred contacts may live in the same `contacts` table as resolved contacts, provided the status / level / visibility model is explicit.
 - Merged temporary candidate contacts may be **hard deleted** once all references have been redirected and provenance has been preserved on the link entity.
 - Contact-level rollups such as strength score, strength label, category, and summary are derived data and should be recalculated when the linked interaction history changes.
+- The derived database must stay free of raw or private payloads. Interaction rows may keep only an opaque **`SourceReference`** string that is sufficient to reload the relevant raw source later; they must not store serialized raw-source payloads.
+- Raw source IDs from Microsoft exports must be treated as **case-sensitive**. They can differ only by letter casing, so any dictionaries or caches keyed by source IDs must use ordinal, case-sensitive comparison.
 
 ### State model
 
@@ -81,17 +83,22 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
 - Import Outlook / LinkedIn data into the raw database.
 - The raw database remains the source of truth for sensitive source material.
 
-### Stage 2 - Collate (deterministic, in place)
+### Stage 2 - Convert (deterministic, in place)
 
 - Build initial `contacts`, `interactions`, and `participations` directly in the derived database.
 - Do this **in place** rather than writing to separate draft tables.
-- Source-specific collators can work independently, for example:
+- Source-specific converters can work independently, for example:
   - email conversations
   - LinkedIn conversations
   - calendar events
-- The collate stage should attach enough raw source references so later stages can reload source context as needed.
+- The convert stage should attach enough raw source references so later stages can reload source context as needed.
 - Contacts may be created in provisional / candidate form at this stage.
 - Interactions created at this stage are not automatically queryable.
+- To stay behaviorally close to the current clean projection, the first implementation of stage-two
+  email / LinkedIn / calendar conversion resolves participants only against already-seeded source
+  contacts. The contact manager still supports provisional contact creation, but deterministic
+  interaction conversion does not currently create new candidate contacts from unmatched
+  participants.
 
 ### Stage 3 - Interaction enrichment and filtering
 
@@ -119,7 +126,7 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
 
 ### Stage 5 - Public profile enrichment
 
-- Public-profile enrichment is a later stage, not a prerequisite for the core collate / enrich / finalize pipeline.
+- Public-profile enrichment is a later stage, not a prerequisite for the core convert / enrich / finalize pipeline.
 - It can enrich already-resolved contacts with public metadata such as LinkedIn profile details.
 
 ### Stage 6 - Query / publish
@@ -136,10 +143,11 @@ Working list of the main logic units to build during the refactor.
 | Actor | Responsibility |
 |---|---|
 | Pipeline Orchestrator | Runs the stages in order and coordinates the workers. |
-| Contact Manager | Shared contact lookup / resolution helper used during collation and enrichment. Owns the in-memory contact indexes, resolves known contacts, creates provisional contacts, and keeps cache and database in sync. |
-| Email Conversation Collator | Reads raw email data and creates initial derived interactions / participations for email conversations. |
-| LinkedIn Conversation Collator | Reads raw LinkedIn messages and creates initial derived interactions / participations for LinkedIn conversations. |
-| Calendar Event Collator | Reads raw calendar data and creates initial derived interactions / participations for events. |
+| Convert Service | Runs stage-two conversion from the raw database into the derived database and coordinates the converters. |
+| Contact Manager | Shared contact lookup / resolution helper used during conversion and enrichment. Owns the in-memory contact indexes, resolves known contacts, creates provisional contacts, and keeps cache and database in sync. |
+| Email Interaction Converter | Reads raw email data and creates initial derived interactions / participations for email conversations. |
+| LinkedIn Interaction Converter | Reads raw LinkedIn messages and creates initial derived interactions / participations for LinkedIn conversations. |
+| Event Interaction Converter | Reads raw calendar data and creates initial derived interactions / participations for events. |
 | Interaction Enricher | Runs filtering and LLM enrichment for one interaction at a time and writes the results back in place. |
 | Contact Cleanup | Resolves provisional contacts, redirects participations, recalculates contact rollups, and removes merged temporary contacts. |
 | Public Profile Enricher | Optional later-stage actor that enriches resolved contacts with public profile data. |
@@ -147,7 +155,7 @@ Working list of the main logic units to build during the refactor.
 ### Contact Manager
 
 - Working name: **Contact Manager**.
-- Used during collation and interaction enrichment.
+- Used during conversion and interaction enrichment.
 - Provides contact lookup / resolution against an in-memory index.
 - Creates provisional contacts when no acceptable match exists.
 - Writes through to the database and keeps the cache synchronized.
@@ -170,6 +178,9 @@ Working list of the main logic units to build during the refactor.
 - Single-process execution is acceptable for now.
 - We can assume a static environment while the pipeline run is working.
 - Parallelism is mainly useful for:
-  - source-specific collation workers, and
+  - source-specific conversion workers, and
   - per-interaction enrichment workers.
 - Correctness, debuggability, and small logic units are more important than maximizing parallelism immediately.
+- Future incremental runs should prefer **repository-level get-or-create / upsert methods** keyed
+  by external source IDs so converters can stay deterministic and not become tightly coupled to
+  database existence checks.
