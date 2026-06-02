@@ -1,0 +1,175 @@
+# Refactor Notes
+
+Working notes for the pipeline refactor. These notes capture decisions made during design discussion before the final architecture is folded into the permanent docs.
+
+---
+
+## Data model
+
+### Interactions and contacts
+
+- Keep **two databases**:
+  - **Raw database** for imported source data.
+  - **Derived database** for derived entities and workflow state.
+- Do **not** introduce a separate third "draft entities" database.
+- Do **not** introduce separate entity types just because a row is still in progress. Instead, write collated `contacts` and `interactions` **directly into the derived database** and move them through workflow states **in place**.
+- `contacts` and `interactions` may exist before they are query-ready.
+- Querying must therefore go through **filtered views** or equivalent query surfaces that only expose rows that are ready and visible.
+- Candidate / inferred contacts may live in the same `contacts` table as resolved contacts, provided the status / level / visibility model is explicit.
+- Merged temporary candidate contacts may be **hard deleted** once all references have been redirected and provenance has been preserved on the link entity.
+- Contact-level rollups such as strength score, strength label, category, and summary are derived data and should be recalculated when the linked interaction history changes.
+
+### State model
+
+- Avoid one overloaded `state` field that tries to mean everything.
+- Use a **processing state** when the value represents a workflow progression.
+- Use **boolean flags** only when the value is genuinely independent, for example confidentiality or irrelevance on an interaction.
+- The derived database is therefore both:
+  - the home of the canonical queryable rows, and
+  - the place where provisional rows live while the pipeline is still working on them.
+
+### Naming
+
+- For the **derived database**, use:
+  - singular **PascalCase** table names
+  - **PascalCase** column names
+  - one file per C# type
+- For configuration values such as SQLite database paths, prefer the **options pattern** over
+  injecting raw strings or numbers. A future cleanup can introduce a shared
+  `SqliteRepositoryOptions` type and resolve named options per repository once the legacy
+  repositories are no longer constraining the base-class shape.
+- Table names should match the entity type names, for example:
+  - `Contact`
+  - `ContactIdentity`
+  - `Interaction`
+  - `Participation`
+  - `InteractionAttribute`
+- Primary keys are named `Id`.
+- Foreign keys are named after the target entity plus `Id`, for example `ContactId`.
+- IDs are stored as strings so the pipeline can use GUID-based identifiers without collision risk when data is later merged elsewhere.
+- Enum-like values should be stored as their **string values**, not integer ordinals.
+- EF Core with the official SQLite provider is a viable medium-term direction for the derived
+  database and is well-supported by Microsoft, but it is **deferred for this refactor**.
+- For now, the derived database refactor should continue with **plain records** and repository
+  code so we can reshape the pipeline without also taking on EF Core's behavior and migration to
+  its programming model.
+- Revisit EF Core later if arbitrary querying or graph persistence becomes a real blocker with the
+  plain-record approach.
+
+### Links
+
+- Promote the interaction-contact join to a **first-class entity** rather than treating it as a thin many-to-many table.
+- Working name: **Participation**.
+- A participation row should carry provenance such as:
+  - `interaction_id`
+  - `contact_id`
+  - `link_kind`
+  - `confidence`
+  - `evidence`
+  - `source_method`
+  - any source-specific notes needed for traceability
+- Provenance should live on the participation row, not on temporary candidate contacts.
+- When a candidate contact is resolved to a canonical contact, the participation rows are updated or recreated to point to the canonical contact while preserving the original provenance.
+- After that redirect, the temporary candidate contact can be hard deleted.
+
+---
+
+## Pipeline stages
+
+### Stage 1 - Ingest
+
+- Import Outlook / LinkedIn data into the raw database.
+- The raw database remains the source of truth for sensitive source material.
+
+### Stage 2 - Collate (deterministic, in place)
+
+- Build initial `contacts`, `interactions`, and `participations` directly in the derived database.
+- Do this **in place** rather than writing to separate draft tables.
+- Source-specific collators can work independently, for example:
+  - email conversations
+  - LinkedIn conversations
+  - calendar events
+- The collate stage should attach enough raw source references so later stages can reload source context as needed.
+- Contacts may be created in provisional / candidate form at this stage.
+- Interactions created at this stage are not automatically queryable.
+
+### Stage 3 - Interaction enrichment and filtering
+
+- Work through interactions already created in the derived database.
+- Run privacy / importance filtering and LLM summarization against those interactions.
+- This stage can be parallelized **per interaction**.
+- The stage may add:
+  - summaries
+  - topic tags
+  - inferred participants
+  - new provisional / candidate contacts
+- Private or unimportant interactions stay stored locally but are marked hidden / discarded for query purposes.
+
+### Stage 4 - Contact cleanup and finalization
+
+- Resolve provisional contacts against the full interaction history now available in the derived database.
+- Repoint or recreate participation rows toward the canonical contact rows.
+- Hard delete temporary merged candidate contacts once they are no longer referenced.
+- Recompute contact rollups such as:
+  - strength score
+  - strength label
+  - category
+  - summary
+- Mark contacts and interactions queryable once their blocking workflow conditions are cleared.
+
+### Stage 5 - Public profile enrichment
+
+- Public-profile enrichment is a later stage, not a prerequisite for the core collate / enrich / finalize pipeline.
+- It can enrich already-resolved contacts with public metadata such as LinkedIn profile details.
+
+### Stage 6 - Query / publish
+
+- Query should run only against the query-ready subset of the derived database.
+- Base tables may contain provisional, filtered, merged, or hidden rows, so the query layer must use filtered views or an equivalent abstraction.
+
+---
+
+## Actors
+
+Working list of the main logic units to build during the refactor.
+
+| Actor | Responsibility |
+|---|---|
+| Pipeline Orchestrator | Runs the stages in order and coordinates the workers. |
+| Contact Manager | Shared contact lookup / resolution helper used during collation and enrichment. Owns the in-memory contact indexes, resolves known contacts, creates provisional contacts, and keeps cache and database in sync. |
+| Email Conversation Collator | Reads raw email data and creates initial derived interactions / participations for email conversations. |
+| LinkedIn Conversation Collator | Reads raw LinkedIn messages and creates initial derived interactions / participations for LinkedIn conversations. |
+| Calendar Event Collator | Reads raw calendar data and creates initial derived interactions / participations for events. |
+| Interaction Enricher | Runs filtering and LLM enrichment for one interaction at a time and writes the results back in place. |
+| Contact Cleanup | Resolves provisional contacts, redirects participations, recalculates contact rollups, and removes merged temporary contacts. |
+| Public Profile Enricher | Optional later-stage actor that enriches resolved contacts with public profile data. |
+
+### Contact Manager
+
+- Working name: **Contact Manager**.
+- Used during collation and interaction enrichment.
+- Provides contact lookup / resolution against an in-memory index.
+- Creates provisional contacts when no acceptable match exists.
+- Writes through to the database and keeps the cache synchronized.
+- Does **not** own later cleanup / consolidation work across the complete graph.
+
+### Contact cleanup
+
+- Separate from the Contact Manager.
+- Runs after more interaction history and enrichment data are available.
+- Decides whether provisional contacts should:
+  - stay as-is,
+  - be promoted,
+  - be merged into a canonical contact,
+  - or be removed.
+
+---
+
+## Working assumptions
+
+- Single-process execution is acceptable for now.
+- We can assume a static environment while the pipeline run is working.
+- Parallelism is mainly useful for:
+  - source-specific collation workers, and
+  - per-interaction enrichment workers.
+- Correctness, debuggability, and small logic units are more important than maximizing parallelism immediately.

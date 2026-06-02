@@ -1,0 +1,8 @@
+[
+  "Sql/Pragmas.sql",
+  "Sql/Contact.sql",
+  "Sql/ContactIdentity.sql",
+  "Sql/Interaction.sql",
+  "Sql/Participation.sql",
+  "Sql/InteractionAttribute.sql"
+]

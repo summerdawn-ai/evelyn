@@ -24,6 +24,7 @@ public static class Program
         {
             CreateCommand("query", "Send a query to the Evelyn agent and print the response.", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
             CreateCommand("init-db", "Create and migrate the clean Evelyn database.", static (handler, arguments, cancellationToken) => handler.InitDbAsync(cancellationToken)),
+            CreateCommand("init-derived-db", "Create and migrate the derived Evelyn database.", static (handler, arguments, cancellationToken) => handler.InitDerivedDbAsync(cancellationToken)),
             CreateCommand("download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) => handler.DownloadLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin", "Import LinkedIn export data.", static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),

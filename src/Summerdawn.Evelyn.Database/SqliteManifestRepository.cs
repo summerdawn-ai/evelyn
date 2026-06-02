@@ -75,12 +75,78 @@ public abstract class SqliteManifestRepository(string databasePath)
     }
 
     /// <summary>
+    /// Executes a read-only SQL query against the repository database.
+    /// </summary>
+    /// <param name="sql">A SQLite SELECT statement or a CTE starting with <c>WITH</c>.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// A list where each element is a dictionary mapping column names to their values.
+    /// </returns>
+    protected async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
+        string sql,
+        CancellationToken cancellationToken = default)
+    {
+        EnforceSelectOnly(sql);
+
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var row = new Dictionary<string, object?>(reader.FieldCount);
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+            }
+
+            rows.Add(row);
+        }
+
+        return rows;
+    }
+
+    /// <summary>
     /// Determines whether a migration exception can be safely ignored.
     /// </summary>
     /// <param name="exception">The exception thrown while running a migration.</param>
     /// <returns><see langword="true"/> when the migration can be treated as already applied.</returns>
     protected virtual bool ShouldIgnoreMigrationException(SqliteException exception) =>
         exception.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Validates that the supplied SQL is read-only.
+    /// </summary>
+    /// <param name="sql">The SQL text to validate.</param>
+    protected static void EnforceSelectOnly(string sql)
+    {
+        var trimmed = sql.AsSpan().TrimStart();
+
+        while (trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal))
+        {
+            if (trimmed.StartsWith("--", StringComparison.Ordinal))
+            {
+                int newlineIndex = trimmed.IndexOf('\n');
+                trimmed = newlineIndex < 0 ? [] : trimmed[(newlineIndex + 1)..].TrimStart();
+            }
+            else
+            {
+                int endCommentIndex = trimmed.IndexOf("*/", StringComparison.Ordinal);
+                trimmed = endCommentIndex < 0 ? [] : trimmed[(endCommentIndex + 2)..].TrimStart();
+            }
+        }
+
+        if (!trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
+            !trimmed.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "Only SELECT statements (and CTEs starting with WITH) are permitted.");
+        }
+    }
 
     private static async Task ExecuteSqlAsync(
         SqliteConnection connection,
