@@ -1,126 +1,138 @@
-# Data Ingestion Pipeline
+# Data Pipeline
 
-This document describes the intended data ingestion pipeline from raw source data to the clean online system. For the non-deterministic (LLM-based) enrichment stages, see [ENRICHMENT.md](ENRICHMENT.md).
+This document describes Evelyn's current local-first pipeline from imported source material to a queryable relationship graph. For the agentic stage in more detail, see [ENRICHMENT.md](ENRICHMENT.md).
 
-Raw and draft data only ever stays local. Agentic work on sensitive data is done locally and only where an LLM is needed. Clean data is the only data pushed online.
+## Data stores
 
----
+Evelyn currently uses three local SQLite databases:
 
-## Stage 1 — Ingest (Deterministic)
+| File | Purpose |
+|---|---|
+| `raw.db` | Sensitive source material imported from Outlook and LinkedIn |
+| `derived.db` | Contacts, interactions, participations, attributes, and workflow state used by convert, enrich, and query |
+| `shared.db` | Reusable cache data that is not part of the main relationship graph, currently public LinkedIn profile cache entries |
 
-Pull raw data from Outlook and LinkedIn into the raw local database.
-
-- Data at this stage is sensitive: personal relationships, medical appointments, confidential business matters.
-- Users may define an arbitrary `$filter` expression to narrow what is ingested if desired.
-
-**State after this stage:** raw data only.
-
----
-
-## Stage 2 — Collate (Deterministic)
-
-Build draft interactions and draft contacts directly from raw data without any LLM involvement.
-
-### Draft interactions
-
-- Group emails by conversation and timeframe into draft email conversation interactions.
-- Group LinkedIn messages by topic and timeframe into draft LinkedIn conversation interactions.
-- Take calendar events as-is into draft calendar event interactions.
-- Add a **`linkedin_connection_created`** synthetic interaction for each LinkedIn connection, timestamped to the connection date.
-- Add an **`outlook_contact_created`** synthetic interaction for each Outlook contact, timestamped to the contact creation date.
-- Reference raw source data; create a participant list from senders, recipients, and attendees, but do not join with contacts yet.
-
-### Draft contacts
-
-- Seed all usable Outlook contacts.
-- Seed all LinkedIn connections.
-- Match LinkedIn connections to Outlook contacts by normalized name and other available signals.
-- Prefer richer company and title data where LinkedIn has more useful values than Outlook.
-- Add location information from LinkedIn and Outlook where available.
-- Add contact info (email addresses, profile URLs) — not a core use case but useful for matching.
-- Link each draft contact to its raw source notes.
-
-**State after this stage:** draft contacts and draft interactions built from raw data only.
+`clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
 
 ---
 
-## Stage 3 — Enrich, Summarize & Analyze (Agentic)
+## Stage 1 - Ingest (deterministic)
 
-Use LLM calls to extract structure from raw text, classify interactions, and produce summaries. All agentic work at this stage runs locally against sensitive data.
+Import raw Outlook and LinkedIn exports into `raw.db`.
 
-### Contact enrichment
+- This stage stores source payloads only.
+- The raw database is the source of truth for sensitive material.
+- Re-running ingest is allowed; later stages rebuild from raw data rather than mutating raw records in place.
 
-Run this after interaction enrichment inside stage 3, not before it, so any new candidate contacts created while enriching interactions are available for the same stage-three pass.
-
-- Turn raw contact notes into structured notes, topic tags, and interest signals.
-- Extract **`met_at`** candidate facts (e.g. "Met at GenAI 2026") into special candidate interaction notes, analogous to candidate participants on events. These are stored as facts on the contact for query-time correlation rather than eagerly matched.
-- When a contact has a LinkedIn profile identity, load the cached public profile or fetch it on demand, cache the raw `data` JSON locally, and treat it as additional source material for the contact-enrichment prompt.
-- Turn raw public LinkedIn profiles into structured and enriched contact data such as location, job title, interest tags inferred from summary and employment history, and a short overall summary across employment history.
-
-### Interaction filtering
-
-Classify each draft interaction before enriching it:
-
-- **Privacy filter** — based on subject alone, determine whether the interaction is private (doctor's appointment, personal relationship event). If private, mark as skipped with reason. Keep raw data but exclude from all further pipeline stages and from the clean export.
-- **Email importance filter** — based on the other email address and subject, determine whether an email thread is unimportant (order confirmation, newsletter, automated notification). If unimportant, mark as skipped with reason.
-- **Event importance filter** — based on event subject, participant count, and notes:
-  - Skip if the event looks like a personal task or logistics item (pick up dog, blocker, dentist, reminder).
-  - **Keep** if the subject suggests a social or professional occasion, even with no participants and no notes — it may be needed for query-time contact correlation.
-  - Mark skipped items with reason.
-
-### Interaction enrichment
-
-For each non-skipped draft interaction:
-
-- Provide the LLM with email text, attendees, subject, notes, and other available context.
-- Extract and return:
-  - A privacy-safe **summary**.
-  - **Topic tags**.
-  - A list of **participant candidates** — names and/or email addresses extracted from subject and body — as structured candidates with evidence and confidence, not final resolved identities.
-- For calendar events, also extract **location-based participant candidates** where the event location string contains a person's name or address (e.g. `"at John Doe, Highway 1"` or `"Highway 1, Zurich"`). These are surfaced with `candidate_type = address` and fuzzy-matched deterministically against contacts in the Build stage, the same way name candidates are matched.
-
-### Stage-three ordering
-
-1. Filter and enrich interactions.
-2. Create any new candidate contacts implied by those interactions.
-3. Enrich contacts from Outlook notes plus optional public LinkedIn profile data.
-
-**State after this stage:** draft contacts and draft interactions with LLM-enriched data alongside raw data; no private interactions remain untagged.
+**State after this stage:** raw source data only.
 
 ---
 
-## Stage 4 — Build (Deterministic)
+## Stage 2 - Convert (deterministic, in place)
 
-Construct the clean, non-sensitive canonical layer from the enriched drafts.
+Convert raw source data into initial derived contacts, interactions, and participations inside `derived.db`.
 
-### Clean interactions
+### Inputs
 
-- Build a clean interaction record for each non-skipped draft interaction, keeping the same interaction ID.
-- Remove all raw data and links to raw source records; retain only summary, topic tags, subject, metadata, and participant candidates.
-- Resolve participant candidates and structured participants to existing contacts using deterministic matching:
-  - Exact email address or LinkedIn profile URL match.
-  - Exact normalized full-name match.
-  - Fuzzy name match above a strict confidence threshold.
-- Where no existing contact can be matched, create a new **inferred draft contact** and link it to the interaction.
+`ConvertService` asks the raw repository for a `RawEnrichmentSnapshot`, which contains the source rows needed by the stage-two and stage-three pipeline.
 
-### Public profile data
+### Contacts
 
-- For each draft contact (including newly inferred ones), fetch public profile data from LinkdAPI unless the contact is low-importance.
-- Other public data enrichment based on name and company is a possible future addition but not a core use case.
+- `ContactConverter` converts usable Outlook contacts and LinkedIn connections into derived contacts plus identities.
+- `ContactManager` owns contact lookup and write-through creation during the run.
+- Contacts created at this stage are kept in the main `Contact` table even before final cleanup exists.
 
-### Clean contacts
+### Seed interactions
 
-- Build a clean contact record for each draft contact based on the draft data and the full interaction history.
-- Calculate derived signals deterministically: topic tags, interest attributes, relationship strength score and label, category.
-- An additional agentic enrichment pass per contact could be added later or triggered on demand, but the default build is deterministic given the volume of data involved.
+`ContactSeedInteractionBuilder` creates synthetic interactions for source facts that are useful later even without message text:
 
-**State after this stage:** clean contacts and clean interactions with no raw data, no private data, only metadata and derived signals.
+- `OutlookContactCreated`
+- `LinkedInConnectionCreated`
+
+### Source-specific interactions
+
+- `EmailConversationSplitter` groups raw email messages into conversation windows using deterministic gap rules.
+- `LinkedInConversationSplitter` does the same for LinkedIn inbox messages.
+- `EventInteractionConverter` projects calendar events directly.
+- `EmailInteractionConverter`, `LinkedInInteractionConverter`, and `EventInteractionConverter` create derived `Interaction` rows plus `Participation` rows.
+
+### Persistence model
+
+- Derived rows are written directly into `derived.db`; there is no separate draft database.
+- Contacts and interactions carry workflow state in place.
+- Interactions created by convert are stored with raw `SourceReference` values so enrichment can reload the detailed source context later without copying raw payloads into the derived database.
+
+**State after this stage:** provisional contacts, collated interactions, and provenance-carrying participations exist in `derived.db`.
 
 ---
 
-## Stage 5 — Publish (Deterministic)
+## Stage 3 - Enrich (agentic, in place)
 
-Push clean contacts and clean interactions to the online system for querying.
+Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from the raw snapshot.
 
-- Only clean data ever leaves the local machine.
-- Raw data, draft data, and skipped interactions remain local only.
+### Interaction pass
+
+`EnrichService` first loads collated interactions from `derived.db` and processes them one by one.
+
+For each interaction:
+
+1. Parse the stored `SourceReference`.
+2. Reload the relevant raw messages or event rows from the raw snapshot.
+3. Run the filtering step.
+4. If the interaction survives filtering, build the enrichment prompt.
+5. Persist the updated summary, topic attributes, and any new participations back into `derived.db`.
+
+### Filtering
+
+The filtering step marks interactions in place as filtered when they are private or irrelevant.
+
+- Private interactions remain local but should stay out of the user-facing query graph.
+- Unimportant interactions remain stored for traceability but are explicitly flagged.
+
+### Participant handling
+
+For surviving interactions, enrichment may add more graph structure:
+
+- deterministic participations recovered from the raw source rows
+- suggested contacts returned by the LLM as likely real people mentioned in the interaction
+
+Those links are still stored as first-class `Participation` rows, with provenance preserved on the participation rather than on a temporary contact object.
+
+### Contact pass
+
+After interaction enrichment, `EnrichService` runs a separate contact-enrichment pass.
+
+- Inputs come from the derived contact, matching raw Outlook contact, matching raw LinkedIn connection, and optional public LinkedIn profile data.
+- Public LinkedIn profiles are looked up through `ILinkedInProfileClient`, which currently uses only the persistent `shared.db` cache in the default app wiring.
+- Contact enrichment writes structured summaries and topic-style attributes back into `derived.db`.
+
+### Execution model
+
+The current implementation is single-process and effectively serial through the interaction loop. The design intentionally keeps each interaction as an independent unit so this stage can be parallelized later.
+
+**State after this stage:** `derived.db` contains filtered and enriched interactions plus enriched contacts, while raw source material still lives only in `raw.db` and cached public-profile payloads live in `shared.db`.
+
+---
+
+## Stage 4 - Query (deterministic)
+
+`QueryService` and the query agent execute SQL directly against `derived.db`.
+
+- Query does not read from `raw.db`.
+- Query does not depend on the legacy clean database.
+- The main query graph is the same derived graph that convert and enrich update in place.
+
+**State after this stage:** the user can query the derived relationship graph in natural language.
+
+---
+
+## Planned later stage: cleanup / finalization
+
+A dedicated cleanup/finalization stage is still planned but is not implemented yet.
+
+That later stage is expected to:
+
+- reconcile provisional contacts against the full graph
+- redirect or remove temporary scaffolding contacts when appropriate
+- tighten the boundary between in-progress workflow rows and explicitly query-ready rows
+- recalculate durable contact rollups after the full interaction history is available

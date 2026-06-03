@@ -1,99 +1,158 @@
 # Enrichment
 
-This document describes the non-deterministic (LLM-based) enrichment stages of the Evelyn pipeline. For the overall pipeline architecture and stage sequence, see [PIPELINE.md](PIPELINE.md).
+This document describes Evelyn's current stage-three agentic enrichment pipeline. For the full stage sequence, see [PIPELINE.md](PIPELINE.md).
+
+## Overview
+
+Enrichment runs after deterministic conversion has already created derived contacts, interactions, and participations in `derived.db`.
+
+The stage has two passes:
+
+1. interaction filtering and interaction enrichment
+2. contact enrichment
+
+Both passes read detailed source context from the raw snapshot owned by `IEvelynRawRepository`. The stage writes summaries, attributes, flags, and new participations back into `derived.db`. Optional public LinkedIn profile data is read through the shared cache in `shared.db`.
 
 ---
 
 ## Interaction enrichment
 
-After the deterministic build phase creates clean interaction records, a second pass uses an LLM to produce a privacy-safe summary and a short list of reusable topic tags for each interaction.
+### Execution order
 
-### What data is sent to the LLM
+`EnrichService` loads interactions in `DerivedProcessingStates.Collated` and processes them one at a time.
 
-The LLM never receives full raw email bodies. Instead, a compact prompt is built from already-promoted metadata in the clean database plus a small amount of selected raw context per interaction type.
+For each interaction it:
 
-**Email conversations:**
+1. parses the stored `SourceReference`
+2. reloads the matching raw email messages, LinkedIn messages, or calendar event rows from the snapshot
+3. runs the filter prompt
+4. either marks the interaction filtered or runs the full enrichment prompt
+5. writes the result back to `derived.db`
 
-- Subject, total message count, inferred direction (`from` / `to` / `exchange`)
-- Up to 10 messages selected from the head and tail of the thread; longer threads lose the middle
-- Each message snippet is capped at 255 characters (`body_preview` or the start of the plain body)
-- Sender names are resolved to first-name-only display names before inclusion
+### Filtering prompt
 
-The head-and-tail selection strategy means the opening exchange and the most recent messages are always represented, even for long threads. Full HTML bodies are unnecessary and would bloat the prompt with signatures, quoted history, and formatting noise; `body_preview` is already a clean plain-text extract.
+The filter step is intentionally compact. It includes only the pieces needed to decide privacy or irrelevance, such as:
 
-**LinkedIn conversations:**
+- interaction type
+- date range
+- title and deterministic description when available
+- participant names and participant count
+- a summarized subject/title
+- a short preview of the underlying source material
 
-- Subject / conversation title, total message count, inferred direction
-- Up to 8 messages (from the start of the thread), each capped at 300 characters
-- Sender names resolved to display names
+If the filter says an interaction is private or irrelevant, the interaction is updated in place via `UpdateInteractionFilterAsync` and marked `Filtered`.
 
-LinkedIn message content is usually shorter and less noisy than email, so the absolute limits are looser but the message count cap is tighter.
+### Full enrichment prompt
 
-**Calendar events:**
+For non-filtered interactions, the full prompt adds richer source-specific evidence.
 
-- Title, location, organizer (if different from the user), user role (`organizer` / `invitee`)
-- `body_preview` capped at 255 characters when present
+Shared prompt fields:
 
-Calendar `body_preview` covers most events adequately. A minority of events carry richer itinerary or agenda text after HTML stripping, but that detail is usually in the full body rather than the preview. Extending to the full body is a possible future improvement.
+- interaction type
+- participant display names
+- primary counterpart when there is a single clear other person
+- date range
+- existing deterministic description
+- first-name preference instruction
+- direction metadata when it can be inferred
 
-### Prompt structure
+Source-specific evidence:
 
-Every prompt includes:
+| Interaction type | Evidence included |
+|---|---|
+| Email conversation | Bounded head-and-tail message selection, subject summary, sender display names, per-message previews capped at 255 characters |
+| LinkedIn conversation | Bounded head-and-tail message selection, conversation title or subject, sender display names, per-message content capped at 300 characters |
+| Calendar event | Organizer, inferred user role, location, attendees, title, and a trimmed notes/body preview |
 
-- `Interaction type` — one of `email conversation`, `linkedin conversation`, `calendar event`
-- `Participants` — first-name-only display names of the matched clean contacts
-- `Primary counterpart` — for single-participant interactions, the other person's name
-- `Date range` — start and end dates in a human-readable format
-- `Existing description` — the deterministic description built during the collate phase
-- `Name preference` instruction
-- Source-specific evidence (messages, subject, direction, organizer, location)
+Message selection is deliberately bounded so prompts keep the opening and closing context without sending entire threads.
 
-### Response format
+- Email keeps up to 10 messages from the start and 10 from the end of the conversation window.
+- LinkedIn keeps up to 8 messages from the start and 8 from the end.
 
-The LLM is instructed to return a single JSON object:
+### Model output
 
-```json
-{
-  "summary": "<recognizable summary>",
-  "topics": ["<topic1>", "<topic2>"]
-}
-```
+The interaction-enrichment agent returns JSON with:
 
-The `TryParsePayload` method handles common model response wrapping (bare JSON or markdown code fences). Responses with no usable summary or topics are logged and skipped without writing anything to the database.
+- `summary`
+- `topics`
+- `suggested_contacts`
 
-### Privacy rules
+`summary` is a recognizable privacy-safe description.
+`topics` are reusable tags stored as `InteractionAttribute` rows.
+`suggested_contacts` are likely real people mentioned in the interaction body or subject.
 
-The system prompt enforces several privacy constraints:
+### Privacy and naming rules
 
-- **First names only** in summaries — `"Ada"`, never `"Ada Langenfeld"` (surnames used only when two participants in the same interaction share a first name)
-- **No identifiers** — no email addresses, phone numbers, URLs, order numbers, or similar technical tokens in summaries or topics
-- **Sensitive content abstraction** — if the interaction touches on personal, health, legal, financial, or family matters, the summary must be deliberately vague (`"Discussed a personal matter."`) and topics broad (`"personal"`)
-- **No invented detail** — the model must not add content not present in the input
+The interaction-enrichment system prompt enforces:
 
-### Topics storage
+- first names only in normal summaries
+- surnames only when needed to disambiguate two people with the same first name in one interaction
+- no email addresses, phone numbers, URLs, order numbers, or other technical identifiers in summaries or topics
+- deliberately vague summaries for sensitive personal, legal, financial, health, or family matters
+- no invented detail
 
-Topics are stored as individual rows in `interaction_attributes` with `source_method = 'llm'`, rather than as a JSON array column. This keeps topic filtering and rollup queries standard SQL joins. A separate `llm_enriched` marker row tracks enrichment progress, allowing reruns to skip already-processed interactions without rescanning the whole table.
+### Participation updates
 
-### Model
+Interaction enrichment can add graph links in two ways:
 
-Current model: **`openai/gpt-4.1-mini`** via OpenRouter.
+1. deterministic participations recovered directly from raw participants and attendees
+2. suggested participations inferred from `suggested_contacts`
 
-A 100-row comparison against `gpt-5-nano` showed the nano-class model produced more generic, more title-parroting summaries and was more likely to lose interaction substance. `gpt-4.1-mini` also aligns with a possible future move to Microsoft Foundry. The model is specified per-agent in `agents.json` and can be overridden in `appsettings.json` without changing embedded config.
+Both are persisted as `Participation` rows so provenance stays explicit on the link itself.
+
+### Writes
+
+For surviving interactions, enrichment persists:
+
+- `Interaction.Summary`
+- topic attributes
+- new participations
+- `DerivedProcessingStates.Enriched`
 
 ---
 
-## LinkedIn public profile enrichment
+## Contact enrichment
 
-Public LinkedIn profiles are fetched from [LinkdAPI](https://linkdapi.com) and cached in the derived database. This pass runs after the deterministic build.
+After the interaction pass, `EnrichService` runs a separate contact-enrichment pass.
 
-### What is fetched and why
+### Input bundle
 
-For each contact that has a `linkedin_profile_url` identity, the API returns the public profile. The derived pipeline caches the raw `data` JSON payload in the `LinkedInProfile` table and parses only the fields it needs at enrichment time.
+`ContactPromptBuilder` builds one prompt from up to four sources:
 
-### Why this belongs in the derived database
+1. the current derived contact and its identities
+2. the matching raw Outlook contact
+3. the matching raw LinkedIn connection
+4. the cached public LinkedIn profile, when available
 
-Public profile data does not require the user's LinkedIn access token, but it is still part of the local stage-three enrichment workflow. Keeping it in the derived database (not the raw ingest database and not the clean export database) keeps the cache next to the rest of the pipeline state and avoids coupling new enrichment work to the legacy clean projection.
+The contact prompt includes structured sections for each source so the agent can distinguish imported source data from already-derived contact fields.
 
-### Rate limiting and retry
+### Output
 
-The API tier's rate limit is read at startup and requests are paced to 90% of that limit. `429` responses are retried with backoff that respects the `Retry-After` header. `403` responses indicate exhausted credits. Already-successful rows are skipped on reruns unless `--force` is passed.
+The contact-enrichment agent returns JSON with:
+
+- `summary`
+- `topics`
+
+These results are written back to the contact and its attribute rows in `derived.db`.
+
+### LinkedIn public profile cache
+
+Public LinkedIn profiles are not stored in `raw.db` or in the main derived graph tables. They live in `shared.db` behind `IEvelynSharedRepository`.
+
+Current runtime behavior:
+
+- the cache is always consulted first
+- the default DI setup does not register the live LinkdAPI HTTP client
+- therefore enrichment is currently cache-only unless the app wiring is changed later
+
+That keeps stage-three contact enrichment working with already-cached profile data without requiring a live third-party account.
+
+---
+
+## Current limitations
+
+- Interaction enrichment is currently serialized through one loop in `EnrichService`.
+- Cleanup/finalization of provisional contacts is still a later stage.
+- Query relies on the in-place derived graph rather than on a separately finalized export.
+
+Those are workflow limitations, not schema mismatches: the active code path is already raw -> derived + shared, with enrichment writing back into the derived graph in place.

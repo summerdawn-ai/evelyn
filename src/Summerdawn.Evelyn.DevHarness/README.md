@@ -1,64 +1,81 @@
 # Summerdawn.Evelyn.DevHarness
 
-Minimal validation surface for internal Evelyn components.
+Minimal CLI validation surface for Evelyn's internal services.
 
 - The dev harness is intentionally thin.
-- It does **not** expose typed subcommand-specific option models.
-- Each command flows through `Program.cs` into `CommandHandler`.
-- Every command takes raw `string[]` input via `--arguments`.
+- It does not expose rich command-specific option models.
+- `Program.cs` only registers commands, shared options, and service setup.
+- `CommandHandler` maps raw `string[]` arguments into the core services.
 - `--settings` and `--verbose` are command options, not root options.
 
 ## Usage
 
 ```text
 # query
-evelyn-dev query --arguments <question>
+# first argument is the natural-language question
+
 evelyn-dev query --arguments "Who did I email last week?"
 
 # create-db-raw
+# optional first argument overrides the target path
+
 evelyn-dev create-db-raw
+evelyn-dev create-db-raw --arguments "C:\Data\raw.db"
 
 # create-db-derived
+
 evelyn-dev create-db-derived
+evelyn-dev create-db-derived --arguments "C:\Data\derived.db"
 
 # create-db-shared
+
 evelyn-dev create-db-shared
+evelyn-dev create-db-shared --arguments "C:\Data\shared.db"
 
 # convert
+# optional first argument overrides the raw database path
+
 evelyn-dev convert
+evelyn-dev convert --arguments "C:\Data\raw.db"
 
 # enrich
+# optional first argument overrides the raw database path used for snapshot loading
+
 evelyn-dev enrich
+evelyn-dev enrich --arguments "C:\Data\raw.db"
 
 # download-linkedin
+
 evelyn-dev download-linkedin --arguments <resource> [output] [continue-from]
-evelyn-dev download-linkedin --arguments Connections "C:\Export\LinkedIn"
-evelyn-dev download-linkedin --arguments Inbox "C:\Export\LinkedIn" "C:\Export\LinkedIn\john\Inbox\2025-01-15T09-00-00"
 
 # download-microsoft
+
 evelyn-dev download-microsoft --arguments <resource> [output] [filter] [select] [start] [end] [continue-from]
-evelyn-dev download-microsoft --arguments Contacts "C:\Export\Microsoft"
-evelyn-dev download-microsoft --arguments Email "C:\Export\Microsoft" "receivedDateTime ge 2024-01-01T00:00:00Z"
-evelyn-dev download-microsoft --arguments Calendar "C:\Export\Microsoft" "" "" 2020-01-01 2025-01-01
 
 # import-linkedin
+
 evelyn-dev import-linkedin --arguments [export-dir] [db-path]
-evelyn-dev import-linkedin --arguments "C:\Export\LinkedIn" "C:\Data\raw.db"
 
 # import-microsoft
+
 evelyn-dev import-microsoft --arguments [export-dir] [db-path]
-evelyn-dev import-microsoft --arguments "C:\Export\Microsoft" "C:\Data\raw.db"
 ```
 
-Resources: `Connections`, `Inbox` (LinkedIn); `Contacts`, `Email`, `Calendar` (Microsoft).  
-Optional arguments default to the standard `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` paths.  
-All commands accept `--settings <path>` and `--verbose`.
+Resources:
+
+- LinkedIn: `Connections`, `Inbox`
+- Microsoft: `Contacts`, `Email`, `Calendar`
+
+### Command behavior
+
+- `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
+- The create commands fail if the target file already exists.
+- `convert`, `enrich`, and `query` run directly against the core services rather than calling the HTTP API.
+- All commands accept `--settings <path>` and `--verbose`.
 
 ## Development
 
 - Keep `Program.cs` limited to command registration, configuration loading, and service setup.
-- Keep `CommandHandler` as a thin adapter from raw argument positions to service calls.
-- Put ingest orchestration, run creation/resume logic, and HTTP client wiring in `Summerdawn.Evelyn`.
-- Prefer adding or extending core ingest services and factories over growing command-specific logic in the dev harness.
-- Parse raw command-line strings in `CommandHandler` and pass typed arguments into core services.
-- Use the generic typed argument helpers (`GetTypedArgument<T>` / `GetOptionalTypedArgument<T>`) when adding new commands.
+- Keep `CommandHandler` as a thin adapter from raw argument positions to typed core service calls.
+- Put ingest orchestration, run creation/resume logic, and HTTP client wiring in `Summerdawn.Evelyn`, not in the harness.
+- Prefer extending core services over growing command-specific logic in the dev harness.

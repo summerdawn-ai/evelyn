@@ -1,126 +1,134 @@
 # Summerdawn.Evelyn.Database
 
-Owns all SQLite database definitions and repository implementations for Evelyn. SQL files are compiled as embedded resources; no runtime file paths to SQL are required.
+Owns Evelyn's SQLite schemas and repository implementations. SQL files are embedded resources; schema creation and migrations do not rely on runtime file paths.
 
 ## Databases
 
-Evelyn currently uses three SQLite database files:
+Evelyn currently uses three SQLite databases:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Raw ingest data: emails, calendar events, contacts, LinkedIn connections and messages |
-| `clean.db` | Legacy enrichment database retained only in historical documentation |
-| `derived.db` | Derived contacts, interactions, participations, and workflow state |
+| `raw.db` | Imported Outlook and LinkedIn source material |
+| `derived.db` | Contacts, interactions, participations, attributes, and workflow state |
+| `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 
-The files are stored in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` by default. Cross-database
-queries can be performed at runtime by attaching one database to the other with
-`ATTACH DATABASE` — for example, an enrichment pipeline reading from `raw.db` and writing to
-`clean.db` or `derived.db`.
-
-The raw repository now owns the raw snapshot loader used by stage-two conversion and stage-three
-enrichment. Derived data and enrichment writes are handled by the derived repository.
+`clean.db` is obsolete legacy state and is not part of the active repository surface.
 
 ## Structure
 
-```
-Summerdawn.Evelyn.Database
-├── SqliteManifestRepository.cs   # Abstract base class for raw and derived repositories
-├── Raw
+```text
+Summerdawn.Evelyn.Database/
+├── SqliteManifestRepository.cs
+├── Raw/
+│   ├── sql/
+│   ├── EnrichmentRecords.cs
 │   ├── IEvelynRawRepository.cs
-│   ├── SqliteEvelynRawRepository.cs
-│   ├── schema.json               # Ordered list of SQL files run by CreateAsync
-│   ├── migrations.json           # Ordered list of migration SQL files
-│   └── Sql                       # Table definitions, indexes, and FTS
-├── Derived
-│   ├── Records                   # Record types for the derived database
-│   ├── IEvelynDerivedRepository.cs
-│   ├── SqliteEvelynDerivedRepository.cs
 │   ├── schema.json
 │   ├── migrations.json
-│   └── Sql
-└── Clean (legacy resources)
+│   ├── SqliteEvelynRawRepository.cs
+│   └── SqliteEvelynRawRepository.Enrichment.cs
+├── Derived/
+│   ├── Records/
+│   ├── Sql/
+│   ├── ContactRecordWithIdentities.cs
+│   ├── EnrichInteractionContext.cs
+│   ├── IEvelynDerivedRepository.cs
+│   ├── InteractionRecordWithParticipations.cs
+│   ├── schema.json
+│   ├── migrations.json
+│   └── SqliteEvelynDerivedRepository.cs
+└── Shared/
+    ├── Records/
+    ├── Sql/
+    ├── IEvelynSharedRepository.cs
     ├── schema.json
     ├── migrations.json
-    └── Sql
+    └── SqliteEvelynSharedRepository.cs
 ```
 
-## SqliteManifestRepository
+## Repository responsibilities
 
-Abstract base class inherited by `SqliteEvelynRawRepository` and `SqliteEvelynDerivedRepository`. Provides shared schema, migration, connection, and protected
-query-execution helpers:
+### `SqliteManifestRepository`
 
-- **`CreateAsync`** — runs all SQL files listed in `schema.json` using `IF NOT EXISTS` guards, making it safe to call against an existing database.
-- **`MigrateAsync`** — applies migration files listed in `migrations.json` that have not yet been run. Applied migrations are tracked in a `_migrations` table created automatically on first use.
-- **`OpenConnection`** — opens a SQLite connection with `PRAGMA foreign_keys = ON`.
-- **`ExecuteReadOnlyQueryAsync`** — shared protected helper for read-only `SELECT` / `WITH` queries.
+Shared base class for the concrete repositories. It provides:
 
-SQL files are resolved as embedded resources, namespaced by the subclass's assembly namespace (e.g. `Summerdawn.Evelyn.Database.Raw.sql.contacts.sql`).
+- `CreateAsync` — executes the SQL files listed in `schema.json`
+- `MigrateAsync` — applies the migration files listed in `migrations.json`
+- `OpenConnection` — opens a SQLite connection with foreign keys enabled
+- shared protected query helpers for repository implementations
 
-## Raw tables
+The repository methods are idempotent where appropriate, but the dev harness create commands intentionally add their own "fail if the file already exists" guard before calling `CreateAsync`.
+
+### Raw repository
+
+`IEvelynRawRepository` owns:
+
+- raw import storage
+- raw lookup methods
+- `LoadRawEnrichmentSnapshotAsync`
+
+The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean database bridge or `ATTACH DATABASE`.
+
+### Derived repository
+
+`IEvelynDerivedRepository` owns:
+
+- stage-two convert writes
+- stage-three enrichment reads and writes
+- query-agent SQL execution against the derived graph
+
+### Shared repository
+
+`IEvelynSharedRepository` owns persistent shared-cache storage. Today that surface is the `LinkedInProfile` cache used by contact enrichment.
+
+## Tables
+
+### Raw tables
 
 | Table | Description |
 |---|---|
-| `import_runs` | Tracks import run metadata |
+| `import_runs` | Import run metadata |
 | `email_messages` | Raw email messages |
-| `email_participants` | Participants for each email |
+| `email_participants` | Recipients and other participants for email messages |
 | `calendar_events` | Raw calendar events |
-| `calendar_attendees` | Attendees for each calendar event |
-| `contacts` | Raw contacts (including personal notes) |
-| `linkedin_connections` | LinkedIn connections |
-| `linkedin_messages` | LinkedIn inbox messages |
-| `email_search` | FTS5 virtual table over email messages |
-| `calendar_search` | FTS5 virtual table over calendar events |
+| `calendar_attendees` | Attendees for calendar events |
+| `contacts` | Raw Outlook contacts, including personal notes |
+| `linkedin_connections` | Raw LinkedIn connections |
+| `linkedin_messages` | Raw LinkedIn inbox messages |
+| `email_search` | FTS5 index over email content |
+| `calendar_search` | FTS5 index over calendar content |
 
-## Clean tables
-
-| Table | Description |
-|---|---|
-| `contacts` | Enriched contact records |
-| `contact_identities` | Email addresses, phone numbers, and other identifiers per contact |
-| `contact_attributes` | Key-value attributes attached to contacts |
-| `interactions` | Emails, meetings, messages, and other interaction events |
-| `interaction_contacts` | Links interactions to participants |
-| `interaction_attributes` | Key-value attributes attached to interactions |
-| `source_processing` | Tracks which raw source items have been processed into clean data |
-| `public_linkedin_profiles` | Legacy clean-database cache for public LinkedIn profiles |
-
-## Derived tables
+### Derived tables
 
 | Table | Description |
 |---|---|
-| `Contact` | Derived contact entities for the refactored pipeline |
-| `ContactIdentity` | Identity values such as email addresses and profile URLs per contact |
-| `LinkedInProfile` | Cached public LinkedIn profile payloads used during derived contact enrichment |
-| `Interaction` | Derived interaction entities with workflow state |
+| `Contact` | Derived contacts |
+| `ContactIdentity` | Contact identities such as email addresses and LinkedIn profile URLs |
+| `ContactAttribute` | Structured contact attributes |
+| `Interaction` | Derived interactions with workflow state |
 | `Participation` | First-class interaction-contact links with provenance |
-| `InteractionAttribute` | Attributes attached to interactions, such as topic tags |
-| `ContactAttribute` | Attributes attached to contacts, such as topic tags |
+| `InteractionAttribute` | Structured interaction attributes such as topic tags |
 
-## Enrichment repository surface
+### Shared tables
 
-`IEvelynRawRepository` now owns `LoadRawEnrichmentSnapshotAsync` for the conversion and
-enrichment pipelines.
+| Table | Description |
+|---|---|
+| `LinkedInProfile` | Cached public LinkedIn profile payloads used by contact enrichment |
 
-`IEvelynDerivedRepository` owns the stage-two and stage-three write surface, including:
+## Adding schema files
 
-- `LoadPendingLinkedInProfileUrlsAsync`
-- `UpsertLinkedInProfileAsync`
-- `LoadLinkedInProfileAsync`
-
-## Adding tables
-
-1. Add a `.sql` file to `Raw/sql/`, `Clean/sql/`, or `Derived/Sql/` using `CREATE TABLE IF NOT EXISTS`.
-2. Add the filename to the corresponding `schema.json` at the appropriate position.
-3. Run `dotnet build` to confirm the resource embeds without errors.
+1. Add a `.sql` file under `Raw\sql\`, `Derived\Sql\`, or `Shared\Sql\`.
+2. Add the filename to the corresponding `schema.json` in execution order.
+3. Build the project to confirm the resource embeds correctly.
 
 ## Adding migrations
 
-1. Add a numbered `.sql` file to `Raw/sql/migrations/`, `Clean/sql/migrations/`, or `Derived/Sql/Migrations/` (e.g. `003_add_foo.sql`).
+1. Add a migration file under the relevant SQL folder.
 2. Append the filename to the corresponding `migrations.json`.
 
-Migrations are applied once per database file and skipped on subsequent runs. They are tracked by filename in the `_migrations` table.
+Applied migrations are tracked per database file in the `_migrations` table.
 
 ## Dependencies
 
 - **Microsoft.Data.Sqlite** — SQLite access
-- **Microsoft.Extensions.Logging.Abstractions** — `ILogger` abstractions for repository constructors
+- **Microsoft.Extensions.Logging.Abstractions** — repository logging abstractions where needed
