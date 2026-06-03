@@ -82,6 +82,59 @@ public interface IEvelynDerivedRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Loads interactions in the supplied processing state together with their already linked contacts.
+    /// </summary>
+    /// <param name="processingState">The processing state to load.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The loaded interaction contexts.</returns>
+    public Task<IReadOnlyList<EnrichInteractionContext>> LoadInteractionsForEnrichmentAsync(
+        string processingState,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates the filtering outcome for a persisted interaction.
+    /// </summary>
+    /// <param name="interactionId">The interaction identifier.</param>
+    /// <param name="isConfidential">Whether the interaction is confidential.</param>
+    /// <param name="isIrrelevant">Whether the interaction is irrelevant.</param>
+    /// <param name="processingState">The new processing state.</param>
+    /// <param name="timestampUtc">The timestamp for the update.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public Task UpdateInteractionFilterAsync(
+        string interactionId,
+        bool isConfidential,
+        bool isIrrelevant,
+        string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves the summary and topic tags produced during interaction enrichment.
+    /// </summary>
+    /// <param name="interactionId">The interaction identifier.</param>
+    /// <param name="summary">The optional summary.</param>
+    /// <param name="topics">The topic tags to persist.</param>
+    /// <param name="processingState">The new processing state.</param>
+    /// <param name="timestampUtc">The timestamp for the update.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public Task SaveInteractionEnrichmentAsync(
+        string interactionId,
+        string? summary,
+        IReadOnlyList<string> topics,
+        string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds additional participations to existing interactions.
+    /// </summary>
+    /// <param name="participations">The participation rows to persist.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public Task AddParticipationsAsync(
+        IReadOnlyCollection<ParticipationRecord> participations,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Removes all derived stage-two data from the database.
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the operation.</param>

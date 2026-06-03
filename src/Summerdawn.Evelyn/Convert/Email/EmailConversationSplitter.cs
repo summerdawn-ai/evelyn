@@ -75,9 +75,15 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
             .ToArray();
     }
 
+    /// <summary>
+    /// Chooses the best available timestamp for ordering and windowing raw email messages.
+    /// </summary>
     private static string? GetSortTimestamp(RawEmailMessageRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
+    /// <summary>
+    /// Encodes the split conversation identity and its window bounds into the derived source reference.
+    /// </summary>
     private static string BuildSourceReference(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
         $"EmailConversation:ConversationId={conversationId};First={startedAtUtc ?? string.Empty};Last={endedAtUtc ?? string.Empty}";
 }

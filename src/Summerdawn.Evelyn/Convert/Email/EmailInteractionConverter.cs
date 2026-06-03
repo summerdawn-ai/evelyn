@@ -144,6 +144,9 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
         return results;
     }
 
+    /// <summary>
+    /// Keeps the highest-confidence resolution when multiple raw participants map to the same contact.
+    /// </summary>
     private static void UpsertBestResolution(
         IDictionary<string, ContactResolutionResult> resolvedContacts,
         ContactResolutionResult candidate)

@@ -122,6 +122,9 @@ public sealed class ContactConverter
             .ToArray();
     }
 
+    /// <summary>
+    /// Adds or upgrades one mutable identity on an in-flight converted contact.
+    /// </summary>
     private static void AddIdentity(
         MutableContact contact,
         string kind,
@@ -188,6 +191,9 @@ public sealed class ContactConverter
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// Materializes the mutable contact aggregate into the immutable derived record shape.
+        /// </summary>
         public ContactRecordWithIdentities ToRecord() =>
             ContactRecordWithIdentities.Create(
                 new ContactRecord(

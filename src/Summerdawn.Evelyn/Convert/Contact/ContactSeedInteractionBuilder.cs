@@ -31,6 +31,9 @@ public sealed class ContactSeedInteractionBuilder
         return interactions;
     }
 
+    /// <summary>
+    /// Creates the synthetic seed interaction that records how a contact first entered the graph.
+    /// </summary>
     private static InteractionRecordWithParticipations CreateInteraction(
         ContactRecord contact,
         ContactIdentityRecord identity)

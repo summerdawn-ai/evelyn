@@ -6,6 +6,9 @@ using System.Text.RegularExpressions;
 
 namespace Summerdawn.Evelyn.Convert;
 
+/// <summary>
+/// Centralizes the normalization, matching, and small inference heuristics shared by convert and enrich.
+/// </summary>
 internal static class ConvertHeuristics
 {
     private static readonly HashSet<string> SelfEmails = new(StringComparer.OrdinalIgnoreCase)
@@ -68,12 +71,21 @@ internal static class ConvertHeuristics
         "newsletter",
     ];
 
+    /// <summary>
+    /// Collapses repeated whitespace and trims the result for stable text comparisons.
+    /// </summary>
     public static string NormalizeWhitespace(string? value) =>
         value is null ? string.Empty : Regex.Replace(value, @"\s+", " ").Trim();
 
+    /// <summary>
+    /// Normalizes free text for loose phrase matching while preserving word boundaries better than name normalization alone.
+    /// </summary>
     public static string NormalizeText(string? value) =>
         NormalizeName(value).Replace('\'', ' ');
 
+    /// <summary>
+    /// Normalizes a human name by removing accents, titles, punctuation noise, and inconsistent whitespace.
+    /// </summary>
     public static string NormalizeName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -95,6 +107,9 @@ internal static class ConvertHeuristics
         return string.Join(" ", tokens);
     }
 
+    /// <summary>
+    /// Expands candidate names into normalized lookup keys, including reversed comma-separated forms.
+    /// </summary>
     public static string[] NameKeys(params string?[] values)
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -131,6 +146,9 @@ internal static class ConvertHeuristics
         return keys.ToArray();
     }
 
+    /// <summary>
+    /// Produces the normalized value used to index deterministic contact identities by kind.
+    /// </summary>
     public static string? IdentityLookupKey(string identityType, string? value)
     {
         string text = NormalizeWhitespace(value);
@@ -144,6 +162,9 @@ internal static class ConvertHeuristics
             : text;
     }
 
+    /// <summary>
+    /// Detects whether a participant reference points back to the user rather than an external contact.
+    /// </summary>
     public static bool IsSelf(string? address = null, string? displayName = null, string? profileUrl = null)
     {
         if (!string.IsNullOrWhiteSpace(address) && SelfEmails.Contains(address.Trim()))
@@ -159,6 +180,9 @@ internal static class ConvertHeuristics
         return !string.IsNullOrWhiteSpace(displayName) && SelfNameKeys.Contains(NormalizeName(displayName));
     }
 
+    /// <summary>
+    /// Detects obvious machine-generated senders so they do not become contacts or participation evidence.
+    /// </summary>
     public static bool LooksAutomated(string? address, string? displayName)
     {
         string normalizedAddress = address?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -179,6 +203,9 @@ internal static class ConvertHeuristics
             displayNameKey.Contains("webform", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Picks the dominant cleaned subject line across a thread-like set of source records.
+    /// </summary>
     public static string? SummarizeSubjects(IEnumerable<string?> subjects)
     {
         string[] cleaned = subjects
@@ -200,6 +227,9 @@ internal static class ConvertHeuristics
             .First();
     }
 
+    /// <summary>
+    /// Parses loose UTC-like timestamps used throughout the raw exports and normalizes them to UTC.
+    /// </summary>
     public static DateTimeOffset? ParseUtcish(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -212,6 +242,9 @@ internal static class ConvertHeuristics
             : null;
     }
 
+    /// <summary>
+    /// Converts an interaction date range into a short human-readable span in days.
+    /// </summary>
     public static string DescribeDaySpan(string? startedAtUtc, string? endedAtUtc)
     {
         var started = ParseUtcish(startedAtUtc);
@@ -231,9 +264,15 @@ internal static class ConvertHeuristics
         return $"{dayCount} {Pluralize(dayCount, "day")}";
     }
 
+    /// <summary>
+    /// Selects the singular or plural word form for a count.
+    /// </summary>
     public static string Pluralize(int count, string singular, string? plural = null) =>
         count == 1 ? singular : plural ?? $"{singular}s";
 
+    /// <summary>
+    /// Returns the longest non-empty normalized string from a set of candidates.
+    /// </summary>
     public static string? BestNonEmpty(params string?[] values)
     {
         string[] cleaned = values
@@ -244,6 +283,9 @@ internal static class ConvertHeuristics
         return cleaned.Length == 0 ? null : cleaned.OrderByDescending(value => value.Length).First();
     }
 
+    /// <summary>
+    /// Splits a display name into a first token and remaining tail for provisional contact seeding.
+    /// </summary>
     public static (string? GivenName, string? FamilyName) SplitDisplayName(string? displayName)
     {
         string normalized = NormalizeWhitespace(displayName);
@@ -261,12 +303,18 @@ internal static class ConvertHeuristics
         return (parts[0], string.Join(' ', parts.Skip(1)));
     }
 
+    /// <summary>
+    /// Computes a short stable identifier fragment for deterministic derived IDs.
+    /// </summary>
     public static string Sha1Short(string value)
     {
         byte[] bytes = SHA1.HashData(Encoding.UTF8.GetBytes(value));
         return System.Convert.ToHexString(bytes).ToLowerInvariant()[..16];
     }
 
+    /// <summary>
+    /// Normalizes a date-only or date-time string to a UTC-midnight timestamp when possible.
+    /// </summary>
     public static string? NormalizeDateToUtcMidnight(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -283,6 +331,9 @@ internal static class ConvertHeuristics
         return parsed?.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// Parses a JSON string array and returns distinct non-empty normalized entries.
+    /// </summary>
     public static string[] ParseStringArray(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -306,6 +357,9 @@ internal static class ConvertHeuristics
         }
     }
 
+    /// <summary>
+    /// Extracts distinct email addresses from JSON arrays that may contain comma- or semicolon-separated values.
+    /// </summary>
     public static string[] ParseEmailAddresses(string? json) => ParseStringArray(json)
         .SelectMany(
             value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -314,6 +368,9 @@ internal static class ConvertHeuristics
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
+    /// <summary>
+    /// Infers a coarse contact category from name, role, and company hints.
+    /// </summary>
     public static string? InferCategory(string? displayName, string? title, string? company)
     {
         string combined = $"{NormalizeWhitespace(displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
@@ -335,6 +392,9 @@ internal static class ConvertHeuristics
         return null;
     }
 
+    /// <summary>
+    /// Removes reply/forward prefixes and normalizes whitespace before subject comparison.
+    /// </summary>
     private static string CleanSubject(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -357,6 +417,9 @@ internal static class ConvertHeuristics
         return NormalizeWhitespace(result);
     }
 
+    /// <summary>
+    /// Removes diacritics so name matching remains stable across export variants.
+    /// </summary>
     private static string StripAccents(string value)
     {
         string normalized = value.Normalize(NormalizationForm.FormD);

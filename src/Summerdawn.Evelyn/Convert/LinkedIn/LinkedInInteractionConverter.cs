@@ -137,6 +137,9 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
         return results;
     }
 
+    /// <summary>
+    /// Keeps the strongest resolved contact match when several LinkedIn rows point at the same contact.
+    /// </summary>
     private static void UpsertBestResolution(
         IDictionary<string, ContactResolutionResult> resolvedContacts,
         ContactResolutionResult candidate)

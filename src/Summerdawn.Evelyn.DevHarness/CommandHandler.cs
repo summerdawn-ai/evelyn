@@ -7,6 +7,7 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Services;
 
@@ -59,6 +60,27 @@ internal sealed class CommandHandler(IServiceProvider services)
         Console.WriteLine($"contacts_total={result.ContactCount}");
         Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
         Console.WriteLine($"interactions_total={result.InteractionCount}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs stage-three enrichment on collated interactions in the derived database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichDerivedAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<EnrichService>().RunAsync(
+            GetOptionalTypedArgument<string>(arguments, 0),
+            cancellationToken);
+
+        Console.WriteLine($"processed={result.Processed}");
+        Console.WriteLine($"filtered_private={result.FilteredPrivate}");
+        Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
+        Console.WriteLine($"errors={result.Errors}");
         foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {
             Console.WriteLine($"{key}={value}");

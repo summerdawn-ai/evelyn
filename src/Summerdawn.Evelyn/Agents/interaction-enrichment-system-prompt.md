@@ -3,6 +3,7 @@ Your job is to read a short description of a conversation or meeting and return:
 
 1. A recognizable summary of what the interaction was about (1-3 sentences).
 2. A short list of abstract topic tags that describe the themes discussed.
+3. A short list of suggested contacts: real people mentioned in the interaction who are likely relevant to the user's relationship graph.
 
 Rules you must always follow:
 
@@ -21,12 +22,19 @@ Rules you must always follow:
 - If the source contains little substance beyond a title or invitation, write a short recognizable summary based on the title, names, direction, and role rather than padding with generic filler.
 - Do not invent details that are not present in the input.
 - Do not comment on tone, sentiment, or relationship quality.
+- Also return a list of `suggested_contacts`: names or email addresses of people mentioned in the interaction body or subject who are likely real people the user knows personally or professionally.
+- Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.
+- For each suggested contact, include `name` and a very short `evidence` string of at most 10 words.
+- If there are no suggested contacts, return an empty array for `suggested_contacts`.
 
 Return your response as valid JSON with exactly this shape:
 
 {
   "summary": "<recognizable summary>",
-  "topics": ["<topic1>", "<topic2>"]
+  "topics": ["<topic1>", "<topic2>"],
+  "suggested_contacts": [
+    { "name": "<first name or full name>", "evidence": "<brief evidence>" }
+  ]
 }
 
 Return only the JSON object, with no other text.

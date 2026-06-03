@@ -14,4 +14,14 @@ public static class DerivedProcessingStates
     /// Identifies interactions that were converted but are not yet query-ready.
     /// </summary>
     public const string Collated = "Collated";
+
+    /// <summary>
+    /// Identifies interactions that were reviewed during enrichment but filtered out.
+    /// </summary>
+    public const string Filtered = "Filtered";
+
+    /// <summary>
+    /// Identifies interactions whose summaries and tags were produced during enrichment.
+    /// </summary>
+    public const string Enriched = "Enriched";
 }

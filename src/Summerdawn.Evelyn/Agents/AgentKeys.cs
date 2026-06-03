@@ -10,4 +10,13 @@ public static class AgentKeys
 
     /// <summary>The interaction-enrichment agent: summarizes clean interactions and extracts reusable topics.</summary>
     public const string InteractionEnrichment = "interaction-enrichment";
+
+    /// <summary>The privacy-filter agent: classifies interactions as private or not.</summary>
+    public const string PrivacyFilter = "privacy-filter";
+
+    /// <summary>The email-importance-filter agent: classifies conversations as important or not.</summary>
+    public const string EmailImportanceFilter = "email-importance-filter";
+
+    /// <summary>The event-importance-filter agent: classifies events as important or not.</summary>
+    public const string EventImportanceFilter = "event-importance-filter";
 }

@@ -6,6 +6,7 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Services;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
@@ -72,6 +73,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<LinkedInInteractionConverter>();
         services.AddScoped<EventInteractionConverter>();
         services.AddScoped<ConvertService>();
+        services.AddScoped<InteractionFilter>();
+        services.AddScoped<EmailInteractionInputBuilder>();
+        services.AddScoped<LinkedInInteractionInputBuilder>();
+        services.AddScoped<EventInteractionInputBuilder>();
+        services.AddScoped<InteractionInputBuilder>();
+        services.AddScoped<InteractionEnricher>();
+        services.AddScoped<EnrichService>();
         services.AddHttpClient<LinkedInProfileEnrichmentService>((serviceProvider, client) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;

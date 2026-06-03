@@ -30,6 +30,9 @@
     <EmbeddedResource Include="Agents\agents.json" />
     <EmbeddedResource Include="Agents\query-system-prompt.md" />
     <EmbeddedResource Include="Agents\interaction-enrichment-system-prompt.md" />
+    <EmbeddedResource Include="Agents\privacy-filter-system-prompt.md" />
+    <EmbeddedResource Include="Agents\email-importance-filter-system-prompt.md" />
+    <EmbeddedResource Include="Agents\event-importance-filter-system-prompt.md" />
   </ItemGroup>
 
 </Project>

@@ -207,6 +207,230 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<EnrichInteractionContext>> LoadInteractionsForEnrichmentAsync(
+        string processingState,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT
+                i.Id,
+                i.ProcessingState,
+                i.Type,
+                i.Title,
+                i.Description,
+                i.Summary,
+                i.IsConfidential,
+                i.IsIrrelevant,
+                i.StartedAtUtc,
+                i.EndedAtUtc,
+                i.LocationText,
+                i.SourceReference,
+                i.CreatedAtUtc,
+                i.UpdatedAtUtc,
+                c.Id AS LinkedContactId,
+                c.DisplayName AS LinkedContactName
+            FROM Interaction i
+            LEFT JOIN Participation p ON p.InteractionId = i.Id
+            LEFT JOIN Contact c ON c.Id = p.ContactId
+            WHERE i.ProcessingState = $processingState
+            ORDER BY COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedAtUtc), i.Id, c.DisplayName;
+            """;
+
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$processingState", processingState);
+
+        var interactions = new List<EnrichInteractionContext>();
+        string? currentInteractionId = null;
+        InteractionRecord? currentInteraction = null;
+        List<string>? currentLinkedNames = null;
+        List<string>? currentLinkedIds = null;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            string interactionId = reader.GetString(0);
+            if (!string.Equals(currentInteractionId, interactionId, StringComparison.Ordinal))
+            {
+                if (currentInteraction is not null && currentLinkedNames is not null && currentLinkedIds is not null)
+                {
+                    interactions.Add(
+                        new EnrichInteractionContext(
+                            currentInteraction,
+                            currentLinkedNames.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                            currentLinkedIds.Distinct(StringComparer.Ordinal).ToArray()));
+                }
+
+                currentInteractionId = interactionId;
+                currentInteraction = new InteractionRecord(
+                    interactionId,
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetString(5),
+                    reader.GetBoolean(6),
+                    reader.GetBoolean(7),
+                    reader.IsDBNull(8) ? null : reader.GetString(8),
+                    reader.IsDBNull(9) ? null : reader.GetString(9),
+                    reader.IsDBNull(10) ? null : reader.GetString(10),
+                    reader.GetString(11),
+                    reader.GetString(12),
+                    reader.GetString(13));
+                currentLinkedNames = [];
+                currentLinkedIds = [];
+            }
+
+            if (currentLinkedNames is not null &&
+                !reader.IsDBNull(15) &&
+                !string.IsNullOrWhiteSpace(reader.GetString(15)))
+            {
+                currentLinkedNames.Add(reader.GetString(15));
+            }
+
+            if (currentLinkedIds is not null &&
+                !reader.IsDBNull(14) &&
+                !string.IsNullOrWhiteSpace(reader.GetString(14)))
+            {
+                currentLinkedIds.Add(reader.GetString(14));
+            }
+        }
+
+        if (currentInteraction is not null && currentLinkedNames is not null && currentLinkedIds is not null)
+        {
+            interactions.Add(
+                new EnrichInteractionContext(
+                    currentInteraction,
+                    currentLinkedNames.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                    currentLinkedIds.Distinct(StringComparer.Ordinal).ToArray()));
+        }
+
+        return interactions;
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateInteractionFilterAsync(
+        string interactionId,
+        bool isConfidential,
+        bool isIrrelevant,
+        string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE Interaction
+            SET IsConfidential = $isConfidential,
+                IsIrrelevant = $isIrrelevant,
+                ProcessingState = $processingState,
+                UpdatedAtUtc = $updatedAtUtc
+            WHERE Id = $id;
+            """;
+
+        command.Parameters.AddWithValue("$isConfidential", isConfidential);
+        command.Parameters.AddWithValue("$isIrrelevant", isIrrelevant);
+        command.Parameters.AddWithValue("$processingState", processingState);
+        command.Parameters.AddWithValue("$updatedAtUtc", FormatUtc(timestampUtc));
+        command.Parameters.AddWithValue("$id", interactionId);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SaveInteractionEnrichmentAsync(
+        string interactionId,
+        string? summary,
+        IReadOnlyList<string> topics,
+        string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await using (var updateCommand = connection.CreateCommand())
+        {
+            updateCommand.Transaction = transaction as SqliteTransaction;
+            updateCommand.CommandText = """
+                UPDATE Interaction
+                SET Summary = $summary,
+                    IsConfidential = 0,
+                    IsIrrelevant = 0,
+                    ProcessingState = $processingState,
+                    UpdatedAtUtc = $updatedAtUtc
+                WHERE Id = $id;
+                """;
+            updateCommand.Parameters.AddWithValue("$summary", (object?)summary ?? DBNull.Value);
+            updateCommand.Parameters.AddWithValue("$processingState", processingState);
+            updateCommand.Parameters.AddWithValue("$updatedAtUtc", FormatUtc(timestampUtc));
+            updateCommand.Parameters.AddWithValue("$id", interactionId);
+            await updateCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var deleteCommand = connection.CreateCommand())
+        {
+            deleteCommand.Transaction = transaction as SqliteTransaction;
+            deleteCommand.CommandText = """
+                DELETE FROM InteractionAttribute
+                WHERE InteractionId = $interactionId
+                  AND Type IN ('Topic', 'LlmEnriched');
+                """;
+            deleteCommand.Parameters.AddWithValue("$interactionId", interactionId);
+            await deleteCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (string topic in topics
+            .Where(topic => !string.IsNullOrWhiteSpace(topic))
+            .Select(topic => topic.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var attribute = InteractionAttributeRecord.Create(
+                interactionId,
+                "Topic",
+                topic,
+                "Llm",
+                0.9,
+                null,
+                timestampUtc);
+            await InsertInteractionAttributeAsync(connection, transaction, attribute, cancellationToken);
+        }
+
+        var progressAttribute = InteractionAttributeRecord.Create(
+            interactionId,
+            "LlmEnriched",
+            FormatUtc(timestampUtc),
+            "Llm",
+            1.0,
+            null,
+            timestampUtc);
+        await InsertInteractionAttributeAsync(connection, transaction, progressAttribute, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task AddParticipationsAsync(
+        IReadOnlyCollection<ParticipationRecord> participations,
+        CancellationToken cancellationToken = default)
+    {
+        if (participations.Count == 0)
+        {
+            return;
+        }
+
+        await using var connection = OpenConnection();
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        foreach (var participation in participations)
+        {
+            await InsertParticipationAsync(connection, transaction, participation, cancellationToken, ignoreConflicts: true);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task ResetAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
@@ -394,12 +618,13 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
         SqliteConnection connection,
         DbTransaction? transaction,
         ParticipationRecord participation,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ignoreConflicts = false)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction as SqliteTransaction;
-        command.CommandText = """
-            INSERT INTO Participation (
+        command.CommandText = $"""
+            INSERT {(ignoreConflicts ? "OR IGNORE " : string.Empty)}INTO Participation (
                 Id,
                 InteractionId,
                 ContactId,
@@ -434,4 +659,49 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
         command.Parameters.AddWithValue("$updatedAtUtc", participation.UpdatedAtUtc);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    private static async Task InsertInteractionAttributeAsync(
+        SqliteConnection connection,
+        DbTransaction? transaction,
+        InteractionAttributeRecord attribute,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction as SqliteTransaction;
+        command.CommandText = """
+            INSERT INTO InteractionAttribute (
+                Id,
+                InteractionId,
+                Type,
+                Value,
+                SourceMethod,
+                Confidence,
+                Evidence,
+                CreatedAtUtc
+            )
+            VALUES (
+                $id,
+                $interactionId,
+                $type,
+                $value,
+                $sourceMethod,
+                $confidence,
+                $evidence,
+                $createdAtUtc
+            );
+            """;
+
+        command.Parameters.AddWithValue("$id", attribute.Id);
+        command.Parameters.AddWithValue("$interactionId", attribute.InteractionId);
+        command.Parameters.AddWithValue("$type", attribute.Type);
+        command.Parameters.AddWithValue("$value", attribute.Value);
+        command.Parameters.AddWithValue("$sourceMethod", (object?)attribute.SourceMethod ?? DBNull.Value);
+        command.Parameters.AddWithValue("$confidence", (object?)attribute.Confidence ?? DBNull.Value);
+        command.Parameters.AddWithValue("$evidence", (object?)attribute.Evidence ?? DBNull.Value);
+        command.Parameters.AddWithValue("$createdAtUtc", attribute.CreatedAtUtc);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
 }

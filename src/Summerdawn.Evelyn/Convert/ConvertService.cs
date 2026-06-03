@@ -105,18 +105,27 @@ public sealed class ConvertService(
             stats);
     }
 
+    /// <summary>
+    /// Loads the persisted derived-contact count for run statistics.
+    /// </summary>
     private async Task<int> CountContactsAsync(CancellationToken cancellationToken)
     {
         var contacts = await derivedRepository.LoadContactsAsync(cancellationToken);
         return contacts.Count;
     }
 
+    /// <summary>
+    /// Loads the persisted derived contact-identity count for run statistics.
+    /// </summary>
     private async Task<int> CountContactIdentitiesAsync(CancellationToken cancellationToken)
     {
         var identities = await derivedRepository.LoadContactIdentitiesAsync(cancellationToken);
         return identities.Count;
     }
 
+    /// <summary>
+    /// Verifies that every participation row points at a contact graph already staged for persistence.
+    /// </summary>
     private async Task EnsureParticipationContactsExistAsync(
         IReadOnlyCollection<InteractionRecordWithParticipations> interactions,
         CancellationToken cancellationToken)

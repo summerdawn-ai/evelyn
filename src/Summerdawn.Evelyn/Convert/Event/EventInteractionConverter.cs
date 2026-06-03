@@ -118,6 +118,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
         return results;
     }
 
+    /// <summary>
+    /// Falls back to subject-line parsing to recover likely participants when no organizer or attendee resolved.
+    /// </summary>
     private static IReadOnlyList<ContactResolutionResult> MatchContactsFromSubject(string? subject, ContactLookupIndex index)
     {
         if (string.IsNullOrWhiteSpace(subject))
@@ -194,6 +197,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
         return found.Values.ToArray();
     }
 
+    /// <summary>
+    /// Keeps the highest-confidence event participation match for each contact.
+    /// </summary>
     private static void UpsertBestResolution(
         IDictionary<string, ContactResolutionResult> resolvedContacts,
         ContactResolutionResult candidate)

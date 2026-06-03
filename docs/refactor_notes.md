@@ -182,5 +182,19 @@ Working list of the main logic units to build during the refactor.
   - per-interaction enrichment workers.
 - Correctness, debuggability, and small logic units are more important than maximizing parallelism immediately.
 - Future incremental runs should prefer **repository-level get-or-create / upsert methods** keyed
-  by external source IDs so converters can stay deterministic and not become tightly coupled to
-  database existence checks.
+   by external source IDs so converters can stay deterministic and not become tightly coupled to
+   database existence checks.
+
+---
+
+## Attribute deletion strategy
+
+- When enrichment is re-run for an existing interaction, the current implementation deletes the
+  `Topic` and `LlmEnriched` interaction attributes for that interaction and re-inserts them as a
+  unit from the latest result.
+- This keeps the stage-three summary/topic projection internally consistent without yet introducing
+  a broader attribute life-cycle model.
+- Once multiple enrichment sources start contributing interaction attributes, we should introduce an
+  **AttributeChangeLog** (or equivalent) so attribute removals are explicit and auditable rather
+  than being implied by one source overwriting another.
+- **TODO:** define that change-log schema when multi-source attribute enrichment is introduced.

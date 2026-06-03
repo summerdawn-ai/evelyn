@@ -154,6 +154,9 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>
+    /// Lazily loads contacts and identities from the derived store into the in-memory lookup cache.
+    /// </summary>
     private async Task EnsureLoadedAsync(CancellationToken cancellationToken)
     {
         if (isLoaded)
