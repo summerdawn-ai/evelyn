@@ -27,6 +27,11 @@ public class EvelynOptions
     public AgentOptions Agent { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets the external connector configuration.
+    /// </summary>
+    public ConnectorsOptions Connectors { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets the enrichment configuration.
     /// </summary>
     public EnrichmentOptions Enrichment { get; set; } = new();
@@ -72,6 +77,87 @@ public class AgentOptions
 
         throw new InvalidOperationException(
             $"No API key found. Set 'Evelyn:Agent:ApiKey' in configuration or the '{ApiKeyEnvironmentVariable}' environment variable.");
+    }
+}
+
+/// <summary>
+/// Represents configuration options for external connectors.
+/// </summary>
+public class ConnectorsOptions
+{
+    /// <summary>
+    /// Gets or sets the public LinkedIn profile connector configuration.
+    /// </summary>
+    public LinkedInProfileConnectorOptions LinkedInProfile { get; set; } = new();
+}
+
+/// <summary>
+/// Represents configuration options for the live LinkedIn profile connector.
+/// </summary>
+public class LinkedInProfileConnectorOptions
+{
+    /// <summary>
+    /// Gets or sets the configured provider name.
+    /// </summary>
+    public string? Provider { get; set; }
+
+    /// <summary>
+    /// Gets or sets the Apify connector settings.
+    /// </summary>
+    public ApifyLinkedInProfileConnectorOptions Apify { get; set; } = new();
+
+    /// <summary>
+    /// Determines whether the Apify connector should be activated.
+    /// </summary>
+    public bool UseApify() =>
+        string.Equals(Provider, "Apify", StringComparison.OrdinalIgnoreCase) &&
+        Apify.IsConfigured();
+}
+
+/// <summary>
+/// Represents configuration options for the Apify LinkedIn profile connector.
+/// </summary>
+public class ApifyLinkedInProfileConnectorOptions
+{
+    /// <summary>
+    /// Gets or sets the Apify actor base URL.
+    /// </summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>
+    /// Gets or sets the API key directly. When set, takes precedence over <see cref="ApiKeyEnvironmentVariable"/>.
+    /// </summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>
+    /// Gets or sets the name of the environment variable from which to read the API key
+    /// when <see cref="ApiKey"/> is not set directly.
+    /// </summary>
+    public string ApiKeyEnvironmentVariable { get; set; } = "APIFY_TOKEN";
+
+    /// <summary>
+    /// Determines whether the connector has enough configuration to register its HTTP client.
+    /// </summary>
+    public bool IsConfigured() => !string.IsNullOrWhiteSpace(BaseUrl);
+
+    /// <summary>
+    /// Resolves the effective API key from <see cref="ApiKey"/> or the environment variable.
+    /// </summary>
+    public string ResolveApiKey()
+    {
+        if (!string.IsNullOrWhiteSpace(ApiKey))
+        {
+            return ApiKey;
+        }
+
+        string? fromEnv = Environment.GetEnvironmentVariable(ApiKeyEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(fromEnv))
+        {
+            return fromEnv;
+        }
+
+        throw new InvalidOperationException(
+            $"No API key found. Set 'Evelyn:Connectors:LinkedInProfile:Apify:ApiKey' in configuration or the '{ApiKeyEnvironmentVariable}' environment variable.");
     }
 }
 

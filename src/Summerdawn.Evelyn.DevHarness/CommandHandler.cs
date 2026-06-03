@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
@@ -20,6 +22,11 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// </summary>
 internal sealed class CommandHandler(IServiceProvider services)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+    };
+
     /// <summary>
     /// Creates the raw Evelyn database.
     /// </summary>
@@ -119,6 +126,20 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         string response = await services.GetRequiredService<QueryService>().AskAsync(arguments[0]);
         Console.WriteLine(response);
+    }
+
+    /// <summary>
+    /// Loads one LinkedIn profile through the cache-backed profile client and prints the result as JSON.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(
+            GetTypedArgument<string>(arguments, 0),
+            cancellationToken);
+
+        Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
     }
 
     /// <summary>

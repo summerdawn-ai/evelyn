@@ -70,6 +70,15 @@ Minimal example:
   "Evelyn": {
     "Agent": {
       "ApiKey": "sk-or-..."
+    },
+    "Connectors": {
+      "LinkedInProfile": {
+        "Provider": "Apify",
+        "Apify": {
+          "BaseUrl": "https://api.apify.com/v2/actors/harvestapi~linkedin-profile-scraper",
+          "ApiKey": "apify-..."
+        }
+      }
     }
   }
 }
@@ -82,11 +91,20 @@ Minimal example:
 | `Evelyn:SharedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\shared.db` | Path to the shared cache database |
 | `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI endpoint |
 | `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` |
+| `Evelyn:Connectors:LinkedInProfile:Provider` | *(none)* | Enables a live public-profile connector when set to `Apify` |
+| `Evelyn:Connectors:LinkedInProfile:Apify:BaseUrl` | *(none)* | Base actor URL for the Apify LinkedIn profile scraper |
+| `Evelyn:Connectors:LinkedInProfile:Apify:ApiKey` | *(none)* | Apify API token for the LinkedIn profile scraper |
 
 ### Running the dev harness
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
+```
+
+Example: fetch one public LinkedIn profile through the cache-backed client and print the normalized JSON result:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- load-linkedin-profile --arguments "https://www.linkedin.com/in/joshuaashton"
 ```
 
 See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
