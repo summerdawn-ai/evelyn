@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Builds prompts and participants for email-conversation enrichment.
 /// </summary>
-public sealed class EmailInteractionInputBuilder
+public sealed class EmailInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for an email conversation.
@@ -23,10 +23,10 @@ public sealed class EmailInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var messages = InteractionInputFormatting.LoadEmailMessages(sourceRef, snapshot);
+        var messages = InteractionPromptHelper.LoadEmailMessages(sourceRef, snapshot);
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
 
         if (!string.IsNullOrWhiteSpace(context.Interaction.Title))
         {
@@ -60,14 +60,14 @@ public sealed class EmailInteractionInputBuilder
 
         string preview = string.Join(
             " ",
-            InteractionInputFormatting.SelectEmailMessagesForPrompt(messages)
+            InteractionPromptHelper.SelectEmailMessagesForPrompt(messages)
                 .Select(message => ConvertHeuristics.BestNonEmpty(message.BodyPreview, message.BodyContent))
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
                 .Take(3));
         if (preview.Length > 0)
         {
-            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionInputFormatting.MaxEmailCharactersPerMessage)]}");
+            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
         }
 
         return builder.ToString().TrimEnd();
@@ -85,17 +85,17 @@ public sealed class EmailInteractionInputBuilder
     {
         var participants = new List<(string? Address, string? Name, string? LinkedInProfileUrl)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var messages = InteractionInputFormatting.LoadEmailMessages(sourceRef, snapshot);
+        var messages = InteractionPromptHelper.LoadEmailMessages(sourceRef, snapshot);
         var messageIds = messages.Select(message => message.MessageId).ToHashSet(StringComparer.Ordinal);
 
         foreach (var message in messages)
         {
-            InteractionInputFormatting.AddParticipant(participants, seen, message.SenderAddress ?? message.FromAddress, message.SenderName ?? message.FromName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, message.SenderAddress ?? message.FromAddress, message.SenderName ?? message.FromName, null);
         }
 
         foreach (var participant in snapshot.EmailParticipants.Where(participant => messageIds.Contains(participant.MessageId)))
         {
-            InteractionInputFormatting.AddParticipant(participants, seen, participant.Address, participant.DisplayName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, participant.Address, participant.DisplayName, null);
         }
 
         return participants;
@@ -113,20 +113,20 @@ public sealed class EmailInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var messages = InteractionInputFormatting.LoadEmailMessages(sourceRef, snapshot);
+        var messages = InteractionPromptHelper.LoadEmailMessages(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
         string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
-        var displayNameMap = InteractionInputFormatting.BuildDisplayNameMap(promptNames);
+        var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => InteractionInputFormatting.PreferredDisplayName(name, displayNameMap))
+            .Select(name => InteractionPromptHelper.PreferredDisplayName(name, displayNameMap))
             .Where(name => name.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -136,7 +136,7 @@ public sealed class EmailInteractionInputBuilder
             }
         }
 
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(context.Interaction.Description))
         {
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
@@ -144,8 +144,8 @@ public sealed class EmailInteractionInputBuilder
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionInputFormatting.InferDirection(
-            InteractionInputFormatting.SelectEmailMessagesForPrompt(messages),
+        string? direction = InteractionPromptHelper.InferDirection(
+            InteractionPromptHelper.SelectEmailMessagesForPrompt(messages),
             context.LinkedContactNames,
             static message => message.SenderName ?? message.FromName);
         if (direction is not null)
@@ -160,23 +160,23 @@ public sealed class EmailInteractionInputBuilder
             builder.AppendLine($"Subject: {subject}");
         }
 
-        var promptMessages = InteractionInputFormatting.SelectEmailMessagesForPrompt(messages);
+        var promptMessages = InteractionPromptHelper.SelectEmailMessagesForPrompt(messages);
         if (promptMessages.Count > 0)
         {
             builder.AppendLine($"Message count: {messages.Count}");
             builder.AppendLine("Messages:");
             foreach (var message in promptMessages)
             {
-                string sender = InteractionInputFormatting.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap);
+                string sender = InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap);
                 string preview = (message.BodyPreview ?? message.BodyContent ?? string.Empty).Trim();
                 if (preview.Length == 0)
                 {
                     continue;
                 }
 
-                if (preview.Length > InteractionInputFormatting.MaxEmailCharactersPerMessage)
+                if (preview.Length > InteractionPromptHelper.MaxEmailCharactersPerMessage)
                 {
-                    preview = preview[..InteractionInputFormatting.MaxEmailCharactersPerMessage];
+                    preview = preview[..InteractionPromptHelper.MaxEmailCharactersPerMessage];
                 }
 
                 builder.AppendLine($"  - {sender}: {preview}");

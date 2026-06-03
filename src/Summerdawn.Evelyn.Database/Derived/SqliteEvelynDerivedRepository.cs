@@ -2,7 +2,6 @@ using System.Data.Common;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
-
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -173,6 +172,130 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
     {
         await using var connection = OpenConnection();
         await InsertContactIdentityAsync(connection, null, identity, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ContactRecordWithIdentities>> LoadContactsForEnrichmentAsync(
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT
+                c.Id,
+                c.ProcessingState,
+                c.SourceKind,
+                c.DisplayName,
+                c.GivenName,
+                c.FamilyName,
+                c.PrimaryCompany,
+                c.PrimaryTitle,
+                c.Category,
+                c.StrengthScore,
+                c.StrengthLabel,
+                c.Summary,
+                c.Notes,
+                c.CreatedAtUtc,
+                c.UpdatedAtUtc,
+                ci.Id,
+                ci.Kind,
+                ci.Value,
+                ci.SourceKind,
+                ci.IsPrimary,
+                ci.Confidence,
+                ci.Evidence,
+                ci.CreatedAtUtc
+            FROM Contact c
+            LEFT JOIN ContactIdentity ci ON ci.ContactId = c.Id
+            ORDER BY c.Id, ci.Kind, ci.Value, ci.Id;
+            """;
+
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        var contacts = new List<ContactRecordWithIdentities>();
+        string? currentContactId = null;
+        ContactRecord? currentContact = null;
+        List<ContactIdentityRecord>? currentIdentities = null;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            string contactId = reader.GetString(0);
+            if (!string.Equals(currentContactId, contactId, StringComparison.Ordinal))
+            {
+                if (currentContact is not null && currentIdentities is not null)
+                {
+                    contacts.Add(ContactRecordWithIdentities.Create(currentContact, currentIdentities.ToArray()));
+                }
+
+                currentContactId = contactId;
+                currentContact = new ContactRecord(
+                    contactId,
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetString(6),
+                    reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.IsDBNull(8) ? null : reader.GetString(8),
+                    reader.IsDBNull(9) ? null : reader.GetDouble(9),
+                    reader.IsDBNull(10) ? null : reader.GetString(10),
+                    reader.IsDBNull(11) ? null : reader.GetString(11),
+                    reader.IsDBNull(12) ? null : reader.GetString(12),
+                    reader.GetString(13),
+                    reader.GetString(14));
+                currentIdentities = [];
+            }
+
+            if (currentIdentities is not null && !reader.IsDBNull(15))
+            {
+                currentIdentities.Add(
+                    new ContactIdentityRecord(
+                        reader.GetString(15),
+                        contactId,
+                        reader.GetString(16),
+                        reader.GetString(17),
+                        reader.GetString(18),
+                        reader.GetBoolean(19),
+                        reader.IsDBNull(20) ? null : reader.GetDouble(20),
+                        reader.IsDBNull(21) ? null : reader.GetString(21),
+                        reader.GetString(22)));
+            }
+        }
+
+        if (currentContact is not null && currentIdentities is not null)
+        {
+            contacts.Add(ContactRecordWithIdentities.Create(currentContact, currentIdentities.ToArray()));
+        }
+
+        return contacts;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> LoadLinkedInContactProfileUrlsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            SELECT DISTINCT Value
+            FROM ContactIdentity
+            WHERE Kind = 'LinkedInProfileUrl'
+              AND Value LIKE 'https://www.linkedin.com/in/%'
+            ORDER BY Value;
+            """;
+
+        await using var connection = OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        var urls = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            urls.Add(reader.GetString(0));
+        }
+
+        return urls;
     }
 
     /// <inheritdoc />
@@ -410,6 +533,73 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
     }
 
     /// <inheritdoc />
+    public async Task SaveContactEnrichmentAsync(
+        string contactId,
+        string? summary,
+        IReadOnlyList<string> topics,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+
+        await using (var updateCommand = connection.CreateCommand())
+        {
+            updateCommand.Transaction = transaction as SqliteTransaction;
+            updateCommand.CommandText = """
+                UPDATE Contact
+                SET Summary = $summary,
+                    UpdatedAtUtc = $updatedAtUtc
+                WHERE Id = $id;
+                """;
+            updateCommand.Parameters.AddWithValue("$summary", (object?)summary ?? DBNull.Value);
+            updateCommand.Parameters.AddWithValue("$updatedAtUtc", FormatUtc(timestampUtc));
+            updateCommand.Parameters.AddWithValue("$id", contactId);
+            await updateCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var deleteCommand = connection.CreateCommand())
+        {
+            deleteCommand.Transaction = transaction as SqliteTransaction;
+            deleteCommand.CommandText = """
+                DELETE FROM ContactAttribute
+                WHERE ContactId = $contactId
+                  AND Type IN ('Topic', 'LlmEnriched');
+                """;
+            deleteCommand.Parameters.AddWithValue("$contactId", contactId);
+            await deleteCommand.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        foreach (string topic in topics
+            .Where(topic => !string.IsNullOrWhiteSpace(topic))
+            .Select(topic => topic.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var attribute = ContactAttributeRecord.Create(
+                contactId,
+                "Topic",
+                topic,
+                "Llm",
+                0.9,
+                null,
+                timestampUtc);
+            await InsertContactAttributeAsync(connection, transaction, attribute, cancellationToken);
+        }
+
+        var progressAttribute = ContactAttributeRecord.Create(
+            contactId,
+            "LlmEnriched",
+            FormatUtc(timestampUtc),
+            "Llm",
+            1.0,
+            null,
+            timestampUtc);
+        await InsertContactAttributeAsync(connection, transaction, progressAttribute, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task AddParticipationsAsync(
         IReadOnlyCollection<ParticipationRecord> participations,
         CancellationToken cancellationToken = default)
@@ -436,6 +626,7 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
         await using var connection = OpenConnection();
         await using var command = connection.CreateCommand();
         command.CommandText = """
+            DELETE FROM ContactAttribute;
             DELETE FROM InteractionAttribute;
             DELETE FROM Participation;
             DELETE FROM Interaction;
@@ -551,6 +742,48 @@ public sealed class SqliteEvelynDerivedRepository(string databasePath, ILogger<S
         command.Parameters.AddWithValue("$confidence", (object?)identity.Confidence ?? DBNull.Value);
         command.Parameters.AddWithValue("$evidence", (object?)identity.Evidence ?? DBNull.Value);
         command.Parameters.AddWithValue("$createdAtUtc", identity.CreatedAtUtc);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task InsertContactAttributeAsync(
+        SqliteConnection connection,
+        DbTransaction? transaction,
+        ContactAttributeRecord attribute,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction as SqliteTransaction;
+        command.CommandText = """
+            INSERT INTO ContactAttribute (
+                Id,
+                ContactId,
+                Type,
+                Value,
+                SourceMethod,
+                Confidence,
+                Evidence,
+                CreatedAtUtc
+            )
+            VALUES (
+                $id,
+                $contactId,
+                $type,
+                $value,
+                $sourceMethod,
+                $confidence,
+                $evidence,
+                $createdAtUtc
+            );
+            """;
+
+        command.Parameters.AddWithValue("$id", attribute.Id);
+        command.Parameters.AddWithValue("$contactId", attribute.ContactId);
+        command.Parameters.AddWithValue("$type", attribute.Type);
+        command.Parameters.AddWithValue("$value", attribute.Value);
+        command.Parameters.AddWithValue("$sourceMethod", (object?)attribute.SourceMethod ?? DBNull.Value);
+        command.Parameters.AddWithValue("$confidence", (object?)attribute.Confidence ?? DBNull.Value);
+        command.Parameters.AddWithValue("$evidence", (object?)attribute.Evidence ?? DBNull.Value);
+        command.Parameters.AddWithValue("$createdAtUtc", attribute.CreatedAtUtc);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

@@ -6,10 +6,10 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Routes interaction prompt-building work to the source-specific enrich builders.
 /// </summary>
-public sealed class InteractionInputBuilder(
-    EmailInteractionInputBuilder emailBuilder,
-    LinkedInInteractionInputBuilder linkedInBuilder,
-    EventInteractionInputBuilder eventBuilder)
+public sealed class InteractionPromptBuilder(
+    EmailInteractionPromptBuilder emailBuilder,
+    LinkedInInteractionPromptBuilder linkedInBuilder,
+    EventInteractionPromptBuilder eventBuilder)
 {
     private readonly IReadOnlyDictionary<string, Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>> filterPromptBuilders =
         new Dictionary<string, Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(StringComparer.OrdinalIgnoreCase)
@@ -36,8 +36,8 @@ public sealed class InteractionInputBuilder(
         };
 
     /// <summary>
-    /// Builds the compact prompt used by the privacy and importance filters.
-    /// </summary>
+/// Builds the compact prompt used by the privacy and importance filters.
+/// </summary>
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>

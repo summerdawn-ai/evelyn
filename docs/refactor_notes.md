@@ -100,7 +100,7 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
   interaction conversion does not currently create new candidate contacts from unmatched
   participants.
 
-### Stage 3 - Interaction enrichment and filtering
+### Stage 3 - Interaction and contact enrichment
 
 - Work through interactions already created in the derived database.
 - Run privacy / importance filtering and LLM summarization against those interactions.
@@ -111,6 +111,8 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
   - inferred participants
   - new provisional / candidate contacts
 - Private or unimportant interactions stay stored locally but are marked hidden / discarded for query purposes.
+- After interaction enrichment has had a chance to create new provisional contacts, run a separate contact-enrichment block over contacts that have usable Outlook notes and/or LinkedIn profile data.
+- Public LinkedIn profile data is loaded through a cache-backed profile manager so the stage can reuse previously fetched profiles and only call the external API on cache misses.
 
 ### Stage 4 - Contact cleanup and finalization
 
@@ -124,10 +126,9 @@ Working notes for the pipeline refactor. These notes capture decisions made duri
   - summary
 - Mark contacts and interactions queryable once their blocking workflow conditions are cleared.
 
-### Stage 5 - Public profile enrichment
+### Stage 5 - Additional public enrichment
 
-- Public-profile enrichment is a later stage, not a prerequisite for the core convert / enrich / finalize pipeline.
-- It can enrich already-resolved contacts with public metadata such as LinkedIn profile details.
+- Additional public-data enrichment is still a later stage, but LinkedIn public profile loading is now used opportunistically during stage-three contact enrichment when a contact already has a LinkedIn profile identity.
 
 ### Stage 6 - Query / publish
 
@@ -184,6 +185,14 @@ Working list of the main logic units to build during the refactor.
 - Future incremental runs should prefer **repository-level get-or-create / upsert methods** keyed
    by external source IDs so converters can stay deterministic and not become tightly coupled to
    database existence checks.
+
+## External client boundaries
+
+- External-data clients should expose a **normalized typed result**, not raw provider JSON as their main contract.
+- The client is the translation boundary for provider-specific payloads and should map them into stable Evelyn-facing types.
+- A normalized client result may still carry the original raw JSON for provenance, caching, or debugging, but callers should not need to understand the provider response shape.
+- Cache managers and orchestration services should therefore focus on lookup, persistence, and flow control rather than duplicating provider parsing logic.
+- Treat this as the default design rule for future external clients, not just the LinkedIn public-profile client.
 
 ---
 

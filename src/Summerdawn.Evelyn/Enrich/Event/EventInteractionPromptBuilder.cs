@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Builds prompts and participants for calendar-event enrichment.
 /// </summary>
-public sealed class EventInteractionInputBuilder
+public sealed class EventInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for a calendar event.
@@ -23,10 +23,10 @@ public sealed class EventInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var calendarEvent = InteractionInputFormatting.LoadCalendarEvent(sourceRef, snapshot);
+        var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
 
         if (!string.IsNullOrWhiteSpace(context.Interaction.Title))
         {
@@ -66,7 +66,7 @@ public sealed class EventInteractionInputBuilder
             string preview = ConvertHeuristics.BestNonEmpty(calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
             if (preview.Length > 0)
             {
-                builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionInputFormatting.MaxEmailCharactersPerMessage)]}");
+                builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
             }
         }
 
@@ -85,15 +85,15 @@ public sealed class EventInteractionInputBuilder
     {
         var participants = new List<(string? Address, string? Name, string? LinkedInProfileUrl)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var calendarEvent = InteractionInputFormatting.LoadCalendarEvent(sourceRef, snapshot);
+        var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         if (calendarEvent is not null)
         {
-            InteractionInputFormatting.AddParticipant(participants, seen, calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null);
         }
 
-        foreach (var attendee in InteractionInputFormatting.LoadCalendarAttendees(sourceRef, snapshot))
+        foreach (var attendee in InteractionPromptHelper.LoadCalendarAttendees(sourceRef, snapshot))
         {
-            InteractionInputFormatting.AddParticipant(participants, seen, attendee.Address, attendee.DisplayName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, attendee.Address, attendee.DisplayName, null);
         }
 
         return participants;
@@ -111,20 +111,20 @@ public sealed class EventInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var calendarEvent = InteractionInputFormatting.LoadCalendarEvent(sourceRef, snapshot);
+        var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
         string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
-        var displayNameMap = InteractionInputFormatting.BuildDisplayNameMap(promptNames);
+        var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => InteractionInputFormatting.PreferredDisplayName(name, displayNameMap))
+            .Select(name => InteractionPromptHelper.PreferredDisplayName(name, displayNameMap))
             .Where(name => name.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -134,7 +134,7 @@ public sealed class EventInteractionInputBuilder
             }
         }
 
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(context.Interaction.Description))
         {
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
@@ -144,8 +144,8 @@ public sealed class EventInteractionInputBuilder
 
         if (calendarEvent is not null)
         {
-            string organizer = InteractionInputFormatting.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
-            string? userRole = InteractionInputFormatting.InferCalendarUserRole(calendarEvent.OrganizerName, context.LinkedContactNames);
+            string organizer = InteractionPromptHelper.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
+            string? userRole = InteractionPromptHelper.InferCalendarUserRole(calendarEvent.OrganizerName, context.LinkedContactNames);
             if (userRole is not null)
             {
                 builder.AppendLine($"User role: {userRole}");
@@ -167,8 +167,8 @@ public sealed class EventInteractionInputBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
-            string[] attendees = InteractionInputFormatting.LoadCalendarAttendees(sourceRef, snapshot)
-                .Select(attendee => InteractionInputFormatting.PreferredDisplayName(attendee.DisplayName, displayNameMap))
+            string[] attendees = InteractionPromptHelper.LoadCalendarAttendees(sourceRef, snapshot)
+                .Select(attendee => InteractionPromptHelper.PreferredDisplayName(attendee.DisplayName, displayNameMap))
                 .Where(name => name.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -180,7 +180,7 @@ public sealed class EventInteractionInputBuilder
             string preview = (calendarEvent.BodyPreview ?? calendarEvent.BodyContent ?? string.Empty).Trim();
             if (preview.Length > 0)
             {
-                builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionInputFormatting.MaxEmailCharactersPerMessage)]}");
+                builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
             }
         }
 

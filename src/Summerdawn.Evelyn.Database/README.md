@@ -87,7 +87,7 @@ SQL files are resolved as embedded resources, namespaced by the subclass's assem
 | `interaction_contacts` | Links interactions to participants |
 | `interaction_attributes` | Key-value attributes attached to interactions |
 | `source_processing` | Tracks which raw source items have been processed into clean data |
-| `public_linkedin_profiles` | Public LinkedIn profile data per contact |
+| `public_linkedin_profiles` | Legacy clean-database cache for public LinkedIn profiles |
 
 ## Derived tables
 
@@ -95,9 +95,11 @@ SQL files are resolved as embedded resources, namespaced by the subclass's assem
 |---|---|
 | `Contact` | Derived contact entities for the refactored pipeline |
 | `ContactIdentity` | Identity values such as email addresses and profile URLs per contact |
+| `LinkedInProfile` | Cached public LinkedIn profile payloads used during derived contact enrichment |
 | `Interaction` | Derived interaction entities with workflow state |
 | `Participation` | First-class interaction-contact links with provenance |
 | `InteractionAttribute` | Attributes attached to interactions, such as topic tags |
+| `ContactAttribute` | Attributes attached to contacts, such as topic tags |
 
 ## Enrichment repository surface
 
@@ -109,11 +111,15 @@ SQL files are resolved as embedded resources, namespaced by the subclass's assem
 - `LoadInteractionEnrichmentCandidatesAsync`
 - `LoadInteractionEnrichmentSourceAsync`
 - `SaveInteractionEnrichmentAsync`
-- `LoadPendingLinkedInProfileUrlsAsync`
-- `UpsertLinkedInProfileAsync`
-
 This keeps raw/clean SQL in the repository layer and lets the service layer orchestrate
 high-level enrichment phases without embedding SQL strings in the core services.
+
+`IEvelynDerivedRepository` now owns the LinkedIn-profile cache used by the refactored stage-three
+pipeline, including:
+
+- `LoadPendingLinkedInProfileUrlsAsync`
+- `UpsertLinkedInProfileAsync`
+- `LoadLinkedInProfileAsync`
 
 ## Adding tables
 

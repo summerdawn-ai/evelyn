@@ -4,9 +4,9 @@ using Summerdawn.Evelyn.Database.Clean;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Shared formatting and raw-source helpers used by the source-specific interaction input builders.
+/// Shared formatting and raw-source helpers used by the source-specific interaction prompt builders.
 /// </summary>
-internal static class InteractionInputFormatting
+internal static class InteractionPromptHelper
 {
     internal const int MaxEmailMessages = 10;
     internal const int MaxEmailCharactersPerMessage = 255;

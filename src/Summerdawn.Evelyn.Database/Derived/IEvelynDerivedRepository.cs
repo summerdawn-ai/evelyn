@@ -73,6 +73,23 @@ public interface IEvelynDerivedRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Loads all contacts together with their identities for stage-three contact enrichment.
+    /// </summary>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The loaded contact aggregates.</returns>
+    public Task<IReadOnlyList<ContactRecordWithIdentities>> LoadContactsForEnrichmentAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads all LinkedIn profile URLs referenced by contact identities in the derived database.
+    /// Used by the LinkedIn profile enrichment service to determine which profiles need caching.
+    /// </summary>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The distinct LinkedIn profile URLs found in contact identities.</returns>
+    public Task<IReadOnlyList<string>> LoadLinkedInContactProfileUrlsAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Adds multiple interactions and their participations in a single transaction.
     /// </summary>
     /// <param name="interactions">The interactions to persist.</param>
@@ -122,6 +139,21 @@ public interface IEvelynDerivedRepository
         string? summary,
         IReadOnlyList<string> topics,
         string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves the summary and topic tags produced during contact enrichment.
+    /// </summary>
+    /// <param name="contactId">The contact identifier.</param>
+    /// <param name="summary">The optional summary.</param>
+    /// <param name="topics">The topic tags to persist.</param>
+    /// <param name="timestampUtc">The timestamp for the update.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    public Task SaveContactEnrichmentAsync(
+        string contactId,
+        string? summary,
+        IReadOnlyList<string> topics,
         DateTimeOffset timestampUtc,
         CancellationToken cancellationToken = default);
 

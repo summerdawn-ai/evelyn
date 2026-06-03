@@ -34,6 +34,13 @@
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/event-importance-filter-system-prompt.md",
       "Tools": []
+    },
+    {
+      "Key": "contact-enrichment",
+      "Description": "Summarises contacts from Outlook notes and public LinkedIn profile data",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "Prompts/contact-enrichment-system-prompt.md",
+      "Tools": []
     }
   ]
 }

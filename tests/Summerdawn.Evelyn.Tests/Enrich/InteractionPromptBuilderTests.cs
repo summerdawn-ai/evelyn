@@ -4,12 +4,12 @@ using Summerdawn.Evelyn.Enrich;
 
 namespace Summerdawn.Evelyn.Tests.Enrich;
 
-public sealed class InteractionInputBuilderTests
+public sealed class InteractionPromptBuilderTests
 {
-    private readonly InteractionInputBuilder builder = new(
-        new EmailInteractionInputBuilder(),
-        new LinkedInInteractionInputBuilder(),
-        new EventInteractionInputBuilder());
+    private readonly InteractionPromptBuilder builder = new(
+        new EmailInteractionPromptBuilder(),
+        new LinkedInInteractionPromptBuilder(),
+        new EventInteractionPromptBuilder());
 
     [Fact]
     public void BuildFilterPrompt_EmailConversation_IncludesSubjectAndParticipants()

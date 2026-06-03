@@ -22,6 +22,14 @@ public class EvelynOptions
         "Summerdawn.ai", "Evelyn", "derived.db");
 
     /// <summary>
+    /// Gets or sets the path to the shared SQLite database file.
+    /// Defaults to <c>%LOCALAPPDATA%\Summerdawn.ai\Evelyn\shared.db</c>.
+    /// </summary>
+    public string SharedDatabasePath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Summerdawn.ai", "Evelyn", "shared.db");
+
+    /// <summary>
     /// Gets or sets the agent configuration.
     /// </summary>
     public AgentOptions Agent { get; set; } = new();

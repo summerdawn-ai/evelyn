@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Builds prompts and participants for LinkedIn-conversation enrichment.
 /// </summary>
-public sealed class LinkedInInteractionInputBuilder
+public sealed class LinkedInInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for a LinkedIn conversation.
@@ -23,10 +23,10 @@ public sealed class LinkedInInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var messages = InteractionInputFormatting.LoadLinkedInMessages(sourceRef, snapshot);
+        var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
 
         if (!string.IsNullOrWhiteSpace(context.Interaction.Title))
         {
@@ -60,14 +60,14 @@ public sealed class LinkedInInteractionInputBuilder
 
         string preview = string.Join(
             " ",
-            InteractionInputFormatting.SelectLinkedInMessagesForPrompt(messages)
+            InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages)
                 .Select(message => message.Content)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
                 .Take(3));
         if (preview.Length > 0)
         {
-            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionInputFormatting.MaxLinkedInCharactersPerMessage)]}");
+            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxLinkedInCharactersPerMessage)]}");
         }
 
         return builder.ToString().TrimEnd();
@@ -86,20 +86,20 @@ public sealed class LinkedInInteractionInputBuilder
         var participants = new List<(string? Address, string? Name, string? LinkedInProfileUrl)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var message in InteractionInputFormatting.LoadLinkedInMessages(sourceRef, snapshot))
+        foreach (var message in InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot))
         {
-            InteractionInputFormatting.AddParticipant(participants, seen, null, message.FromName, message.SenderProfileUrl);
+            InteractionPromptHelper.AddParticipant(participants, seen, null, message.FromName, message.SenderProfileUrl);
 
             string[] urls = ConvertHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
             if (urls.Length == 0)
             {
-                InteractionInputFormatting.AddParticipant(participants, seen, null, message.ToName, null);
+                InteractionPromptHelper.AddParticipant(participants, seen, null, message.ToName, null);
             }
             else
             {
                 foreach (string url in urls)
                 {
-                    InteractionInputFormatting.AddParticipant(participants, seen, null, message.ToName, url);
+                    InteractionPromptHelper.AddParticipant(participants, seen, null, message.ToName, url);
                 }
             }
         }
@@ -119,20 +119,20 @@ public sealed class LinkedInInteractionInputBuilder
         ParsedSourceReference sourceRef,
         RawEnrichmentSnapshot snapshot)
     {
-        var messages = InteractionInputFormatting.LoadLinkedInMessages(sourceRef, snapshot);
+        var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
         string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
-        var displayNameMap = InteractionInputFormatting.BuildDisplayNameMap(promptNames);
+        var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => InteractionInputFormatting.PreferredDisplayName(name, displayNameMap))
+            .Select(name => InteractionPromptHelper.PreferredDisplayName(name, displayNameMap))
             .Where(name => name.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionInputFormatting.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -142,7 +142,7 @@ public sealed class LinkedInInteractionInputBuilder
             }
         }
 
-        builder.AppendLine($"Date range: {InteractionInputFormatting.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(context.Interaction.Description))
         {
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
@@ -150,7 +150,7 @@ public sealed class LinkedInInteractionInputBuilder
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionInputFormatting.InferDirection(messages, context.LinkedContactNames, static message => message.FromName);
+        string? direction = InteractionPromptHelper.InferDirection(messages, context.LinkedContactNames, static message => message.FromName);
         if (direction is not null)
         {
             builder.AppendLine($"Direction: {direction}");
@@ -163,23 +163,23 @@ public sealed class LinkedInInteractionInputBuilder
             builder.AppendLine($"Subject: {subject}");
         }
 
-        var promptMessages = InteractionInputFormatting.SelectLinkedInMessagesForPrompt(messages);
+        var promptMessages = InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages);
         if (promptMessages.Count > 0)
         {
             builder.AppendLine($"Message count: {messages.Count}");
             builder.AppendLine("Messages:");
             foreach (var message in promptMessages)
             {
-                string sender = InteractionInputFormatting.PreferredDisplayName(message.FromName, displayNameMap);
+                string sender = InteractionPromptHelper.PreferredDisplayName(message.FromName, displayNameMap);
                 string content = (message.Content ?? string.Empty).Trim();
                 if (content.Length == 0)
                 {
                     continue;
                 }
 
-                if (content.Length > InteractionInputFormatting.MaxLinkedInCharactersPerMessage)
+                if (content.Length > InteractionPromptHelper.MaxLinkedInCharactersPerMessage)
                 {
-                    content = content[..InteractionInputFormatting.MaxLinkedInCharactersPerMessage];
+                    content = content[..InteractionPromptHelper.MaxLinkedInCharactersPerMessage];
                 }
 
                 builder.AppendLine($"  - {sender}: {content}");

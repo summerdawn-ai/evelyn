@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <param name="Summary">The enriched summary text.</param>
 /// <param name="Topics">The reusable topic tags extracted from the interaction.</param>
 /// <param name="SuggestedContacts">Additional contacts suggested by the agent.</param>
-public sealed record InteractionEnrichmentOutput(
+public sealed record InteractionEnricherResult(
     string? Summary,
     IReadOnlyList<string> Topics,
     IReadOnlyList<SuggestedContact> SuggestedContacts);

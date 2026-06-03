@@ -84,26 +84,15 @@ A 100-row comparison against `gpt-5-nano` showed the nano-class model produced m
 
 ## LinkedIn public profile enrichment
 
-Public LinkedIn profiles are fetched from [LinkdAPI](https://linkdapi.com) and cached in the clean database. This pass runs after the deterministic build.
+Public LinkedIn profiles are fetched from [LinkdAPI](https://linkdapi.com) and cached in the derived database. This pass runs after the deterministic build.
 
 ### What is fetched and why
 
-For each contact that has a `linkedin_profile_url` identity, the API returns the public profile. The following fields are promoted into queryable columns in `public_linkedin_profiles`:
+For each contact that has a `linkedin_profile_url` identity, the API returns the public profile. The derived pipeline caches the raw `data` JSON payload in the `LinkedInProfile` table and parses only the fields it needs at enrichment time.
 
-| Column | Purpose |
-|---|---|
-| `headline` | Current job title / tagline for display |
-| `summary` | Profile summary — useful for interest extraction |
-| `location` | Geographic location for place-based queries (`"Who could I meet in London?"`) |
-| `industry` | Industry label for sector-based filtering |
-| `profile_picture_url` | Display use |
-| `follower_count`, `connections_count` | Proxy signals for network size / prominence |
+### Why this belongs in the derived database
 
-The full API response is preserved in `raw_json` for anything not covered by the promoted columns.
-
-### Why this belongs in the clean database
-
-Public profile data does not require the user's LinkedIn access token, is not sensitive, and can in principle be shared across multiple users who happen to know the same contact. Keeping it in the clean database (not the raw ingest database) separates it from personal export data and allows the cache to survive raw database rebuilds.
+Public profile data does not require the user's LinkedIn access token, but it is still part of the local stage-three enrichment workflow. Keeping it in the derived database (not the raw ingest database and not the clean export database) keeps the cache next to the rest of the pipeline state and avoids coupling new enrichment work to the legacy clean projection.
 
 ### Rate limiting and retry
 

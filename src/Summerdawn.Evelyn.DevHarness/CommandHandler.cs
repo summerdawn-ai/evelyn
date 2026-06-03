@@ -7,6 +7,7 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Services;
@@ -47,6 +48,20 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
+    /// Creates and migrates the shared Evelyn database.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task InitSharedDbAsync(CancellationToken cancellationToken)
+    {
+        var repo = services.GetRequiredService<IEvelynSharedRepository>();
+        await repo.CreateAsync(cancellationToken);
+        await repo.MigrateAsync(cancellationToken);
+
+        string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath;
+        Console.WriteLine($"Shared database initialised at: {path}");
+    }
+
+    /// <summary>
     /// Runs the stage-two conversion from the raw database into the derived database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -67,7 +82,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three enrichment on collated interactions in the derived database.
+    /// Runs stage-three enrichment on derived interactions and contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -80,6 +95,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         Console.WriteLine($"processed={result.Processed}");
         Console.WriteLine($"filtered_private={result.FilteredPrivate}");
         Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
         Console.WriteLine($"errors={result.Errors}");
         foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {

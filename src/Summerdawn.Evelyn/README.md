@@ -72,8 +72,8 @@ than inside those namespaces. The main ones are:
   as a reference while the newer convert pipeline is being adopted.
 - `InteractionEnrichmentService` runs the `interaction-enrichment` agent over interactions and
   stores summaries and topic tags back into the database.
-- `LinkedInProfileEnrichmentService` fetches public LinkedIn profile data and upserts it into
-  `public_linkedin_profiles`.
+- `LinkedInProfileEnrichmentService` fetches public LinkedIn profile data and upserts it into the
+  derived `LinkedInProfile` cache table.
 
 ### DependencyInjection
 
@@ -126,7 +126,7 @@ The enrichment pipeline is split into three services:
    `Agents\agents.json` plus `Agents\interaction-enrichment-system-prompt.md` to generate
    recognizable summaries and reusable topic tags.
 3. `LinkedInProfileEnrichmentService` fetches public-profile data for contacts with LinkedIn
-   profile identities and stores the normalized result in `public_linkedin_profiles`.
+   profile identities and stores the cached response payload in the derived `LinkedInProfile` table.
 
 The dev harness exposes these stages as:
 

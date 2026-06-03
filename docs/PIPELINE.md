@@ -50,8 +50,11 @@ Use LLM calls to extract structure from raw text, classify interactions, and pro
 
 ### Contact enrichment
 
+Run this after interaction enrichment inside stage 3, not before it, so any new candidate contacts created while enriching interactions are available for the same stage-three pass.
+
 - Turn raw contact notes into structured notes, topic tags, and interest signals.
 - Extract **`met_at`** candidate facts (e.g. "Met at GenAI 2026") into special candidate interaction notes, analogous to candidate participants on events. These are stored as facts on the contact for query-time correlation rather than eagerly matched.
+- When a contact has a LinkedIn profile identity, load the cached public profile or fetch it on demand, cache the raw `data` JSON locally, and treat it as additional source material for the contact-enrichment prompt.
 - Turn raw public LinkedIn profiles into structured and enriched contact data such as location, job title, interest tags inferred from summary and employment history, and a short overall summary across employment history.
 
 ### Interaction filtering
@@ -74,7 +77,13 @@ For each non-skipped draft interaction:
   - A privacy-safe **summary**.
   - **Topic tags**.
   - A list of **participant candidates** — names and/or email addresses extracted from subject and body — as structured candidates with evidence and confidence, not final resolved identities.
-  - For calendar events, also extract **location-based participant candidates** where the event location string contains a person's name or address (e.g. `"at John Doe, Highway 1"` or `"Highway 1, Zurich"`). These are surfaced with `candidate_type = address` and fuzzy-matched deterministically against contacts in the Build stage, the same way name candidates are matched.
+- For calendar events, also extract **location-based participant candidates** where the event location string contains a person's name or address (e.g. `"at John Doe, Highway 1"` or `"Highway 1, Zurich"`). These are surfaced with `candidate_type = address` and fuzzy-matched deterministically against contacts in the Build stage, the same way name candidates are matched.
+
+### Stage-three ordering
+
+1. Filter and enrich interactions.
+2. Create any new candidate contacts implied by those interactions.
+3. Enrich contacts from Outlook notes plus optional public LinkedIn profile data.
 
 **State after this stage:** draft contacts and draft interactions with LLM-enriched data alongside raw data; no private interactions remain untagged.
 

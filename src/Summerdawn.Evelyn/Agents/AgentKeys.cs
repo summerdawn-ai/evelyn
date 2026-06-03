@@ -19,4 +19,7 @@ public static class AgentKeys
 
     /// <summary>The event-importance-filter agent: classifies events as important or not.</summary>
     public const string EventImportanceFilter = "event-importance-filter";
+
+    /// <summary>The contact-enrichment agent: summarizes contacts and extracts reusable topic tags.</summary>
+    public const string ContactEnrichment = "contact-enrichment";
 }

@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
@@ -6,20 +7,22 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Coordinates stage-three enrichment for collated derived interactions.
+/// Coordinates stage-three enrichment for derived interactions and contacts.
 /// </summary>
 public sealed class EnrichService(
     IEvelynDerivedRepository derivedRepository,
     IEvelynCleanRepository cleanRepository,
     InteractionFilter filter,
-    InteractionInputBuilder inputBuilder,
-    InteractionEnricher enricher,
+    InteractionPromptBuilder interactionPromptBuilder,
+    InteractionEnricher interactionEnricher,
     IContactManager contactManager,
+    ILinkedInProfileClient linkedInProfileClient,
+    ContactEnricher contactEnricher,
     IOptions<EvelynOptions> options,
     ILogger<EnrichService> logger) : IDisposable
 {
     /// <summary>
-    /// Runs the stage-three enrichment pipeline over all collated interactions in the derived database.
+    /// Runs the stage-three enrichment pipeline over derived interactions first and contacts afterwards.
     /// </summary>
     /// <param name="rawDatabasePath">An optional override for the raw database path.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
@@ -34,6 +37,39 @@ public sealed class EnrichService(
             cancellationToken);
 
         await contactManager.InitializeAsync(cancellationToken);
+
+        var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var interactionStats = await EnrichInteractionsAsync(snapshot, stats, cancellationToken);
+        var contactStats = await EnrichContactsAsync(snapshot, stats, cancellationToken);
+
+        return new EnrichRunResult(
+            interactionStats.Processed,
+            interactionStats.FilteredPrivate,
+            interactionStats.FilteredIrrelevant,
+            contactStats.Processed,
+            contactStats.Skipped,
+            interactionStats.Errors + contactStats.Errors,
+            stats);
+    }
+
+    /// <summary>
+    /// Disposes the owned agent wrapper components.
+    /// </summary>
+    public void Dispose()
+    {
+        filter.Dispose();
+        interactionEnricher.Dispose();
+        contactEnricher.Dispose();
+    }
+
+    /// <summary>
+    /// Runs the interaction-filtering and enrichment pass over all collated interactions.
+    /// </summary>
+    private async Task<InteractionStageStats> EnrichInteractionsAsync(
+        RawEnrichmentSnapshot snapshot,
+        IDictionary<string, int> stats,
+        CancellationToken cancellationToken)
+    {
         var interactions = await derivedRepository.LoadInteractionsForEnrichmentAsync(
             DerivedProcessingStates.Collated,
             cancellationToken);
@@ -42,7 +78,6 @@ public sealed class EnrichService(
         int filteredPrivate = 0;
         int filteredIrrelevant = 0;
         int errors = 0;
-        var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var context in interactions)
         {
@@ -56,80 +91,30 @@ public sealed class EnrichService(
 
             try
             {
-                string filterPrompt = inputBuilder.BuildFilterPrompt(context, sourceRef, snapshot);
-                var filterResult = await filter.FilterAsync(filterPrompt, sourceRef.InteractionType, cancellationToken);
-                var now = DateTimeOffset.UtcNow;
-
-                if (filterResult.IsPrivate || filterResult.IsIrrelevant)
+                var outcome = await EnrichInteractionAsync(context, sourceRef, snapshot, cancellationToken);
+                switch (outcome)
                 {
-                    await derivedRepository.UpdateInteractionFilterAsync(
-                        context.Interaction.Id,
-                        filterResult.IsPrivate,
-                        filterResult.IsIrrelevant,
-                        DerivedProcessingStates.Filtered,
-                        now,
-                        cancellationToken);
-
-                    processed++;
-                    IncrementStat(stats, $"Filtered:{sourceRef.InteractionType}");
-                    if (filterResult.IsPrivate)
-                    {
+                    case InteractionEnrichmentOutcome.FilteredPrivate:
+                        processed++;
                         filteredPrivate++;
-                    }
-
-                    if (filterResult.IsIrrelevant)
-                    {
+                        IncrementStat(stats, $"Filtered:{sourceRef.InteractionType}");
+                        break;
+                    case InteractionEnrichmentOutcome.FilteredIrrelevant:
+                        processed++;
                         filteredIrrelevant++;
-                    }
-
-                    continue;
+                        IncrementStat(stats, $"Filtered:{sourceRef.InteractionType}");
+                        break;
+                    case InteractionEnrichmentOutcome.FilteredPrivateAndIrrelevant:
+                        processed++;
+                        filteredPrivate++;
+                        filteredIrrelevant++;
+                        IncrementStat(stats, $"Filtered:{sourceRef.InteractionType}");
+                        break;
+                    case InteractionEnrichmentOutcome.Enriched:
+                        processed++;
+                        IncrementStat(stats, sourceRef.InteractionType);
+                        break;
                 }
-
-                var rawParticipants = inputBuilder.ExtractRawParticipants(sourceRef, snapshot);
-                var linkedContactIds = new HashSet<string>(context.LinkedContactIds, StringComparer.Ordinal);
-                string[] knownNames =
-                [
-                    .. context.LinkedContactNames,
-                    .. rawParticipants
-                        .Select(participant => participant.Name)
-                        .Where(name => !string.IsNullOrWhiteSpace(name))
-                        .Select(name => name!),
-                ];
-                var deterministicParticipations = await BuildDeterministicParticipationsAsync(
-                    context.Interaction.Id,
-                    rawParticipants,
-                    linkedContactIds,
-                    cancellationToken);
-                if (deterministicParticipations.Count > 0)
-                {
-                    await derivedRepository.AddParticipationsAsync(deterministicParticipations, cancellationToken);
-                }
-
-                string enrichmentPrompt = inputBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot);
-                var enrichment = await enricher.EnrichAsync(enrichmentPrompt, cancellationToken);
-                var suggestedParticipations = await BuildSuggestedParticipationsAsync(
-                    context.Interaction.Id,
-                    enrichment.SuggestedContacts,
-                    knownNames,
-                    linkedContactIds,
-                    cancellationToken);
-                if (suggestedParticipations.Count > 0)
-                {
-                    await derivedRepository.AddParticipationsAsync(suggestedParticipations, cancellationToken);
-                }
-
-                await derivedRepository.SaveInteractionEnrichmentAsync(
-                    context.Interaction.Id,
-                    enrichment.Summary,
-                    enrichment.Topics,
-                    DerivedProcessingStates.Enriched,
-                    now,
-                    cancellationToken);
-
-                // TODO: Contact enrichment — process provisional contacts, extract contact facts,
-                // and plug in public-profile enrichment for resolved contacts later.
-                processed++;
-                IncrementStat(stats, sourceRef.InteractionType);
             }
             catch (Exception ex)
             {
@@ -138,17 +123,186 @@ public sealed class EnrichService(
             }
         }
 
-        return new EnrichRunResult(processed, filteredPrivate, filteredIrrelevant, errors, stats);
+        return new InteractionStageStats(processed, filteredPrivate, filteredIrrelevant, errors);
     }
 
     /// <summary>
-    /// Disposes the owned filter and enricher components.
+    /// Enriches one interaction and persists its filter, participant, and summary updates.
     /// </summary>
-    public void Dispose()
+    private async Task<InteractionEnrichmentOutcome> EnrichInteractionAsync(
+        EnrichInteractionContext context,
+        ParsedSourceReference sourceRef,
+        RawEnrichmentSnapshot snapshot,
+        CancellationToken cancellationToken)
     {
-        filter.Dispose();
-        enricher.Dispose();
+        string filterPrompt = interactionPromptBuilder.BuildFilterPrompt(context, sourceRef, snapshot);
+        var filterResult = await filter.FilterAsync(filterPrompt, sourceRef.InteractionType, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        if (filterResult.IsPrivate || filterResult.IsIrrelevant)
+        {
+            await derivedRepository.UpdateInteractionFilterAsync(
+                context.Interaction.Id,
+                filterResult.IsPrivate,
+                filterResult.IsIrrelevant,
+                DerivedProcessingStates.Filtered,
+                now,
+                cancellationToken);
+
+            return filterResult switch
+            {
+                { IsPrivate: true, IsIrrelevant: true } => InteractionEnrichmentOutcome.FilteredPrivateAndIrrelevant,
+                { IsPrivate: true } => InteractionEnrichmentOutcome.FilteredPrivate,
+                _ => InteractionEnrichmentOutcome.FilteredIrrelevant,
+            };
+        }
+
+        var rawParticipants = interactionPromptBuilder.ExtractRawParticipants(sourceRef, snapshot);
+        var linkedContactIds = new HashSet<string>(context.LinkedContactIds, StringComparer.Ordinal);
+        string[] knownNames =
+        [
+            .. context.LinkedContactNames,
+            .. rawParticipants
+                .Select(participant => participant.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!),
+        ];
+
+        var deterministicParticipations = await BuildDeterministicParticipationsAsync(
+            context.Interaction.Id,
+            rawParticipants,
+            linkedContactIds,
+            cancellationToken);
+        if (deterministicParticipations.Count > 0)
+        {
+            await derivedRepository.AddParticipationsAsync(deterministicParticipations, cancellationToken);
+        }
+
+        var enrichment = await interactionEnricher.EnrichAsync(context, sourceRef, snapshot, cancellationToken);
+        var suggestedParticipations = await BuildSuggestedParticipationsAsync(
+            context.Interaction.Id,
+            enrichment.SuggestedContacts,
+            knownNames,
+            linkedContactIds,
+            cancellationToken);
+        if (suggestedParticipations.Count > 0)
+        {
+            await derivedRepository.AddParticipationsAsync(suggestedParticipations, cancellationToken);
+        }
+
+        await derivedRepository.SaveInteractionEnrichmentAsync(
+            context.Interaction.Id,
+            enrichment.Summary,
+            enrichment.Topics,
+            DerivedProcessingStates.Enriched,
+            now,
+            cancellationToken);
+
+        return InteractionEnrichmentOutcome.Enriched;
     }
+
+    /// <summary>
+    /// Runs the contact-enrichment pass after interaction enrichment has finished creating candidate contacts.
+    /// </summary>
+    private async Task<ContactStageStats> EnrichContactsAsync(
+        RawEnrichmentSnapshot snapshot,
+        IDictionary<string, int> stats,
+        CancellationToken cancellationToken)
+    {
+        var contacts = await derivedRepository.LoadContactsForEnrichmentAsync(cancellationToken);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+
+        foreach (var contact in contacts)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                var context = await BuildContactContextAsync(contact, snapshot, cancellationToken);
+                if (!HasContactSourceMaterial(context))
+                {
+                    skipped++;
+                    IncrementStat(stats, "Contact:Skipped");
+                    continue;
+                }
+
+                var result = await contactEnricher.EnrichAsync(context, cancellationToken);
+                if (result.Summary is null && result.Topics.Count == 0)
+                {
+                    skipped++;
+                    IncrementStat(stats, "Contact:Empty");
+                    continue;
+                }
+
+                await derivedRepository.SaveContactEnrichmentAsync(
+                    contact.Id,
+                    result.Summary,
+                    result.Topics,
+                    DateTimeOffset.UtcNow,
+                    cancellationToken);
+
+                processed++;
+                IncrementStat(stats, "Contact");
+                IncrementStat(stats, $"Contact:{contact.SourceKind}");
+            }
+            catch (Exception ex)
+            {
+                errors++;
+                logger.LogError(ex, "Failed to enrich contact {ContactId}", contact.Id);
+            }
+        }
+
+        return new ContactStageStats(processed, skipped, errors);
+    }
+
+    /// <summary>
+    /// Loads the raw and public-profile sources that feed one contact-enrichment prompt.
+    /// </summary>
+    private async Task<ContactEnrichmentContext> BuildContactContextAsync(
+        ContactRecordWithIdentities contact,
+        RawEnrichmentSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        string? outlookContactId = GetIdentityValue(contact, "OutlookContactId");
+        string? linkedInProfileUrl = GetIdentityValue(contact, "LinkedInProfileUrl");
+
+        var rawOutlookContact = outlookContactId is null
+            ? null
+            : snapshot.Contacts.FirstOrDefault(candidate => string.Equals(candidate.ContactId, outlookContactId, StringComparison.Ordinal));
+        var rawLinkedInConnection = linkedInProfileUrl is null
+            ? null
+            : snapshot.LinkedInConnections.FirstOrDefault(candidate => string.Equals(candidate.ProfileUrl, linkedInProfileUrl, StringComparison.OrdinalIgnoreCase));
+        var linkedInPublicProfile = linkedInProfileUrl is null
+            ? null
+            : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
+
+        return new ContactEnrichmentContext(
+            contact,
+            rawOutlookContact,
+            rawLinkedInConnection,
+            linkedInPublicProfile);
+    }
+
+    /// <summary>
+    /// Determines whether the contact has enough raw or public source material to justify an LLM pass.
+    /// </summary>
+    private static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
+        !string.IsNullOrWhiteSpace(context.RawOutlookContact?.PersonalNotes) ||
+        context.RawLinkedInConnection is not null ||
+        context.LinkedInProfile is not null;
+
+    /// <summary>
+    /// Reads one identity value from a contact aggregate.
+    /// </summary>
+    private static string? GetIdentityValue(ContactRecordWithIdentities contact, string kind) =>
+        contact.Identities
+            .Where(identity => string.Equals(identity.Kind, kind, StringComparison.Ordinal))
+            .OrderByDescending(identity => identity.IsPrimary)
+            .ThenBy(identity => identity.CreatedAtUtc, StringComparer.Ordinal)
+            .Select(identity => identity.Value)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     /// <summary>
     /// Resolves directly observable raw participants into deterministic participation rows.
@@ -259,42 +413,44 @@ public sealed class EnrichService(
     /// <summary>
     /// Checks whether a suggested name overlaps an already known participant by normalized full, first, or last name.
     /// </summary>
-    private static bool NameOverlaps(string? name, IEnumerable<string> candidateNames)
+    private static bool NameOverlaps(string? suggestedName, IReadOnlyList<string> knownNames)
     {
-        var nameKeys = BuildNameKeys(name);
-        if (nameKeys.Count == 0)
+        if (string.IsNullOrWhiteSpace(suggestedName))
         {
             return false;
         }
 
-        var candidateKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string candidate in candidateNames)
+        var suggestedKeys = ConvertHeuristics.NameKeys(suggestedName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (string knownName in knownNames)
         {
-            candidateKeys.UnionWith(BuildNameKeys(candidate));
+            foreach (string key in ConvertHeuristics.NameKeys(knownName))
+            {
+                if (suggestedKeys.Contains(key))
+                {
+                    return true;
+                }
+            }
         }
 
-        return nameKeys.Overlaps(candidateKeys);
+        return false;
     }
 
-    /// <summary>
-    /// Expands one name into comparison keys used for overlap detection.
-    /// </summary>
-    private static HashSet<string> BuildNameKeys(string? name)
+    private enum InteractionEnrichmentOutcome
     {
-        string normalized = ConvertHeuristics.NormalizeName(name);
-        if (normalized.Length == 0)
-        {
-            return [];
-        }
-
-        string[] tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { normalized };
-        if (tokens.Length > 0)
-        {
-            keys.Add(tokens[0]);
-            keys.Add(tokens[^1]);
-        }
-
-        return keys;
+        Enriched,
+        FilteredPrivate,
+        FilteredIrrelevant,
+        FilteredPrivateAndIrrelevant,
     }
+
+    private sealed record InteractionStageStats(
+        int Processed,
+        int FilteredPrivate,
+        int FilteredIrrelevant,
+        int Errors);
+
+    private sealed record ContactStageStats(
+        int Processed,
+        int Skipped,
+        int Errors);
 }

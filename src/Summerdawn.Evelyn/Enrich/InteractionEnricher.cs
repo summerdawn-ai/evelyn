@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Database.Clean;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -12,18 +14,29 @@ namespace Summerdawn.Evelyn.Enrich;
 public sealed class InteractionEnricher(
     IAIAgentFactory factory,
     IServiceProvider services,
+    InteractionPromptBuilder promptBuilder,
     ILogger<InteractionEnricher> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
     private bool disposed;
 
     /// <summary>
-    /// Enriches a single interaction prompt with summary, topics, and suggested contacts.
+    /// Builds and enriches one interaction from its derived context and raw source material.
     /// </summary>
-    /// <param name="enrichmentPrompt">The full prompt to send to the agent.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The parsed enrichment output.</returns>
-    public async Task<InteractionEnrichmentOutput> EnrichAsync(
+    public async Task<InteractionEnricherResult> EnrichAsync(
+        EnrichInteractionContext context,
+        ParsedSourceReference sourceRef,
+        RawEnrichmentSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot);
+        return await RunAsync(enrichmentPrompt, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the interaction enrichment agent against a pre-built prompt.
+    /// </summary>
+    public async Task<InteractionEnricherResult> RunAsync(
         string enrichmentPrompt,
         CancellationToken cancellationToken = default)
     {
@@ -34,7 +47,7 @@ public sealed class InteractionEnricher(
         if (payload is null)
         {
             logger.LogWarning("Failed to parse interaction enrichment payload.");
-            return new InteractionEnrichmentOutput(null, [], []);
+            return new InteractionEnricherResult(null, [], []);
         }
 
         return payload;
@@ -60,7 +73,7 @@ public sealed class InteractionEnricher(
     /// <summary>
     /// Parses the enrichment agent response into summary, topic, and suggested-contact output.
     /// </summary>
-    private static InteractionEnrichmentOutput? TryParsePayload(string response)
+    private static InteractionEnricherResult? TryParsePayload(string response)
     {
         string trimmed = response.Trim();
         if (trimmed.StartsWith("```", StringComparison.Ordinal))
@@ -132,7 +145,7 @@ public sealed class InteractionEnricher(
                 }
             }
 
-            return new InteractionEnrichmentOutput(
+            return new InteractionEnricherResult(
                 string.IsNullOrWhiteSpace(summary) ? null : summary,
                 topics,
                 suggestedContacts);

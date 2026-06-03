@@ -1,11 +1,16 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+
+using Polly;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Services;
 
@@ -55,6 +60,11 @@ public static class ServiceCollectionExtensions
                 serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath,
                 serviceProvider.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()));
 
+        services.AddScoped<IEvelynSharedRepository>(serviceProvider =>
+            new SqliteEvelynSharedRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath,
+                serviceProvider.GetRequiredService<ILogger<SqliteEvelynSharedRepository>>()));
+
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
         // Tool deps are resolved from the caller's scope at CreateAsync time.
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
@@ -74,12 +84,47 @@ public static class ServiceCollectionExtensions
         services.AddScoped<EventInteractionConverter>();
         services.AddScoped<ConvertService>();
         services.AddScoped<InteractionFilter>();
-        services.AddScoped<EmailInteractionInputBuilder>();
-        services.AddScoped<LinkedInInteractionInputBuilder>();
-        services.AddScoped<EventInteractionInputBuilder>();
-        services.AddScoped<InteractionInputBuilder>();
+        services.AddScoped<EmailInteractionPromptBuilder>();
+        services.AddScoped<LinkedInInteractionPromptBuilder>();
+        services.AddScoped<EventInteractionPromptBuilder>();
+        services.AddScoped<InteractionPromptBuilder>();
         services.AddScoped<InteractionEnricher>();
+        services.AddScoped<ContactPromptBuilder>();
+        services.AddScoped<ContactEnricher>();
         services.AddScoped<EnrichService>();
+
+        // Register the raw LinkdAPI HTTP client as its own concrete type to avoid a circular
+        // dependency when the caching wrapper is registered as ILinkedInProfileClient.
+        services.AddHttpClient<LinkdApiLinkedInProfileClient>((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
+            client.BaseAddress = new Uri(options.Enrichment.LinkedInProfiles.BaseUrl.TrimEnd('/') + "/");
+        })
+        .AddResilienceHandler("linkdapi", static handler =>
+        {
+            handler.AddRetry(new HttpRetryStrategyOptions
+            {
+                MaxRetryAttempts = 20,
+                BackoffType = DelayBackoffType.Exponential,
+                UseJitter = true,
+                Delay = TimeSpan.FromSeconds(5),
+                MaxDelay = TimeSpan.FromMinutes(5),
+                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                    .Handle<HttpRequestException>()
+                    .HandleResult(static response =>
+                        response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
+                        (int)response.StatusCode >= 500),
+            });
+        });
+
+        // The caching client wraps the raw API client and is the canonical ILinkedInProfileClient.
+        // The factory explicitly resolves LinkdApiLinkedInProfileClient to break the circularity that would
+        // occur if CachingLinkedInProfileClient itself took ILinkedInProfileClient in its constructor.
+        services.AddScoped<ILinkedInProfileClient>(sp =>
+            new CachingLinkedInProfileClient(
+                sp.GetRequiredService<IEvelynSharedRepository>(),
+                sp.GetRequiredService<LinkdApiLinkedInProfileClient>()));
+
         services.AddHttpClient<LinkedInProfileEnrichmentService>((serviceProvider, client) =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
