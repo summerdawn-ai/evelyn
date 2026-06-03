@@ -68,7 +68,6 @@ This file is append-only. Existing entries are historical records and later chan
 ### Storage model
 
 - **Three local SQLite files** — `raw.db` holds imported source material, `derived.db` holds the active relationship graph plus workflow state, and `shared.db` holds reusable cache data.
-- **`clean.db` is fully removed** — it is no longer part of the active pipeline, code, schema, or configuration.
 - **The raw database remains the source of truth for sensitive imported payloads** — later stages rebuild from raw data rather than treating derived rows as the authoritative source text.
 - **The derived database is both workflow state and query graph** — provisional rows and queryable rows live in the same tables today and are distinguished by workflow state and flags.
 - **A future cleanup/finalization stage is still expected** — it should reconcile provisional contacts, redirect/remove temporary scaffolding rows, and tighten the boundary between in-progress and query-ready data.

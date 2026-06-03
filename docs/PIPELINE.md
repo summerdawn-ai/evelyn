@@ -12,8 +12,6 @@ Evelyn currently uses three local SQLite databases:
 | `derived.db` | Contacts, interactions, participations, attributes, and workflow state used by convert, enrich, and query |
 | `shared.db` | Reusable cache data that is not part of the main relationship graph, currently public LinkedIn profile cache entries |
 
-`clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
-
 ---
 
 ## Stage 1 - Ingest (deterministic)

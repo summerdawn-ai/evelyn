@@ -12,8 +12,6 @@ Evelyn currently uses three SQLite databases:
 | `derived.db` | Contacts, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 
-`clean.db` is obsolete legacy state and is not part of the active repository surface.
-
 ## Structure
 
 ```text
