@@ -2,6 +2,8 @@
 
 Running log of durable design decisions so we remember why things are the way they are.
 
+This file is append-only. Existing entries are historical records and later changes in direction should be added as new bullets at the end of the relevant section rather than rewriting earlier decisions.
+
 ## Solution
 
 - **Split by real responsibility boundaries** — keep shared product logic centralized and split projects only where the boundary is real.
@@ -59,6 +61,7 @@ Running log of durable design decisions so we remember why things are the way th
 - **The query tool executes against the derived repository** — `execute_sql` runs SELECT/CTE queries on `IEvelynDerivedRepository`.
 - **Pass scoped `IServiceProvider` into `CreateAsync`** — the singleton factory must not hold scoped dependencies; each tool resolves what it needs from the caller's scope.
 - **Model selection is per agent** — each agent definition carries its own model, rather than relying on one global model setting.
+- **The query tool now executes against the derived DbContext** — `execute_sql` runs SELECT/CTE queries through `EvelynDerivedDbContext` and its shared read-only SQL helper.
 
 ## Database
 
@@ -88,6 +91,10 @@ Running log of durable design decisions so we remember why things are the way th
 - **Helper participant tables beat array blobs** — email recipients and calendar attendees are normalized into dedicated tables for predictable indexed queries.
 - **FTS only where it helps** — search indexes are used selectively rather than indexing every large text payload.
 - **The raw snapshot loader now lives in the raw repository** — once the clean repository was removed, stage-two and stage-three no longer needed a bridge repository or `ATTACH DATABASE` to read raw enrichment context.
+- **EF Core owns the derived and shared relational model** — derived/shared access now goes through `EvelynDerivedDbContext` and `EvelynSharedDbContext`; only the raw database keeps its explicit repository boundary.
+- **Entity types replace the old derived/shared record wrappers** — graph-shaped reads now use EF navigation properties on `*Entity` types instead of bespoke `...WithIdentities`, `...WithParticipations`, or repository-specific snapshot wrappers.
+- **EF Core contexts share the manifest SQL pipeline through a common base** — `EvelynDbContextBase` exposes `CreateAsync`, `MigrateAsync`, and read-only SQL execution without hiding `DbContext.Database`, while a shared manifest runner keeps repository and context schema behavior aligned.
+- **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
 
 ### External boundaries and enrichment writes
 

@@ -1,7 +1,8 @@
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -12,35 +13,42 @@ public sealed class ContactManagerTests
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
 
-        ContactRecord contact = new(
-            "contact-alice",
-            DerivedProcessingStates.Provisional,
-            "Derived",
-            "Alice Example",
-            "Alice",
-            "Example",
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "2025-01-01T00:00:00Z",
-            "2025-01-01T00:00:00Z");
-        ContactIdentityRecord identity = new(
-            "identity-alice",
-            "contact-alice",
-            "EmailAddress",
-            "alice@example.com",
-            "Derived",
-            true,
-            1.0,
-            "seed",
-            "2025-01-01T00:00:00Z");
-        await fixture.Repository.AddContactGraphAsync(contact, [identity]);
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                ProcessingState = DerivedProcessingStates.Provisional,
+                SourceKind = "Derived",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                Category = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                Notes = null,
+                CreatedUtc = "2025-01-01T00:00:00Z",
+                LastUpdatedUtc = "2025-01-01T00:00:00Z",
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-alice",
+                        ContactId = "contact-alice",
+                        Kind = "EmailAddress",
+                        Value = "alice@example.com",
+                        SourceKind = "Derived",
+                        IsPrimary = true,
+                        Confidence = 1.0,
+                        Evidence = "seed",
+                        CreatedUtc = "2025-01-01T00:00:00Z",
+                    },
+                ],
+            });
 
-        await using var manager = new ContactManager(fixture.Repository, new ContactComparer());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
         var result = await manager.ResolveOrCreateAsync("alice@example.com", "Alice Example");
 
         Assert.NotNull(result);
@@ -53,27 +61,30 @@ public sealed class ContactManagerTests
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
 
-        ContactRecord contact = new(
-            "contact-alice",
-            DerivedProcessingStates.Provisional,
-            "Derived",
-            "Dr. Alice Example",
-            "Alice",
-            "Example",
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "2025-01-01T00:00:00Z",
-            "2025-01-01T00:00:00Z");
-        await fixture.Repository.AddContactGraphAsync(contact, []);
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                ProcessingState = DerivedProcessingStates.Provisional,
+                SourceKind = "Derived",
+                DisplayName = "Dr. Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                Category = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                Notes = null,
+                CreatedUtc = "2025-01-01T00:00:00Z",
+                LastUpdatedUtc = "2025-01-01T00:00:00Z",
+                Identities = [],
+            });
 
-        await using var manager = new ContactManager(fixture.Repository, new ContactComparer());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
         var result = await manager.ResolveOrCreateAsync("alice@newco.example", "Alice Example");
-        var identities = await fixture.Repository.LoadContactIdentitiesAsync();
+        var identities = await fixture.LoadContactIdentitiesAsync();
 
         Assert.NotNull(result);
         Assert.False(result.WasCreated);
@@ -84,11 +95,11 @@ public sealed class ContactManagerTests
     public async Task ResolveOrCreateAsync_WithNoMatch_CreatesProvisionalContact()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await using var manager = new ContactManager(fixture.Repository, new ContactComparer());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
 
         var result = await manager.ResolveOrCreateAsync("bob@example.com", "Bob Example");
-        var contacts = await fixture.Repository.LoadContactsAsync();
-        var identities = await fixture.Repository.LoadContactIdentitiesAsync();
+        var contacts = await fixture.LoadContactsAsync();
+        var identities = await fixture.LoadContactIdentitiesAsync();
 
         Assert.NotNull(result);
         Assert.True(result.WasCreated);
@@ -101,23 +112,58 @@ public sealed class ContactManagerTests
     private sealed class DerivedDatabaseFixture : IAsyncDisposable
     {
         private readonly string directoryPath;
+        private readonly string databasePath;
 
-        private DerivedDatabaseFixture(string directoryPath, SqliteEvelynDerivedRepository repository)
+        private DerivedDatabaseFixture(string directoryPath, string databasePath)
         {
             this.directoryPath = directoryPath;
-            Repository = repository;
+            this.databasePath = databasePath;
         }
 
-        public SqliteEvelynDerivedRepository Repository { get; }
+        public EvelynDerivedDbContext CreateDbContext()
+        {
+            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
+            return new EvelynDerivedDbContext(optionsBuilder.Options);
+        }
+
+        public async Task SaveContactGraphAsync(ContactEntity contact)
+        {
+            await using var dbContext = CreateDbContext();
+            await dbContext.Contacts.AddAsync(contact);
+            await dbContext.SaveChangesAsync();
+        }
+
+        public async Task<List<ContactEntity>> LoadContactsAsync()
+        {
+            await using var dbContext = CreateDbContext();
+            return await dbContext.Contacts
+                .AsNoTracking()
+                .OrderBy(contact => contact.Id)
+                .ToListAsync();
+        }
+
+        public async Task<List<ContactIdentityEntity>> LoadContactIdentitiesAsync()
+        {
+            await using var dbContext = CreateDbContext();
+            return await dbContext.ContactIdentities
+                .AsNoTracking()
+                .OrderBy(identity => identity.ContactId)
+                .ThenBy(identity => identity.Kind)
+                .ThenBy(identity => identity.Value)
+                .ToListAsync();
+        }
 
         public static async Task<DerivedDatabaseFixture> CreateAsync()
         {
             string directoryPath = Path.Combine(Path.GetTempPath(), $"evelyn-tests-{Guid.NewGuid():N}");
             string databasePath = Path.Combine(directoryPath, "derived.db");
-            var repository = new SqliteEvelynDerivedRepository(databasePath, NullLogger<SqliteEvelynDerivedRepository>.Instance);
-            await repository.CreateAsync();
-            await repository.MigrateAsync();
-            return new DerivedDatabaseFixture(directoryPath, repository);
+            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
+            await using var dbContext = new EvelynDerivedDbContext(optionsBuilder.Options);
+            await dbContext.CreateAsync();
+            await dbContext.MigrateAsync();
+            return new DerivedDatabaseFixture(directoryPath, databasePath);
         }
 
         public ValueTask DisposeAsync()

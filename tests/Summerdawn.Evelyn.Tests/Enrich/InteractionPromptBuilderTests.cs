@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Enrich;
 
@@ -17,21 +18,23 @@ public sealed class InteractionPromptBuilderTests
         var sourceRef = SourceReferenceParser.TryParse(
             "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
         var context = new EnrichInteractionContext(
-            new InteractionRecord(
-                "interaction-1",
-                "Collated",
-                "EmailConversation",
-                "Coffee next week",
-                "Email thread 'Coffee next week' across 1 day and 2 messages",
-                null,
-                false,
-                false,
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T09:00:00Z",
-                null,
-                "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-                "2025-01-01T09:00:00Z",
-                "2025-01-01T09:00:00Z"),
+            new InteractionEntity
+            {
+                Id = "interaction-1",
+                ProcessingState = "Collated",
+                Type = "EmailConversation",
+                Title = "Coffee next week",
+                Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
+                Summary = null,
+                IsConfidential = false,
+                IsIrrelevant = false,
+                StartedAtUtc = "2025-01-01T08:00:00Z",
+                EndedAtUtc = "2025-01-01T09:00:00Z",
+                LocationText = null,
+                SourceReference = "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+                CreatedUtc = "2025-01-01T09:00:00Z",
+                LastUpdatedUtc = "2025-01-01T09:00:00Z",
+            },
             ["Alice Example"],
             ["contact-alice"]);
 
@@ -49,21 +52,23 @@ public sealed class InteractionPromptBuilderTests
         var sourceRef = SourceReferenceParser.TryParse(
             "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
         var context = new EnrichInteractionContext(
-            new InteractionRecord(
-                "interaction-1",
-                "Collated",
-                "EmailConversation",
-                "Coffee next week",
-                "Email thread 'Coffee next week' across 1 day and 2 messages",
-                null,
-                false,
-                false,
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T09:00:00Z",
-                null,
-                "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-                "2025-01-01T09:00:00Z",
-                "2025-01-01T09:00:00Z"),
+            new InteractionEntity
+            {
+                Id = "interaction-1",
+                ProcessingState = "Collated",
+                Type = "EmailConversation",
+                Title = "Coffee next week",
+                Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
+                Summary = null,
+                IsConfidential = false,
+                IsIrrelevant = false,
+                StartedAtUtc = "2025-01-01T08:00:00Z",
+                EndedAtUtc = "2025-01-01T09:00:00Z",
+                LocationText = null,
+                SourceReference = "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+                CreatedUtc = "2025-01-01T09:00:00Z",
+                LastUpdatedUtc = "2025-01-01T09:00:00Z",
+            },
             ["Alice Example"],
             ["contact-alice"]);
 

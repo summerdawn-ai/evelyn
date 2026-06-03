@@ -1,0 +1,100 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Summerdawn.Evelyn.Database.Derived.Entities;
+
+/// <summary>
+/// Represents a derived interaction row and its related graph edges.
+/// </summary>
+[Table("Interaction")]
+public sealed class InteractionEntity
+{
+    /// <summary>
+    /// Gets or sets the unique identifier of the interaction.
+    /// </summary>
+    [Key]
+    [Required]
+    public required string Id { get; set; }
+
+    /// <summary>
+    /// Gets or sets the current workflow state of the interaction.
+    /// </summary>
+    [Required]
+    public required string ProcessingState { get; set; }
+
+    /// <summary>
+    /// Gets or sets the interaction type.
+    /// </summary>
+    [Required]
+    public required string Type { get; set; }
+
+    /// <summary>
+    /// Gets or sets the short title of the interaction.
+    /// </summary>
+    public string? Title { get; set; }
+
+    /// <summary>
+    /// Gets or sets the deterministic description of the interaction.
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>
+    /// Gets or sets the enriched summary of the interaction.
+    /// </summary>
+    public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the interaction is confidential.
+    /// </summary>
+    public bool IsConfidential { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the interaction is irrelevant for querying.
+    /// </summary>
+    public bool IsIrrelevant { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the interaction started.
+    /// </summary>
+    public string? StartedAtUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the interaction ended.
+    /// </summary>
+    public string? EndedAtUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the human-readable location text of the interaction.
+    /// </summary>
+    public string? LocationText { get; set; }
+
+    /// <summary>
+    /// Gets or sets the opaque source reference used to reload the raw source later.
+    /// </summary>
+    [Required]
+    public required string SourceReference { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// </summary>
+    [Required]
+    public required string CreatedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the entity row was last updated.
+    /// </summary>
+    [Required]
+    public required string LastUpdatedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the participation rows loaded for this interaction.
+    /// </summary>
+    [InverseProperty(nameof(ParticipationEntity.Interaction))]
+    public ICollection<ParticipationEntity> Participations { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the attribute rows loaded for this interaction.
+    /// </summary>
+    [InverseProperty(nameof(InteractionAttributeEntity.Interaction))]
+    public ICollection<InteractionAttributeEntity> Attributes { get; set; } = [];
+}

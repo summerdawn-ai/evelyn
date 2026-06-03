@@ -1,4 +1,6 @@
-using Summerdawn.Evelyn.Database.Derived;
+using System.Globalization;
+
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -13,11 +15,11 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     /// <param name="conversations">The split LinkedIn conversation windows to convert.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The created interaction records together with their participations.</returns>
-    public async Task<IReadOnlyList<InteractionRecordWithParticipations>> ConvertAsync(
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<SplitLinkedInConversation> conversations,
         CancellationToken cancellationToken = default)
     {
-        var results = new List<InteractionRecordWithParticipations>();
+        var results = new List<InteractionEntity>();
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
@@ -104,34 +106,41 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 ? sourceTitle
                 : $"Continued LinkedIn conversation: {sourceTitle}";
 
-            var now = DateTimeOffset.UtcNow;
-            var interaction = InteractionRecord.Create(
-                DerivedProcessingStates.Collated,
-                "LinkedInConversation",
-                derivedTitle,
-                description,
-                null,
-                false,
-                false,
-                conversation.StartedAtUtc,
-                conversation.EndedAtUtc,
-                null,
-                conversation.SourceReference,
-                now);
-
-            var participationRows = resolvedContacts.Values
-                .Select(
-                    resolution => ParticipationRecord.Create(
-                        interaction.Id,
-                        resolution.Contact.Id,
-                        "Participant",
-                        "Deterministic",
-                        resolution.Confidence,
-                        resolution.Evidence,
-                        now))
-                .ToArray();
-
-            results.Add(InteractionRecordWithParticipations.Create(interaction, participationRows));
+            string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
+            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            results.Add(
+                new InteractionEntity
+                {
+                    Id = interactionId,
+                    ProcessingState = DerivedProcessingStates.Collated,
+                    Type = "LinkedInConversation",
+                    Title = derivedTitle,
+                    Description = description,
+                    Summary = null,
+                    IsConfidential = false,
+                    IsIrrelevant = false,
+                    StartedAtUtc = conversation.StartedAtUtc,
+                    EndedAtUtc = conversation.EndedAtUtc,
+                    LocationText = null,
+                    SourceReference = conversation.SourceReference,
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
+                    Participations = resolvedContacts.Values
+                        .Select(
+                            resolution => new ParticipationEntity
+                            {
+                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                InteractionId = interactionId,
+                                ContactId = resolution.Contact.Id,
+                                LinkKind = "Participant",
+                                SourceMethod = "Deterministic",
+                                Confidence = resolution.Confidence,
+                                Evidence = resolution.Evidence,
+                                CreatedUtc = persistedUtc,
+                                LastUpdatedUtc = persistedUtc,
+                            })
+                        .ToArray(),
+                });
         }
 
         return results;
@@ -150,4 +159,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
             resolvedContacts[candidate.Contact.Id] = candidate;
         }
     }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

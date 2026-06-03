@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Clients;
@@ -51,9 +51,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath;
         EnsureDatabaseDoesNotExist(path);
-        await new SqliteEvelynDerivedRepository(
-            path,
-            services.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()).CreateAsync(cancellationToken);
+        await using var context = CreateDerivedDbContext(path);
+        await context.CreateAsync(cancellationToken);
         Console.WriteLine($"Derived database created at: {path}");
     }
 
@@ -67,8 +66,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath;
         EnsureDatabaseDoesNotExist(path);
-        await new SqliteEvelynSharedRepository(
-            path).CreateAsync(cancellationToken);
+        await using var context = CreateSharedDbContext(path);
+        await context.CreateAsync(cancellationToken);
         Console.WriteLine($"Shared database created at: {path}");
     }
 
@@ -259,4 +258,21 @@ internal sealed class CommandHandler(IServiceProvider services)
             throw new InvalidOperationException($"Database file already exists: {path}");
         }
     }
+
+    private static EvelynDerivedDbContext CreateDerivedDbContext(string path)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+        optionsBuilder.UseSqlite(BuildSqliteConnectionString(path));
+        return new EvelynDerivedDbContext(optionsBuilder.Options);
+    }
+
+    private static EvelynSharedDbContext CreateSharedDbContext(string path)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<EvelynSharedDbContext>();
+        optionsBuilder.UseSqlite(BuildSqliteConnectionString(path));
+        return new EvelynSharedDbContext(optionsBuilder.Options);
+    }
+
+    private static string BuildSqliteConnectionString(string databasePath) =>
+        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 }

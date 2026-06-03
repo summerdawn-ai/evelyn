@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Convert;
@@ -9,7 +12,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// </summary>
 public sealed class ConvertService(
     IEvelynRawRepository rawRepository,
-    IEvelynDerivedRepository derivedRepository,
+    EvelynDerivedDbContext dbContext,
     ContactConverter contactConverter,
     ContactSeedInteractionBuilder contactSeedInteractionBuilder,
     EmailConversationSplitter emailConversationSplitter,
@@ -33,9 +36,9 @@ public sealed class ConvertService(
         string effectiveRawDatabasePath = rawDatabasePath ?? options.Value.Enrichment.RawDatabasePath;
         logger.LogInformation("Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
 
-        await derivedRepository.CreateAsync(cancellationToken);
-        await derivedRepository.MigrateAsync(cancellationToken);
-        await derivedRepository.ResetAsync(cancellationToken);
+        await dbContext.CreateAsync(cancellationToken);
+        await dbContext.MigrateAsync(cancellationToken);
+        await ResetDerivedAsync(cancellationToken);
 
         var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(
             effectiveRawDatabasePath,
@@ -43,7 +46,9 @@ public sealed class ConvertService(
 
         var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
         var contactSeedInteractions = contactSeedInteractionBuilder.Build(convertedContacts);
-        await derivedRepository.AddContactGraphsAsync(convertedContacts, cancellationToken);
+        await dbContext.Contacts.AddRangeAsync(convertedContacts.Select(contact => contact.Contact), cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
 
         var emailInteractions = await emailInteractionConverter.ConvertAsync(
@@ -60,7 +65,7 @@ public sealed class ConvertService(
             snapshot.CalendarAttendees,
             cancellationToken);
 
-        InteractionRecordWithParticipations[] allInteractions =
+        InteractionEntity[] allInteractions =
         [
             .. contactSeedInteractions,
             .. emailInteractions,
@@ -69,7 +74,9 @@ public sealed class ConvertService(
         ];
 
         await EnsureParticipationContactsExistAsync(allInteractions, cancellationToken);
-        await derivedRepository.AddInteractionsAsync(allInteractions, cancellationToken);
+        await dbContext.Interactions.AddRangeAsync(allInteractions, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
 
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -110,8 +117,7 @@ public sealed class ConvertService(
     /// </summary>
     private async Task<int> CountContactsAsync(CancellationToken cancellationToken)
     {
-        var contacts = await derivedRepository.LoadContactsAsync(cancellationToken);
-        return contacts.Count;
+        return await dbContext.Contacts.CountAsync(cancellationToken);
     }
 
     /// <summary>
@@ -119,20 +125,20 @@ public sealed class ConvertService(
     /// </summary>
     private async Task<int> CountContactIdentitiesAsync(CancellationToken cancellationToken)
     {
-        var identities = await derivedRepository.LoadContactIdentitiesAsync(cancellationToken);
-        return identities.Count;
+        return await dbContext.ContactIdentities.CountAsync(cancellationToken);
     }
 
     /// <summary>
     /// Verifies that every participation row points at a contact graph already staged for persistence.
     /// </summary>
     private async Task EnsureParticipationContactsExistAsync(
-        IReadOnlyCollection<InteractionRecordWithParticipations> interactions,
+        IReadOnlyCollection<InteractionEntity> interactions,
         CancellationToken cancellationToken)
     {
-        var contacts = await derivedRepository.LoadContactsAsync(cancellationToken);
-        var existingContactIds = contacts
-            .Select(contact => contact.Id)
+        var existingContactIds = (await dbContext.Contacts
+                .AsNoTracking()
+                .Select(contact => contact.Id)
+                .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
 
         string[] missingContactIds = interactions
@@ -147,5 +153,23 @@ public sealed class ConvertService(
             throw new InvalidOperationException(
                 $"Cannot persist interactions because {missingContactIds.Length} participation contact id(s) are missing from the derived database. Sample: {string.Join(", ", missingContactIds.Take(10))}");
         }
+    }
+
+    private async Task ResetDerivedAsync(CancellationToken cancellationToken)
+    {
+        foreach (string sql in new[]
+        {
+            "DELETE FROM InteractionAttribute;",
+            "DELETE FROM ContactAttribute;",
+            "DELETE FROM Participation;",
+            "DELETE FROM ContactIdentity;",
+            "DELETE FROM Interaction;",
+            "DELETE FROM Contact;",
+        })
+        {
+            await dbContext.Database.ExecuteSqlRawAsync(sql, cancellationToken);
+        }
+
+        dbContext.ChangeTracker.Clear();
     }
 }

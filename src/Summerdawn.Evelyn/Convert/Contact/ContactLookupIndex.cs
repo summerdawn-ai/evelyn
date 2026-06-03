@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Convert;
 public sealed class ContactLookupIndex
 {
     private ContactLookupIndex(
-        IReadOnlyDictionary<string, ContactRecordWithIdentities> contactsById,
+        IReadOnlyDictionary<string, ContactEntity> contactsById,
         IReadOnlyDictionary<(string Kind, string Value), string> identityIndex,
         IReadOnlyDictionary<string, IReadOnlyCollection<string>> nameIndex,
         IReadOnlyDictionary<string, string> fullNameIndex,
@@ -24,7 +24,7 @@ public sealed class ContactLookupIndex
     /// <summary>
     /// Gets the contacts keyed by contact identifier.
     /// </summary>
-    public IReadOnlyDictionary<string, ContactRecordWithIdentities> ContactsById { get; }
+    public IReadOnlyDictionary<string, ContactEntity> ContactsById { get; }
 
     /// <summary>
     /// Gets the identity index keyed by normalized identity kind and value.
@@ -51,7 +51,7 @@ public sealed class ContactLookupIndex
     /// </summary>
     /// <param name="contacts">The contacts to index.</param>
     /// <returns>The constructed lookup index.</returns>
-    public static ContactLookupIndex Create(IEnumerable<ContactRecordWithIdentities> contacts)
+    public static ContactLookupIndex Create(IEnumerable<ContactEntity> contacts)
     {
         var contactsById = contacts.ToDictionary(contact => contact.Id, StringComparer.Ordinal);
         var identityIndex = new Dictionary<(string Kind, string Value), string>();

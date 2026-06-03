@@ -1,50 +1,53 @@
 using Summerdawn.Evelyn.Convert;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
 internal static class ConvertTestData
 {
-    public static ContactRecordWithIdentities CreateContact(
+    public static ContactEntity CreateContact(
         string id,
         string displayName,
         params (string Kind, string Value)[] identities)
     {
-        ContactRecord contact = new(
-            id,
-            DerivedProcessingStates.Provisional,
-            "Derived",
-            displayName,
-            displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
-            displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
-                ? string.Join(' ', displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
-                : null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            "2025-01-01T00:00:00Z",
-            "2025-01-01T00:00:00Z");
-
-        var identityRecords = identities
+        var identityEntities = identities
             .Select(
-                (identity, index) => new ContactIdentityRecord(
-                    $"{id}-identity-{index + 1}",
-                    id,
-                    identity.Kind,
-                    identity.Value,
-                    "Derived",
-                    index == 0,
-                    1.0,
-                    "test identity",
-                    "2025-01-01T00:00:00Z"))
+                (identity, index) => new ContactIdentityEntity
+                {
+                    Id = $"{id}-identity-{index + 1}",
+                    ContactId = id,
+                    Kind = identity.Kind,
+                    Value = identity.Value,
+                    SourceKind = "Derived",
+                    IsPrimary = index == 0,
+                    Confidence = 1.0,
+                    Evidence = "test identity",
+                    CreatedUtc = "2025-01-01T00:00:00Z",
+                })
             .ToArray();
 
-        return ContactRecordWithIdentities.Create(contact, identityRecords);
+        return new ContactEntity
+        {
+            Id = id,
+            ProcessingState = DerivedProcessingStates.Provisional,
+            SourceKind = "Derived",
+            DisplayName = displayName,
+            GivenName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
+            FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
+                ? string.Join(' ', displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
+                : null,
+            PrimaryCompany = null,
+            PrimaryTitle = null,
+            Category = null,
+            StrengthScore = null,
+            StrengthLabel = null,
+            Summary = null,
+            Notes = null,
+            CreatedUtc = "2025-01-01T00:00:00Z",
+            LastUpdatedUtc = "2025-01-01T00:00:00Z",
+            Identities = identityEntities,
+        };
     }
 
     public static RawEmailMessageRecord CreateMessage(

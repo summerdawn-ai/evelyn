@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS ContactIdentity (
     IsPrimary    INTEGER NOT NULL DEFAULT 0,
     Confidence   REAL,
     Evidence     TEXT,
-    CreatedAtUtc TEXT NOT NULL
+    CreatedUtc   TEXT NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_Kind_Value

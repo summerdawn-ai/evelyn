@@ -1,14 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
 /// Owns the cached contact indexes and performs write-through contact creation and identity enrichment.
 /// </summary>
-public sealed class ContactManager(IEvelynDerivedRepository repository, ContactComparer comparer) : IContactManager, IAsyncDisposable
+public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
-    private Dictionary<string, ContactRecordWithIdentities> contactsById = new(StringComparer.Ordinal);
+    private Dictionary<string, ContactEntity> contactsById = new(StringComparer.Ordinal);
     private ContactLookupIndex? lookupIndex;
     private bool isLoaded;
 
@@ -20,7 +23,7 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
     public async Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default)
     {
         await EnsureLoadedAsync(cancellationToken);
-        return lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactRecordWithIdentities>());
+        return lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>());
     }
 
     /// <inheritdoc />
@@ -37,7 +40,7 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
         try
         {
             var match = comparer.Match(
-                lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactRecordWithIdentities>()),
+                lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()),
                 emailAddress,
                 displayName,
                 linkedInProfileUrl);
@@ -47,18 +50,23 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
                 var contact = contactsById[match.ContactId];
                 if (match.SuggestedIdentity is not null)
                 {
-                    var identity = ContactIdentityRecord.Create(
-                        contact.Id,
-                        match.SuggestedIdentity.Kind,
-                        match.SuggestedIdentity.Value,
-                        match.SuggestedIdentity.SourceKind,
-                        match.SuggestedIdentity.IsPrimary,
-                        match.SuggestedIdentity.Confidence,
-                        match.SuggestedIdentity.Evidence,
-                        DateTimeOffset.UtcNow);
+                    var identity = new ContactIdentityEntity
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        ContactId = contact.Id,
+                        Kind = match.SuggestedIdentity.Kind,
+                        Value = match.SuggestedIdentity.Value,
+                        SourceKind = match.SuggestedIdentity.SourceKind,
+                        IsPrimary = match.SuggestedIdentity.IsPrimary,
+                        Confidence = match.SuggestedIdentity.Confidence,
+                        Evidence = match.SuggestedIdentity.Evidence,
+                        CreatedUtc = FormatUtc(DateTimeOffset.UtcNow),
+                    };
 
-                    await repository.AddContactIdentityAsync(identity, cancellationToken);
-                    contact = ContactRecordWithIdentities.Create(contact, contact.Identities.Concat([identity]).ToArray());
+                    await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+                    contact.Identities = contact.Identities.Concat([identity]).ToList();
                     contactsById[contact.Id] = contact;
                     lookupIndex = ContactLookupIndex.Create(contactsById.Values);
                 }
@@ -85,53 +93,67 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
 
             var now = DateTimeOffset.UtcNow;
             (string? givenName, string? familyName) = ConvertHeuristics.SplitDisplayName(displayName);
-            var contactRecord = ContactRecord.Create(
-                DerivedProcessingStates.Provisional,
-                "Derived",
-                createdDisplayName,
-                givenName,
-                familyName,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                now);
+            string persistedUtc = FormatUtc(now);
+            var createdContact = new ContactEntity
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                ProcessingState = DerivedProcessingStates.Provisional,
+                SourceKind = "Derived",
+                DisplayName = createdDisplayName,
+                GivenName = givenName,
+                FamilyName = familyName,
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                Category = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                Notes = null,
+                CreatedUtc = persistedUtc,
+                LastUpdatedUtc = persistedUtc,
+                Identities = [],
+            };
 
-            var identities = new List<ContactIdentityRecord>();
+            var identities = new List<ContactIdentityEntity>();
             if (!string.IsNullOrWhiteSpace(emailAddress))
             {
                 identities.Add(
-                    ContactIdentityRecord.Create(
-                        contactRecord.Id,
-                        "EmailAddress",
-                        ConvertHeuristics.NormalizeWhitespace(emailAddress),
-                        "Derived",
-                        true,
-                        0.85,
-                        $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
-                        now));
+                    new ContactIdentityEntity
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        ContactId = createdContact.Id,
+                        Kind = "EmailAddress",
+                        Value = ConvertHeuristics.NormalizeWhitespace(emailAddress),
+                        SourceKind = "Derived",
+                        IsPrimary = true,
+                        Confidence = 0.85,
+                        Evidence = $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
+                        CreatedUtc = persistedUtc,
+                    });
             }
 
             if (!string.IsNullOrWhiteSpace(linkedInProfileUrl))
             {
                 identities.Add(
-                    ContactIdentityRecord.Create(
-                        contactRecord.Id,
-                        "LinkedInProfileUrl",
-                        ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),
-                        "Derived",
-                        true,
-                        0.9,
-                        $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
-                        now));
+                    new ContactIdentityEntity
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        ContactId = createdContact.Id,
+                        Kind = "LinkedInProfileUrl",
+                        Value = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),
+                        SourceKind = "Derived",
+                        IsPrimary = true,
+                        Confidence = 0.9,
+                        Evidence = $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
+                        CreatedUtc = persistedUtc,
+                    });
             }
 
-            await repository.AddContactGraphAsync(contactRecord, identities, cancellationToken);
+            createdContact.Identities = identities;
+            await dbContext.Contacts.AddAsync(createdContact, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
 
-            var createdContact = ContactRecordWithIdentities.Create(contactRecord, identities);
             contactsById[createdContact.Id] = createdContact;
             lookupIndex = ContactLookupIndex.Create(contactsById.Values);
 
@@ -173,17 +195,24 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
                 return;
             }
 
-            var contacts = await repository.LoadContactsAsync(cancellationToken);
-            var identities = await repository.LoadContactIdentitiesAsync(cancellationToken);
-            var identitiesByContactId = identities
-                .GroupBy(identity => identity.ContactId)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<ContactIdentityRecord>)group.ToArray(), StringComparer.Ordinal);
+            var contacts = await dbContext.Contacts
+                .AsNoTracking()
+                .Include(contact => contact.Identities)
+                .OrderBy(contact => contact.Id)
+                .ToListAsync(cancellationToken);
+
+            foreach (var contact in contacts)
+            {
+                contact.Identities = contact.Identities
+                    .OrderBy(identity => identity.Kind)
+                    .ThenBy(identity => identity.Value)
+                    .ThenBy(identity => identity.Id)
+                    .ToList();
+            }
 
             contactsById = contacts.ToDictionary(
                 contact => contact.Id,
-                contact => ContactRecordWithIdentities.Create(
-                    contact,
-                    identitiesByContactId.GetValueOrDefault(contact.Id, Array.Empty<ContactIdentityRecord>())),
+                contact => contact,
                 StringComparer.Ordinal);
 
             lookupIndex = ContactLookupIndex.Create(contactsById.Values);
@@ -194,4 +223,7 @@ public sealed class ContactManager(IEvelynDerivedRepository repository, ContactC
             gate.Release();
         }
     }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
 }

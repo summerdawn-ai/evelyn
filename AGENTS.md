@@ -13,7 +13,7 @@
   the change inadvertently breaks all test cases. Instead, DO stop and ask for guidance, UNLESS you were explicitly instructed to keep going.
   The scope of your work should be proportional to the scope of the given task - if it grows, ask if that is intended.
 - DO consult `NOTES.md` before making significant changes, to understand why the codebase is in its current state.
-- DO add important design and other non-obvious decisions to `NOTES.md` as a running log, so the repository records what was decided and why.
+- DO treat `NOTES.md` as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
 
 ## C# specific rules
 

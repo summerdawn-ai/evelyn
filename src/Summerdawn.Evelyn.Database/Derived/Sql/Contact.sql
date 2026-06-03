@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS Contact (
     StrengthLabel   TEXT,
     Summary         TEXT,
     Notes           TEXT,
-    CreatedAtUtc    TEXT NOT NULL,
-    UpdatedAtUtc    TEXT NOT NULL
+    CreatedUtc      TEXT NOT NULL,
+    LastUpdatedUtc  TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS IX_Contact_ProcessingState

@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// Represents the contact chosen or created for a source person reference.
 /// </summary>
 public sealed record ContactResolutionResult(
-    ContactRecordWithIdentities Contact,
+    ContactEntity Contact,
     double Confidence,
     string Evidence,
     bool WasCreated);

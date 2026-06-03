@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Enrich;
 
@@ -12,35 +12,40 @@ public sealed class ContactPromptBuilderTests
     [Fact]
     public void BuildEnrichmentPrompt_WithNotesAndProfile_IncludesBothSources()
     {
-        ContactRecord contact = new(
-            "contact-1",
-            "Provisional",
-            "OutlookContact",
-            "Alice Example",
-            "Alice",
-            "Example",
-            "Example Corp",
-            "Founder",
-            null,
-            null,
-            null,
-            null,
-            null,
-            "2025-01-01T00:00:00Z",
-            "2025-01-01T00:00:00Z");
-        ContactIdentityRecord linkedInIdentity = new(
-            "identity-1",
-            "contact-1",
-            "LinkedInProfileUrl",
-            "https://www.linkedin.com/in/alice-example",
-            "LinkedInConnection",
-            true,
-            1.0,
-            "seed",
-            "2025-01-01T00:00:00Z");
-
         var context = new ContactEnrichmentContext(
-            ContactRecordWithIdentities.Create(contact, [linkedInIdentity]),
+            new ContactEntity
+            {
+                Id = "contact-1",
+                ProcessingState = "Provisional",
+                SourceKind = "OutlookContact",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = "Example Corp",
+                PrimaryTitle = "Founder",
+                Category = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                Notes = null,
+                CreatedUtc = "2025-01-01T00:00:00Z",
+                LastUpdatedUtc = "2025-01-01T00:00:00Z",
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-1",
+                        ContactId = "contact-1",
+                        Kind = "LinkedInProfileUrl",
+                        Value = "https://www.linkedin.com/in/alice-example",
+                        SourceKind = "LinkedInConnection",
+                        IsPrimary = true,
+                        Confidence = 1.0,
+                        Evidence = "seed",
+                        CreatedUtc = "2025-01-01T00:00:00Z",
+                    },
+                ],
+            },
             new RawContactRecord(
                 "outlook-1",
                 "Alice Example",

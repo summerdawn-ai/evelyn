@@ -1,6 +1,7 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Convert;
@@ -17,7 +18,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <param name="attendees">The calendar attendees to convert.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The created interaction records together with their participations.</returns>
-    public async Task<IReadOnlyList<InteractionRecordWithParticipations>> ConvertAsync(
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<RawCalendarEventRecord> events,
         IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
         CancellationToken cancellationToken = default)
@@ -29,7 +30,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
                 StringComparer.Ordinal);
 
-        var results = new List<InteractionRecordWithParticipations>();
+        var results = new List<InteractionEntity>();
 
         foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase))
         {
@@ -85,34 +86,41 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             }
 
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
-            var now = DateTimeOffset.UtcNow;
-            var interaction = InteractionRecord.Create(
-                DerivedProcessingStates.Collated,
-                "CalendarEvent",
-                calendarEvent.Subject,
-                description,
-                null,
-                false,
-                false,
-                calendarEvent.StartAtUtc,
-                calendarEvent.EndAtUtc,
-                ConvertHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName),
-                $"CalendarEvent:EventId={calendarEvent.EventId}",
-                now);
-
-            var participationRows = resolvedContacts.Values
-                .Select(
-                    resolution => ParticipationRecord.Create(
-                        interaction.Id,
-                        resolution.Contact.Id,
-                        "Participant",
-                        "Deterministic",
-                        resolution.Confidence,
-                        resolution.Evidence,
-                        now))
-                .ToArray();
-
-            results.Add(InteractionRecordWithParticipations.Create(interaction, participationRows));
+            string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
+            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            results.Add(
+                new InteractionEntity
+                {
+                    Id = interactionId,
+                    ProcessingState = DerivedProcessingStates.Collated,
+                    Type = "CalendarEvent",
+                    Title = calendarEvent.Subject,
+                    Description = description,
+                    Summary = null,
+                    IsConfidential = false,
+                    IsIrrelevant = false,
+                    StartedAtUtc = calendarEvent.StartAtUtc,
+                    EndedAtUtc = calendarEvent.EndAtUtc,
+                    LocationText = ConvertHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName),
+                    SourceReference = $"CalendarEvent:EventId={calendarEvent.EventId}",
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
+                    Participations = resolvedContacts.Values
+                        .Select(
+                            resolution => new ParticipationEntity
+                            {
+                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                InteractionId = interactionId,
+                                ContactId = resolution.Contact.Id,
+                                LinkKind = "Participant",
+                                SourceMethod = "Deterministic",
+                                Confidence = resolution.Confidence,
+                                Evidence = resolution.Evidence,
+                                CreatedUtc = persistedUtc,
+                                LastUpdatedUtc = persistedUtc,
+                            })
+                        .ToArray(),
+                });
         }
 
         return results;
@@ -210,4 +218,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             resolvedContacts[candidate.Contact.Id] = candidate;
         }
     }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

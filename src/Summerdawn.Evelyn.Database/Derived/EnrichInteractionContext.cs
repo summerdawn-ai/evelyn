@@ -1,3 +1,5 @@
+using Summerdawn.Evelyn.Database.Derived.Entities;
+
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -7,6 +9,6 @@ namespace Summerdawn.Evelyn.Database.Derived;
 /// <param name="LinkedContactNames">The display names of contacts already linked to the interaction.</param>
 /// <param name="LinkedContactIds">The identifiers of contacts already linked to the interaction.</param>
 public sealed record EnrichInteractionContext(
-    InteractionRecord Interaction,
+    InteractionEntity Interaction,
     IReadOnlyList<string> LinkedContactNames,
     IReadOnlyList<string> LinkedContactIds);

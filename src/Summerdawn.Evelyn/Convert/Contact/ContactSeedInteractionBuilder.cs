@@ -1,4 +1,6 @@
-using Summerdawn.Evelyn.Database.Derived;
+using System.Globalization;
+
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -12,19 +14,19 @@ public sealed class ContactSeedInteractionBuilder
     /// </summary>
     /// <param name="contacts">The converted contacts.</param>
     /// <returns>The seed interactions.</returns>
-    public IReadOnlyList<InteractionRecordWithParticipations> Build(
-        IReadOnlyCollection<ContactRecordWithIdentities> contacts)
+    public IReadOnlyList<InteractionEntity> Build(
+        IReadOnlyCollection<ConvertedContact> contacts)
     {
-        var interactions = new List<InteractionRecordWithParticipations>();
+        var interactions = new List<InteractionEntity>();
 
-        foreach (var contact in contacts.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase))
+        foreach (var contact in contacts.OrderBy(item => item.Contact.Id, StringComparer.OrdinalIgnoreCase))
         {
             foreach (var identity in contact.Identities
-                .Where(identity => identity.Kind is "OutlookContactId" or "LinkedInProfileUrl")
-                .OrderBy(identity => identity.Kind, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(identity => identity.Value, StringComparer.Ordinal))
+                .Where(identity => identity.Identity.Kind is "OutlookContactId" or "LinkedInProfileUrl")
+                .OrderBy(identity => identity.Identity.Kind, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(identity => identity.Identity.Value, StringComparer.Ordinal))
             {
-                interactions.Add(CreateInteraction(contact, identity));
+                interactions.Add(CreateInteraction(contact.Contact, identity));
             }
         }
 
@@ -34,60 +36,70 @@ public sealed class ContactSeedInteractionBuilder
     /// <summary>
     /// Creates the synthetic seed interaction that records how a contact first entered the graph.
     /// </summary>
-    private static InteractionRecordWithParticipations CreateInteraction(
-        ContactRecord contact,
-        ContactIdentityRecord identity)
+    private static InteractionEntity CreateInteraction(
+        ContactEntity contact,
+        ConvertedContactIdentity identity)
     {
         string type;
         string description;
         string sourceReference;
 
-        switch (identity.Kind)
+        switch (identity.Identity.Kind)
         {
             case "OutlookContactId":
                 type = "OutlookContactCreated";
                 description = "Outlook contact created";
-                sourceReference = $"OutlookContact:ContactId={identity.Value}";
+                sourceReference = $"OutlookContact:ContactId={identity.Identity.Value}";
                 break;
 
             case "LinkedInProfileUrl":
                 type = "LinkedInConnectionCreated";
                 description = "LinkedIn connection accepted";
-                sourceReference = $"LinkedInConnection:ProfileUrl={identity.Value}";
+                sourceReference = $"LinkedInConnection:ProfileUrl={identity.Identity.Value}";
                 break;
 
             default:
-                throw new InvalidOperationException($"Unsupported contact seed identity kind: {identity.Kind}");
+                throw new InvalidOperationException($"Unsupported contact seed identity kind: {identity.Identity.Kind}");
         }
 
-        string timestamp = identity.CreatedAtUtc;
-        var now = ConvertHeuristics.ParseUtcish(timestamp) ?? DateTimeOffset.UtcNow;
-        var interaction = InteractionRecord.Create(
-            DerivedProcessingStates.Collated,
-            type,
-            description,
-            description,
-            null,
-            false,
-            false,
-            timestamp,
-            timestamp,
-            null,
-            sourceReference,
-            now);
+        string timestamp = identity.SourceObservedUtc;
+        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
+        string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
 
-        ParticipationRecord[] participations =
-        [
-            ParticipationRecord.Create(
-                interaction.Id,
-                contact.Id,
-                "Participant",
-                "Deterministic",
-                1.0,
-                $"Seed interaction for {type}.",
-                now),
-        ];
-
-        return InteractionRecordWithParticipations.Create(interaction, participations);
+        return new InteractionEntity
+        {
+            Id = interactionId,
+            ProcessingState = DerivedProcessingStates.Collated,
+            Type = type,
+            Title = description,
+            Description = description,
+            Summary = null,
+            IsConfidential = false,
+            IsIrrelevant = false,
+            StartedAtUtc = timestamp,
+            EndedAtUtc = timestamp,
+            LocationText = null,
+            SourceReference = sourceReference,
+            CreatedUtc = persistedUtc,
+            LastUpdatedUtc = persistedUtc,
+            Participations =
+            [
+                new ParticipationEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    InteractionId = interactionId,
+                    ContactId = contact.Id,
+                    LinkKind = "Participant",
+                    SourceMethod = "Deterministic",
+                    Confidence = 1.0,
+                    Evidence = $"Seed interaction for {type}.",
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
+                },
+            ],
+        };
     }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }
