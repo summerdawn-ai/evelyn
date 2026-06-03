@@ -11,11 +11,11 @@ Summerdawn.Evelyn/
 ├── Agents/                      # AI agent factory, embedded agent config, and prompts
 ├── Configuration/               # EvelynOptions and related config types
 ├── DependencyInjection/         # AddEvelynServices, AddEvelynIngestServices
+├── Query/                        # QueryService and query orchestration
 ├── Ingest/
 │   ├── LinkedIn/                # LinkedIn downloader/importer
 │   └── Microsoft/               # Microsoft Graph downloader/importer
 └── Services/
-    ├── QueryService.cs
     ├── EnrichmentBuildService.cs
     ├── InteractionEnrichmentService.cs
     └── LinkedInProfileEnrichmentService.cs
@@ -62,12 +62,16 @@ The convert actors are intentionally small and specialized:
 - `ConvertHeuristics` and `DerivedProcessingStates` hold shared deterministic rules and workflow
   labels used across the stage.
 
+### Query
+
+The `Query` namespace contains the query-agent orchestration.
+`QueryService` executes natural-language questions against the derived query database.
+
 ### Services
 
 The `Services` namespace contains the runtime workflows that sit around ingest / convert rather
 than inside those namespaces. The main ones are:
 
-- `QueryService` executes natural-language questions against the clean query database.
 - `EnrichmentBuildService` is the legacy deterministic clean-projection builder and remains useful
   as a reference while the newer convert pipeline is being adopted.
 - `InteractionEnrichmentService` runs the `interaction-enrichment` agent over interactions and

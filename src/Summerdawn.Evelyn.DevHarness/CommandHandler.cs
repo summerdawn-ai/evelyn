@@ -9,6 +9,7 @@ using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
+using Summerdawn.Evelyn.Query;
 using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Services;
 

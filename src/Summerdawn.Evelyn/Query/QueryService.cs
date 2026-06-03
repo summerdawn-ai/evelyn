@@ -2,7 +2,7 @@ using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
 
-namespace Summerdawn.Evelyn.Services;
+namespace Summerdawn.Evelyn.Query;
 
 /// <summary>
 /// Scoped service that wraps the query agent. Maintains a default conversation session for

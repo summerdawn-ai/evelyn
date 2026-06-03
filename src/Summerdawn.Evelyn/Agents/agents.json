@@ -2,7 +2,7 @@
   "Agents": [
     {
       "Key": "query",
-      "Description": "Personal relationship-intelligence assistant",
+      "Description": "Personal relationship-intelligence assistant for the derived database",
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/query-system-prompt.md",
       "Tools": [ "execute_sql" ]
