@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -58,12 +60,22 @@ public static class ServiceCollectionExtensions
             new SqliteEvelynSharedRepository(
                 serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath));
 
-        // Intentionally do not register the live LinkdAPI HTTP client until a working account exists.
-        // The caching client therefore falls back to shared-database lookups only.
+        if (configuration.GetSection("Evelyn:Connectors:LinkedInProfile").Exists() &&
+            string.Equals(configuration["Evelyn:Connectors:LinkedInProfile:Provider"], "Apify", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(configuration["Evelyn:Connectors:LinkedInProfile:Apify:BaseUrl"]))
+        {
+            services.AddHttpClient<ApifyLinkedInProfileClient>((serviceProvider, client) =>
+            {
+                var connectorOptions = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Connectors.LinkedInProfile.Apify;
+                client.BaseAddress = BuildLinkedInProfileConnectorUri(connectorOptions.BaseUrl!);
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            });
+        }
+
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
             new CachingLinkedInProfileClient(
                 serviceProvider.GetRequiredService<IEvelynSharedRepository>(),
-                innerClient: serviceProvider.GetService<LinkdApiLinkedInProfileClient>()));
+                innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
         // Tool deps are resolved from the caller's scope at CreateAsync time.
@@ -94,5 +106,16 @@ public static class ServiceCollectionExtensions
         services.AddEvelynIngestServices(configuration);
 
         return new EvelynServicesBuilder(services);
+    }
+
+    private static Uri BuildLinkedInProfileConnectorUri(string baseUrl)
+    {
+        string normalizedBaseUrl = baseUrl.EndsWith("/", StringComparison.Ordinal)
+            ? baseUrl
+            : $"{baseUrl}/";
+
+        normalizedBaseUrl = normalizedBaseUrl.Replace("/actors/", "/acts/", StringComparison.OrdinalIgnoreCase);
+
+        return new Uri(normalizedBaseUrl, UriKind.Absolute);
     }
 }

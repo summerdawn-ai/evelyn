@@ -59,6 +59,11 @@ evelyn-dev import-linkedin --arguments [export-dir] [db-path]
 # import-microsoft
 
 evelyn-dev import-microsoft --arguments [export-dir] [db-path]
+
+# load-linkedin-profile
+# fetches via the cache-backed LinkedIn profile client and prints JSON
+
+evelyn-dev load-linkedin-profile --arguments "https://www.linkedin.com/in/joshuaashton"
 ```
 
 Resources:
@@ -71,6 +76,7 @@ Resources:
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
 - `convert`, `enrich`, and `query` run directly against the core services rather than calling the HTTP API.
+- `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.
 
 ## Development

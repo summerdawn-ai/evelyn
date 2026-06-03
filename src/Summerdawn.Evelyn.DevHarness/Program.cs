@@ -28,6 +28,7 @@ public static class Program
             CreateCommand("create-db-shared", "Create the shared Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken)),
             CreateCommand("convert", "Run stage-two conversion from the raw database into the derived database.", static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken)),
             CreateCommand("enrich", "Run stage-three enrichment on derived interactions and contacts.", static (handler, arguments, cancellationToken) => handler.EnrichAsync(arguments, cancellationToken)),
+            CreateCommand("load-linkedin-profile", "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.", static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
             CreateCommand("download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) => handler.DownloadLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin", "Import LinkedIn export data.", static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
