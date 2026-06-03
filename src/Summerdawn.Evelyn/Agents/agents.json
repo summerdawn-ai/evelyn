@@ -4,35 +4,35 @@
       "Key": "query",
       "Description": "Personal relationship-intelligence assistant",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "query-system-prompt.md",
+      "SystemPromptFile": "Prompts/query-system-prompt.md",
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "interaction-enrichment",
       "Description": "Summarises interaction history and extracts reusable topic tags",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "interaction-enrichment-system-prompt.md",
+      "SystemPromptFile": "Prompts/interaction-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "privacy-filter",
       "Description": "Classifies interactions as private or not",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "privacy-filter-system-prompt.md",
+      "SystemPromptFile": "Prompts/privacy-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "email-importance-filter",
       "Description": "Classifies email and message threads as important or not",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "email-importance-filter-system-prompt.md",
+      "SystemPromptFile": "Prompts/email-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-importance-filter",
       "Description": "Classifies calendar events as important or not",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "event-importance-filter-system-prompt.md",
+      "SystemPromptFile": "Prompts/event-importance-filter-system-prompt.md",
       "Tools": []
     }
   ]
