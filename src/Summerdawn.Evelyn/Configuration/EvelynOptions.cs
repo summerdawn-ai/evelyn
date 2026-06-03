@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Configuration;
 public class EvelynOptions
 {
     /// <summary>
-    /// Gets or sets the path to the clean SQLite database file.
+    /// Gets or sets the path to the host SQLite database file used for raw snapshot loading.
     /// Defaults to <c>%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db</c>.
     /// </summary>
     public string DatabasePath { get; set; } = Path.Combine(

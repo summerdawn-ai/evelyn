@@ -1,17 +1,17 @@
 using System.Globalization;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
-using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
-using Summerdawn.Evelyn.Query;
 using Summerdawn.Evelyn.Ingest;
-using Summerdawn.Evelyn.Services;
+using Summerdawn.Evelyn.Query;
 
 namespace Summerdawn.Evelyn.DevHarness;
 
@@ -21,45 +21,48 @@ namespace Summerdawn.Evelyn.DevHarness;
 internal sealed class CommandHandler(IServiceProvider services)
 {
     /// <summary>
-    /// Creates and migrates the clean Evelyn database.
+    /// Creates the raw Evelyn database.
     /// </summary>
+    /// <param name="arguments"></param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task InitDbAsync(CancellationToken cancellationToken)
+    public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var repo = services.GetRequiredService<IEvelynCleanRepository>();
-        await repo.CreateAsync(cancellationToken);
-        await repo.MigrateAsync(cancellationToken);
-
-        string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath;
-        Console.WriteLine($"Database initialised at: {path}");
+        string path = GetOptionalTypedArgument<string>(arguments, 0)
+            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath;
+        EnsureDatabaseDoesNotExist(path);
+        await new SqliteEvelynRawRepository(path).CreateAsync(cancellationToken);
+        Console.WriteLine($"Raw database created at: {path}");
     }
 
     /// <summary>
-    /// Creates and migrates the derived Evelyn database.
+    /// Creates the derived Evelyn database.
     /// </summary>
+    /// <param name="arguments"></param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task InitDerivedDbAsync(CancellationToken cancellationToken)
+    public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var repo = services.GetRequiredService<IEvelynDerivedRepository>();
-        await repo.CreateAsync(cancellationToken);
-        await repo.MigrateAsync(cancellationToken);
-
-        string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath;
-        Console.WriteLine($"Derived database initialised at: {path}");
+        string path = GetOptionalTypedArgument<string>(arguments, 0)
+            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath;
+        EnsureDatabaseDoesNotExist(path);
+        await new SqliteEvelynDerivedRepository(
+            path,
+            services.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()).CreateAsync(cancellationToken);
+        Console.WriteLine($"Derived database created at: {path}");
     }
 
     /// <summary>
-    /// Creates and migrates the shared Evelyn database.
+    /// Creates the shared Evelyn database.
     /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task InitSharedDbAsync(CancellationToken cancellationToken)
+    public async Task CreateSharedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var repo = services.GetRequiredService<IEvelynSharedRepository>();
-        await repo.CreateAsync(cancellationToken);
-        await repo.MigrateAsync(cancellationToken);
-
-        string path = services.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath;
-        Console.WriteLine($"Shared database initialised at: {path}");
+        string path = GetOptionalTypedArgument<string>(arguments, 0)
+            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath;
+        EnsureDatabaseDoesNotExist(path);
+        await new SqliteEvelynSharedRepository(
+            path).CreateAsync(cancellationToken);
+        Console.WriteLine($"Shared database created at: {path}");
     }
 
     /// <summary>
@@ -67,7 +70,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ConvertDerivedAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<ConvertService>().RunAsync(
             GetOptionalTypedArgument<string>(arguments, 0),
@@ -87,7 +90,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichDerivedAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<EnrichService>().RunAsync(
             GetOptionalTypedArgument<string>(arguments, 0),
@@ -180,72 +183,6 @@ internal sealed class CommandHandler(IServiceProvider services)
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 
-    /// <summary>
-    /// Rebuilds deterministic clean enrichment data from the raw database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task BuildEnrichmentAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var result = await services.GetRequiredService<EnrichmentBuildService>().RebuildAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            cancellationToken);
-
-        Console.WriteLine($"contacts_total={result.ContactCount}");
-        Console.WriteLine($"interactions_total={result.InteractionCount}");
-        Console.WriteLine($"source_processing_total={result.SourceProcessingCount}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
-    }
-
-    /// <summary>
-    /// Runs LLM interaction enrichment.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichInteractionsAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        bool dryRun = arguments.Length > 3 && GetTypedArgument<bool>(arguments, 3);
-        var result = await services.GetRequiredService<InteractionEnrichmentService>().EnrichAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            ParseOptionalCsvArgument(arguments, 1),
-            GetOptionalTypedArgument<int>(arguments, 2),
-            dryRun,
-            cancellationToken);
-
-        Console.WriteLine($"processed={result.Processed}");
-        Console.WriteLine($"skipped={result.Skipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        if (dryRun)
-        {
-            foreach (var prompt in result.PreparedPrompts)
-            {
-                Console.WriteLine($"--- {prompt.InteractionId} ---");
-                Console.WriteLine(prompt.Prompt);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Fetches public LinkedIn profiles and stores the results in the clean database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichLinkedInProfilesAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        bool force = arguments.Length > 1 && GetTypedArgument<bool>(arguments, 1);
-        var result = await services.GetRequiredService<LinkedInProfileEnrichmentService>().EnrichAsync(
-            force,
-            GetOptionalTypedArgument<int>(arguments, 0),
-            cancellationToken);
-
-        Console.WriteLine($"fetched_ok={result.FetchedOk}");
-        Console.WriteLine($"fetched_err={result.FetchedErrors}");
-        Console.WriteLine($"skipped_no_username={result.SkippedNoUsername}");
-    }
-
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {
         if (arguments.Length <= index)
@@ -264,14 +201,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return ConvertArgument<T>(arguments[index]);
-    }
-
-    private static string[]? ParseOptionalCsvArgument(string[] arguments, int index)
-    {
-        string? value = GetOptionalTypedArgument<string>(arguments, index);
-        return string.IsNullOrWhiteSpace(value)
-            ? null
-            : value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static T ConvertArgument<T>(string value)
@@ -300,5 +229,13 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return (T)System.Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
+    }
+
+    private static void EnsureDatabaseDoesNotExist(string path)
+    {
+        if (File.Exists(path))
+        {
+            throw new InvalidOperationException($"Database file already exists: {path}");
+        }
     }
 }

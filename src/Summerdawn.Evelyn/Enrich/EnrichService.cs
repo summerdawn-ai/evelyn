@@ -1,8 +1,8 @@
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
-using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -11,7 +11,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// </summary>
 public sealed class EnrichService(
     IEvelynDerivedRepository derivedRepository,
-    IEvelynCleanRepository cleanRepository,
+    IEvelynRawRepository rawRepository,
     InteractionFilter filter,
     InteractionPromptBuilder interactionPromptBuilder,
     InteractionEnricher interactionEnricher,
@@ -32,7 +32,7 @@ public sealed class EnrichService(
         CancellationToken cancellationToken = default)
     {
         string effectiveRawDatabasePath = rawDatabasePath ?? options.Value.Enrichment.RawDatabasePath;
-        var snapshot = await cleanRepository.LoadRawEnrichmentSnapshotAsync(
+        var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(
             effectiveRawDatabasePath,
             cancellationToken);
 

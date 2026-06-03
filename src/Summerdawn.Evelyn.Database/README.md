@@ -9,24 +9,22 @@ Evelyn currently uses three SQLite database files:
 | File | Purpose |
 |---|---|
 | `raw.db` | Raw ingest data: emails, calendar events, contacts, LinkedIn connections and messages |
-| `clean.db` | Enriched query graph: contacts, interactions, identities, attributes, LinkedIn profiles |
-| `derived.db` | Refactor target database for derived contacts, interactions, participations, and workflow state |
+| `clean.db` | Legacy enrichment database retained only in historical documentation |
+| `derived.db` | Derived contacts, interactions, participations, and workflow state |
 
 The files are stored in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\` by default. Cross-database
 queries can be performed at runtime by attaching one database to the other with
 `ATTACH DATABASE` — for example, an enrichment pipeline reading from `raw.db` and writing to
 `clean.db` or `derived.db`.
 
-The clean repository currently owns the batch enrichment bridge between those databases: it reads
-raw snapshots, performs cross-database loads with `ATTACH DATABASE`, and writes deterministic or
-LLM-enriched results back into `clean.db`. The new derived repository is being introduced side by
-side as the target shape for the refactored pipeline.
+The raw repository now owns the raw snapshot loader used by stage-two conversion and stage-three
+enrichment. Derived data and enrichment writes are handled by the derived repository.
 
 ## Structure
 
 ```
 Summerdawn.Evelyn.Database
-├── SqliteManifestRepository.cs   # Abstract base class for raw, clean, and derived repositories
+├── SqliteManifestRepository.cs   # Abstract base class for raw and derived repositories
 ├── Raw
 │   ├── IEvelynRawRepository.cs
 │   ├── SqliteEvelynRawRepository.cs
@@ -40,9 +38,7 @@ Summerdawn.Evelyn.Database
 │   ├── schema.json
 │   ├── migrations.json
 │   └── Sql
-└── Clean
-    ├── IEvelynCleanRepository.cs
-    ├── SqliteEvelynCleanRepository.cs
+└── Clean (legacy resources)
     ├── schema.json
     ├── migrations.json
     └── Sql
@@ -50,8 +46,7 @@ Summerdawn.Evelyn.Database
 
 ## SqliteManifestRepository
 
-Abstract base class inherited by `SqliteEvelynRawRepository`, `SqliteEvelynCleanRepository`, and
-`SqliteEvelynDerivedRepository`. Provides shared schema, migration, connection, and protected
+Abstract base class inherited by `SqliteEvelynRawRepository` and `SqliteEvelynDerivedRepository`. Provides shared schema, migration, connection, and protected
 query-execution helpers:
 
 - **`CreateAsync`** — runs all SQL files listed in `schema.json` using `IF NOT EXISTS` guards, making it safe to call against an existing database.
@@ -103,19 +98,10 @@ SQL files are resolved as embedded resources, namespaced by the subclass's assem
 
 ## Enrichment repository surface
 
-`IEvelynCleanRepository` is intentionally broader than ad-hoc query execution. In addition to
-`ExecuteQueryAsync`, it exposes enrichment-focused batch methods such as:
+`IEvelynRawRepository` now owns `LoadRawEnrichmentSnapshotAsync` for the conversion and
+enrichment pipelines.
 
-- `LoadRawEnrichmentSnapshotAsync`
-- `ReplaceDeterministicBuildAsync`
-- `LoadInteractionEnrichmentCandidatesAsync`
-- `LoadInteractionEnrichmentSourceAsync`
-- `SaveInteractionEnrichmentAsync`
-This keeps raw/clean SQL in the repository layer and lets the service layer orchestrate
-high-level enrichment phases without embedding SQL strings in the core services.
-
-`IEvelynDerivedRepository` now owns the LinkedIn-profile cache used by the refactored stage-three
-pipeline, including:
+`IEvelynDerivedRepository` owns the stage-two and stage-three write surface, including:
 
 - `LoadPendingLinkedInProfileUrlsAsync`
 - `UpsertLinkedInProfileAsync`

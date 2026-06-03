@@ -1,11 +1,9 @@
-using Microsoft.Extensions.Logging;
-
 namespace Summerdawn.Evelyn.Database.Shared;
 
 /// <summary>
 /// Provides schema creation and LinkedIn profile cache operations for the shared Evelyn SQLite database.
 /// </summary>
-public sealed class SqliteEvelynSharedRepository(string databasePath, ILogger<SqliteEvelynSharedRepository> logger)
+public sealed class SqliteEvelynSharedRepository(string databasePath)
     : SqliteManifestRepository(databasePath), IEvelynSharedRepository
 {
     /// <inheritdoc />

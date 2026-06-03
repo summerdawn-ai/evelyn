@@ -1,19 +1,15 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
-
-using Polly;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
-using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Query;
-using Summerdawn.Evelyn.Services;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -49,22 +45,25 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        // The clean repository is scoped: one instance per scope (browser circuit, CLI invocation),
-        // matching the lifetime convention of EF Core DbContext.
-        services.AddScoped<IEvelynCleanRepository>(serviceProvider =>
-            new SqliteEvelynCleanRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath,
-                serviceProvider.GetRequiredService<ILogger<SqliteEvelynCleanRepository>>()));
-
         services.AddScoped<IEvelynDerivedRepository>(serviceProvider =>
             new SqliteEvelynDerivedRepository(
                 serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath,
                 serviceProvider.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()));
 
+        services.AddScoped<IEvelynRawRepository>(serviceProvider =>
+            new SqliteEvelynRawRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath));
+
         services.AddScoped<IEvelynSharedRepository>(serviceProvider =>
             new SqliteEvelynSharedRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath,
-                serviceProvider.GetRequiredService<ILogger<SqliteEvelynSharedRepository>>()));
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath));
+
+        // Intentionally do not register the live LinkdAPI HTTP client until a working account exists.
+        // The caching client therefore falls back to shared-database lookups only.
+        services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
+            new CachingLinkedInProfileClient(
+                serviceProvider.GetRequiredService<IEvelynSharedRepository>(),
+                innerClient: serviceProvider.GetService<LinkdApiLinkedInProfileClient>()));
 
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
         // Tool deps are resolved from the caller's scope at CreateAsync time.
@@ -72,8 +71,6 @@ public static class ServiceCollectionExtensions
 
         // QueryService is scoped: each scope gets its own agent instance and default session.
         services.AddScoped<QueryService>();
-        services.AddScoped<EnrichmentBuildService>();
-        services.AddScoped<InteractionEnrichmentService>();
         services.AddScoped<ContactComparer>();
         services.AddScoped<IContactManager, ContactManager>();
         services.AddScoped<ContactConverter>();
@@ -93,44 +90,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactPromptBuilder>();
         services.AddScoped<ContactEnricher>();
         services.AddScoped<EnrichService>();
-
-        // Register the raw LinkdAPI HTTP client as its own concrete type to avoid a circular
-        // dependency when the caching wrapper is registered as ILinkedInProfileClient.
-        services.AddHttpClient<LinkdApiLinkedInProfileClient>((serviceProvider, client) =>
-        {
-            var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
-            client.BaseAddress = new Uri(options.Enrichment.LinkedInProfiles.BaseUrl.TrimEnd('/') + "/");
-        })
-        .AddResilienceHandler("linkdapi", static handler =>
-        {
-            handler.AddRetry(new HttpRetryStrategyOptions
-            {
-                MaxRetryAttempts = 20,
-                BackoffType = DelayBackoffType.Exponential,
-                UseJitter = true,
-                Delay = TimeSpan.FromSeconds(5),
-                MaxDelay = TimeSpan.FromMinutes(5),
-                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                    .Handle<HttpRequestException>()
-                    .HandleResult(static response =>
-                        response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
-                        (int)response.StatusCode >= 500),
-            });
-        });
-
-        // The caching client wraps the raw API client and is the canonical ILinkedInProfileClient.
-        // The factory explicitly resolves LinkdApiLinkedInProfileClient to break the circularity that would
-        // occur if CachingLinkedInProfileClient itself took ILinkedInProfileClient in its constructor.
-        services.AddScoped<ILinkedInProfileClient>(sp =>
-            new CachingLinkedInProfileClient(
-                sp.GetRequiredService<IEvelynSharedRepository>(),
-                sp.GetRequiredService<LinkdApiLinkedInProfileClient>()));
-
-        services.AddHttpClient<LinkedInProfileEnrichmentService>((serviceProvider, client) =>
-        {
-            var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
-            client.BaseAddress = new Uri(options.Enrichment.LinkedInProfiles.BaseUrl.TrimEnd('/') + "/");
-        });
 
         services.AddEvelynIngestServices(configuration);
 

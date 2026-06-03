@@ -15,10 +15,8 @@ Summerdawn.Evelyn/
 ├── Ingest/
 │   ├── LinkedIn/                # LinkedIn downloader/importer
 │   └── Microsoft/               # Microsoft Graph downloader/importer
-└── Services/
-    ├── EnrichmentBuildService.cs
-    ├── InteractionEnrichmentService.cs
-    └── LinkedInProfileEnrichmentService.cs
+├── Convert/                     # Stage-two raw-to-derived conversion
+└── Enrich/                      # Stage-three enrichment orchestration
 ```
 
 ## Key namespaces
@@ -67,18 +65,6 @@ The convert actors are intentionally small and specialized:
 The `Query` namespace contains the query-agent orchestration.
 `QueryService` executes natural-language questions against the derived query database.
 
-### Services
-
-The `Services` namespace contains the runtime workflows that sit around ingest / convert rather
-than inside those namespaces. The main ones are:
-
-- `EnrichmentBuildService` is the legacy deterministic clean-projection builder and remains useful
-  as a reference while the newer convert pipeline is being adopted.
-- `InteractionEnrichmentService` runs the `interaction-enrichment` agent over interactions and
-  stores summaries and topic tags back into the database.
-- `LinkedInProfileEnrichmentService` fetches public LinkedIn profile data and upserts it into the
-  derived `LinkedInProfile` cache table.
-
 ### DependencyInjection
 
 `AddEvelynServices` registers the core query, convert, enrich, and supporting database services.
@@ -90,7 +76,7 @@ All settings live under the `Evelyn` key and are bound to `EvelynOptions`:
 
 | Key | Default | Description |
 |---|---|---|
-| `Evelyn:DatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db` | Path to the enriched query database (`clean.db`) |
+| `Evelyn:DatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db` | Host database path used by the raw snapshot loader |
 | `Evelyn:Enrichment:RawDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\raw.db` | Path to the raw ingest database used by deterministic enrichment |
 | `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI agent endpoint |
 | `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` |
@@ -121,25 +107,12 @@ The dev harness surfaces the core ingest flows as:
 
 ## Enrichment
 
-The enrichment pipeline is split into three services:
-
-1. `EnrichmentBuildService` reads raw contacts, emails, calendar events, LinkedIn connections,
-   and LinkedIn messages from `raw.db`, matches them deterministically, and replaces the clean
-   projection tables in `clean.db`.
-2. `InteractionEnrichmentService` uses the embedded `interaction-enrichment` agent definition in
-   `Agents\agents.json` plus `Agents\interaction-enrichment-system-prompt.md` to generate
-   recognizable summaries and reusable topic tags.
-3. `LinkedInProfileEnrichmentService` fetches public-profile data for contacts with LinkedIn
-   profile identities and stores the cached response payload in the derived `LinkedInProfile` table.
-
-The dev harness exposes these stages as:
-
-- `build-enrichment`
-- `enrich-interactions`
-- `enrich-linkedin-profiles`
+The active enrichment pipeline lives in `Convert/` and `Enrich/`. `ConvertService` builds the
+derived contact and interaction graph from the raw snapshot, and `EnrichService` orchestrates the
+LLM-based interaction and contact enrichment passes on top of that derived graph.
 
 ## Dependencies
 
-- **Summerdawn.Evelyn.Database** — `IEvelynRawRepository`, `IEvelynCleanRepository`
+- **Summerdawn.Evelyn.Database** — `IEvelynRawRepository`, `IEvelynDerivedRepository`, `IEvelynSharedRepository`
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — AI agent framework
 - **Microsoft.Graph** — Microsoft Graph client for ingest

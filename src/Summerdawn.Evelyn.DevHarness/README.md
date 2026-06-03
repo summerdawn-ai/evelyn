@@ -15,8 +15,20 @@ Minimal validation surface for internal Evelyn components.
 evelyn-dev query --arguments <question>
 evelyn-dev query --arguments "Who did I email last week?"
 
-# init-db
-evelyn-dev init-db
+# create-db-raw
+evelyn-dev create-db-raw
+
+# create-db-derived
+evelyn-dev create-db-derived
+
+# create-db-shared
+evelyn-dev create-db-shared
+
+# convert
+evelyn-dev convert
+
+# enrich
+evelyn-dev enrich
 
 # download-linkedin
 evelyn-dev download-linkedin --arguments <resource> [output] [continue-from]

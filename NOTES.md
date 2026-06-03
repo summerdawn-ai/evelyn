@@ -139,6 +139,13 @@ Running log of non-obvious design decisions so we remember why things are the wa
   the second `ATTACH ... AS raw` throws "database raw is already in use". Because this is a
   single-user in-process SQLite file, connection pooling provides negligible benefit, so the
   fix is a one-line `Pooling=False` in `SqliteManifestRepository.BuildConnectionString`.
+- **Raw snapshot loading now reads the raw database directly** — once the clean repository was
+  removed, the stage-two and stage-three pipelines no longer needed a host database plus
+  `ATTACH DATABASE`. `SqliteEvelynRawRepository.LoadRawEnrichmentSnapshotAsync` now opens the raw
+  SQLite file directly and only keeps the query helpers that method still uses.
+- **LinkedIn public profile enrichment is cache-only for now** — DI intentionally does not
+  register the live LinkdAPI HTTP client. `CachingLinkedInProfileClient` accepts a nullable inner
+  client and returns only shared-database cache hits until a working external account is available.
 
 ### AI agent layer design
 

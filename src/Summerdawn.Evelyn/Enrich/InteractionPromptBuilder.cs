@@ -1,5 +1,5 @@
-using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -36,8 +36,8 @@ public sealed class InteractionPromptBuilder(
         };
 
     /// <summary>
-/// Builds the compact prompt used by the privacy and importance filters.
-/// </summary>
+    /// Builds the compact prompt used by the privacy and importance filters.
+    /// </summary>
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>

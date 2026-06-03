@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Database.Clean;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// Coordinates the end-to-end stage-two conversion phase.
 /// </summary>
 public sealed class ConvertService(
-    IEvelynCleanRepository cleanRepository,
+    IEvelynRawRepository rawRepository,
     IEvelynDerivedRepository derivedRepository,
     ContactConverter contactConverter,
     ContactSeedInteractionBuilder contactSeedInteractionBuilder,
@@ -37,7 +37,7 @@ public sealed class ConvertService(
         await derivedRepository.MigrateAsync(cancellationToken);
         await derivedRepository.ResetAsync(cancellationToken);
 
-        var snapshot = await cleanRepository.LoadRawEnrichmentSnapshotAsync(
+        var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(
             effectiveRawDatabasePath,
             cancellationToken);
 
