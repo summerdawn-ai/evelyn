@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -47,18 +48,14 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        services.AddScoped<IEvelynDerivedRepository>(serviceProvider =>
-            new SqliteEvelynDerivedRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath,
-                serviceProvider.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()));
+        services.AddDbContext<EvelynDerivedDbContext>((serviceProvider, optionsBuilder) =>
+            optionsBuilder.UseSqlite(
+                BuildSqliteConnectionString(
+                    serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath)));
 
         services.AddScoped<IEvelynRawRepository>(serviceProvider =>
             new SqliteEvelynRawRepository(
                 serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath));
-
-        services.AddScoped<IEvelynSharedRepository>(serviceProvider =>
-            new SqliteEvelynSharedRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath));
 
         if (configuration.GetSection("Evelyn:Connectors:LinkedInProfile").Exists() &&
             string.Equals(configuration["Evelyn:Connectors:LinkedInProfile:Provider"], "Apify", StringComparison.OrdinalIgnoreCase) &&
@@ -71,10 +68,13 @@ public static class ServiceCollectionExtensions
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             });
         }
-
+        services.AddDbContext<EvelynSharedDbContext>((serviceProvider, optionsBuilder) =>
+            optionsBuilder.UseSqlite(
+                BuildSqliteConnectionString(
+                    serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath)));
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
             new CachingLinkedInProfileClient(
-                serviceProvider.GetRequiredService<IEvelynSharedRepository>(),
+                serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
                 innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
@@ -118,4 +118,7 @@ public static class ServiceCollectionExtensions
 
         return new Uri(normalizedBaseUrl, UriKind.Absolute);
     }
+
+    private static string BuildSqliteConnectionString(string databasePath) =>
+        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 }

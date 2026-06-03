@@ -1,0 +1,64 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Summerdawn.Evelyn.Database.Derived.Entities;
+
+/// <summary>
+/// Represents an attribute attached to a derived contact.
+/// </summary>
+[Table("ContactAttribute")]
+public sealed class ContactAttributeEntity
+{
+    /// <summary>
+    /// Gets or sets the unique identifier of the contact attribute.
+    /// </summary>
+    [Key]
+    [Required]
+    public required string Id { get; set; }
+
+    /// <summary>
+    /// Gets or sets the identifier of the contact that owns the attribute.
+    /// </summary>
+    [Required]
+    public required string ContactId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the attribute type.
+    /// </summary>
+    [Required]
+    public required string Type { get; set; }
+
+    /// <summary>
+    /// Gets or sets the attribute value.
+    /// </summary>
+    [Required]
+    public required string Value { get; set; }
+
+    /// <summary>
+    /// Gets or sets the method that produced the attribute.
+    /// </summary>
+    public string? SourceMethod { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the attribute.
+    /// </summary>
+    public double? Confidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the attribute exists.
+    /// </summary>
+    public string? Evidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// </summary>
+    [Required]
+    public required string CreatedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the contact that owns this attribute.
+    /// </summary>
+    [ForeignKey(nameof(ContactId))]
+    [InverseProperty(nameof(Entities.ContactEntity.Attributes))]
+    public ContactEntity Contact { get; set; } = null!;
+}

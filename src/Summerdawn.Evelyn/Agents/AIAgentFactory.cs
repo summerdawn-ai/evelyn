@@ -38,11 +38,11 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
         {
             ["execute_sql"] = sp =>
             {
-                var repo = sp.GetRequiredService<IEvelynDerivedRepository>();
+                var dbContext = sp.GetRequiredService<EvelynDerivedDbContext>();
 
                 async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
                 {
-                    var rows = await repo.ExecuteQueryAsync(query, cancellationToken);
+                    var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
                     return JsonSerializer.Serialize(rows, RowSerializerOptions);
                 }
 

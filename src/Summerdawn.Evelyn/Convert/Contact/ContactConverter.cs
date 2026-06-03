@@ -1,4 +1,6 @@
-using Summerdawn.Evelyn.Database.Derived;
+using System.Globalization;
+
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Convert;
@@ -14,7 +16,7 @@ public sealed class ContactConverter
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
     /// <returns>The converted contacts.</returns>
-    public IReadOnlyList<ContactRecordWithIdentities> Convert(
+    public IReadOnlyList<ConvertedContact> Convert(
         IReadOnlyCollection<RawContactRecord> contacts,
         IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
     {
@@ -28,8 +30,9 @@ public sealed class ContactConverter
                 continue;
             }
 
-            string timestamp = ConvertHeuristics.BestNonEmpty(row.CreatedAtUtc, row.LastModifiedAtUtc) ??
-                DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+            string sourceObservedUtc = ConvertHeuristics.BestNonEmpty(row.CreatedAtUtc, row.LastModifiedAtUtc) ??
+                DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
             var contact = new MutableContact
             {
@@ -43,14 +46,14 @@ public sealed class ContactConverter
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
                 Category = ConvertHeuristics.InferCategory(displayName, row.JobTitle, row.CompanyName),
                 Notes = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
-                CreatedAtUtc = timestamp,
-                UpdatedAtUtc = timestamp,
+                CreatedUtc = persistedUtc,
+                LastUpdatedUtc = persistedUtc,
             };
 
-            AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", timestamp);
+            AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
             foreach (string address in ConvertHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(contact, "EmailAddress", address, "OutlookContact", false, 0.95, "Email address from Outlook contact.", timestamp);
+                AddIdentity(contact, "EmailAddress", address, "OutlookContact", false, 0.95, "Email address from Outlook contact.", sourceObservedUtc);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -64,7 +67,7 @@ public sealed class ContactConverter
                 continue;
             }
 
-            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToRecord()));
+            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string key in ConvertHeuristics.NameKeys(fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}"))
             {
@@ -81,8 +84,7 @@ public sealed class ContactConverter
             }
             else
             {
-                string timestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
-                    DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+                string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
                 contact = new MutableContact
                 {
@@ -95,8 +97,8 @@ public sealed class ContactConverter
                     PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.Position),
                     Category = ConvertHeuristics.InferCategory(fullName, row.Position, row.Company),
-                    CreatedAtUtc = timestamp,
-                    UpdatedAtUtc = timestamp,
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
                 };
 
                 convertedContacts[contact.Id] = contact;
@@ -107,7 +109,7 @@ public sealed class ContactConverter
             contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
 
             string interactionTimestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
-                contact.CreatedAtUtc;
+                DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
             AddIdentity(contact, "LinkedInProfileUrl", row.ProfileUrl, "LinkedInConnection", true, 1.0, "LinkedIn profile URL from connections export.", interactionTimestamp);
             if (!string.IsNullOrWhiteSpace(row.EmailAddress))
@@ -117,8 +119,8 @@ public sealed class ContactConverter
         }
 
         return convertedContacts.Values
-            .Select(contact => contact.ToRecord())
-            .OrderBy(contact => contact.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(contact => contact.ToConvertedContact())
+            .OrderBy(contact => contact.Contact.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
@@ -133,7 +135,7 @@ public sealed class ContactConverter
         bool isPrimary,
         double confidence,
         string evidence,
-        string createdAtUtc)
+        string sourceObservedUtc)
     {
         string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
         if (lookupKey is null)
@@ -159,9 +161,13 @@ public sealed class ContactConverter
             IsPrimary = isPrimary,
             Confidence = confidence,
             Evidence = evidence,
-            CreatedAtUtc = createdAtUtc,
+            CreatedUtc = FormatUtc(DateTimeOffset.UtcNow),
+            SourceObservedUtc = sourceObservedUtc,
         };
     }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     private sealed class MutableContact
     {
@@ -185,46 +191,63 @@ public sealed class ContactConverter
 
         public string? Notes { get; init; }
 
-        public required string CreatedAtUtc { get; init; }
+        public required string CreatedUtc { get; init; }
 
-        public required string UpdatedAtUtc { get; set; }
+        public required string LastUpdatedUtc { get; set; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Materializes the mutable contact aggregate into the immutable derived record shape.
+        /// Materializes the mutable contact aggregate into the converted entity graph shape.
         /// </summary>
-        public ContactRecordWithIdentities ToRecord() =>
-            ContactRecordWithIdentities.Create(
-                new ContactRecord(
-                    Id,
-                    ProcessingState,
-                    SourceKind,
-                    DisplayName,
-                    GivenName,
-                    FamilyName,
-                    PrimaryCompany,
-                    PrimaryTitle,
-                    Category,
-                    null,
-                    null,
-                    null,
-                    Notes,
-                    CreatedAtUtc,
-                    UpdatedAtUtc),
-                Identities.Values
-                    .Select(
-                        identity => new ContactIdentityRecord(
-                            identity.Id,
-                            identity.ContactId,
-                            identity.Kind,
-                            identity.Value,
-                            identity.SourceKind,
-                            identity.IsPrimary,
-                            identity.Confidence,
-                            identity.Evidence,
-                            identity.CreatedAtUtc))
-                    .ToArray());
+        public ConvertedContact ToConvertedContact()
+        {
+            var identities = Identities.Values
+                .Select(
+                    identity => new ConvertedContactIdentity
+                    {
+                        Identity = new ContactIdentityEntity
+                        {
+                            Id = identity.Id,
+                            ContactId = identity.ContactId,
+                            Kind = identity.Kind,
+                            Value = identity.Value,
+                            SourceKind = identity.SourceKind,
+                            IsPrimary = identity.IsPrimary,
+                            Confidence = identity.Confidence,
+                            Evidence = identity.Evidence,
+                            CreatedUtc = identity.CreatedUtc,
+                        },
+                        SourceObservedUtc = identity.SourceObservedUtc,
+                    })
+                .ToList();
+
+            var contact = new ContactEntity
+            {
+                Id = Id,
+                ProcessingState = ProcessingState,
+                SourceKind = SourceKind,
+                DisplayName = DisplayName,
+                GivenName = GivenName,
+                FamilyName = FamilyName,
+                PrimaryCompany = PrimaryCompany,
+                PrimaryTitle = PrimaryTitle,
+                Category = Category,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                Notes = Notes,
+                CreatedUtc = CreatedUtc,
+                LastUpdatedUtc = LastUpdatedUtc,
+                Identities = identities.Select(identity => identity.Identity).ToList(),
+            };
+
+            return new ConvertedContact
+            {
+                Contact = contact,
+                Identities = identities,
+            };
+        }
     }
 
     private sealed class MutableIdentity
@@ -245,6 +268,8 @@ public sealed class ContactConverter
 
         public required string Evidence { get; init; }
 
-        public required string CreatedAtUtc { get; init; }
+        public required string CreatedUtc { get; init; }
+
+        public required string SourceObservedUtc { get; init; }
     }
 }

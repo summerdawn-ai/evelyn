@@ -1,7 +1,12 @@
+using System.Globalization;
+
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Enrich;
@@ -10,7 +15,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// Coordinates stage-three enrichment for derived interactions and contacts.
 /// </summary>
 public sealed class EnrichService(
-    IEvelynDerivedRepository derivedRepository,
+    EvelynDerivedDbContext dbContext,
     IEvelynRawRepository rawRepository,
     InteractionFilter filter,
     InteractionPromptBuilder interactionPromptBuilder,
@@ -70,18 +75,36 @@ public sealed class EnrichService(
         IDictionary<string, int> stats,
         CancellationToken cancellationToken)
     {
-        var interactions = await derivedRepository.LoadInteractionsForEnrichmentAsync(
-            DerivedProcessingStates.Collated,
-            cancellationToken);
+        var interactions = await dbContext.Interactions
+            .AsNoTracking()
+            .Include(interaction => interaction.Participations)
+            .ThenInclude(participation => participation.Contact)
+            .Where(interaction => interaction.ProcessingState == DerivedProcessingStates.Collated)
+            .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? interaction.CreatedUtc)
+            .ThenBy(interaction => interaction.Id)
+            .ToListAsync(cancellationToken);
 
         int processed = 0;
         int filteredPrivate = 0;
         int filteredIrrelevant = 0;
         int errors = 0;
 
-        foreach (var context in interactions)
+        foreach (var interaction in interactions)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            var context = new EnrichInteractionContext(
+                interaction,
+                interaction.Participations
+                    .Select(participation => participation.Contact.DisplayName)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+                interaction.Participations
+                    .Select(participation => participation.ContactId)
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray());
 
             var sourceRef = SourceReferenceParser.TryParse(context.Interaction.SourceReference);
             if (sourceRef is null)
@@ -141,13 +164,16 @@ public sealed class EnrichService(
 
         if (filterResult.IsPrivate || filterResult.IsIrrelevant)
         {
-            await derivedRepository.UpdateInteractionFilterAsync(
-                context.Interaction.Id,
-                filterResult.IsPrivate,
-                filterResult.IsIrrelevant,
-                DerivedProcessingStates.Filtered,
-                now,
-                cancellationToken);
+            var interaction = await dbContext.Interactions.SingleOrDefaultAsync(
+                candidate => candidate.Id == context.Interaction.Id,
+                cancellationToken)
+                ?? throw new InvalidOperationException($"Interaction '{context.Interaction.Id}' was not found.");
+            interaction.IsConfidential = filterResult.IsPrivate;
+            interaction.IsIrrelevant = filterResult.IsIrrelevant;
+            interaction.ProcessingState = DerivedProcessingStates.Filtered;
+            interaction.LastUpdatedUtc = FormatUtc(now);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
 
             return filterResult switch
             {
@@ -175,7 +201,7 @@ public sealed class EnrichService(
             cancellationToken);
         if (deterministicParticipations.Count > 0)
         {
-            await derivedRepository.AddParticipationsAsync(deterministicParticipations, cancellationToken);
+            await AddParticipationsAsync(deterministicParticipations, cancellationToken);
         }
 
         var enrichment = await interactionEnricher.EnrichAsync(context, sourceRef, snapshot, cancellationToken);
@@ -187,10 +213,10 @@ public sealed class EnrichService(
             cancellationToken);
         if (suggestedParticipations.Count > 0)
         {
-            await derivedRepository.AddParticipationsAsync(suggestedParticipations, cancellationToken);
+            await AddParticipationsAsync(suggestedParticipations, cancellationToken);
         }
 
-        await derivedRepository.SaveInteractionEnrichmentAsync(
+        await SaveInteractionEnrichmentAsync(
             context.Interaction.Id,
             enrichment.Summary,
             enrichment.Topics,
@@ -209,7 +235,11 @@ public sealed class EnrichService(
         IDictionary<string, int> stats,
         CancellationToken cancellationToken)
     {
-        var contacts = await derivedRepository.LoadContactsForEnrichmentAsync(cancellationToken);
+        var contacts = await dbContext.Contacts
+            .AsNoTracking()
+            .Include(contact => contact.Identities)
+            .OrderBy(contact => contact.Id)
+            .ToListAsync(cancellationToken);
         int processed = 0;
         int skipped = 0;
         int errors = 0;
@@ -236,7 +266,7 @@ public sealed class EnrichService(
                     continue;
                 }
 
-                await derivedRepository.SaveContactEnrichmentAsync(
+                await SaveContactEnrichmentAsync(
                     contact.Id,
                     result.Summary,
                     result.Topics,
@@ -261,7 +291,7 @@ public sealed class EnrichService(
     /// Loads the raw and public-profile sources that feed one contact-enrichment prompt.
     /// </summary>
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(
-        ContactRecordWithIdentities contact,
+        ContactEntity contact,
         RawEnrichmentSnapshot snapshot,
         CancellationToken cancellationToken)
     {
@@ -296,25 +326,220 @@ public sealed class EnrichService(
     /// <summary>
     /// Reads one identity value from a contact aggregate.
     /// </summary>
-    private static string? GetIdentityValue(ContactRecordWithIdentities contact, string kind) =>
+    private static string? GetIdentityValue(ContactEntity contact, string kind) =>
         contact.Identities
             .Where(identity => string.Equals(identity.Kind, kind, StringComparison.Ordinal))
             .OrderByDescending(identity => identity.IsPrimary)
-            .ThenBy(identity => identity.CreatedAtUtc, StringComparer.Ordinal)
+            .ThenBy(identity => identity.CreatedUtc, StringComparer.Ordinal)
             .Select(identity => identity.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     /// <summary>
+    /// Adds new participations while preserving the repository's duplicate-ignore behavior.
+    /// </summary>
+    private async Task AddParticipationsAsync(
+        IReadOnlyCollection<ParticipationEntity> participations,
+        CancellationToken cancellationToken)
+    {
+        if (participations.Count == 0)
+        {
+            return;
+        }
+
+        string[] interactionIds = participations.Select(participation => participation.InteractionId).Distinct(StringComparer.Ordinal).ToArray();
+        string[] contactIds = participations.Select(participation => participation.ContactId).Distinct(StringComparer.Ordinal).ToArray();
+
+        var existingKeys = (await dbContext.Participations
+                .AsNoTracking()
+                .Where(participation => interactionIds.Contains(participation.InteractionId) && contactIds.Contains(participation.ContactId))
+                .Select(participation => new
+                {
+                    participation.InteractionId,
+                    participation.ContactId,
+                    participation.LinkKind,
+                    participation.SourceMethod,
+                })
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var pendingEntities = participations
+            .Where(participation => !existingKeys.Contains(new
+            {
+                participation.InteractionId,
+                participation.ContactId,
+                participation.LinkKind,
+                participation.SourceMethod,
+            }))
+            .Select(participation => new ParticipationEntity
+            {
+                Id = participation.Id,
+                InteractionId = participation.InteractionId,
+                ContactId = participation.ContactId,
+                LinkKind = participation.LinkKind,
+                SourceMethod = participation.SourceMethod,
+                Confidence = participation.Confidence,
+                Evidence = participation.Evidence,
+                CreatedUtc = participation.CreatedUtc,
+                LastUpdatedUtc = participation.LastUpdatedUtc,
+            })
+            .ToArray();
+
+        if (pendingEntities.Length == 0)
+        {
+            return;
+        }
+
+        await dbContext.Participations.AddRangeAsync(pendingEntities, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// Saves one interaction's enrichment output and replaces the topic/progress attributes as a unit.
+    /// </summary>
+    private async Task SaveInteractionEnrichmentAsync(
+        string interactionId,
+        string? summary,
+        IReadOnlyList<string> topics,
+        string processingState,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var interaction = await dbContext.Interactions.SingleOrDefaultAsync(
+            candidate => candidate.Id == interactionId,
+            cancellationToken)
+            ?? throw new InvalidOperationException($"Interaction '{interactionId}' was not found.");
+
+        interaction.Summary = summary;
+        interaction.IsConfidential = false;
+        interaction.IsIrrelevant = false;
+        interaction.ProcessingState = processingState;
+        interaction.LastUpdatedUtc = FormatUtc(timestampUtc);
+
+        await dbContext.InteractionAttributes
+            .Where(attribute => attribute.InteractionId == interactionId &&
+                (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
+            .ExecuteDeleteAsync(cancellationToken);
+
+        foreach (string topic in topics
+            .Where(topic => !string.IsNullOrWhiteSpace(topic))
+            .Select(topic => topic.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await dbContext.InteractionAttributes.AddAsync(
+                new InteractionAttributeEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    InteractionId = interactionId,
+                    Type = "Topic",
+                    Value = topic,
+                    SourceMethod = "Llm",
+                    Confidence = 0.9,
+                    Evidence = null,
+                    CreatedUtc = FormatUtc(timestampUtc),
+                },
+                cancellationToken);
+        }
+
+        await dbContext.InteractionAttributes.AddAsync(
+            new InteractionAttributeEntity
+            {
+                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                InteractionId = interactionId,
+                Type = "LlmEnriched",
+                Value = FormatUtc(timestampUtc),
+                SourceMethod = "Llm",
+                Confidence = 1.0,
+                Evidence = null,
+                CreatedUtc = FormatUtc(timestampUtc),
+            },
+            cancellationToken);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
+    }
+
+    /// <summary>
+    /// Saves one contact's enrichment output and replaces the topic/progress attributes as a unit.
+    /// </summary>
+    private async Task SaveContactEnrichmentAsync(
+        string contactId,
+        string? summary,
+        IReadOnlyList<string> topics,
+        DateTimeOffset timestampUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var contact = await dbContext.Contacts.SingleOrDefaultAsync(
+            candidate => candidate.Id == contactId,
+            cancellationToken)
+            ?? throw new InvalidOperationException($"Contact '{contactId}' was not found.");
+
+        contact.Summary = summary;
+        contact.LastUpdatedUtc = FormatUtc(timestampUtc);
+
+        await dbContext.ContactAttributes
+            .Where(attribute => attribute.ContactId == contactId &&
+                (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
+            .ExecuteDeleteAsync(cancellationToken);
+
+        foreach (string topic in topics
+            .Where(topic => !string.IsNullOrWhiteSpace(topic))
+            .Select(topic => topic.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await dbContext.ContactAttributes.AddAsync(
+                new ContactAttributeEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    ContactId = contactId,
+                    Type = "Topic",
+                    Value = topic,
+                    SourceMethod = "Llm",
+                    Confidence = 0.9,
+                    Evidence = null,
+                    CreatedUtc = FormatUtc(timestampUtc),
+                },
+                cancellationToken);
+        }
+
+        await dbContext.ContactAttributes.AddAsync(
+            new ContactAttributeEntity
+            {
+                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                ContactId = contactId,
+                Type = "LlmEnriched",
+                Value = FormatUtc(timestampUtc),
+                SourceMethod = "Llm",
+                Confidence = 1.0,
+                Evidence = null,
+                CreatedUtc = FormatUtc(timestampUtc),
+            },
+            cancellationToken);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
+    }
+
+    private static string FormatUtc(DateTimeOffset value) =>
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// Resolves directly observable raw participants into deterministic participation rows.
     /// </summary>
-    private async Task<List<ParticipationRecord>> BuildDeterministicParticipationsAsync(
+    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(
         string interactionId,
         IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants,
         ISet<string> linkedContactIds,
         CancellationToken cancellationToken)
     {
-        var participations = new List<ParticipationRecord>();
-        var now = DateTimeOffset.UtcNow;
+        var participations = new List<ParticipationEntity>();
+        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
         foreach (var rawParticipant in rawParticipants)
         {
@@ -331,14 +556,18 @@ public sealed class EnrichService(
 
             string evidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence);
             participations.Add(
-                ParticipationRecord.Create(
-                    interactionId,
-                    resolution.Contact.Id,
-                    "Participant",
-                    "Deterministic",
-                    resolution.Confidence,
-                    evidence,
-                    now));
+                new ParticipationEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    InteractionId = interactionId,
+                    ContactId = resolution.Contact.Id,
+                    LinkKind = "Participant",
+                    SourceMethod = "Deterministic",
+                    Confidence = resolution.Confidence,
+                    Evidence = evidence,
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
+                });
         }
 
         return participations;
@@ -347,15 +576,15 @@ public sealed class EnrichService(
     /// <summary>
     /// Turns agent-suggested contacts into participation rows after duplicate suppression.
     /// </summary>
-    private async Task<List<ParticipationRecord>> BuildSuggestedParticipationsAsync(
+    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(
         string interactionId,
         IReadOnlyList<SuggestedContact> suggestedContacts,
         IReadOnlyList<string> knownNames,
         ISet<string> linkedContactIds,
         CancellationToken cancellationToken)
     {
-        var participations = new List<ParticipationRecord>();
-        var now = DateTimeOffset.UtcNow;
+        var participations = new List<ParticipationEntity>();
+        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
         foreach (var suggestedContact in suggestedContacts)
         {
@@ -376,16 +605,20 @@ public sealed class EnrichService(
             }
 
             participations.Add(
-                ParticipationRecord.Create(
-                    interactionId,
-                    resolution.Contact.Id,
-                    "Participant",
-                    "Llm",
-                    resolution.Confidence,
-                    ConvertHeuristics.BestNonEmpty(
+                new ParticipationEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    InteractionId = interactionId,
+                    ContactId = resolution.Contact.Id,
+                    LinkKind = "Participant",
+                    SourceMethod = "Llm",
+                    Confidence = resolution.Confidence,
+                    Evidence = ConvertHeuristics.BestNonEmpty(
                         suggestedContact.Evidence,
                         $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
-                    now));
+                    CreatedUtc = persistedUtc,
+                    LastUpdatedUtc = persistedUtc,
+                });
         }
 
         return participations;

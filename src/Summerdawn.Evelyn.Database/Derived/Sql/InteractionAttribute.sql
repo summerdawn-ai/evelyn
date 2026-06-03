@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS InteractionAttribute (
     SourceMethod  TEXT,
     Confidence    REAL,
     Evidence      TEXT,
-    CreatedAtUtc  TEXT NOT NULL
+    CreatedUtc    TEXT NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_InteractionAttribute_Interaction_Type_Value_SourceMethod

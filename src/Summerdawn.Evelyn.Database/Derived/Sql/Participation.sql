@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS Participation (
     SourceMethod  TEXT NOT NULL,
     Confidence    REAL,
     Evidence      TEXT,
-    CreatedAtUtc  TEXT NOT NULL,
-    UpdatedAtUtc  TEXT NOT NULL
+    CreatedUtc    TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_Participation_Interaction_Contact_LinkKind_SourceMethod

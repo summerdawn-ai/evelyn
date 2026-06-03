@@ -1,0 +1,111 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Summerdawn.Evelyn.Database.Derived.Entities;
+
+/// <summary>
+/// Represents a derived contact row and its related graph edges.
+/// </summary>
+[Table("Contact")]
+public sealed class ContactEntity
+{
+    /// <summary>
+    /// Gets or sets the unique identifier of the contact.
+    /// </summary>
+    [Key]
+    [Required]
+    public required string Id { get; set; }
+
+    /// <summary>
+    /// Gets or sets the current workflow state of the contact.
+    /// </summary>
+    [Required]
+    public required string ProcessingState { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source classification that produced the contact.
+    /// </summary>
+    [Required]
+    public required string SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the preferred display name of the contact.
+    /// </summary>
+    [Required]
+    public required string DisplayName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the given name of the contact.
+    /// </summary>
+    public string? GivenName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the family name of the contact.
+    /// </summary>
+    public string? FamilyName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the primary company associated with the contact.
+    /// </summary>
+    public string? PrimaryCompany { get; set; }
+
+    /// <summary>
+    /// Gets or sets the primary title associated with the contact.
+    /// </summary>
+    public string? PrimaryTitle { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived category of the contact.
+    /// </summary>
+    public string? Category { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived relationship strength score.
+    /// </summary>
+    public double? StrengthScore { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived relationship strength label.
+    /// </summary>
+    public string? StrengthLabel { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived summary of the contact.
+    /// </summary>
+    public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets the user-authored or imported notes for the contact.
+    /// </summary>
+    public string? Notes { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// </summary>
+    [Required]
+    public required string CreatedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the UTC timestamp when the entity row was last updated.
+    /// </summary>
+    [Required]
+    public required string LastUpdatedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the identity rows loaded for this contact.
+    /// </summary>
+    [InverseProperty(nameof(ContactIdentityEntity.Contact))]
+    public ICollection<ContactIdentityEntity> Identities { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the attribute rows loaded for this contact.
+    /// </summary>
+    [InverseProperty(nameof(ContactAttributeEntity.Contact))]
+    public ICollection<ContactAttributeEntity> Attributes { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the participation rows loaded for this contact.
+    /// </summary>
+    [InverseProperty(nameof(ParticipationEntity.Contact))]
+    public ICollection<ParticipationEntity> Participations { get; set; } = [];
+}

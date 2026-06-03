@@ -1,7 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Database.Shared;
+
+using SharedLinkedInProfileEntity = Summerdawn.Evelyn.Database.Shared.Entities.LinkedInProfileEntity;
 
 namespace Summerdawn.Evelyn.Clients;
 
@@ -21,7 +25,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// </para>
 /// </summary>
 public sealed class CachingLinkedInProfileClient(
-    IEvelynSharedRepository sharedRepository,
+    EvelynSharedDbContext sharedDbContext,
     ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
 {
     /// <inheritdoc />
@@ -29,7 +33,9 @@ public sealed class CachingLinkedInProfileClient(
         string profileUrl,
         CancellationToken cancellationToken = default)
     {
-        var cached = await sharedRepository.LoadLinkedInProfileAsync(profileUrl, cancellationToken);
+        var cached = await sharedDbContext.LinkedInProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
         if (cached is not null)
         {
             return new LinkedInProfileClientResult(
@@ -49,14 +55,31 @@ public sealed class CachingLinkedInProfileClient(
             return null;
         }
 
-        await sharedRepository.UpsertLinkedInProfileAsync(
-            new LinkedInProfileRecord(
-                Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-                profileUrl,
-                result.SourceKind,
-                JsonSerializer.Serialize(result.Profile),
-                result.RawResponseJson),
-            cancellationToken);
+        string profileJson = JsonSerializer.Serialize(result.Profile);
+        var cachedEntity = await sharedDbContext.LinkedInProfiles
+            .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
+
+        if (cachedEntity is null)
+        {
+            await sharedDbContext.LinkedInProfiles.AddAsync(
+                new SharedLinkedInProfileEntity
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    LinkedInProfileUrl = profileUrl,
+                    SourceKind = result.SourceKind,
+                    ProfileJson = profileJson,
+                    RawResponseJson = result.RawResponseJson,
+                },
+                cancellationToken);
+        }
+        else
+        {
+            cachedEntity.SourceKind = result.SourceKind;
+            cachedEntity.ProfileJson = profileJson;
+            cachedEntity.RawResponseJson = result.RawResponseJson;
+        }
+
+        await sharedDbContext.SaveChangesAsync(cancellationToken);
 
         return result;
     }

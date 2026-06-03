@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS Interaction (
     EndedAtUtc      TEXT,
     LocationText    TEXT,
     SourceReference TEXT NOT NULL,
-    CreatedAtUtc    TEXT NOT NULL,
-    UpdatedAtUtc    TEXT NOT NULL
+    CreatedUtc      TEXT NOT NULL,
+    LastUpdatedUtc  TEXT NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_Interaction_SourceReference
