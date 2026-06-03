@@ -2,9 +2,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Database.Clean;
-using Summerdawn.Evelyn.Services;
+using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Database.Shared;
+using Summerdawn.Evelyn.Enrich;
+using Summerdawn.Evelyn.Query;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -40,12 +45,25 @@ public static class ServiceCollectionExtensions
             }
         });
 
-        // The clean repository is scoped: one instance per scope (browser circuit, CLI invocation),
-        // matching the lifetime convention of EF Core DbContext.
-        services.AddScoped<IEvelynCleanRepository>(serviceProvider =>
-            new SqliteEvelynCleanRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DatabasePath,
-                serviceProvider.GetRequiredService<ILogger<SqliteEvelynCleanRepository>>()));
+        services.AddScoped<IEvelynDerivedRepository>(serviceProvider =>
+            new SqliteEvelynDerivedRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath,
+                serviceProvider.GetRequiredService<ILogger<SqliteEvelynDerivedRepository>>()));
+
+        services.AddScoped<IEvelynRawRepository>(serviceProvider =>
+            new SqliteEvelynRawRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath));
+
+        services.AddScoped<IEvelynSharedRepository>(serviceProvider =>
+            new SqliteEvelynSharedRepository(
+                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath));
+
+        // Intentionally do not register the live LinkdAPI HTTP client until a working account exists.
+        // The caching client therefore falls back to shared-database lookups only.
+        services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
+            new CachingLinkedInProfileClient(
+                serviceProvider.GetRequiredService<IEvelynSharedRepository>(),
+                innerClient: serviceProvider.GetService<LinkdApiLinkedInProfileClient>()));
 
         // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
         // Tool deps are resolved from the caller's scope at CreateAsync time.
@@ -53,13 +71,25 @@ public static class ServiceCollectionExtensions
 
         // QueryService is scoped: each scope gets its own agent instance and default session.
         services.AddScoped<QueryService>();
-        services.AddScoped<EnrichmentBuildService>();
-        services.AddScoped<InteractionEnrichmentService>();
-        services.AddHttpClient<LinkedInProfileEnrichmentService>((serviceProvider, client) =>
-        {
-            var options = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value;
-            client.BaseAddress = new Uri(options.Enrichment.LinkedInProfiles.BaseUrl.TrimEnd('/') + "/");
-        });
+        services.AddScoped<ContactComparer>();
+        services.AddScoped<IContactManager, ContactManager>();
+        services.AddScoped<ContactConverter>();
+        services.AddScoped<ContactSeedInteractionBuilder>();
+        services.AddScoped<EmailConversationSplitter>();
+        services.AddScoped<EmailInteractionConverter>();
+        services.AddScoped<LinkedInConversationSplitter>();
+        services.AddScoped<LinkedInInteractionConverter>();
+        services.AddScoped<EventInteractionConverter>();
+        services.AddScoped<ConvertService>();
+        services.AddScoped<InteractionFilter>();
+        services.AddScoped<EmailInteractionPromptBuilder>();
+        services.AddScoped<LinkedInInteractionPromptBuilder>();
+        services.AddScoped<EventInteractionPromptBuilder>();
+        services.AddScoped<InteractionPromptBuilder>();
+        services.AddScoped<InteractionEnricher>();
+        services.AddScoped<ContactPromptBuilder>();
+        services.AddScoped<ContactEnricher>();
+        services.AddScoped<EnrichService>();
 
         services.AddEvelynIngestServices(configuration);
 

@@ -23,14 +23,15 @@ public static class Program
         var rootCommand = new RootCommand("Evelyn dev harness")
         {
             CreateCommand("query", "Send a query to the Evelyn agent and print the response.", static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
-            CreateCommand("init-db", "Create and migrate the clean Evelyn database.", static (handler, arguments, cancellationToken) => handler.InitDbAsync(cancellationToken)),
+            CreateCommand("create-db-raw", "Create the raw Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) => handler.CreateRawDbAsync(arguments, cancellationToken)),
+            CreateCommand("create-db-derived", "Create the derived Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken)),
+            CreateCommand("create-db-shared", "Create the shared Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken)),
+            CreateCommand("convert", "Run stage-two conversion from the raw database into the derived database.", static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken)),
+            CreateCommand("enrich", "Run stage-three enrichment on derived interactions and contacts.", static (handler, arguments, cancellationToken) => handler.EnrichAsync(arguments, cancellationToken)),
             CreateCommand("download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) => handler.DownloadLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin", "Import LinkedIn export data.", static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("import-microsoft", "Import Microsoft export data.", static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
-            CreateCommand("build-enrichment", "Rebuild deterministic clean enrichment data from the raw database.", static (handler, arguments, cancellationToken) => handler.BuildEnrichmentAsync(arguments, cancellationToken)),
-            CreateCommand("enrich-interactions", "Run LLM interaction enrichment.", static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
-            CreateCommand("enrich-linkedin-profiles", "Fetch public LinkedIn profile data into the clean database.", static (handler, arguments, cancellationToken) => handler.EnrichLinkedInProfilesAsync(arguments, cancellationToken)),
         };
 
         try

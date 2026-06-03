@@ -1,0 +1,66 @@
+using Summerdawn.Evelyn.Convert;
+
+namespace Summerdawn.Evelyn.Tests.Convert;
+
+public sealed class ContactComparerTests
+{
+    public static IEnumerable<object?[]> MatchCases()
+    {
+        yield return ["alice@example.com", "Alice Example", null, "contact-alice", 0.98];
+        yield return [null, "Alice Example", "https://www.linkedin.com/in/alice-example", "contact-alice", 1.0];
+        yield return ["alice+new@example.com", "Alice Example", null, "contact-alice", 0.75];
+        yield return [null, "Chris Example", null, null, null];
+    }
+
+    [Theory]
+    [MemberData(nameof(MatchCases))]
+    public void Match_WithKnownEvidence_ReturnsExpectedContact(
+        string? emailAddress,
+        string? displayName,
+        string? linkedInProfileUrl,
+        string? expectedContactId,
+        double? expectedConfidence)
+    {
+        var comparer = new ContactComparer();
+        var index = ContactLookupIndex.Create(
+        [
+            ConvertTestData.CreateContact(
+                "contact-alice",
+                "Alice Example",
+                ("EmailAddress", "alice@example.com"),
+                ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
+            ConvertTestData.CreateContact("contact-chris-1", "Chris Example", ("EmailAddress", "chris.one@example.com")),
+            ConvertTestData.CreateContact("contact-chris-2", "Chris Example", ("EmailAddress", "chris.two@example.com")),
+        ]);
+
+        var result = comparer.Match(index, emailAddress, displayName, linkedInProfileUrl);
+
+        if (expectedContactId is null)
+        {
+            Assert.Null(result);
+            return;
+        }
+
+        Assert.NotNull(result);
+        Assert.Equal(expectedContactId, result.ContactId);
+        Assert.Equal(expectedConfidence, result.Confidence);
+    }
+
+    [Fact]
+    public void Match_WithUniqueNormalizedNameAndNewEmail_SuggestsDerivedIdentity()
+    {
+        var comparer = new ContactComparer();
+        var index = ContactLookupIndex.Create(
+        [
+            ConvertTestData.CreateContact("contact-alice", "Dr. Alice Example", ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
+        ]);
+
+        var result = comparer.Match(index, "alice@newco.example", "Alice Example");
+
+        Assert.NotNull(result);
+        Assert.Equal("contact-alice", result.ContactId);
+        Assert.NotNull(result.SuggestedIdentity);
+        Assert.Equal("EmailAddress", result.SuggestedIdentity.Kind);
+        Assert.Equal("alice@newco.example", result.SuggestedIdentity.Value);
+    }
+}

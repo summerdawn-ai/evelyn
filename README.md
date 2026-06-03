@@ -1,38 +1,46 @@
 # Evelyn
 
-Evelyn is an ambient, agent-native relationship intelligence layer — passively enriching your relationship graph from LinkedIn, email, calendars, and contacts, then making it queryable through natural language. The name is a reference to John Evelyn, the famous English diarist.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, converts it into a derived relationship graph, enriches that graph with LLM-based summaries and tags, and exposes the result through natural-language query.
 
 ## Overview
 
-Evelyn aggregates raw data from LinkedIn, Outlook email and calendar, and contacts into a local SQLite relationship graph, then exposes that graph through a natural-language query agent. It is designed to run quietly in the background without requiring active CRM maintenance.
+The active pipeline uses three local SQLite databases:
 
-For background on goals, capabilities, and the competitive landscape see [docs/VISION.md](docs/VISION.md). For concrete end-user scenarios see [docs/USECASES.md](docs/USECASES.md). The enrichment pipeline from raw ingest to queryable graph is described in [docs/PIPELINE.md](docs/PIPELINE.md).
+| File | Purpose |
+|---|---|
+| `raw.db` | Imported Outlook and LinkedIn source material |
+| `derived.db` | Contacts, interactions, participations, and attributes used by convert, enrich, and query |
+| `shared.db` | Reusable cache data, currently public LinkedIn profile payloads |
 
-### Features
+For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
 
-- **Natural-language queries** — ask questions about your contacts and interactions in plain English; the agent translates them to SQL and returns a formatted answer
-- **Passive enrichment** — raw data is imported once and progressively enriched into a clean relationship graph without manual CRM work
-- **Two-database design** — raw ingest data (`raw.db`) is kept separate from the enriched query graph (`clean.db`); they can be cross-queried via SQLite `ATTACH`
-- **Local-first and private** — all data stays on your machine; no cloud sync
-- **Agent-native** — the query endpoint is an HTTP API suitable for use as an MCP tool or from any agent framework
+## Features
 
-## Repository Structure
+- **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
+- **Deterministic convert stage** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement
+- **Agentic enrichment stage** — interactions and contacts are enriched in place with privacy-aware summaries, reusable topic tags, and suggested contacts
+- **Local-first architecture** — sensitive source data stays on the machine in `raw.db`
+- **Shared cache boundary** — reusable public-profile cache entries live in `shared.db` rather than in the raw import database or the main graph tables
 
-- src
-  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — Core library: query agent, ingest orchestration, and service registration
-  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite database definitions and repositories
-  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
-  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat interface
-  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — CLI development tool
-- tools — Standalone import tools
-- docs — Background reference documents
+`clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
+
+## Repository structure
+
+- `src`
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, convert, enrich, query, ingest, and DI registration
+  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, and shared databases
+  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core query host
+  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat UI
+  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI validation surface
+- `docs` — product and architecture reference documents
+- `tests` — automated tests for the core/database code
 
 ## Development
 
 ### Prerequisites
 
 - .NET 10 SDK
-- An [OpenRouter](https://openrouter.ai) API key (or any compatible OpenAI-API endpoint)
+- An OpenAI-compatible API key for the agent layer (OpenRouter is the current default)
 
 ### Build
 
@@ -42,19 +50,20 @@ dotnet build src/
 
 ### Local data directory
 
-All per-user runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
+By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Raw ingest database (contacts, emails, calendar, LinkedIn) |
-| `clean.db` | Enriched query database used by the agent |
-| `appsettings.json` | Local configuration overrides (API keys, endpoint, etc.) |
+| `raw.db` | Raw ingest database |
+| `derived.db` | Active relationship graph used by convert, enrich, and query |
+| `shared.db` | Shared cache database |
+| `appsettings.json` | Local configuration overrides |
 
 ### Configuration and API keys
 
-Both the API and the DevHarness automatically load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` as the first configuration source. Place API keys and setting overrides there without touching any file tracked by Git.
+Both the API and the dev harness automatically load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` as the first configuration source.
 
-A minimal `appsettings.json` for running against OpenRouter looks like:
+Minimal example:
 
 ```json
 {
@@ -66,21 +75,21 @@ A minimal `appsettings.json` for running against OpenRouter looks like:
 }
 ```
 
-Alternatively, set the `OPENROUTER_API_KEY` environment variable — the configuration chain falls back to it automatically.
-
 | Config key | Default | Description |
 |---|---|---|
-| `Evelyn:DatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\clean.db` | Path to the enriched query database |
-| `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI agent endpoint |
-| `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` env var |
+| `Evelyn:Enrichment:RawDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\raw.db` | Path to the raw import database |
+| `Evelyn:DerivedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\derived.db` | Path to the active derived graph |
+| `Evelyn:SharedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\shared.db` | Path to the shared cache database |
+| `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI endpoint |
+| `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` |
 
-### Running the DevHarness
+### Running the dev harness
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
 ```
 
-Type a natural-language question at the prompt and press Enter. See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for all available commands.
+See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
 
 ### Running the API
 
@@ -88,14 +97,14 @@ Type a natural-language question at the prompt and press Enter. See [`src/Summer
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
 
-### Running the Dashboard
+### Running the dashboard
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
-Start the API first, then the Dashboard. Open the URL printed to the console and enter a question.
+Start the API first, then the dashboard.
 
 ## Design decisions
 
-Significant design decisions and their rationale are recorded in [`NOTES.md`](NOTES.md).
+Important design decisions and durable architecture notes live in [`NOTES.md`](NOTES.md).

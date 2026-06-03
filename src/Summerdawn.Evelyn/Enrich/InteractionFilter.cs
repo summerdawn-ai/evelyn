@@ -1,0 +1,172 @@
+using System.Text.Json;
+
+using Microsoft.Agents.AI;
+
+using Summerdawn.Evelyn.Agents;
+
+namespace Summerdawn.Evelyn.Enrich;
+
+/// <summary>
+/// Runs privacy and importance classification for a single interaction.
+/// </summary>
+public sealed class InteractionFilter(
+    IAIAgentFactory factory,
+    IServiceProvider services,
+    ILogger<InteractionFilter> logger) : IDisposable
+{
+    private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
+    private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
+    private readonly Lazy<Task<AIAgent>> eventImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventImportanceFilter, services));
+    private bool disposed;
+
+    /// <summary>
+    /// Evaluates whether an interaction should be kept, hidden for privacy, or marked irrelevant.
+    /// </summary>
+    /// <param name="filterPrompt">The compact filter prompt describing the interaction.</param>
+    /// <param name="interactionType">The derived interaction type.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The combined filter result.</returns>
+    public async Task<InteractionFilterResult> FilterAsync(
+        string filterPrompt,
+        string interactionType,
+        CancellationToken cancellationToken = default)
+    {
+        var privacyAgent = await privacyAgentLazy.Value;
+        var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
+        string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, privacySession, options: null, cancellationToken)).Text ?? string.Empty;
+        var privacyPayload = TryParsePrivacyPayload(privacyResponse);
+        if (privacyPayload?.IsPrivate == true)
+        {
+            return new InteractionFilterResult(true, false, privacyPayload.Reason);
+        }
+
+        string? importanceKey = interactionType switch
+        {
+            "EmailConversation" => AgentKeys.EmailImportanceFilter,
+            "LinkedInConversation" => AgentKeys.EmailImportanceFilter,
+            "CalendarEvent" => AgentKeys.EventImportanceFilter,
+            _ => null,
+        };
+
+        if (importanceKey is null)
+        {
+            return new InteractionFilterResult(false, false, null);
+        }
+
+        var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
+            ? await eventImportanceAgentLazy.Value
+            : await emailImportanceAgentLazy.Value;
+        var importanceSession = await importanceAgent.CreateSessionAsync(cancellationToken);
+        string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, importanceSession, options: null, cancellationToken)).Text ?? string.Empty;
+        var importancePayload = TryParseImportancePayload(importanceResponse);
+        if (importancePayload?.IsImportant == false)
+        {
+            return new InteractionFilterResult(false, true, importancePayload.Reason);
+        }
+
+        if (importancePayload is null)
+        {
+            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
+        }
+
+        return new InteractionFilterResult(false, false, null);
+    }
+
+    /// <summary>
+    /// Disposes any created agent instances.
+    /// </summary>
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        DisposeAgent(privacyAgentLazy);
+        DisposeAgent(emailImportanceAgentLazy);
+        DisposeAgent(eventImportanceAgentLazy);
+    }
+
+    /// <summary>
+    /// Parses the privacy agent JSON payload into the minimal filter result shape.
+    /// </summary>
+    private static FilterPrivacyPayload? TryParsePrivacyPayload(string response)
+    {
+        if (!TryParseRoot(response, out var root))
+        {
+            return null;
+        }
+
+        bool isPrivate = root.TryGetProperty("is_private", out var value) &&
+            value.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+            value.GetBoolean();
+        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
+            ? reasonValue.GetString()?.Trim()
+            : null;
+        return new FilterPrivacyPayload(isPrivate, reason);
+    }
+
+    /// <summary>
+    /// Parses the importance agent JSON payload, defaulting malformed results to important.
+    /// </summary>
+    private static FilterImportancePayload? TryParseImportancePayload(string response)
+    {
+        if (!TryParseRoot(response, out var root))
+        {
+            return null;
+        }
+
+        bool isImportant = !root.TryGetProperty("is_important", out var value) ||
+            value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+            value.GetBoolean();
+        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
+            ? reasonValue.GetString()?.Trim()
+            : null;
+        return new FilterImportancePayload(isImportant, reason);
+    }
+
+    /// <summary>
+    /// Extracts a JSON root object from a raw agent response, including fenced-code responses.
+    /// </summary>
+    private static bool TryParseRoot(string response, out JsonElement root)
+    {
+        root = default;
+        string trimmed = response.Trim();
+        if (trimmed.StartsWith("```", StringComparison.Ordinal))
+        {
+            string[] chunks = trimmed.Split("```", StringSplitOptions.RemoveEmptyEntries);
+            trimmed = chunks.Length == 0 ? trimmed : chunks[0];
+            if (trimmed.StartsWith("json", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmed = trimmed[4..].Trim();
+            }
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(trimmed);
+            root = document.RootElement.Clone();
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Disposes a lazily created agent only when its construction has completed successfully.
+    /// </summary>
+    private static void DisposeAgent(Lazy<Task<AIAgent>> agentLazy)
+    {
+        if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
+        {
+            (agentLazy.Value.Result as IDisposable)?.Dispose();
+        }
+    }
+
+    private sealed record FilterPrivacyPayload(bool IsPrivate, string? Reason);
+
+    private sealed record FilterImportancePayload(bool IsImportant, string? Reason);
+}

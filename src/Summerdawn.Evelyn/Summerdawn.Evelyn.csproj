@@ -28,8 +28,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Agents\agents.json" />
-    <EmbeddedResource Include="Agents\query-system-prompt.md" />
-    <EmbeddedResource Include="Agents\interaction-enrichment-system-prompt.md" />
+    <EmbeddedResource Include="Agents\Prompts\**" />
   </ItemGroup>
 
 </Project>

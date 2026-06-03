@@ -1,0 +1,26 @@
+CREATE TABLE IF NOT EXISTS Contact (
+    Id              TEXT NOT NULL PRIMARY KEY,
+    ProcessingState TEXT NOT NULL,
+    SourceKind      TEXT NOT NULL,
+    DisplayName     TEXT NOT NULL,
+    GivenName       TEXT,
+    FamilyName      TEXT,
+    PrimaryCompany  TEXT,
+    PrimaryTitle    TEXT,
+    Category        TEXT,
+    StrengthScore   REAL,
+    StrengthLabel   TEXT,
+    Summary         TEXT,
+    Notes           TEXT,
+    CreatedAtUtc    TEXT NOT NULL,
+    UpdatedAtUtc    TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS IX_Contact_ProcessingState
+    ON Contact(ProcessingState);
+
+CREATE INDEX IF NOT EXISTS IX_Contact_SourceKind
+    ON Contact(SourceKind);
+
+CREATE INDEX IF NOT EXISTS IX_Contact_DisplayName
+    ON Contact(DisplayName);
