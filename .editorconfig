@@ -38,6 +38,11 @@ end_of_line = crlf
 # C# files
 [*.cs]
 
+#### C# File Names ####
+
+# Prefer one top-level type per file
+dotnet_diagnostic.RCS1060.severity = warning
+
 #### C# Layout ####
 
 # Set indentation and spacing
