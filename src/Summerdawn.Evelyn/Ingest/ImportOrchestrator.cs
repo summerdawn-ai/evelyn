@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Enrich;
 
 namespace Summerdawn.Evelyn.Ingest;
 
@@ -809,11 +810,4 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         string[] parts = raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return "[" + string.Join(",", parts.Select(p => JsonSerializer.Serialize(p))) + "]";
     }
-}
-
-// JsonElement extension helper
-internal static class JsonElementExtensions
-{
-    internal static string? Str(this JsonElement el, string prop) =>
-        el.TryGetProperty(prop, out var v) ? v.GetString() : null;
 }

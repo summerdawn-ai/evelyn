@@ -1,6 +1,7 @@
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Query;
+using Summerdawn.Evelyn.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,7 +46,3 @@ app.MapPost("/api/query", async (
 });
 
 await app.RunAsync();
-
-internal sealed record QueryRequest(string Question);
-
-internal sealed record QueryResponse(string Answer);
