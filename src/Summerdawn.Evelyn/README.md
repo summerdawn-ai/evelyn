@@ -18,7 +18,7 @@ Summerdawn.Evelyn/
 
 ## Key namespaces
 
-### `Agents`
+### Agents
 
 The agent layer is infrastructure, not workflow orchestration.
 
@@ -26,7 +26,7 @@ The agent layer is infrastructure, not workflow orchestration.
 - Prompts are embedded markdown resources under `Agents\Prompts`.
 - The query agent's `execute_sql` tool runs against `IEvelynDerivedRepository`.
 
-### `Ingest`
+### Ingest
 
 Owns the raw-data acquisition pipeline.
 
@@ -34,7 +34,7 @@ Owns the raw-data acquisition pipeline.
 - import services normalize that data into `raw.db`
 - the ingest stage stops at raw storage
 
-### `Convert`
+### Convert
 
 Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 
@@ -55,7 +55,7 @@ Key helpers:
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
 - `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
 
-### `Enrich`
+### Enrich
 
 Owns stage-three enrichment on top of the derived graph.
 
@@ -68,33 +68,32 @@ Owns stage-three enrichment on top of the derived graph.
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client without a live HTTP provider in the default DI setup, so shared-cache hits work and cache misses simply return no profile.
 
-### `Query`
+### Query
 
 `QueryService` wraps the query agent and runs natural-language questions against the derived database.
 
 ## Configuration
 
-All settings live under the `Evelyn` key and bind to `EvelynOptions`.
+All settings live under the `Evelyn` key.
 
 | Key | Default | Description |
 |---|---|---|
-| `Evelyn:Enrichment:RawDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\raw.db` | Path to the raw import database |
-| `Evelyn:DerivedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\derived.db` | Path to the active derived graph |
-| `Evelyn:SharedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\shared.db` | Path to the shared cache database |
-| `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI endpoint |
-| `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` |
-| `Evelyn:Agent:ApiKeyEnvironmentVariable` | `OPENROUTER_API_KEY` | Environment variable used for the agent API key |
-
-| `Evelyn:Enrichment:LinkedInProfiles:BaseUrl` | `https://linkdapi.com/api/v1` | Config surface for the public LinkedIn profile client |
-| `Evelyn:Enrichment:LinkedInProfiles:ApiKey` | *(none)* | Optional LinkdAPI key for future live profile fetching |
-| `Evelyn:Enrichment:LinkedInProfiles:ApiKeyEnvironmentVariable` | `LINKDAPI_KEY` | Environment variable used for the LinkdAPI key |
+| `Evelyn:DataDirectory` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` | Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json` |
+| `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
+| `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
+| `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
+| `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
+| `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |
+| `Evelyn:Connectors:Microsoft:ClientSecret` | *(none)* | Microsoft connector client secret |
+| `Evelyn:Connectors:LinkedIn:UserId` | *(none)* | LinkedIn connector user ID |
+| `Evelyn:Connectors:LinkedIn:AccessToken` | *(none)* | LinkedIn connector access token |
+| `Evelyn:Connectors:Apify:BaseUrl` | `https://api.apify.com/v2/acts` | Apify actor API base URL |
+| `Evelyn:Connectors:Apify:LinkedInProfileActor` | `harvestapi~linkedin-profile-scraper` | Apify actor name |
+| `Evelyn:Connectors:Apify:ApiKey` | *(none)* | Apify API key |
 
 Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
 
-Backwards-compatibility bridges still exist for:
-
-- `OpenRouter:ApiKey` -> `Evelyn:Agent:ApiKey`
-- `LinkdApi:ApiKey` -> `Evelyn:Enrichment:LinkedInProfiles:ApiKey`
+Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
 
 ## Dev harness surface
 

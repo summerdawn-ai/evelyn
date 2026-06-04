@@ -61,39 +61,9 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 ### Configuration and API keys
 
-Both the API and the dev harness automatically load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` as the first configuration source.
+Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
-Minimal example:
-
-```json
-{
-  "Evelyn": {
-    "Agent": {
-      "ApiKey": "sk-or-..."
-    },
-    "Connectors": {
-      "LinkedInProfile": {
-        "Provider": "Apify",
-        "Apify": {
-          "BaseUrl": "https://api.apify.com/v2/actors/harvestapi~linkedin-profile-scraper",
-          "ApiKey": "apify-..."
-        }
-      }
-    }
-  }
-}
-```
-
-| Config key | Default | Description |
-|---|---|---|
-| `Evelyn:Enrichment:RawDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\raw.db` | Path to the raw import database |
-| `Evelyn:DerivedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\derived.db` | Path to the active derived graph |
-| `Evelyn:SharedDatabasePath` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\shared.db` | Path to the shared cache database |
-| `Evelyn:Agent:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the AI endpoint |
-| `Evelyn:Agent:ApiKey` | *(none)* | API key; falls back to `OPENROUTER_API_KEY` |
-| `Evelyn:Connectors:LinkedInProfile:Provider` | *(none)* | Enables a live public-profile connector when set to `Apify` |
-| `Evelyn:Connectors:LinkedInProfile:Apify:BaseUrl` | *(none)* | Base actor URL for the Apify LinkedIn profile scraper |
-| `Evelyn:Connectors:LinkedInProfile:Apify:ApiKey` | *(none)* | Apify API token for the LinkedIn profile scraper |
+The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 
 ### Running the dev harness
 

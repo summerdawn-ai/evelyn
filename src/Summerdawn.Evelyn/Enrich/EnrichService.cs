@@ -3,7 +3,6 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Derived.Entities;
@@ -23,7 +22,6 @@ public sealed class EnrichService(
     IContactManager contactManager,
     ILinkedInProfileClient linkedInProfileClient,
     ContactEnricher contactEnricher,
-    IOptions<EvelynOptions> options,
     ILogger<EnrichService> logger) : IDisposable
 {
     /// <summary>
@@ -36,10 +34,9 @@ public sealed class EnrichService(
         string? rawDatabasePath = null,
         CancellationToken cancellationToken = default)
     {
-        string effectiveRawDatabasePath = rawDatabasePath ?? options.Value.Enrichment.RawDatabasePath;
-        var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(
-            effectiveRawDatabasePath,
-            cancellationToken);
+        var snapshot = rawDatabasePath is null
+            ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
+            : await new SqliteEvelynRawRepository(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
         await contactManager.InitializeAsync(cancellationToken);
 

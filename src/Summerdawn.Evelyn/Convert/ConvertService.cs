@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
@@ -21,7 +20,6 @@ public sealed class ConvertService(
     LinkedInInteractionConverter linkedInInteractionConverter,
     EventInteractionConverter eventInteractionConverter,
     IContactManager contactManager,
-    IOptions<EvelynOptions> options,
     ILogger<ConvertService> logger)
 {
     /// <summary>
@@ -33,16 +31,16 @@ public sealed class ConvertService(
         string? rawDatabasePath = null,
         CancellationToken cancellationToken = default)
     {
-        string effectiveRawDatabasePath = rawDatabasePath ?? options.Value.Enrichment.RawDatabasePath;
+        var snapshot = rawDatabasePath is null
+            ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
+            : await new SqliteEvelynRawRepository(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
+
+        string effectiveRawDatabasePath = rawDatabasePath ?? "configured raw database";
         logger.LogInformation("Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
 
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
         await ResetDerivedAsync(cancellationToken);
-
-        var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(
-            effectiveRawDatabasePath,
-            cancellationToken);
 
         var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
         var contactSeedInteractions = contactSeedInteractionBuilder.Build(convertedContacts);

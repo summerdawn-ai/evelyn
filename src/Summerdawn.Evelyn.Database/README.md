@@ -46,7 +46,7 @@ Summerdawn.Evelyn.Database/
 
 ## Repository responsibilities
 
-### `SqliteManifestRepository`
+### SqliteManifestRepository
 
 Shared base class for the concrete repositories. It provides:
 

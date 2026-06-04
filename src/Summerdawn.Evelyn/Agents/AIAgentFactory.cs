@@ -1,4 +1,3 @@
-using System.ClientModel;
 using System.Reflection;
 using System.Text.Json;
 
@@ -8,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenAI;
 
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Agents;
@@ -19,7 +17,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// embedded <c>agents.json</c> resource. Tool implementations are registered in code
 /// and composed per agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
-public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFactory
+public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
 {
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
     private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
@@ -56,10 +54,6 @@ public sealed class AIAgentFactory(IOptions<EvelynOptions> options) : IAIAgentFa
 
     // Loaded once from the embedded agents.json at class initialization.
     private static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
-
-    private readonly OpenAIClient openAIClient = new(
-        new ApiKeyCredential(options.Value.Agent.ResolveApiKey()),
-        new OpenAIClientOptions { Endpoint = new Uri(options.Value.Agent.BaseUrl) });
 
     /// <inheritdoc/>
     public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)

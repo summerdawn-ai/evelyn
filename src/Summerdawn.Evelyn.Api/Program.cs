@@ -1,16 +1,10 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Query;
 
 var builder = WebApplication.CreateBuilder(args);
 
-string localSettingsPath = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Summerdawn.ai", "Evelyn", "appsettings.json");
-
-if (File.Exists(localSettingsPath))
-{
-    builder.Configuration.AddJsonFile(localSettingsPath, optional: false, reloadOnChange: false);
-}
+builder.Configuration.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 0);
 
 builder.Services.AddCors(options =>
 {

@@ -1,8 +1,17 @@
+using System.ClientModel;
 using System.Net.Http.Headers;
+
+using Azure.Core;
+using Azure.Identity;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+
+using OpenAI;
+
+using Polly;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
@@ -12,6 +21,7 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Enrich;
+using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Query;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
@@ -29,59 +39,115 @@ public static class ServiceCollectionExtensions
     /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
     public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<EvelynOptions>(configuration.GetSection("Evelyn"));
+        // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
+        var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
 
-        // Bridge the existing OpenRouter:ApiKey config entry for backwards-compatibility
-        // when no Evelyn:Agent:ApiKey is explicitly set.
-        services.PostConfigure<EvelynOptions>(opts =>
+        // --- Resolve the three local database files from the configured data directory. ---
+        string dataDirectory = options.DataDirectory;
+        string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
+        string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
+        string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
+
+        // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
+        string agentBaseUrl = options.Agents.BaseUrl;
+        string? agentApiKey = options.Agents.ApiKey;
+        string? apifyApiKey = options.Connectors.Apify.ApiKey;
+        string apifyActor = options.Connectors.Apify.LinkedInProfileActor;
+        string apifyBaseUrl = options.Connectors.Apify.BaseUrl;
+        string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
+
+        // --- Register database access and cache-backed profile lookup. ---
+        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) =>
+            optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
+        services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
+        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) =>
+            optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
+
+        if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
-            if (string.IsNullOrWhiteSpace(opts.Agent.ApiKey) &&
-                configuration["OpenRouter:ApiKey"] is { Length: > 0 } openRouterKey)
-            {
-                opts.Agent.ApiKey = openRouterKey;
-            }
-
-            if (string.IsNullOrWhiteSpace(opts.Enrichment.LinkedInProfiles.ApiKey) &&
-                configuration["LinkdApi:ApiKey"] is { Length: > 0 } linkdApiKey)
-            {
-                opts.Enrichment.LinkedInProfiles.ApiKey = linkdApiKey;
-            }
-        });
-
-        services.AddDbContext<EvelynDerivedDbContext>((serviceProvider, optionsBuilder) =>
-            optionsBuilder.UseSqlite(
-                BuildSqliteConnectionString(
-                    serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath)));
-
-        services.AddScoped<IEvelynRawRepository>(serviceProvider =>
-            new SqliteEvelynRawRepository(
-                serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath));
-
-        if (configuration.GetSection("Evelyn:Connectors:LinkedInProfile").Exists() &&
-            string.Equals(configuration["Evelyn:Connectors:LinkedInProfile:Provider"], "Apify", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(configuration["Evelyn:Connectors:LinkedInProfile:Apify:BaseUrl"]))
-        {
-            services.AddHttpClient<ApifyLinkedInProfileClient>((serviceProvider, client) =>
-            {
-                var connectorOptions = serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.Connectors.LinkedInProfile.Apify;
-                client.BaseAddress = BuildLinkedInProfileConnectorUri(connectorOptions.BaseUrl!);
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            });
+            services.AddHttpClient<ApifyLinkedInProfileClient>(client =>
+                {
+                    client.BaseAddress = new Uri(
+                        $"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/",
+                        UriKind.Absolute);
+                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                })
+                .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey));
         }
-        services.AddDbContext<EvelynSharedDbContext>((serviceProvider, optionsBuilder) =>
-            optionsBuilder.UseSqlite(
-                BuildSqliteConnectionString(
-                    serviceProvider.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath)));
+
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
             new CachingLinkedInProfileClient(
                 serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
                 innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
-        // AIAgentFactory is a singleton: it holds the OpenAI client and static agent configs.
-        // Tool deps are resolved from the caller's scope at CreateAsync time.
+        // --- Register the agent layer. ---
+        services.AddSingleton(_ =>
+        {
+            if (string.IsNullOrWhiteSpace(agentApiKey))
+            {
+                throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
+            }
+
+            return new OpenAIClient(
+                new ApiKeyCredential(agentApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(agentBaseUrl) });
+        });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // QueryService is scoped: each scope gets its own agent instance and default session.
+        // --- Register ingest clients, auth, and retry policies. ---
+        services.AddSingleton<TokenCredential>(_ => CreateMicrosoftTokenCredential(options));
+        services.AddTransient<GraphAuthenticationHandler>();
+        services.AddTransient<LinkedInRunFactory>();
+        services.AddTransient<LinkedInDownloadService>();
+        services.AddTransient<MicrosoftRunFactory>();
+        services.AddTransient<MicrosoftDownloadService>();
+        services.AddTransient<IngestImportService>();
+        services.AddHttpClient<LinkedInDownloader>(client =>
+            {
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .AddHttpMessageHandler(() => new LinkedInAuthenticationHandler(
+                linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
+            .AddResilienceHandler("linkedin", static handler =>
+            {
+                handler.AddRetry(new HttpRetryStrategyOptions
+                {
+                    MaxRetryAttempts = 20,
+                    BackoffType = DelayBackoffType.Exponential,
+                    UseJitter = true,
+                    Delay = TimeSpan.FromSeconds(5),
+                    MaxDelay = TimeSpan.FromMinutes(5),
+                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                        .Handle<HttpRequestException>()
+                        .HandleResult(static response =>
+                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
+                            (int)response.StatusCode >= 500),
+                });
+            });
+
+        services.AddHttpClient<MicrosoftDownloader>(client =>
+            {
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .AddHttpMessageHandler<GraphAuthenticationHandler>()
+            .AddResilienceHandler("graph", static handler =>
+            {
+                handler.AddRetry(new HttpRetryStrategyOptions
+                {
+                    MaxRetryAttempts = 20,
+                    BackoffType = DelayBackoffType.Exponential,
+                    UseJitter = true,
+                    Delay = TimeSpan.FromSeconds(5),
+                    MaxDelay = TimeSpan.FromMinutes(5),
+                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
+                        .Handle<HttpRequestException>()
+                        .HandleResult(static response =>
+                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
+                            (int)response.StatusCode >= 500),
+                });
+            });
+
+        // --- Register the convert, enrich, and query pipeline services. ---
         services.AddScoped<QueryService>();
         services.AddScoped<ContactComparer>();
         services.AddScoped<IContactManager, ContactManager>();
@@ -103,22 +169,27 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactEnricher>();
         services.AddScoped<EnrichService>();
 
-        services.AddEvelynIngestServices(configuration);
-
         return new EvelynServicesBuilder(services);
-    }
-
-    private static Uri BuildLinkedInProfileConnectorUri(string baseUrl)
-    {
-        string normalizedBaseUrl = baseUrl.EndsWith("/", StringComparison.Ordinal)
-            ? baseUrl
-            : $"{baseUrl}/";
-
-        normalizedBaseUrl = normalizedBaseUrl.Replace("/actors/", "/acts/", StringComparison.OrdinalIgnoreCase);
-
-        return new Uri(normalizedBaseUrl, UriKind.Absolute);
     }
 
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
+
+    private static TokenCredential CreateMicrosoftTokenCredential(EvelynOptions options)
+    {
+        string? tenantId = options.Connectors.Microsoft.TenantId;
+        string? clientId = options.Connectors.Microsoft.ClientId;
+        string? clientSecret = options.Connectors.Microsoft.ClientSecret;
+
+        if (string.IsNullOrWhiteSpace(tenantId) ||
+            string.IsNullOrWhiteSpace(clientId) ||
+            string.IsNullOrWhiteSpace(clientSecret))
+        {
+            throw new InvalidOperationException(
+                "Missing Microsoft connector configuration. Set 'Evelyn:Connectors:Microsoft:TenantId', " +
+                "'Evelyn:Connectors:Microsoft:ClientId', and 'Evelyn:Connectors:Microsoft:ClientSecret'.");
+        }
+
+        return new ClientSecretCredential(tenantId, clientId, clientSecret);
+    }
 }

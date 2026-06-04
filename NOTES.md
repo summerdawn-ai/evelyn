@@ -13,6 +13,8 @@ This file is append-only. Existing entries are historical records and later chan
   - **`Summerdawn.Evelyn.Dashboard`** — separate UI project because Blazor/WebAssembly concerns are a real boundary.
   - **`Summerdawn.Evelyn.DevHarness`** — thin developer-facing wrapper over the real libraries for ad-hoc validation.
 - **Dev harness parses, core stays typed** — `Summerdawn.Evelyn.DevHarness` owns raw string coercion from `--arguments`, while `Summerdawn.Evelyn` services expose normal typed APIs.
+- **Configuration is composition-root only** — `EvelynOptions` is just the bound settings shape; services do not inject it, and host startup owns path resolution plus HTTP client wiring.
+- **Default local paths live on `EvelynOptions`** — there is no separate `EvelynPaths` helper; code that truly needs the built-in default uses `EvelynOptions.DefaultDataDirectory`.
 - **No checked-in solution file** — `Evelyn.slnx` was removed because keeping the project list and virtual folders in sync with the repo was needless maintenance. Building `src\` and testing the relevant projects directly is enough.
 
 ## Core

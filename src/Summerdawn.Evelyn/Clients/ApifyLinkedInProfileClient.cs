@@ -2,16 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-using Summerdawn.Evelyn.Configuration;
-
 namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
 /// Calls the Apify LinkedIn profile actor and translates its response shape into the normalized public-profile model.
 /// </summary>
-public sealed class ApifyLinkedInProfileClient(
-    HttpClient httpClient,
-    IOptions<EvelynOptions> options) : ILinkedInProfileClient
+public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedInProfileClient
 {
     private const string SourceKind = "Apify";
     private const string ProfileScraperMode = "Profile details no email ($4 per 1k)";
@@ -23,11 +19,9 @@ public sealed class ApifyLinkedInProfileClient(
         string profileUrl,
         CancellationToken cancellationToken = default)
     {
-        var connectorOptions = options.Value.Connectors.LinkedInProfile.Apify;
-        string apiKey = connectorOptions.ResolveApiKey();
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
-            $"run-sync-get-dataset-items?token={Uri.EscapeDataString(apiKey)}")
+            "run-sync-get-dataset-items")
         {
             Content = JsonContent.Create(new ApifyRunInputDto(ProfileScraperMode, [profileUrl]), options: RequestJsonOptions),
         };

@@ -5,10 +5,9 @@ namespace Summerdawn.Evelyn.Database.Raw;
 public sealed partial class SqliteEvelynRawRepository
 {
     public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        string rawDatabasePath,
         CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenSnapshotConnection(rawDatabasePath);
+        await using var connection = OpenConnection();
 
         var contacts = await ReadAllAsync(
             connection,
@@ -273,10 +272,4 @@ public sealed partial class SqliteEvelynRawRepository
     private static bool GetBoolean(SqliteDataReader reader, int ordinal) =>
         !reader.IsDBNull(ordinal) && reader.GetInt64(ordinal) != 0;
 
-    private static SqliteConnection OpenSnapshotConnection(string rawDatabasePath)
-    {
-        var connection = new SqliteConnection($"Data Source={rawDatabasePath};Foreign Keys=True;Pooling=False;");
-        connection.Open();
-        return connection;
-    }
 }

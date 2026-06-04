@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.DevHarness;
@@ -97,7 +98,10 @@ public static class Program
     {
         var builder = Host.CreateApplicationBuilder();
 
-        builder.Configuration.AddEvelynHarnessSettings(settingsFiles);
+        builder.Configuration
+            .AddJsonResource<AssemblyMarker>("appsettings.json", position: 0)
+            .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 1)
+            .AddJsonFiles(settingsFiles);
 
         builder.Logging.AddConsole(options =>
         {
@@ -114,5 +118,9 @@ public static class Program
         builder.Services.AddTransient<CommandHandler>();
 
         return builder.Services.BuildServiceProvider();
+    }
+
+    private sealed class AssemblyMarker
+    {
     }
 }

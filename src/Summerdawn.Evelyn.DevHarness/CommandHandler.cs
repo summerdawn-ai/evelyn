@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -35,7 +35,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.Enrichment.RawDatabasePath;
+            ?? GetConfiguredDatabasePath("raw.db");
         EnsureDatabaseDoesNotExist(path);
         await new SqliteEvelynRawRepository(path).CreateAsync(cancellationToken);
         Console.WriteLine($"Raw database created at: {path}");
@@ -49,7 +49,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.DerivedDatabasePath;
+            ?? GetConfiguredDatabasePath("derived.db");
         EnsureDatabaseDoesNotExist(path);
         await using var context = CreateDerivedDbContext(path);
         await context.CreateAsync(cancellationToken);
@@ -64,7 +64,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public async Task CreateSharedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? services.GetRequiredService<IOptions<EvelynOptions>>().Value.SharedDatabasePath;
+            ?? GetConfiguredDatabasePath("shared.db");
         EnsureDatabaseDoesNotExist(path);
         await using var context = CreateSharedDbContext(path);
         await context.CreateAsync(cancellationToken);
@@ -275,4 +275,11 @@ internal sealed class CommandHandler(IServiceProvider services)
 
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
+
+    private string GetConfiguredDatabasePath(string fileName)
+    {
+        var options =
+            services.GetRequiredService<IConfiguration>().GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
+        return Path.Combine(options.DataDirectory, fileName);
+    }
 }

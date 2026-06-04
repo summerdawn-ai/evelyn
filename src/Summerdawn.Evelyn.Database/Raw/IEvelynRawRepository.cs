@@ -28,10 +28,8 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads the raw data needed to build the derived projection.
     /// </summary>
-    /// <param name="rawDatabasePath">The path to the raw Evelyn database.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
     public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        string rawDatabasePath,
         CancellationToken cancellationToken = default);
 }

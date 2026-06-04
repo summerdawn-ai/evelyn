@@ -1,6 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Azure.Core;
+
+using OpenAI;
+
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.DependencyInjection;
 
@@ -9,13 +14,13 @@ namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 public sealed class ServiceCollectionExtensionsTests
 {
     [Fact]
-    public void AddEvelynServices_DoesNotRegisterApifyClientWhenLinkedInProfileConnectorBaseUrlIsMissing()
+    public void AddEvelynServices_DoesNotRegisterApifyClientWhenApiKeyIsMissing()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Connectors:LinkedInProfile:Provider"] = "Apify",
+                    ["Evelyn:Connectors:Apify:LinkedInProfileActor"] = "harvestapi~linkedin-profile-scraper",
                 })
             .Build();
 
@@ -30,15 +35,13 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddEvelynServices_RegistersApifyClientWhenLinkedInProfileConnectorBaseUrlIsConfigured()
+    public void AddEvelynServices_RegistersApifyClientWhenApiKeyIsConfigured()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Connectors:LinkedInProfile:Provider"] = "Apify",
-                    ["Evelyn:Connectors:LinkedInProfile:Apify:BaseUrl"] = "https://api.apify.com/v2/actors/harvestapi~linkedin-profile-scraper",
-                    ["Evelyn:Connectors:LinkedInProfile:Apify:ApiKey"] = "test-key",
+                    ["Evelyn:Connectors:Apify:ApiKey"] = "test-key",
                 })
             .Build();
 
@@ -50,5 +53,57 @@ public sealed class ServiceCollectionExtensionsTests
 
         Assert.NotNull(provider.GetService<ApifyLinkedInProfileClient>());
         Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_UsesEvelynOptionsDefaultsWhenValuesAreUnset()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_RegistersOpenAIClientWhenApiKeyIsConfigured()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Evelyn:Agents:ApiKey"] = "test-key",
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.NotNull(provider.GetRequiredService<OpenAIClient>());
+        Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_ThrowsClearErrorWhenMicrosoftCredentialsAreMissing()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<TokenCredential>());
+        Assert.Contains("Evelyn:Connectors:Microsoft:TenantId", exception.Message);
+        Assert.Contains("Evelyn:Connectors:Microsoft:ClientId", exception.Message);
+        Assert.Contains("Evelyn:Connectors:Microsoft:ClientSecret", exception.Message);
     }
 }

@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Configuration;
-
 namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
@@ -10,7 +8,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// </summary>
 public sealed class LinkdApiLinkedInProfileClient(
     HttpClient httpClient,
-    IOptions<EvelynOptions> options) : ILinkedInProfileClient
+    string apiKey) : ILinkedInProfileClient
 {
     private const string SourceKind = "LinkdApi";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
@@ -26,8 +24,6 @@ public sealed class LinkdApiLinkedInProfileClient(
             return null;
         }
 
-        var profileOptions = options.Value.Enrichment.LinkedInProfiles;
-        string apiKey = profileOptions.ResolveApiKey();
         using var request = new HttpRequestMessage(HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
         request.Headers.Add("X-linkdapi-apikey", apiKey);
 

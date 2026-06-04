@@ -1,12 +1,11 @@
+using Summerdawn.Evelyn.Configuration;
+
 namespace Summerdawn.Evelyn.Ingest;
 
 internal static class IngestPaths
 {
     public static string DefaultLocalAppDataRoot =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Summerdawn.ai",
-            "Evelyn");
+        EvelynOptions.DefaultDataDirectory;
 
     public static string SanitizePathSegment(string value)
     {
