@@ -278,8 +278,9 @@ internal sealed class CommandHandler(IServiceProvider services)
 
     private string GetConfiguredDatabasePath(string fileName)
     {
-        var options =
-            services.GetRequiredService<IConfiguration>().GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
+        var options = services.GetRequiredService<IConfiguration>()
+            .GetSection("Evelyn")
+            .Get<EvelynOptions>() ?? new EvelynOptions();
         return Path.Combine(options.DataDirectory, fileName);
     }
 }

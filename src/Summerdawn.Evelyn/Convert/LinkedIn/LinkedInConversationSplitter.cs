@@ -58,10 +58,8 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
                 string endedAtUtc = window[^1].SentAtUtc;
 
                 results.Add(
-                    new SplitLinkedInConversation(
-                        group.Key,
-                        index,
-                        BuildSourceReference(group.Key, startedAtUtc, endedAtUtc),
+                    new SplitLinkedInConversation(group.Key, index, BuildSourceReference(
+                        group.Key, startedAtUtc, endedAtUtc),
                         startedAtUtc,
                         endedAtUtc,
                         window));
@@ -76,6 +74,11 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Encodes the split LinkedIn conversation identity and its window bounds into the derived source reference.
     /// </summary>
-    private static string BuildSourceReference(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
-        $"LinkedInConversation:ConversationId={conversationId};First={startedAtUtc ?? string.Empty};Last={endedAtUtc ?? string.Empty}";
+    private static string BuildSourceReference(
+        string conversationId,
+        string? startedAtUtc,
+        string? endedAtUtc) =>
+        $"LinkedInConversation:ConversationId={conversationId};"
+        + $"First={startedAtUtc ?? string.Empty};"
+        + $"Last={endedAtUtc ?? string.Empty}";
 }

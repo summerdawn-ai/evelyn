@@ -12,18 +12,19 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
     private const string SourceKind = "Apify";
     private const string ProfileScraperMode = "Profile details no email ($4 per 1k)";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
-    private static readonly JsonSerializerOptions RequestJsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private static readonly JsonSerializerOptions RequestJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
     /// <inheritdoc />
     public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default)
+        string profileUrl, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            "run-sync-get-dataset-items")
+        using var request = new HttpRequestMessage(HttpMethod.Post, "run-sync-get-dataset-items")
         {
-            Content = JsonContent.Create(new ApifyRunInputDto(ProfileScraperMode, [profileUrl]), options: RequestJsonOptions),
+            Content = JsonContent.Create(
+                new ApifyRunInputDto(ProfileScraperMode, [profileUrl]), options: RequestJsonOptions),
         };
 
         using var response = await httpClient.SendAsync(request, cancellationToken);
@@ -89,9 +90,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
                         BuildDateText(position.EndDate)))
                 .ToArray();
 
-            var profile = new LinkedInProfile(
-                profileUrl,
-                profileDto.Headline?.Trim(),
+            var profile = new LinkedInProfile(profileUrl, profileDto.Headline?.Trim(),
                 profileDto.About?.Trim(),
                 profileDto.Location?.LinkedinText?.Trim() ?? profileDto.Location?.Parsed?.Text?.Trim(),
                 ResolveIndustry(profileDto),

@@ -24,23 +24,14 @@ public sealed class ContactSeedInteractionBuilderTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]",
-                null,
-                "2025-01-01T00:00:00Z",
-                "2025-01-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
         RawLinkedInConnectionRecord[] linkedInConnections =
         [
             new(
-                "https://www.linkedin.com/in/alice-example",
-                "Alice",
-                "Example",
-                "Alice Example",
-                "Example Ventures",
-                "Founder",
-                "2025-01-10",
-                "alice@example.com"),
+                "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Ventures",
+                "Founder", "2025-01-10", "alice@example.com"),
         ];
 
         var convertedContacts = converter.Convert(contacts, linkedInConnections);
@@ -48,8 +39,18 @@ public sealed class ContactSeedInteractionBuilderTests
         var interactions = builder.Build(convertedContacts);
 
         Assert.Equal(2, interactions.Count);
-        Assert.Contains(interactions, item => item.Type == "OutlookContactCreated" && item.SourceReference == "OutlookContact:ContactId=outlook-1");
-        Assert.Contains(interactions, item => item.Type == "LinkedInConnectionCreated" && item.SourceReference == "LinkedInConnection:ProfileUrl=https://www.linkedin.com/in/alice-example");
-        Assert.Contains(interactions, item => item.Type == "LinkedInConnectionCreated" && item.StartedAtUtc == "2025-01-10T00:00:00Z");
+        Assert.Contains(
+            interactions,
+            item =>
+                item.Type == "OutlookContactCreated"
+                && item.SourceReference == "OutlookContact:ContactId=outlook-1");
+        Assert.Contains(
+            interactions,
+            item =>
+                item.Type == "LinkedInConnectionCreated"
+                && item.SourceReference == "LinkedInConnection:ProfileUrl=https://www.linkedin.com/in/alice-example");
+        Assert.Contains(
+            interactions,
+            item => item.Type == "LinkedInConnectionCreated" && item.StartedAtUtc == "2025-01-10T00:00:00Z");
     }
 }

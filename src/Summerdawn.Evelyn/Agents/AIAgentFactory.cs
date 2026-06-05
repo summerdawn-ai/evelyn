@@ -44,11 +44,15 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
                     return JsonSerializer.Serialize(rows, RowSerializerOptions);
                 }
 
+                const string executeSqlDescription =
+                    "Execute a SQLite SELECT query (or CTE) against the Evelyn derived database. "
+                    + "Returns a JSON array of row objects. "
+                    + "The 'query' parameter must be a valid SQLite SELECT statement.";
+
                 return AIFunctionFactory.Create(
                     ExecuteSql,
                     name: "execute_sql",
-                    description: "Execute a SQLite SELECT query (or CTE) against the Evelyn derived database. " +
-                                 "Returns a JSON array of row objects. The 'query' parameter must be a valid SQLite SELECT statement.");
+                    description: executeSqlDescription);
             }
         };
 
@@ -56,7 +60,8 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
     private static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
 
     /// <inheritdoc/>
-    public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+    public Task<AIAgent> CreateAsync(
+        string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
         if (!AgentConfigs.TryGetValue(key, out var config))
         {
@@ -68,17 +73,14 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
         var tools = config.Tools
             .Select(toolKey => Tools.TryGetValue(toolKey, out var factory)
                 ? factory(scopedServices)
-                : throw new KeyNotFoundException($"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
+                : throw new KeyNotFoundException(
+                    $"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
             .ToArray();
 
         AIAgent agent = openAIClient
             .GetChatClient(config.Model)
             .AsIChatClient()
-            .AsAIAgent(
-                instructions: systemPrompt,
-                name: key,
-                description: config.Description,
-                tools: tools);
+            .AsAIAgent(instructions: systemPrompt, name: key, description: config.Description, tools: tools);
 
         return Task.FromResult(agent);
     }
@@ -92,7 +94,8 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
 
         if (config.SystemPromptFile is { Length: > 0 })
         {
-            string resourceName = $"{AgentsResourceNamespace}.{config.SystemPromptFile.Replace('/', '.').Replace('\\', '.')}";
+            string resourceName = $"{AgentsResourceNamespace}.{config.SystemPromptFile.Replace(
+                '/', '.').Replace('\\', '.')}";
             return LoadEmbeddedResource(resourceName);
         }
 

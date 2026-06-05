@@ -21,8 +21,10 @@ public sealed class EmailInteractionConverterTests
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T09:00:00Z",
                 [
-                    ConvertTestData.CreateMessage("message-1", "conversation-1", "Re: Coffee next week", "2025-01-01T08:00:00Z"),
-                    ConvertTestData.CreateMessage("message-2", "conversation-1", "Coffee next week", "2025-01-02T09:00:00Z"),
+                    ConvertTestData.CreateMessage(
+                        "message-1", "conversation-1", "Re: Coffee next week", "2025-01-01T08:00:00Z"),
+                    ConvertTestData.CreateMessage(
+                        "message-2", "conversation-1", "Coffee next week", "2025-01-02T09:00:00Z"),
                 ]),
         ];
 
@@ -59,11 +61,9 @@ public sealed class EmailInteractionConverterTests
         SplitEmailConversation[] conversations =
         [
             new(
-                "conversation-1",
-                0,
+                "conversation-1", 0,
                 "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
+                "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                 [ConvertTestData.CreateMessage("message-1", "conversation-1", "Group intro", "2025-01-01T08:00:00Z")]),
         ];
 
@@ -81,13 +81,15 @@ public sealed class EmailInteractionConverterTests
 
         Assert.Empty(result);
     }
-    private sealed class StubContactManager(params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
+    private sealed class StubContactManager(
+        params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
                 tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                    ConvertTestData.CreateContact(
+                        tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
                     0.98,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),
@@ -96,13 +98,11 @@ public sealed class EmailInteractionConverterTests
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
+            Task.FromResult(
+                ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-            string? emailAddress,
-            string? displayName,
-            string? linkedInProfileUrl = null,
-            bool allowCreate = true,
+            string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
             CancellationToken cancellationToken = default)
         {
             if (emailAddress is not null &&

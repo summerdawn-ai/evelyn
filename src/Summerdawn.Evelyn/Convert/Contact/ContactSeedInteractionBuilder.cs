@@ -36,9 +36,7 @@ public sealed class ContactSeedInteractionBuilder
     /// <summary>
     /// Creates the synthetic seed interaction that records how a contact first entered the graph.
     /// </summary>
-    private static InteractionEntity CreateInteraction(
-        ContactEntity contact,
-        ConvertedContactIdentity identity)
+    private static InteractionEntity CreateInteraction(ContactEntity contact, ConvertedContactIdentity identity)
     {
         string type;
         string description;
@@ -59,7 +57,8 @@ public sealed class ContactSeedInteractionBuilder
                 break;
 
             default:
-                throw new InvalidOperationException($"Unsupported contact seed identity kind: {identity.Identity.Kind}");
+                throw new InvalidOperationException(
+                    $"Unsupported contact seed identity kind: {identity.Identity.Kind}");
         }
 
         string timestamp = identity.SourceObservedUtc;

@@ -1,11 +1,12 @@
+using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Query;
-using Summerdawn.Evelyn.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Configuration.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 0);
+builder.Configuration.AddJsonFile(
+    Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 0);
 
 builder.Services.AddCors(options =>
 {
@@ -29,9 +30,7 @@ var app = builder.Build();
 app.UseCors();
 
 app.MapPost("/api/query", async (
-    QueryRequest request,
-    QueryService queryService,
-    CancellationToken cancellationToken) =>
+    QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {

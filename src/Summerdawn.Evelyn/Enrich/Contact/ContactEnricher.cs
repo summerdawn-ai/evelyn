@@ -10,20 +10,18 @@ namespace Summerdawn.Evelyn.Enrich;
 /// Calls the contact-enrichment agent and parses the structured result.
 /// </summary>
 public sealed class ContactEnricher(
-    IAIAgentFactory factory,
-    IServiceProvider services,
-    ContactPromptBuilder promptBuilder,
+    IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder,
     ILogger<ContactEnricher> logger) : IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
+    private readonly Lazy<Task<AIAgent>> agentLazy = new(
+        () => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
     private bool disposed;
 
     /// <summary>
     /// Builds and enriches one contact from its derived source context.
     /// </summary>
     public async Task<ContactEnricherResult> EnrichAsync(
-        ContactEnrichmentContext context,
-        CancellationToken cancellationToken = default)
+        ContactEnrichmentContext context, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context);
         return await RunAsync(enrichmentPrompt, cancellationToken);
@@ -33,12 +31,12 @@ public sealed class ContactEnricher(
     /// Runs the contact enrichment agent against a pre-built prompt.
     /// </summary>
     public async Task<ContactEnricherResult> RunAsync(
-        string enrichmentPrompt,
-        CancellationToken cancellationToken = default)
+        string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (
+            await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
         var result = TryParseResult(response);
         if (result is null)
         {

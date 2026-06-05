@@ -14,9 +14,7 @@ public sealed class IngestImportService
     /// <param name="dbPath">The SQLite database path.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public Task ImportLinkedInAsync(
-        string? exportDir = null,
-        string? dbPath = null,
-        CancellationToken cancellationToken = default) =>
+        string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
             dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
@@ -30,9 +28,7 @@ public sealed class IngestImportService
     /// <param name="dbPath">The SQLite database path.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public Task ImportMicrosoftAsync(
-        string? exportDir = null,
-        string? dbPath = null,
-        CancellationToken cancellationToken = default) =>
+        string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
             dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
@@ -40,9 +36,7 @@ public sealed class IngestImportService
             cancellationToken);
 
     private static async Task ExecuteImportAsync(
-        string dbPath,
-        string exportDir,
-        Func<ImportOrchestrator, CancellationToken, Task> importAction,
+        string dbPath, string exportDir, Func<ImportOrchestrator, CancellationToken, Task> importAction,
         CancellationToken cancellationToken)
     {
         Console.WriteLine($"Database : {dbPath}");

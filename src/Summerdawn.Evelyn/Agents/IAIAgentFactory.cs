@@ -17,5 +17,6 @@ public interface IAIAgentFactory
     /// (e.g. <c>IEvelynRawRepository</c>) from this scope.
     /// </param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default);
+    public Task<AIAgent> CreateAsync(
+        string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default);
 }

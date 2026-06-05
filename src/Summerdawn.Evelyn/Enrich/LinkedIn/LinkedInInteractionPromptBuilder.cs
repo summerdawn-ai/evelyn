@@ -19,14 +19,16 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The filter prompt text.</returns>
     public string BuildFilterPrompt(
-        EnrichInteractionContext context,
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
-        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine(
+            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine(
+            $"Date range: {InteractionPromptHelper.FormatDateRange(
+                context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}"
+        );
 
         if (!string.IsNullOrWhiteSpace(context.Interaction.Title))
         {
@@ -51,23 +53,25 @@ public sealed class LinkedInInteractionPromptBuilder
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
-        string? subject = ConvertHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = ConvertHeuristics.SummarizeSubjects(
+            messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? context.Interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {
             builder.AppendLine($"Subject: {subject}");
         }
 
-        string preview = string.Join(
-            " ",
-            InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages)
+        string preview = string.Join(" ", InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages)
                 .Select(message => message.Content)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
                 .Take(3));
         if (preview.Length > 0)
         {
-            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxLinkedInCharactersPerMessage)]}");
+            builder.AppendLine(
+                $"Preview: {preview[..Math.Min(
+                    preview.Length, InteractionPromptHelper.MaxLinkedInCharactersPerMessage)]}"
+            );
         }
 
         return builder.ToString().TrimEnd();
@@ -79,16 +83,17 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The extracted participants.</returns>
-    public IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ExtractRawParticipants(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    public IReadOnlyList<(
+        string? Address, string? Name, string? LinkedInProfileUrl
+    )> ExtractRawParticipants(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var participants = new List<(string? Address, string? Name, string? LinkedInProfileUrl)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var message in InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot))
         {
-            InteractionPromptHelper.AddParticipant(participants, seen, null, message.FromName, message.SenderProfileUrl);
+            InteractionPromptHelper.AddParticipant(
+                participants, seen, null, message.FromName, message.SenderProfileUrl);
 
             string[] urls = ConvertHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
             if (urls.Length == 0)
@@ -115,13 +120,12 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The enrichment prompt text.</returns>
     public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context,
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
-        string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
+        string?[] promptNames = context.LinkedContactNames.Concat(
+            rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
@@ -132,7 +136,8 @@ public sealed class LinkedInInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine(
+            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -142,21 +147,27 @@ public sealed class LinkedInInteractionPromptBuilder
             }
         }
 
-        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine(
+            $"Date range: {InteractionPromptHelper.FormatDateRange(
+                context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}"
+        );
         if (!string.IsNullOrWhiteSpace(context.Interaction.Description))
         {
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
         }
 
-        builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
+        builder.AppendLine(
+            "Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionPromptHelper.InferDirection(messages, context.LinkedContactNames, static message => message.FromName);
+        string? direction = InteractionPromptHelper.InferDirection(
+            messages, context.LinkedContactNames, static message => message.FromName);
         if (direction is not null)
         {
             builder.AppendLine($"Direction: {direction}");
         }
 
-        string? subject = ConvertHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = ConvertHeuristics.SummarizeSubjects(
+            messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? context.Interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {

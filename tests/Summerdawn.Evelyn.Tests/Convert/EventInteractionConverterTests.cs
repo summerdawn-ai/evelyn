@@ -15,11 +15,7 @@ public sealed class EventInteractionConverterTests
         var events = new[]
         {
             ConvertTestData.CreateEvent(
-                "event-1",
-                "Lunch with Bob",
-                "Alice Example",
-                "alice@example.com",
-                "2025-02-01T12:00:00Z",
+                "event-1", "Lunch with Bob", "Alice Example", "alice@example.com", "2025-02-01T12:00:00Z",
                 "2025-02-01T13:00:00Z"),
         };
 
@@ -36,13 +32,15 @@ public sealed class EventInteractionConverterTests
         Assert.Equal(2, interaction.Participations.Count);
     }
 
-    private sealed class StubContactManager(params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
+    private sealed class StubContactManager(
+        params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
                 tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                    ConvertTestData.CreateContact(
+                        tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
                     0.95,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),
@@ -51,13 +49,11 @@ public sealed class EventInteractionConverterTests
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
+            Task.FromResult(
+                ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-            string? emailAddress,
-            string? displayName,
-            string? linkedInProfileUrl = null,
-            bool allowCreate = true,
+            string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
             CancellationToken cancellationToken = default)
         {
             if (emailAddress is not null &&

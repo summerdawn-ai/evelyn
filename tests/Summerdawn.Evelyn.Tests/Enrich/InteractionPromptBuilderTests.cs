@@ -31,7 +31,8 @@ public sealed class InteractionPromptBuilderTests
                 StartedAtUtc = "2025-01-01T08:00:00Z",
                 EndedAtUtc = "2025-01-01T09:00:00Z",
                 LocationText = null,
-                SourceReference = "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+                SourceReference = "EmailConversation:ConversationId=conversation-1;"
+                    + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
                 CreatedUtc = "2025-01-01T09:00:00Z",
                 LastUpdatedUtc = "2025-01-01T09:00:00Z",
             },
@@ -65,7 +66,8 @@ public sealed class InteractionPromptBuilderTests
                 StartedAtUtc = "2025-01-01T08:00:00Z",
                 EndedAtUtc = "2025-01-01T09:00:00Z",
                 LocationText = null,
-                SourceReference = "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+                SourceReference = "EmailConversation:ConversationId=conversation-1;"
+                    + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
                 CreatedUtc = "2025-01-01T09:00:00Z",
                 LastUpdatedUtc = "2025-01-01T09:00:00Z",
             },
@@ -99,31 +101,13 @@ public sealed class InteractionPromptBuilderTests
             [],
             [
                 new RawEmailMessageRecord(
-                    "message-1",
-                    "conversation-1",
-                    "Coffee next week",
-                    "Let's grab coffee on Tuesday and catch up.",
-                    null,
-                    "Bjorn Jarisch",
-                    "maverick@elemental.ch",
-                    "Bjorn Jarisch",
-                    "maverick@elemental.ch",
-                    "2025-01-01T08:00:00Z",
-                    "2025-01-01T08:00:00Z",
-                    "2025-01-01T08:00:00Z"),
+                    "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
+                    null, "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
+                    "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
                 new RawEmailMessageRecord(
-                    "message-2",
-                    "conversation-1",
-                    "Re: Coffee next week",
-                    "Sounds good, see you there.",
-                    null,
-                    "Alice Example",
-                    "alice@example.com",
-                    "Alice Example",
-                    "alice@example.com",
-                    "2025-01-01T09:00:00Z",
-                    "2025-01-01T09:00:00Z",
-                    "2025-01-01T09:00:00Z"),
+                    "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.", null,
+                    "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", "2025-01-01T09:00:00Z",
+                    "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z"),
             ],
             [
                 new RawEmailParticipantRecord("message-1", "To", "Alice Example", "alice@example.com", 1),
@@ -132,12 +116,7 @@ public sealed class InteractionPromptBuilderTests
             ],
             [
                 new RawCalendarEventRecord(
-                    "event-1",
-                    "Coffee with Alice",
-                    "Meet for coffee",
-                    null,
-                    "Bjorn Jarisch",
-                    "maverick@elemental.ch",
+                    "event-1", "Coffee with Alice", "Meet for coffee", null, "Bjorn Jarisch", "maverick@elemental.ch",
                     "2025-01-02T10:00:00Z",
                     "2025-01-02T11:00:00Z",
                     false,
@@ -147,7 +126,9 @@ public sealed class InteractionPromptBuilderTests
                     "2025-01-01T09:00:00Z"),
             ],
             [
-                new RawCalendarAttendeeRecord("event-1", "Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-                new RawCalendarAttendeeRecord("event-1", "Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
+                new RawCalendarAttendeeRecord(
+                    "event-1", "Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                new RawCalendarAttendeeRecord(
+                    "event-1", "Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
             ]);
 }

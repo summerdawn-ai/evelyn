@@ -12,7 +12,8 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     /// </summary>
     public async Task<string> AskAsync(string question, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/query", new QueryRequest(question), cancellationToken);
+        using var response = await httpClient.PostAsJsonAsync(
+            "api/query", new QueryRequest(question), cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {

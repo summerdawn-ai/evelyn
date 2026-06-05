@@ -1,14 +1,14 @@
+using Azure.Core;
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-
-using Azure.Core;
 
 using OpenAI;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 

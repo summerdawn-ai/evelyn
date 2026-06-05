@@ -48,13 +48,15 @@ public sealed class MicrosoftDownloader(HttpClient client)
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         request.Headers.TryAddWithoutValidation("Prefer", "IdType=\"ImmutableId\"");
 
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await client.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         string content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Microsoft Graph request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
+                $"Microsoft Graph request failed with {(
+                    int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null,
                 response.StatusCode);
         }
@@ -62,13 +64,19 @@ public sealed class MicrosoftDownloader(HttpClient client)
         return content;
     }
 
-    private static async Task PersistRunAsync(MicrosoftRun run, string runJsonPath, CancellationToken cancellationToken)
+    private static async Task PersistRunAsync(
+        MicrosoftRun run,
+        string runJsonPath,
+        CancellationToken cancellationToken)
     {
         string json = JsonSerializer.Serialize(run, JsonOptions);
         await WriteTextAtomicallyAsync(runJsonPath, json, cancellationToken);
     }
 
-    private static async Task WriteTextAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
+    private static async Task WriteTextAtomicallyAsync(
+        string path,
+        string content,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 

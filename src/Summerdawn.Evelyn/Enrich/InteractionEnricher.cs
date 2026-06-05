@@ -12,21 +12,18 @@ namespace Summerdawn.Evelyn.Enrich;
 /// Calls the interaction enrichment agent and parses the structured result.
 /// </summary>
 public sealed class InteractionEnricher(
-    IAIAgentFactory factory,
-    IServiceProvider services,
-    InteractionPromptBuilder promptBuilder,
+    IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder,
     ILogger<InteractionEnricher> logger) : IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
+    private readonly Lazy<Task<AIAgent>> agentLazy = new(
+        () => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
     private bool disposed;
 
     /// <summary>
     /// Builds and enriches one interaction from its derived context and raw source material.
     /// </summary>
     public async Task<InteractionEnricherResult> EnrichAsync(
-        EnrichInteractionContext context,
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot,
+        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot);
@@ -37,12 +34,12 @@ public sealed class InteractionEnricher(
     /// Runs the interaction enrichment agent against a pre-built prompt.
     /// </summary>
     public async Task<InteractionEnricherResult> RunAsync(
-        string enrichmentPrompt,
-        CancellationToken cancellationToken = default)
+        string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (
+            await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
         var payload = TryParsePayload(response);
         if (payload is null)
         {
@@ -136,7 +133,8 @@ public sealed class InteractionEnricher(
                         ? evidenceElement.GetString()?.Trim()
                         : null;
                     if (string.IsNullOrWhiteSpace(name) ||
-                        suggestedContacts.Any(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        suggestedContacts.Any(
+                            existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }

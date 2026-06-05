@@ -4,9 +4,4 @@ namespace Summerdawn.Evelyn.Convert;
 /// Represents an identity that should be attached to an existing contact after a successful match.
 /// </summary>
 public sealed record SuggestedContactIdentity(
-    string Kind,
-    string Value,
-    string SourceKind,
-    bool IsPrimary,
-    double Confidence,
-    string Evidence);
+    string Kind, string Value, string SourceKind, bool IsPrimary, double Confidence, string Evidence);

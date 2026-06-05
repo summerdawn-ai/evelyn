@@ -29,16 +29,22 @@ internal static class InteractionPromptHelper
     /// Reloads the raw email messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
     internal static IReadOnlyList<RawEmailMessageRecord> LoadEmailMessages(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+        ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
         var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
 
         return snapshot.EmailMessages
-            .Where(message => string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
-            .Where(message => IsWithinWindow(first, last, message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc))
-            .OrderBy(message => ConvertHeuristics.ParseUtcish(message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc))
+            .Where(message =>
+                string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
+            .Where(
+                message => IsWithinWindow(
+                    first, last, message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc)
+            )
+            .OrderBy(
+                message => ConvertHeuristics.ParseUtcish(
+                    message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc)
+            )
             .ThenBy(message => message.MessageId, StringComparer.Ordinal)
             .ToArray();
     }
@@ -47,14 +53,14 @@ internal static class InteractionPromptHelper
     /// Reloads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
     internal static IReadOnlyList<RawLinkedInMessageRecord> LoadLinkedInMessages(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+        ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
         var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
 
         return snapshot.LinkedInMessages
-            .Where(message => string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
+            .Where(message =>
+                string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
             .Where(message => IsWithinWindow(first, last, message.SentAtUtc))
             .OrderBy(message => ConvertHeuristics.ParseUtcish(message.SentAtUtc))
             .ThenBy(message => message.Id)
@@ -65,8 +71,7 @@ internal static class InteractionPromptHelper
     /// Reloads the raw calendar event referenced by the derived interaction.
     /// </summary>
     internal static RawCalendarEventRecord? LoadCalendarEvent(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot) =>
+        ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         snapshot.CalendarEvents.FirstOrDefault(calendarEvent =>
             string.Equals(calendarEvent.EventId, sourceRef.EventId, StringComparison.Ordinal));
 
@@ -74,8 +79,7 @@ internal static class InteractionPromptHelper
     /// Reloads the raw attendee rows for the calendar event referenced by the derived interaction.
     /// </summary>
     internal static IReadOnlyList<RawCalendarAttendeeRecord> LoadCalendarAttendees(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot) =>
+        ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         snapshot.CalendarAttendees
             .Where(attendee => string.Equals(attendee.EventId, sourceRef.EventId, StringComparison.Ordinal))
             .OrderBy(attendee => attendee.Ordinal)
@@ -105,7 +109,9 @@ internal static class InteractionPromptHelper
             return;
         }
 
-        string key = $"{normalizedAddress.ToLowerInvariant()}|{ConvertHeuristics.NormalizeName(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
+        string normalizedNameKey = ConvertHeuristics.NormalizeName(normalizedName);
+        string key =
+            $"{normalizedAddress.ToLowerInvariant()}|{normalizedNameKey}|{normalizedUrl.ToLowerInvariant()}";
         if (!seen.Add(key))
         {
             return;
@@ -114,8 +120,7 @@ internal static class InteractionPromptHelper
         participants.Add(
             (
                 normalizedAddress.Length == 0 ? null : normalizedAddress,
-                normalizedName.Length == 0 ? null : normalizedName,
-                normalizedUrl.Length == 0 ? null : normalizedUrl));
+                normalizedName.Length == 0 ? null : normalizedName, normalizedUrl.Length == 0 ? null : normalizedUrl));
     }
 
     /// <summary>
@@ -133,13 +138,16 @@ internal static class InteractionPromptHelper
             return startedAtUtc[..Math.Min(10, startedAtUtc.Length)];
         }
 
-        return $"{startedAtUtc[..Math.Min(10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
+        return $"{startedAtUtc[..Math.Min(
+            10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
     }
 
     /// <summary>
-    /// Chooses a bounded set of email messages so prompts keep the opening and closing context without exploding in size.
+    /// Chooses a bounded set of email messages so prompts keep the opening and
+    /// closing context without exploding in size.
     /// </summary>
-    internal static IReadOnlyList<RawEmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<RawEmailMessageRecord> messages)
+    internal static IReadOnlyList<RawEmailMessageRecord> SelectEmailMessagesForPrompt(
+        IReadOnlyList<RawEmailMessageRecord> messages)
     {
         if (messages.Count <= MaxEmailMessages * 2)
         {
@@ -163,7 +171,8 @@ internal static class InteractionPromptHelper
     /// <summary>
     /// Chooses a bounded set of LinkedIn messages so prompts preserve early and late context.
     /// </summary>
-    internal static IReadOnlyList<RawLinkedInMessageRecord> SelectLinkedInMessagesForPrompt(IReadOnlyList<RawLinkedInMessageRecord> messages)
+    internal static IReadOnlyList<RawLinkedInMessageRecord> SelectLinkedInMessagesForPrompt(
+        IReadOnlyList<RawLinkedInMessageRecord> messages)
     {
         if (messages.Count <= MaxLinkedInMessages * 2)
         {
@@ -187,9 +196,7 @@ internal static class InteractionPromptHelper
     /// Infers whether the visible thread is mainly incoming, outgoing, or mixed from sender names.
     /// </summary>
     internal static string? InferDirection<TMessage>(
-        IEnumerable<TMessage> messages,
-        IReadOnlyList<string> participantNames,
-        Func<TMessage, string?> senderSelector)
+        IEnumerable<TMessage> messages, IReadOnlyList<string> participantNames, Func<TMessage, string?> senderSelector)
     {
         bool participantSent = false;
         bool userSent = false;

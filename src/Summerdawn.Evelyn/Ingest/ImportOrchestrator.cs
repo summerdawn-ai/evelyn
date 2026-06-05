@@ -109,19 +109,21 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         foreach (string accountDir in Directory.GetDirectories(root))
         {
             string account = Path.GetFileName(accountDir);
-            await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "connections", ImportConnectionsPageAsync, ct);
+            await ImportRunsAsync(
+                conn,
+                "LinkedIn",
+                account,
+                accountDir,
+                "connections",
+                ImportConnectionsPageAsync,
+                ct);
             await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "inbox", ImportInboxPageAsync, ct);
         }
     }
 
     private static async Task ImportRunsAsync(
-        SqliteConnection conn,
-        string sourceSystem,
-        string account,
-        string accountDir,
-        string resourceType,
-        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter,
-        CancellationToken ct)
+        SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType,
+        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
     {
         string resourceDir = Path.Combine(accountDir, resourceType);
         if (!Directory.Exists(resourceDir))
@@ -162,13 +164,11 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
             INSERT OR REPLACE INTO email_messages (
-                message_id, conversation_id, internet_message_id,
-                subject, body_preview, body_content_type, body_content,
-                from_name, from_address, sender_name, sender_address,
-                sent_at_utc, received_at_utc, created_at_utc, last_modified_at_utc,
-                parent_folder_id, has_attachments, is_read, web_link,
-                source_run_folder, raw_json
-            ) VALUES (
+                message_id, conversation_id, internet_message_id, subject,
+                body_preview, body_content_type, body_content,
+                from_name, from_address, sender_name, sender_address, sent_at_utc, received_at_utc, created_at_utc,
+                last_modified_at_utc, parent_folder_id, has_attachments, is_read, web_link, source_run_folder, raw_json
+            )VALUES (
                 $message_id, $conversation_id, $internet_message_id,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $from_name, $from_address, $sender_name, $sender_address,
@@ -297,15 +297,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
             INSERT OR REPLACE INTO calendar_events (
-                event_id, ical_uid, series_master_id, type,
-                subject, body_preview, body_content_type, body_content,
-                organizer_name, organizer_address,
-                start_at_utc, end_at_utc, start_timezone, end_timezone,
-                is_all_day, is_cancelled, show_as,
-                location_display_name, web_link, categories_json,
-                change_key, created_at_utc, last_modified_at_utc,
-                source_run_folder, raw_json
-            ) VALUES (
+                event_id, ical_uid, series_master_id, type, subject, body_preview, body_content_type, body_content,
+                organizer_name, organizer_address, start_at_utc, end_at_utc, start_timezone, end_timezone, is_all_day,
+                is_cancelled, show_as, location_display_name, web_link, categories_json, change_key, created_at_utc,
+                last_modified_at_utc, source_run_folder, raw_json) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $organizer_name, $organizer_address,
@@ -328,10 +323,13 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var attCmd = conn.CreateCommand();
         attCmd.CommandText = """
-            INSERT INTO calendar_attendees (event_id, role, display_name, address, response_status, response_time_utc, ordinal)
+            INSERT INTO calendar_attendees (
+                event_id, role, display_name, address, response_status, response_time_utc, ordinal)
             VALUES ($event_id, $role, $display_name, $address, $response_status, $response_time_utc, $ordinal)
             """;
-        AddParams(attCmd, "$event_id", "$role", "$display_name", "$address", "$response_status", "$response_time_utc", "$ordinal");
+        AddParams(
+            attCmd, "$event_id", "$role", "$display_name", "$address", "$response_status", "$response_time_utc",
+            "$ordinal");
 
         int count = 0;
         foreach (var ev in values.EnumerateArray())
@@ -445,13 +443,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR REPLACE INTO contacts (
-                contact_id, display_name, given_name, surname,
-                company_name, job_title, personal_notes, mobile_phone,
-                business_phones_json, home_phones_json, email_addresses_json,
-                categories_json, parent_folder_id,
-                created_at_utc, last_modified_at_utc,
-                source_run_folder, raw_json
-            ) VALUES (
+                contact_id, display_name, given_name, surname, company_name, job_title, personal_notes, mobile_phone,
+                business_phones_json, home_phones_json, email_addresses_json, categories_json, parent_folder_id,
+                created_at_utc, last_modified_at_utc, source_run_folder, raw_json) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
@@ -522,10 +516,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR REPLACE INTO linkedin_connections (
-                profile_url, first_name, last_name, full_name,
-                company, position, connected_on, email_address,
-                source_run_folder, raw_json
-            ) VALUES (
+                profile_url, first_name, last_name, full_name, company, position, connected_on, email_address,
+                source_run_folder, raw_json) VALUES (
                 $profile_url, $first_name, $last_name, $full_name,
                 $company, $position, $connected_on, $email_address,
                 $source_run_folder, $raw_json
@@ -591,11 +583,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR IGNORE INTO linkedin_messages (
-                conversation_id, sent_at_utc, subject, conversation_title, folder,
-                from_name, to_name, sender_profile_url,
-                recipient_profile_urls_json, attachments_json, content,
-                source_run_folder, raw_json
-            ) VALUES (
+                conversation_id, sent_at_utc, subject, conversation_title, folder, from_name, to_name,
+                sender_profile_url, recipient_profile_urls_json, attachments_json, content, source_run_folder, raw_json
+            )VALUES (
                 $conversation_id, $sent_at_utc, $subject, $conversation_title, $folder,
                 $from_name, $to_name, $sender_profile_url,
                 $recipient_profile_urls_json, $attachments_json, $content,
@@ -685,8 +675,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     private static async Task UpsertImportRunAsync(
-        SqliteConnection conn, string sourceSystem, string account,
-        string resourceType, string runFolder, CancellationToken ct)
+        SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder,
+        CancellationToken ct)
     {
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();
@@ -738,7 +728,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     private static string? RawOrNull(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) ? v.GetRawText() : null;
 
-    /// <summary>Extracts name and address from a Graph API recipient object: { "emailAddress": { "name": ..., "address": ... } }</summary>
+    /// <summary>
+    /// Extracts name and address from a Graph API recipient object:
+    /// <c>{ "emailAddress": { "name": ..., "address": ... } }</c>.
+    /// </summary>
     private static void GetEmailAddress(JsonElement parent, string prop, out string? name, out string? address)
     {
         name = null;

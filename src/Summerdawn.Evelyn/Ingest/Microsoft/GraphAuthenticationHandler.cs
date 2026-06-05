@@ -8,7 +8,8 @@ public sealed class GraphAuthenticationHandler(TokenCredential credential) : Del
 {
     private const string GraphScope = "https://graph.microsoft.com/.default";
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var accessToken = await credential.GetTokenAsync(new TokenRequestContext([GraphScope]), cancellationToken);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Token);

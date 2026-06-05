@@ -10,13 +10,14 @@ namespace Summerdawn.Evelyn.Enrich;
 /// Runs privacy and importance classification for a single interaction.
 /// </summary>
 public sealed class InteractionFilter(
-    IAIAgentFactory factory,
-    IServiceProvider services,
-    ILogger<InteractionFilter> logger) : IDisposable
+    IAIAgentFactory factory, IServiceProvider services, ILogger<InteractionFilter> logger) : IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
-    private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
-    private readonly Lazy<Task<AIAgent>> eventImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventImportanceFilter, services));
+    private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(
+        () => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
+    private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(
+        () => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
+    private readonly Lazy<Task<AIAgent>> eventImportanceAgentLazy = new(
+        () => factory.CreateAsync(AgentKeys.EventImportanceFilter, services));
     private bool disposed;
 
     /// <summary>
@@ -27,13 +28,13 @@ public sealed class InteractionFilter(
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The combined filter result.</returns>
     public async Task<InteractionFilterResult> FilterAsync(
-        string filterPrompt,
-        string interactionType,
-        CancellationToken cancellationToken = default)
+        string filterPrompt, string interactionType, CancellationToken cancellationToken = default)
     {
         var privacyAgent = await privacyAgentLazy.Value;
         var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
-        string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, privacySession, options: null, cancellationToken)).Text ?? string.Empty;
+        string privacyResponse = (
+            await privacyAgent.RunAsync(filterPrompt, privacySession, options: null, cancellationToken)
+        ).Text ?? string.Empty;
         var privacyPayload = TryParsePrivacyPayload(privacyResponse);
         if (privacyPayload?.IsPrivate == true)
         {
@@ -57,7 +58,9 @@ public sealed class InteractionFilter(
             ? await eventImportanceAgentLazy.Value
             : await emailImportanceAgentLazy.Value;
         var importanceSession = await importanceAgent.CreateSessionAsync(cancellationToken);
-        string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, importanceSession, options: null, cancellationToken)).Text ?? string.Empty;
+        string importanceResponse = (
+            await importanceAgent.RunAsync(filterPrompt, importanceSession, options: null, cancellationToken)
+        ).Text ?? string.Empty;
         var importancePayload = TryParseImportancePayload(importanceResponse);
         if (importancePayload?.IsImportant == false)
         {
@@ -66,7 +69,8 @@ public sealed class InteractionFilter(
 
         if (importancePayload is null)
         {
-            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
+            logger.LogWarning(
+                "Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
         return new InteractionFilterResult(false, false, null);
@@ -101,7 +105,8 @@ public sealed class InteractionFilter(
         bool isPrivate = root.TryGetProperty("is_private", out var value) &&
             value.ValueKind is JsonValueKind.True or JsonValueKind.False &&
             value.GetBoolean();
-        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
+        string? reason = root.TryGetProperty(
+            "reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
             ? reasonValue.GetString()?.Trim()
             : null;
         return new FilterPrivacyPayload(isPrivate, reason);
@@ -120,7 +125,8 @@ public sealed class InteractionFilter(
         bool isImportant = !root.TryGetProperty("is_important", out var value) ||
             value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
             value.GetBoolean();
-        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
+        string? reason = root.TryGetProperty(
+            "reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
             ? reasonValue.GetString()?.Trim()
             : null;
         return new FilterImportancePayload(isImportant, reason);

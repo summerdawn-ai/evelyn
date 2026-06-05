@@ -88,7 +88,8 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(result);
         Assert.False(result.WasCreated);
-        Assert.Contains(identities, identity => identity.ContactId == "contact-alice" && identity.Value == "alice@newco.example");
+        Assert.Contains(
+            identities, identity => identity.ContactId == "contact-alice" && identity.Value == "alice@newco.example");
     }
 
     [Fact]

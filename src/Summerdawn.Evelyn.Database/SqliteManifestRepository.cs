@@ -61,8 +61,7 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// A list where each element is a dictionary mapping column names to their values.
     /// </returns>
     protected async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        string sql,
-        CancellationToken cancellationToken = default)
+        string sql, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ManifestSqlRunner.ExecuteReadOnlyQueryAsync(connection, sql, cancellationToken);

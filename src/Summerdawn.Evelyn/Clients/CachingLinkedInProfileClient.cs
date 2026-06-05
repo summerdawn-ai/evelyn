@@ -25,13 +25,11 @@ namespace Summerdawn.Evelyn.Clients;
 /// </para>
 /// </summary>
 public sealed class CachingLinkedInProfileClient(
-    EvelynSharedDbContext sharedDbContext,
-    ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
+    EvelynSharedDbContext sharedDbContext, ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
 {
     /// <inheritdoc />
     public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default)
+        string profileUrl, CancellationToken cancellationToken = default)
     {
         var cached = await sharedDbContext.LinkedInProfiles
             .AsNoTracking()

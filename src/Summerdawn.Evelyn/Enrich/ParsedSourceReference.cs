@@ -9,8 +9,4 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <param name="Last">The optional last timestamp boundary encoded in the source reference.</param>
 /// <param name="EventId">The source event identifier for calendar events.</param>
 public sealed record ParsedSourceReference(
-    string InteractionType,
-    string? ConversationId,
-    string? First,
-    string? Last,
-    string? EventId);
+    string InteractionType, string? ConversationId, string? First, string? Last, string? EventId);

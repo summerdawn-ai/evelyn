@@ -7,9 +7,8 @@ namespace Summerdawn.Evelyn.Convert;
 /// </summary>
 public sealed class ContactLookupIndex
 {
-    private ContactLookupIndex(
-        IReadOnlyDictionary<string, ContactEntity> contactsById,
-        IReadOnlyDictionary<(string Kind, string Value), string> identityIndex,
+    private ContactLookupIndex(IReadOnlyDictionary<string, ContactEntity> contactsById, IReadOnlyDictionary<(
+        string Kind, string Value), string> identityIndex,
         IReadOnlyDictionary<string, IReadOnlyCollection<string>> nameIndex,
         IReadOnlyDictionary<string, string> fullNameIndex,
         IReadOnlyDictionary<string, string> firstNameIndex)
@@ -72,7 +71,10 @@ public sealed class ContactLookupIndex
                 identityIndex[(identity.Kind, lookupKey)] = contact.Id;
             }
 
-            foreach (string key in ConvertHeuristics.NameKeys(contact.DisplayName, $"{contact.GivenName ?? string.Empty} {contact.FamilyName ?? string.Empty}"))
+            foreach (
+                string key in ConvertHeuristics.NameKeys(
+                    contact.DisplayName, $"{contact.GivenName ?? string.Empty} {contact.FamilyName ?? string.Empty}")
+            )
             {
                 if (!nameIndex.TryGetValue(key, out var matches))
                 {
@@ -90,7 +92,8 @@ public sealed class ContactLookupIndex
 
                 fullMatches.Add(contact.Id);
 
-                string firstToken = key.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+                string firstToken = key.Split(
+                    ' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
                 if (firstToken.Length == 0)
                 {
                     continue;
@@ -106,9 +109,8 @@ public sealed class ContactLookupIndex
             }
         }
 
-        var readOnlyNameIndex = nameIndex.ToDictionary(
-            pair => pair.Key,
-            pair => (IReadOnlyCollection<string>)pair.Value.OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(),
+        var readOnlyNameIndex = nameIndex.ToDictionary(pair => pair.Key, pair => (
+            IReadOnlyCollection<string>)pair.Value.OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(),
             StringComparer.OrdinalIgnoreCase);
 
         var fullNameIndex = fullNameCandidates

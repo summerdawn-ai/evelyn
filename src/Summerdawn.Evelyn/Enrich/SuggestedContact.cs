@@ -5,6 +5,4 @@ namespace Summerdawn.Evelyn.Enrich;
 /// </summary>
 /// <param name="Name">The suggested contact name.</param>
 /// <param name="Evidence">The short evidence string that explains the suggestion.</param>
-public sealed record SuggestedContact(
-    string Name,
-    string? Evidence);
+public sealed record SuggestedContact(string Name, string? Evidence);

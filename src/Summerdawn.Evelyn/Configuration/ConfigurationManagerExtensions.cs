@@ -19,9 +19,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="position">The optional insertion index.</param>
     /// <returns>The same configuration manager.</returns>
     public static ConfigurationManager AddJsonResource<TMarker>(
-        this ConfigurationManager configurationManager,
-        string resourceName,
-        int? position = null)
+        this ConfigurationManager configurationManager, string resourceName, int? position = null)
     {
         var assembly = typeof(TMarker).Assembly;
         string resourceNamespace = typeof(TMarker).Namespace ?? assembly.GetName().Name ?? string.Empty;
@@ -62,10 +60,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="position">The optional insertion index.</param>
     /// <returns>The same configuration manager.</returns>
     public static ConfigurationManager AddJsonFile(
-        this ConfigurationManager configurationManager,
-        string path,
-        bool optional = false,
-        int? position = null)
+        this ConfigurationManager configurationManager, string path, bool optional = false, int? position = null)
     {
         var source = new JsonConfigurationSource
         {
@@ -95,8 +90,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="paths">The JSON file paths.</param>
     /// <returns>The same configuration manager.</returns>
     public static ConfigurationManager AddJsonFiles(
-        this ConfigurationManager configurationManager,
-        IEnumerable<string> paths)
+        this ConfigurationManager configurationManager, IEnumerable<string> paths)
     {
         foreach (string path in paths)
         {

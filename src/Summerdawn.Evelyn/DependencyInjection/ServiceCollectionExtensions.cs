@@ -37,7 +37,8 @@ public static class ServiceCollectionExtensions
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
     /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
-    public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
+    public static EvelynServicesBuilder AddEvelynServices(
+        this IServiceCollection services, IConfiguration configuration)
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
@@ -89,7 +90,8 @@ public static class ServiceCollectionExtensions
         {
             if (string.IsNullOrWhiteSpace(agentApiKey))
             {
-                throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
+                throw new InvalidOperationException(
+                    "No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
             }
 
             return new OpenAIClient(
@@ -111,7 +113,8 @@ public static class ServiceCollectionExtensions
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
             .AddHttpMessageHandler(() => new LinkedInAuthenticationHandler(
-                linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
+                linkedInAccessToken ?? throw new InvalidOperationException(
+                    "Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
             .AddResilienceHandler("linkedin", static handler =>
             {
                 handler.AddRetry(new HttpRetryStrategyOptions

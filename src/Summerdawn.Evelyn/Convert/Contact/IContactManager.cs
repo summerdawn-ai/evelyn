@@ -24,13 +24,13 @@ public interface IContactManager
     /// <param name="emailAddress">The candidate email address.</param>
     /// <param name="displayName">The candidate display name.</param>
     /// <param name="linkedInProfileUrl">The candidate LinkedIn profile URL.</param>
-    /// <param name="allowCreate">Indicates whether a new provisional contact may be created when no match exists.</param>
+    /// <param name="allowCreate">
+    /// Indicates whether a new provisional contact may be created when no
+    /// match exists.
+    /// </param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The resolved or created contact, or <see langword="null"/> when the input should be ignored.</returns>
     public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl = null,
-        bool allowCreate = true,
+        string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
         CancellationToken cancellationToken = default);
 }

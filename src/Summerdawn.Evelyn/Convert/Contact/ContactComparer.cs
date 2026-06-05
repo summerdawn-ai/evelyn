@@ -14,10 +14,7 @@ public sealed class ContactComparer
     /// <param name="linkedInProfileUrl">The candidate LinkedIn profile URL.</param>
     /// <returns>The best deterministic match, or <see langword="null"/> when none applies.</returns>
     public ContactComparisonResult? Match(
-        ContactLookupIndex index,
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl = null)
+        ContactLookupIndex index, string? emailAddress, string? displayName, string? linkedInProfileUrl = null)
     {
         if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl))
         {
@@ -30,7 +27,8 @@ public sealed class ContactComparer
             if (lookupKey is not null &&
                 index.IdentityIndex.TryGetValue(("LinkedInProfileUrl", lookupKey), out string? contactId))
             {
-                return new ContactComparisonResult(contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
+                return new ContactComparisonResult(
+                    contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
             }
         }
 

@@ -8,7 +8,8 @@ namespace Summerdawn.Evelyn.Convert;
 /// <summary>
 /// Owns the cached contact indexes and performs write-through contact creation and identity enrichment.
 /// </summary>
-public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
+public sealed class ContactManager(
+    EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private Dictionary<string, ContactEntity> contactsById = new(StringComparer.Ordinal);
@@ -28,10 +29,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
     /// <inheritdoc />
     public async Task<ContactResolutionResult?> ResolveOrCreateAsync(
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl = null,
-        bool allowCreate = true,
+        string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
         CancellationToken cancellationToken = default)
     {
         await EnsureLoadedAsync(cancellationToken);
@@ -75,7 +73,10 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             }
 
             if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl) ||
-                (!string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)))
+                (
+                    !string.IsNullOrWhiteSpace(
+                        emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
+                ))
             {
                 return null;
             }
@@ -144,7 +145,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         SourceKind = "Derived",
                         IsPrimary = true,
                         Confidence = 0.9,
-                        Evidence = $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
+                        Evidence =
+                            $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
                         CreatedUtc = persistedUtc,
                     });
             }
@@ -210,10 +212,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     .ToList();
             }
 
-            contactsById = contacts.ToDictionary(
-                contact => contact.Id,
-                contact => contact,
-                StringComparer.Ordinal);
+            contactsById = contacts.ToDictionary(contact => contact.Id, contact => contact, StringComparer.Ordinal);
 
             lookupIndex = ContactLookupIndex.Create(contactsById.Values);
             isLoaded = true;

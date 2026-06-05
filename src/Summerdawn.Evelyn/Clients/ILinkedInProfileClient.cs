@@ -12,6 +12,5 @@ public interface ILinkedInProfileClient
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The normalized LinkedIn profile result when the fetch succeeded.</returns>
     public Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default);
+        string profileUrl, CancellationToken cancellationToken = default);
 }

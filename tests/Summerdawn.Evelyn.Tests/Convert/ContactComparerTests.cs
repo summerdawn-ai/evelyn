@@ -15,22 +15,18 @@ public sealed class ContactComparerTests
     [Theory]
     [MemberData(nameof(MatchCases))]
     public void Match_WithKnownEvidence_ReturnsExpectedContact(
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl,
-        string? expectedContactId,
+        string? emailAddress, string? displayName, string? linkedInProfileUrl, string? expectedContactId,
         double? expectedConfidence)
     {
         var comparer = new ContactComparer();
         var index = ContactLookupIndex.Create(
         [
-            ConvertTestData.CreateContact(
-                "contact-alice",
-                "Alice Example",
-                ("EmailAddress", "alice@example.com"),
+            ConvertTestData.CreateContact("contact-alice", "Alice Example", ("EmailAddress", "alice@example.com"),
                 ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
-            ConvertTestData.CreateContact("contact-chris-1", "Chris Example", ("EmailAddress", "chris.one@example.com")),
-            ConvertTestData.CreateContact("contact-chris-2", "Chris Example", ("EmailAddress", "chris.two@example.com")),
+            ConvertTestData.CreateContact(
+                "contact-chris-1", "Chris Example", ("EmailAddress", "chris.one@example.com")),
+            ConvertTestData.CreateContact(
+                "contact-chris-2", "Chris Example", ("EmailAddress", "chris.two@example.com")),
         ]);
 
         var result = comparer.Match(index, emailAddress, displayName, linkedInProfileUrl);
@@ -52,7 +48,9 @@ public sealed class ContactComparerTests
         var comparer = new ContactComparer();
         var index = ContactLookupIndex.Create(
         [
-            ConvertTestData.CreateContact("contact-alice", "Dr. Alice Example", ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
+            ConvertTestData.CreateContact(
+                "contact-alice", "Dr. Alice Example",
+                ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
         ]);
 
         var result = comparer.Match(index, "alice@newco.example", "Alice Example");

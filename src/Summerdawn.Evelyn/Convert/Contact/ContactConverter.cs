@@ -24,7 +24,8 @@ public sealed class ContactConverter
 
         foreach (var row in contacts)
         {
-            string? displayName = ConvertHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
+            string? displayName = ConvertHeuristics.BestNonEmpty(
+                row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
             if (displayName is null)
             {
                 continue;
@@ -50,10 +51,20 @@ public sealed class ContactConverter
                 LastUpdatedUtc = persistedUtc,
             };
 
-            AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
+            AddIdentity(
+                contact,
+                "OutlookContactId",
+                row.ContactId,
+                "OutlookContact",
+                true,
+                1.0,
+                "Immutable Outlook contact id.",
+                sourceObservedUtc);
             foreach (string address in ConvertHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(contact, "EmailAddress", address, "OutlookContact", false, 0.95, "Email address from Outlook contact.", sourceObservedUtc);
+                AddIdentity(
+                    contact, "EmailAddress", address, "OutlookContact", false, 0.95,
+                    "Email address from Outlook contact.", sourceObservedUtc);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -61,15 +72,20 @@ public sealed class ContactConverter
 
         foreach (var row in linkedInConnections)
         {
-            string? fullName = ConvertHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
+            string? fullName = ConvertHeuristics.BestNonEmpty(
+                row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
             if (fullName is null)
             {
                 continue;
             }
 
-            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
+            var index = ContactLookupIndex.Create(
+                convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string key in ConvertHeuristics.NameKeys(fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}"))
+            foreach (
+                string key in ConvertHeuristics.NameKeys(
+                    fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
+            )
             {
                 if (index.NameIndex.TryGetValue(key, out var matches))
                 {
@@ -106,15 +122,20 @@ public sealed class ContactConverter
 
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
-            contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
+            contact.Category ??= ConvertHeuristics.InferCategory(
+                contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
 
             string interactionTimestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
-            AddIdentity(contact, "LinkedInProfileUrl", row.ProfileUrl, "LinkedInConnection", true, 1.0, "LinkedIn profile URL from connections export.", interactionTimestamp);
+            AddIdentity(
+                contact, "LinkedInProfileUrl", row.ProfileUrl, "LinkedInConnection", true, 1.0,
+                "LinkedIn profile URL from connections export.", interactionTimestamp);
             if (!string.IsNullOrWhiteSpace(row.EmailAddress))
             {
-                AddIdentity(contact, "EmailAddress", row.EmailAddress!, "LinkedInConnection", false, 0.75, "Email address from LinkedIn connections export.", interactionTimestamp);
+                AddIdentity(
+                    contact, "EmailAddress", row.EmailAddress!, "LinkedInConnection", false, 0.75,
+                    "Email address from LinkedIn connections export.", interactionTimestamp);
             }
         }
 
@@ -128,14 +149,8 @@ public sealed class ContactConverter
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
     private static void AddIdentity(
-        MutableContact contact,
-        string kind,
-        string value,
-        string sourceKind,
-        bool isPrimary,
-        double confidence,
-        string evidence,
-        string sourceObservedUtc)
+        MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence,
+        string evidence, string sourceObservedUtc)
     {
         string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
         if (lookupKey is null)

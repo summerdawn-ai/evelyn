@@ -93,15 +93,15 @@ public sealed class LinkedInDownloader(HttpClient client)
         Console.WriteLine($"Run complete. Pages: {run.LastCompletedPageNumber}, status: {run.Status}");
     }
 
-    private async Task<(string json, bool done, int itemCount, int? nextStart)> SendRequestAsync(
-        string domain,
-        int start,
-        CancellationToken cancellationToken)
+    private async Task<(
+        string json, bool done, int itemCount, int? nextStart
+    )> SendRequestAsync(string domain, int start, CancellationToken cancellationToken)
     {
         string url = $"{BaseUrl}?q=criteria&domain={Uri.EscapeDataString(domain)}&start={start}";
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await client.SendAsync(
+            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         string content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -112,7 +112,8 @@ public sealed class LinkedInDownloader(HttpClient client)
             }
 
             throw new HttpRequestException(
-                $"LinkedIn API request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
+                $"LinkedIn API request failed with {(
+                    int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null,
                 response.StatusCode);
         }
@@ -193,7 +194,10 @@ public sealed class LinkedInDownloader(HttpClient client)
         await WriteTextAtomicallyAsync(runJsonPath, json, cancellationToken);
     }
 
-    private static async Task WriteTextAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
+    private static async Task WriteTextAtomicallyAsync(
+        string path,
+        string content,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporaryPath = $"{path}.tmp";

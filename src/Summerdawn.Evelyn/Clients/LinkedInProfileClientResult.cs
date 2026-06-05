@@ -11,7 +11,4 @@ namespace Summerdawn.Evelyn.Clients;
 /// </param>
 /// <param name="RawResponseJson">The raw JSON body returned by the upstream API.</param>
 /// <param name="SourceKind">The provider identifier that produced this result.</param>
-public sealed record LinkedInProfileClientResult(
-    LinkedInProfile? Profile,
-    string RawResponseJson,
-    string SourceKind);
+public sealed record LinkedInProfileClientResult(LinkedInProfile? Profile, string RawResponseJson, string SourceKind);
