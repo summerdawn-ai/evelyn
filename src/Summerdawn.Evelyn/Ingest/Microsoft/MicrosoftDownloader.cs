@@ -39,6 +39,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
 
             await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
 
+            // Advance the durable run state only after the page payload is safely on disk.
             run.LastCompletedPageNumber = nextPageNumber;
             run.NextLink = nextLink;
             run.Status = nextLink is null ? "done" : "running";
@@ -54,6 +55,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
     private async Task<string> SendRequestAsync(string requestUrl, int pageSize, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+        // Keep Graph object identifiers stable across reruns and follow-up processing.
         request.Headers.TryAddWithoutValidation("Prefer", "IdType=\"ImmutableId\"");
 
         using var response = await client.SendAsync(
