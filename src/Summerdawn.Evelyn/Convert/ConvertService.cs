@@ -11,6 +11,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// </summary>
 public sealed class ConvertService(
     IEvelynRawRepository rawRepository,
+    Func<string?, IEvelynRawRepository> rawRepositoryFactory,
     EvelynDerivedDbContext dbContext,
     ContactConverter contactConverter,
     ContactSeedInteractionBuilder contactSeedInteractionBuilder,
@@ -33,7 +34,7 @@ public sealed class ConvertService(
     {
         var snapshot = rawDatabasePath is null
             ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
-            : await new SqliteEvelynRawRepository(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
+            : await rawRepositoryFactory(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
         string effectiveRawDatabasePath = rawDatabasePath ?? "configured raw database";
         logger.LogInformation("Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);

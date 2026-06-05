@@ -8,6 +8,7 @@ using OpenAI;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.DependencyInjection;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 
@@ -88,6 +89,20 @@ public sealed class ServiceCollectionExtensionsTests
 
         Assert.NotNull(provider.GetRequiredService<OpenAIClient>());
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_RegistersRawRepositoryFactory()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.NotNull(provider.GetRequiredService<Func<string?, IEvelynRawRepository>>());
     }
 
     [Fact]

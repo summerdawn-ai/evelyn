@@ -60,6 +60,10 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) =>
             optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
+        services.AddScoped<Func<string?, IEvelynRawRepository>>(serviceProvider => databasePath =>
+            databasePath is null
+                ? serviceProvider.GetRequiredService<IEvelynRawRepository>()
+                : new SqliteEvelynRawRepository(databasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) =>
             optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
 

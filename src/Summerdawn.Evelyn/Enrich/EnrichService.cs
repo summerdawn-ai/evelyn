@@ -16,6 +16,7 @@ namespace Summerdawn.Evelyn.Enrich;
 public sealed class EnrichService(
     EvelynDerivedDbContext dbContext,
     IEvelynRawRepository rawRepository,
+    Func<string?, IEvelynRawRepository> rawRepositoryFactory,
     InteractionFilter filter,
     InteractionPromptBuilder interactionPromptBuilder,
     InteractionEnricher interactionEnricher,
@@ -36,15 +37,16 @@ public sealed class EnrichService(
     {
         var snapshot = rawDatabasePath is null
             ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
-            : await new SqliteEvelynRawRepository(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
+            : await rawRepositoryFactory(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
+        logger.LogInformation("Starting stage-three enrichment.");
         await contactManager.InitializeAsync(cancellationToken);
 
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var interactionStats = await EnrichInteractionsAsync(snapshot, stats, cancellationToken);
         var contactStats = await EnrichContactsAsync(snapshot, stats, cancellationToken);
 
-        return new EnrichRunResult(
+        var result = new EnrichRunResult(
             interactionStats.Processed,
             interactionStats.FilteredPrivate,
             interactionStats.FilteredIrrelevant,
@@ -52,6 +54,14 @@ public sealed class EnrichService(
             contactStats.Skipped,
             interactionStats.Errors + contactStats.Errors,
             stats);
+
+        logger.LogInformation(
+            "Finished stage-three enrichment with {Processed} processed interactions, {ContactsProcessed} processed contacts, and {Errors} errors.",
+            result.Processed,
+            result.ContactsProcessed,
+            result.Errors);
+
+        return result;
     }
 
     /// <summary>
