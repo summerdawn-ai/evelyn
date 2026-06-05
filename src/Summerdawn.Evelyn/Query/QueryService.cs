@@ -5,8 +5,9 @@ using Summerdawn.Evelyn.Agents;
 namespace Summerdawn.Evelyn.Query;
 
 /// <summary>
-/// Scoped service that wraps the query agent. Maintains a default conversation session for
-/// the lifetime of the scope; additional sessions can be created via <see cref="CreateSessionAsync"/>.
+/// Provides a scoped wrapper around the query agent.
+/// Maintains a default conversation session for the lifetime of the scope; additional
+/// sessions can be created via <see cref="CreateSessionAsync"/>.
 /// </summary>
 public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services) : IDisposable
 {

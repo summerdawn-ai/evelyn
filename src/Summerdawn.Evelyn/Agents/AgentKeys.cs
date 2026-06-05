@@ -1,37 +1,37 @@
 namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
-/// Well-known agent keys as defined in <c>agents.json</c>.
+/// Defines the well-known agent keys from <c>agents.json</c>.
 /// </summary>
 public static class AgentKeys
 {
     /// <summary>
-    /// The query agent: answers natural-language questions about the Evelyn database.
+    /// Identifies the query agent that answers natural-language questions about the Evelyn database.
     /// </summary>
     public const string Query = "query";
 
     /// <summary>
-    /// The interaction-enrichment agent: summarizes clean interactions and extracts reusable topics.
+    /// Identifies the interaction-enrichment agent that summarizes clean interactions and extracts reusable topics.
     /// </summary>
     public const string InteractionEnrichment = "interaction-enrichment";
 
     /// <summary>
-    /// The privacy-filter agent: classifies interactions as private or not.
+    /// Identifies the privacy-filter agent that classifies interactions as private or not.
     /// </summary>
     public const string PrivacyFilter = "privacy-filter";
 
     /// <summary>
-    /// The email-importance-filter agent: classifies conversations as important or not.
+    /// Identifies the email-importance-filter agent that classifies conversations as important or not.
     /// </summary>
     public const string EmailImportanceFilter = "email-importance-filter";
 
     /// <summary>
-    /// The event-importance-filter agent: classifies events as important or not.
+    /// Identifies the event-importance-filter agent that classifies events as important or not.
     /// </summary>
     public const string EventImportanceFilter = "event-importance-filter";
 
     /// <summary>
-    /// The contact-enrichment agent: summarizes contacts and extracts reusable topic tags.
+    /// Identifies the contact-enrichment agent that summarizes contacts and extracts reusable topic tags.
     /// </summary>
     public const string ContactEnrichment = "contact-enrichment";
 }

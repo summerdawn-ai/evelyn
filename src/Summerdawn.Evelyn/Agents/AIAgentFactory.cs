@@ -12,7 +12,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
-/// Singleton factory that creates configured <see cref="AIAgent"/> instances.
+/// Creates configured <see cref="AIAgent"/> instances.
 /// Agent definitions (key, description, model, system prompt, tools) are loaded from the
 /// embedded <c>agents.json</c> resource. Tool implementations are registered in code
 /// and composed per agent via the JSON config, allowing multiple agents to share the same tools.

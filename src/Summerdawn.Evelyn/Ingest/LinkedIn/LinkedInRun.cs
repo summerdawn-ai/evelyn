@@ -41,8 +41,8 @@ public sealed record LinkedInRun
     public required string RunFolder { get; init; }
 
     /// <summary>
-    /// The LinkedIn snapshot API start offset for the next page to fetch.
-    /// Null means the run is done.
+    /// Gets or sets the LinkedIn snapshot API start value for the next page to fetch.
+    /// A <see langword="null"/> value means the run is complete.
     /// </summary>
     public int? NextStart { get; set; }
 

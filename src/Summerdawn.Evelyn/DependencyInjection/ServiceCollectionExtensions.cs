@@ -28,7 +28,7 @@ using Summerdawn.Evelyn.Query;
 namespace Summerdawn.Evelyn.DependencyInjection;
 
 /// <summary>
-/// Extension methods for <see cref="IServiceCollection"/> to configure Evelyn services.
+/// Provides extension methods for registering Evelyn services with <see cref="IServiceCollection"/>.
 /// </summary>
 public static class ServiceCollectionExtensions
 {

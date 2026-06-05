@@ -10,7 +10,7 @@ using Summerdawn.Evelyn.DependencyInjection;
 namespace Summerdawn.Evelyn.DevHarness;
 
 /// <summary>
-/// Entry point for the Evelyn dev harness.
+/// Provides the entry point for the Evelyn dev harness.
 /// </summary>
 public static class Program
 {

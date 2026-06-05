@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration.Json;
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Extension methods for <see cref="ConfigurationManager"/>.
+/// Provides extension methods for <see cref="ConfigurationManager"/>.
 /// </summary>
 public static class ConfigurationManagerExtensions
 {
