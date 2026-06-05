@@ -78,6 +78,7 @@ public sealed class EnrichService(
     private async Task<InteractionStageStats> EnrichInteractionsAsync(
         RawEnrichmentSnapshot snapshot, IDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // --- Load the current interaction queue in a stable processing order.
         var interactions = await dbContext.Interactions
             .AsNoTracking()
             .Include(interaction => interaction.Participations)
@@ -92,6 +93,7 @@ public sealed class EnrichService(
         int filteredIrrelevant = 0;
         int errors = 0;
 
+        // --- Process each interaction independently so failures remain isolated.
         foreach (var interaction in interactions)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -112,6 +114,7 @@ public sealed class EnrichService(
             var sourceRef = SourceReferenceParser.TryParse(context.Interaction.SourceReference);
             if (sourceRef is null)
             {
+                // Unparseable source references cannot be enriched safely, so leave them untouched.
                 continue;
             }
 
@@ -159,6 +162,7 @@ public sealed class EnrichService(
         EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot,
         CancellationToken cancellationToken)
     {
+        // --- Run the fast privacy and relevance gate before doing any enrichment work.
         string filterPrompt = interactionPromptBuilder.BuildFilterPrompt(context, sourceRef, snapshot);
         var filterResult = await filter.FilterAsync(filterPrompt, sourceRef.InteractionType, cancellationToken);
         var now = DateTimeOffset.UtcNow;
@@ -183,6 +187,7 @@ public sealed class EnrichService(
             };
         }
 
+        // --- Attach directly observable participants before considering model suggestions.
         var rawParticipants = interactionPromptBuilder.ExtractRawParticipants(sourceRef, snapshot);
         var linkedContactIds = new HashSet<string>(context.LinkedContactIds, StringComparer.Ordinal);
         string[] knownNames =
@@ -216,6 +221,7 @@ public sealed class EnrichService(
             await AddParticipationsAsync(suggestedParticipations, cancellationToken);
         }
 
+        // --- Persist the interaction summary and topic attributes as one atomic update.
         await SaveInteractionEnrichmentAsync(
             context.Interaction.Id, enrichment.Summary, enrichment.Topics, DerivedProcessingStates.Enriched, now,
             cancellationToken);
@@ -229,6 +235,7 @@ public sealed class EnrichService(
     private async Task<ContactStageStats> EnrichContactsAsync(
         RawEnrichmentSnapshot snapshot, IDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // --- Load every contact because interaction enrichment may have created new provisional rows.
         var contacts = await dbContext.Contacts
             .AsNoTracking()
             .Include(contact => contact.Identities)
@@ -238,6 +245,7 @@ public sealed class EnrichService(
         int skipped = 0;
         int errors = 0;
 
+        // --- Enrich each contact independently so one failure does not stop the batch.
         foreach (var contact in contacts)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -247,6 +255,7 @@ public sealed class EnrichService(
                 var context = await BuildContactContextAsync(contact, snapshot, cancellationToken);
                 if (!HasContactSourceMaterial(context))
                 {
+                    // Skip empty contacts rather than generating low-signal summaries from no evidence.
                     skipped++;
                     IncrementStat(stats, "Contact:Skipped");
                     continue;
@@ -337,6 +346,7 @@ public sealed class EnrichService(
         string[] contactIds = participations.Select(
             participation => participation.ContactId).Distinct(StringComparer.Ordinal).ToArray();
 
+        // Match the repository's duplicate rules before inserting so reruns stay idempotent.
         var existingKeys = (await dbContext.Participations
                 .AsNoTracking()
                 .Where(
@@ -404,6 +414,7 @@ public sealed class EnrichService(
         interaction.ProcessingState = processingState;
         interaction.LastUpdatedUtc = FormatUtc(timestampUtc);
 
+        // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes
             .Where(attribute => attribute.InteractionId == interactionId &&
                 (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
@@ -464,6 +475,7 @@ public sealed class EnrichService(
         contact.Summary = summary;
         contact.LastUpdatedUtc = FormatUtc(timestampUtc);
 
+        // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes
             .Where(attribute => attribute.ContactId == contactId &&
                 (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
