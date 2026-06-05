@@ -3,7 +3,7 @@ description: "Use when writing or editing C# code and C# style guidance matters.
 applyTo: "**/*.cs"
 ---
 
-# C# style
+# C# Style
 
 - DO NOT add null checks to (constructor and other) arguments UNLESS the code is in reusable library in a public repository OR packaged and published as a NuGet package.
 - DO NOT create private fields just to hold constructor arguments unless there's a specific need (e.g. `foo = foo.Validated()`). With primary constructors, the parameter is directly accessible throughout the class.

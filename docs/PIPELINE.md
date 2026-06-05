@@ -2,7 +2,7 @@
 
 This document describes Evelyn's current local-first pipeline from imported source material to a queryable relationship graph. For the agentic stage in more detail, see [ENRICHMENT.md](ENRICHMENT.md).
 
-## Data stores
+## Data Stores
 
 Evelyn currently uses three local SQLite databases:
 
@@ -14,7 +14,7 @@ Evelyn currently uses three local SQLite databases:
 
 ---
 
-## Stage 1 - Ingest (deterministic)
+## Stage 1 - Ingest (Deterministic)
 
 Import raw Outlook and LinkedIn exports into `raw.db`.
 
@@ -26,7 +26,7 @@ Import raw Outlook and LinkedIn exports into `raw.db`.
 
 ---
 
-## Stage 2 - Convert (deterministic, in place)
+## Stage 2 - Convert (Deterministic, In Place)
 
 Convert raw source data into initial derived contacts, interactions, and participations inside `derived.db`.
 
@@ -40,21 +40,21 @@ Convert raw source data into initial derived contacts, interactions, and partici
 - `ContactManager` owns contact lookup and write-through creation during the run.
 - Contacts created at this stage are kept in the main `Contact` table even before final cleanup exists.
 
-### Seed interactions
+### Seed Interactions
 
 `ContactSeedInteractionBuilder` creates synthetic interactions for source facts that are useful later even without message text:
 
 - `OutlookContactCreated`
 - `LinkedInConnectionCreated`
 
-### Source-specific interactions
+### Source-Specific Interactions
 
 - `EmailConversationSplitter` groups raw email messages into conversation windows using deterministic gap rules.
 - `LinkedInConversationSplitter` does the same for LinkedIn inbox messages.
 - `EventInteractionConverter` projects calendar events directly.
 - `EmailInteractionConverter`, `LinkedInInteractionConverter`, and `EventInteractionConverter` create derived `Interaction` rows plus `Participation` rows.
 
-### Persistence model
+### Persistence Model
 
 - Derived rows are written directly into `derived.db`; there is no separate draft database.
 - Contacts and interactions carry workflow state in place.
@@ -64,11 +64,11 @@ Convert raw source data into initial derived contacts, interactions, and partici
 
 ---
 
-## Stage 3 - Enrich (agentic, in place)
+## Stage 3 - Enrich (Agentic, In Place)
 
 Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from the raw snapshot.
 
-### Interaction pass
+### Interaction Pass
 
 `EnrichService` first loads collated interactions from `derived.db` and processes them one by one.
 
@@ -87,7 +87,7 @@ The filtering step marks interactions in place as filtered when they are private
 - Private interactions remain local but should stay out of the user-facing query graph.
 - Unimportant interactions remain stored for traceability but are explicitly flagged.
 
-### Participant handling
+### Participant Handling
 
 For surviving interactions, enrichment may add more graph structure:
 
@@ -96,7 +96,7 @@ For surviving interactions, enrichment may add more graph structure:
 
 Those links are still stored as first-class `Participation` rows, with provenance preserved on the participation rather than on a temporary contact object.
 
-### Contact pass
+### Contact Pass
 
 After interaction enrichment, `EnrichService` runs a separate contact-enrichment pass.
 
@@ -104,7 +104,7 @@ After interaction enrichment, `EnrichService` runs a separate contact-enrichment
 - Public LinkedIn profiles are looked up through `ILinkedInProfileClient`, which currently uses only the persistent `shared.db` cache in the default app wiring.
 - Contact enrichment writes structured summaries and topic-style attributes back into `derived.db`.
 
-### Execution model
+### Execution Model
 
 The current implementation is single-process and effectively serial through the interaction loop. The design intentionally keeps each interaction as an independent unit so this stage can be parallelized later.
 
@@ -112,7 +112,7 @@ The current implementation is single-process and effectively serial through the 
 
 ---
 
-## Stage 4 - Query (deterministic)
+## Stage 4 - Query (Deterministic)
 
 `QueryService` and the query agent execute SQL directly against `derived.db`.
 
@@ -124,7 +124,7 @@ The current implementation is single-process and effectively serial through the 
 
 ---
 
-## Planned later stage: cleanup / finalization
+## Planned Later Stage: Cleanup / Finalization
 
 A dedicated cleanup/finalization stage is still planned but is not implemented yet.
 

@@ -3,7 +3,7 @@ description: "Use when writing or editing C# code and XML documentation or inlin
 applyTo: "**/*.cs"
 ---
 
-# C# comments
+# C# Comments
 
 ## General
 
@@ -11,7 +11,7 @@ applyTo: "**/*.cs"
 - DO update comments whenever the behavior they describe changes.
 - DO NOT leave comments describing old behavior after a refactor.
 
-## XML documentation comments
+## XML Documentation Comments
 
 - DO add XML summary tags to public types and public members in production code.
 - DO add XML summary tags to non-public members when they are especially central, reused, non-obvious, or implement substantial domain logic.
@@ -27,7 +27,7 @@ applyTo: "**/*.cs"
 - DO use `<remarks>` when the summary alone is not enough to explain important behavior, constraints, ordering, side effects, or multi-step protocols. Keep the summary concise and put the extra operational detail into remarks.
 - DO NOT duplicate inherited documentation. Prefer automatic inheritance where available; use `<inheritdoc>` only when required by build warnings or tooling.
 
-## Inline comments
+## Inline Comments
 
 - DO use inline comments for code blocks to explain *intent*, *rationale*, invariants, and non-obvious protocol decisions, not to restate what the code already says clearly. If a reader could reasonably ask what a block is doing, why it is there, why it is safe, or why it happens in that order, add a comment above that block.
 - DO break longer methods into commented phases, especially in service, builder, orchestration, or heuristic-heavy code.

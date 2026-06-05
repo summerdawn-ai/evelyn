@@ -71,7 +71,7 @@ Resources:
 - LinkedIn: `Connections`, `Inbox`
 - Microsoft: `Contacts`, `Email`, `Calendar`
 
-### Command behavior
+### Command Behavior
 
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.

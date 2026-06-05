@@ -24,7 +24,7 @@ For background on goals and product direction see [docs/VISION.md](docs/VISION.m
 
 `clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
 
-## Repository structure
+## Repository Structure
 
 - `src`
   - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, convert, enrich, query, ingest, and DI registration
@@ -48,7 +48,7 @@ For background on goals and product direction see [docs/VISION.md](docs/VISION.m
 dotnet build src/
 ```
 
-### Local data directory
+### Local Data Directory
 
 By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
@@ -59,13 +59,13 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 | `shared.db` | Shared cache database |
 | `appsettings.json` | Local configuration overrides |
 
-### Configuration and API keys
+### Configuration And API Keys
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 
-### Running the dev harness
+### Running the Dev Harness
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
@@ -85,7 +85,7 @@ See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarn
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
 
-### Running the dashboard
+### Running the Dashboard
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
@@ -93,6 +93,6 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 
 Start the API first, then the dashboard.
 
-## Design decisions
+## Design Decisions
 
 Important design decisions and durable architecture notes live in [`NOTES.md`](NOTES.md).

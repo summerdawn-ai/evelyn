@@ -38,7 +38,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Domains supported** — `Connections` and `Inbox` are the only current portability domains needed by Evelyn.
 - **`UserId` is for folder naming only** — it is not sent in API requests.
 
-### Pipeline and enrichment
+### Pipeline And Enrichment
 
 - **The active pipeline is `raw.db` -> `derived.db` + `shared.db`** — the legacy clean database has been removed from the working architecture.
 - **No separate draft database** — convert and enrich write directly into the main derived tables and track workflow state in place.
@@ -53,7 +53,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Enrichment prompts and config are embedded resources** — prompt markdown and `agents.json` live in the core project so agent behavior stays versioned with the code.
 - **UTC timestamps, not date-only values** — interaction history stores UTC instants and leaves timezone-sensitive display decisions to later layers.
 
-### AI agent layer design
+### AI Agent Layer Design
 
 - **Microsoft Agent Framework, not Semantic Kernel** — `Microsoft.Agents.AI` / `Microsoft.Agents.AI.OpenAI` is the current agent abstraction.
 - **`AsIChatClient()` is the critical bridge** — `AsAIAgent()` expects `IChatClient`, not OpenAI's concrete chat client.
@@ -67,14 +67,14 @@ This file is append-only. Existing entries are historical records and later chan
 
 ## Database
 
-### Storage model
+### Storage Model
 
 - **Three local SQLite files** — `raw.db` holds imported source material, `derived.db` holds the active relationship graph plus workflow state, and `shared.db` holds reusable cache data.
 - **The raw database remains the source of truth for sensitive imported payloads** — later stages rebuild from raw data rather than treating derived rows as the authoritative source text.
 - **The derived database is both workflow state and query graph** — provisional rows and queryable rows live in the same tables today and are distinguished by workflow state and flags.
 - **A future cleanup/finalization stage is still expected** — it should reconcile provisional contacts, redirect/remove temporary scaffolding rows, and tighten the boundary between in-progress and query-ready data.
 
-### Schema and naming
+### Schema And Naming
 
 - **Derived database naming** — use singular PascalCase table names, PascalCase columns, one file per C# type, string IDs, and string-valued enums.
 - **Primary/foreign key naming** — primary keys are `Id`; foreign keys are `<TargetType>Id`.
@@ -83,7 +83,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact rollups are derived data** — fields such as relationship strength, category, and summary should be recalculated when the linked interaction history changes.
 - **Avoid one overloaded state field for everything** — use `ProcessingState` for workflow progression and independent flags for independent concerns such as confidentiality or irrelevance.
 
-### Implementation choices
+### Implementation Choices
 
 - **Plain records and repository code over EF Core for now** — the refactor intentionally stayed with records plus repository methods so the data model could change without also taking on an ORM migration.
 - **SQL stays first-class** — schema and migration SQL files remain explicit embedded resources under the database project.
@@ -97,7 +97,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **EF Core contexts share the manifest SQL pipeline through a common base** — `EvelynDbContextBase` exposes `CreateAsync`, `MigrateAsync`, and read-only SQL execution without hiding `DbContext.Database`, while a shared manifest runner keeps repository and context schema behavior aligned.
 - **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
 
-### External boundaries and enrichment writes
+### External Boundaries And Enrichment Writes
 
 - **External clients should expose normalized typed results** — provider-specific JSON belongs behind the client boundary; callers should not need to understand raw provider payload shapes.
 - **Stage-three attribute replacement is currently whole-result scoped** — when interaction enrichment is rerun, the current topic / marker attributes for that interaction are deleted and reinserted as a unit so the summary/topic projection stays internally consistent.

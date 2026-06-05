@@ -6,7 +6,7 @@ The goal is to reduce relational entropy: helping people remember where they kno
 
 The product is aimed at people who want to improve their networking and relationship continuity without needing to actively maintain a CRM system or live inside another application. Rather than requiring manual contact management, the system quietly builds relational context in the background while remaining accessible through natural interaction with agents and assistants. Users can also enrich or correct information with minimal friction through conversational interactions.
 
-## Core capabilities
+## Core Capabilities
 
 1. **Passive relationship enrichment.** Automatically aggregates and enriches relationship context from LinkedIn exports, email, calendars, contacts, messaging platforms, and lightweight annotations. The system continuously builds contextual memory and relationship understanding without requiring explicit CRM maintenance.
 2. **Structured interaction history.** Conversations, meetings, chats, introductions, and other interactions are transformed into searchable relational memory over time. Instead of communication remaining trapped inside disconnected tools, the system builds a longitudinal interaction history that helps users recall who they spoke with, what they discussed, and how relationships evolved.
@@ -16,7 +16,7 @@ The product is aimed at people who want to improve their networking and relation
 6. **Proactive continuity and serendipity support.** The system gently nudges users about dormant but valuable relationships, potential introductions, or people relevant to current goals, helping reduce accidental disconnection without turning networking into a sales workflow.
 7. **Trusted-circle network augmentation.** Users can optionally share limited relationship metadata with trusted friends or groups in order to make extended networks less opaque and surface potentially useful introductions, expertise, or opportunities. Federation and query-sharing capabilities allow relationship intelligence to extend across trusted circles while keeping sensitive and raw interaction data under user control.
 
-## Core principles
+## Core Principles
 
 - Relationships are not sales leads.
 - The system augments human memory rather than replacing human judgment.

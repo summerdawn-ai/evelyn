@@ -15,9 +15,9 @@ Both passes read detailed source context from the raw snapshot owned by `IEvelyn
 
 ---
 
-## Interaction enrichment
+## Interaction Enrichment
 
-### Execution order
+### Execution Order
 
 `EnrichService` loads interactions in `DerivedProcessingStates.Collated` and processes them one at a time.
 
@@ -29,7 +29,7 @@ For each interaction it:
 4. either marks the interaction filtered or runs the full enrichment prompt
 5. writes the result back to `derived.db`
 
-### Filtering prompt
+### Filtering Prompt
 
 The filter step is intentionally compact. It includes only the pieces needed to decide privacy or irrelevance, such as:
 
@@ -42,7 +42,7 @@ The filter step is intentionally compact. It includes only the pieces needed to 
 
 If the filter says an interaction is private or irrelevant, the interaction is updated in place via `UpdateInteractionFilterAsync` and marked `Filtered`.
 
-### Full enrichment prompt
+### Full Enrichment Prompt
 
 For non-filtered interactions, the full prompt adds richer source-specific evidence.
 
@@ -69,7 +69,7 @@ Message selection is deliberately bounded so prompts keep the opening and closin
 - Email keeps up to 10 messages from the start and 10 from the end of the conversation window.
 - LinkedIn keeps up to 8 messages from the start and 8 from the end.
 
-### Model output
+### Model Output
 
 The interaction-enrichment agent returns JSON with:
 
@@ -81,7 +81,7 @@ The interaction-enrichment agent returns JSON with:
 `topics` are reusable tags stored as `InteractionAttribute` rows.
 `suggested_contacts` are likely real people mentioned in the interaction body or subject.
 
-### Privacy and naming rules
+### Privacy And Naming Rules
 
 The interaction-enrichment system prompt enforces:
 
@@ -91,7 +91,7 @@ The interaction-enrichment system prompt enforces:
 - deliberately vague summaries for sensitive personal, legal, financial, health, or family matters
 - no invented detail
 
-### Participation updates
+### Participation Updates
 
 Interaction enrichment can add graph links in two ways:
 
@@ -111,11 +111,11 @@ For surviving interactions, enrichment persists:
 
 ---
 
-## Contact enrichment
+## Contact Enrichment
 
 After the interaction pass, `EnrichService` runs a separate contact-enrichment pass.
 
-### Input bundle
+### Input Bundle
 
 `ContactPromptBuilder` builds one prompt from up to four sources:
 
@@ -135,7 +135,7 @@ The contact-enrichment agent returns JSON with:
 
 These results are written back to the contact and its attribute rows in `derived.db`.
 
-### LinkedIn public profile cache
+### LinkedIn Public Profile Cache
 
 Public LinkedIn profiles are not stored in `raw.db` or in the main derived graph tables. They live in `shared.db` behind `IEvelynSharedRepository`.
 
@@ -149,7 +149,7 @@ That keeps stage-three contact enrichment working with already-cached profile da
 
 ---
 
-## Current limitations
+## Current Limitations
 
 - Interaction enrichment is currently serialized through one loop in `EnrichService`.
 - Cleanup/finalization of provisional contacts is still a later stage.

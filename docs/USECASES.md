@@ -2,7 +2,7 @@
 
 This document collects concrete user-facing use cases and the product capabilities they depend on.
 
-## Core use cases
+## Core Use Cases
 
 ### Queries
 
@@ -27,7 +27,7 @@ This document collects concrete user-facing use cases and the product capabiliti
 | "I just had lunch/a phone call with Marco and we talked about xyz" | Contact interests (write); Contact interaction history (write) |
 | "Actually Marco is a good friend, not a weak connection" | Contact notes (write); Contact strength (recalculate) |
 
-## Federation use cases
+## Federation Use Cases
 
 | Use case | Required capabilities |
 | --- | --- |
@@ -36,7 +36,7 @@ This document collects concrete user-facing use cases and the product capabiliti
 | "What exactly does Nathan know about this person on LinkedIn?" | Query federation (Agent2Agent); Browser extension |
 | "Who does Nathan know that's interested in AI and startups?" | Query federation (Agent2Agent) |
 
-## Claw use cases
+## Claw Use Cases
 
 | Use case | Required capabilities |
 | --- | --- |
@@ -45,7 +45,7 @@ This document collects concrete user-facing use cases and the product capabiliti
 | "I see on his calendar that Bjorn had lunch with Marco, let me ask him what they talked about so I can update the history" | Calendar access; Agent2Agent |
 | "I see in Evelyn that a bunch of contacts were updated with additional notes and interests. Let me update the Outlook contacts to reflect this." | API access or Agent2Agent; Contact access (write) |
 
-## Out-of-scope use cases
+## Out-of-Scope Use Cases
 
 Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Outlook, LinkedIn, or similar systems at query time.
 

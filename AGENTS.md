@@ -1,6 +1,6 @@
 # Agent Instructions
 
-## Working style
+## Working Style
 
 - When you get a task, DO be diligent about it and do a build, run tests, get a code review etc. if appropriate.
 - DO NOT, however, start making additional changes that are outside the scope of the task because of unrelated code review feedback or because
@@ -9,7 +9,7 @@
 - DO NOT attempt to fix a substantial bug or regression without investigating first. Reproduce the problem, inspect the current implementation, compare with the last known-good behavior or prior version when possible, and isolate the likely cause before changing code. Do not jump straight to speculative fixes.
 - DO read the existing implementation before changing it. Prefer the smallest change that fits the current design, conventions, and responsibilities instead of rewriting or redesigning the area prematurely.
 
-## Planning and communication
+## Planning And Communication
 
 - DO confirm the goal, non-goals, done criteria, constraints, and validation checks before implementing a medium or large feature. Do not start coding until that is clear.
 - DO propose a concise implementation checklist after architecture discussion and before implementation. Recommend continuing in a fresh chat, or explicitly confirm staying in the current chat.
@@ -27,13 +27,13 @@
 - DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
 - DO use Title Case for headings in Markdown files.
 
-## Validation and formatting
+## Validation And Formatting
 
 - DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
 - DO run `dotnet format` before submitting your changes to automatically apply code style preferences and rules to your code.
 - DO fix any code style (and other) warnings shown by `dotnet build`.
 
-## Scoped rules
+## Scoped Rules
 
 Read the instructions in these files if, based on the description, they are relevant to the current task.
 
