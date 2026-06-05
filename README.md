@@ -12,8 +12,6 @@ The active pipeline uses three local SQLite databases:
 | `derived.db` | Contacts, interactions, participations, and attributes used by convert, enrich, and query |
 | `shared.db` | Reusable cache data, currently public LinkedIn profile payloads |
 
-For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
-
 ## Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
@@ -48,7 +46,7 @@ For background on goals and product direction see [docs/VISION.md](docs/VISION.m
 dotnet build src/
 ```
 
-### Local Data Directory
+## Configuration
 
 By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
@@ -64,6 +62,8 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
+
+## Running
 
 ### Running the Dev Harness
 
@@ -92,6 +92,10 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
 Start the API first, then the dashboard.
+
+## Related Documentation
+
+For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
 
 ## Design Decisions
 
