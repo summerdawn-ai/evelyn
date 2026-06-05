@@ -1,6 +1,10 @@
 # Summerdawn.Evelyn.DevHarness
 
+## Overview
+
 Minimal CLI validation surface for Evelyn's internal services.
+
+## Architecture
 
 - The dev harness is intentionally thin.
 - It does not expose rich command-specific option models.

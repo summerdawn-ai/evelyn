@@ -1,8 +1,10 @@
 # Summerdawn.Evelyn
 
+## Overview
+
 Core library containing Evelyn's business logic: ingest, convert, enrich, query, agent definitions, clients, and DI registration. Other runnable projects compose this library rather than duplicating workflow logic.
 
-## Structure
+## Architecture
 
 ```text
 Summerdawn.Evelyn/
@@ -95,7 +97,7 @@ Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
 
 Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
 
-## Dev Harness Surface
+## Running
 
 The core ingest commands surfaced by the dev harness are:
 

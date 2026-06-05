@@ -1,8 +1,22 @@
 # Summerdawn.Evelyn.Api
 
+## Overview
+
 Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
 
-## Endpoint
+## Configuration
+
+Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
+
+## Running
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Api
+```
+
+The API listens on `http://localhost:5000` by default (configurable in `Properties/launchSettings.json`).
+
+### Endpoint
 
 ```
 POST /api/query
@@ -17,17 +31,7 @@ Response:
 { "answer": "..." }
 ```
 
-## Running
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Api
-```
-
-The API listens on `http://localhost:5000` by default (configurable in `Properties/launchSettings.json`).
-
-Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
-
-## Example
+### Example
 
 ```bash
 curl -s -X POST http://localhost:5000/api/query \
