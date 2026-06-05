@@ -12,8 +12,11 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Wraps an inner <see cref="ILinkedInProfileClient"/> with a persistent shared-database cache so that
 /// each profile URL is only fetched from the external API once per cache lifetime.
+/// </summary>
+/// <remarks>
 /// <para>
 /// Cache semantics:
+/// </para>
 /// <list type="bullet">
 /// <item>Cache hit → return the stored result immediately (may have a <see langword="null"/>
 /// <see cref="LinkedInProfileClientResult.Profile"/> for tombstoned 404s).</item>
@@ -22,8 +25,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <item>Cache miss + inner returns a result → store the result (including 404 tombstones),
 /// then return it.</item>
 /// </list>
-/// </para>
-/// </summary>
+/// </remarks>
 public sealed class CachingLinkedInProfileClient(
     EvelynSharedDbContext sharedDbContext, ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
 {
