@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using SystemConvert = System.Convert;
+
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
@@ -311,7 +313,7 @@ internal static class ConvertHeuristics
     public static string Sha1Short(string value)
     {
         byte[] bytes = SHA1.HashData(Encoding.UTF8.GetBytes(value));
-        return System.Convert.ToHexString(bytes).ToLowerInvariant()[..16];
+        return SystemConvert.ToHexString(bytes).ToLowerInvariant()[..16];
     }
 
     /// <summary>

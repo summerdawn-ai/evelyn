@@ -22,7 +22,7 @@ builder.Services.AddEvelynServices(builder.Configuration);
 
 builder.Logging.AddConsole(options =>
 {
-    options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace;
+    options.LogToStandardErrorThreshold = LogLevel.Trace;
 });
 
 var app = builder.Build();

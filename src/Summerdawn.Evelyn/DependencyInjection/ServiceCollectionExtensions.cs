@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Net;
 using System.Net.Http.Headers;
 
 using Azure.Core;
@@ -127,7 +128,7 @@ public static class ServiceCollectionExtensions
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
                         .HandleResult(static response =>
-                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
+                            response.StatusCode == HttpStatusCode.TooManyRequests ||
                             (int)response.StatusCode >= 500),
                 });
             });
@@ -149,7 +150,7 @@ public static class ServiceCollectionExtensions
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
                         .HandleResult(static response =>
-                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
+                            response.StatusCode == HttpStatusCode.TooManyRequests ||
                             (int)response.StatusCode >= 500),
                 });
             });

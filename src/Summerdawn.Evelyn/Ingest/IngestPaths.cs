@@ -1,3 +1,5 @@
+using System.Text;
+
 using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Ingest;
@@ -10,7 +12,7 @@ internal static class IngestPaths
     public static string SanitizePathSegment(string value)
     {
         char[] invalid = Path.GetInvalidFileNameChars();
-        var builder = new System.Text.StringBuilder(value.Length);
+        var builder = new StringBuilder(value.Length);
 
         foreach (char character in value)
         {
