@@ -9,6 +9,10 @@ namespace Summerdawn.Evelyn.Clients;
 /// <see cref="ILinkedInProfileClient.GetProfileAsync"/> indicates a transient failure and is distinct
 /// from a non-<see langword="null"/> result whose <c>Profile</c> property is <see langword="null"/>.
 /// </param>
-/// <param name="RawResponseJson">The raw JSON body returned by the upstream API.</param>
-/// <param name="SourceKind">The provider identifier that produced this result.</param>
+/// <param name="RawResponseJson">
+/// The raw JSON body returned by the upstream API.
+/// </param>
+/// <param name="SourceKind">
+/// The provider identifier that produced this result.
+/// </param>
 public sealed record LinkedInProfileClientResult(LinkedInProfile? Profile, string RawResponseJson, string SourceKind);

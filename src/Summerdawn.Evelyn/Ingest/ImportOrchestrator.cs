@@ -750,7 +750,11 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         address = ea.Str("address");
     }
 
-    /// <summary>Extracts from a direct recipient item: { "emailAddress": { "name": ..., "address": ... } }</summary>
+    /// <summary>
+
+    /// Extracts from a direct recipient item: { "emailAddress": { "name": ..., "address": ... } }
+
+    /// </summary>
     private static void GetEmailAddressFromItem(JsonElement item, out string? name, out string? address)
     {
         name = null;

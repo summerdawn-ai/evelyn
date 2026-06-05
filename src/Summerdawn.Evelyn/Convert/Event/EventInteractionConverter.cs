@@ -14,10 +14,18 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Converts the supplied calendar events into derived interaction records.
     /// </summary>
-    /// <param name="events">The calendar events to convert.</param>
-    /// <param name="attendees">The calendar attendees to convert.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The created interaction records together with their participations.</returns>
+    /// <param name="events">
+    /// The calendar events to convert.
+    /// </param>
+    /// <param name="attendees">
+    /// The calendar attendees to convert.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the operation.
+    /// </param>
+    /// <returns>
+    /// The created interaction records together with their participations.
+    /// </returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
         CancellationToken cancellationToken = default)

@@ -35,9 +35,15 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds Evelyn services to the service collection with configuration from the specified section.
     /// </summary>
-    /// <param name="services">The service collection to add services to.</param>
-    /// <param name="configuration">The configuration section containing Evelyn settings.</param>
-    /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
+    /// <param name="services">
+    /// The service collection to add services to.
+    /// </param>
+    /// <param name="configuration">
+    /// The configuration section containing Evelyn settings.
+    /// </param>
+    /// <returns>
+    /// An <see cref="EvelynServicesBuilder"/> for further configuration.
+    /// </returns>
     public static EvelynServicesBuilder AddEvelynServices(
         this IServiceCollection services, IConfiguration configuration)
     {

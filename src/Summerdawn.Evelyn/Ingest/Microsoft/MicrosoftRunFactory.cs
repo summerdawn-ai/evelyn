@@ -18,12 +18,24 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// <summary>
     /// Creates a new Microsoft Graph download run.
     /// </summary>
-    /// <param name="resource">The resource name, such as contacts, email, or calendar.</param>
-    /// <param name="output">The export output root.</param>
-    /// <param name="filter">The optional OData filter.</param>
-    /// <param name="select">The optional select override.</param>
-    /// <param name="start">The optional calendar start timestamp.</param>
-    /// <param name="end">The optional calendar end timestamp.</param>
+    /// <param name="resource">
+    /// The resource name, such as contacts, email, or calendar.
+    /// </param>
+    /// <param name="output">
+    /// The export output root.
+    /// </param>
+    /// <param name="filter">
+    /// The optional OData filter.
+    /// </param>
+    /// <param name="select">
+    /// The optional select override.
+    /// </param>
+    /// <param name="start">
+    /// The optional calendar start timestamp.
+    /// </param>
+    /// <param name="end">
+    /// The optional calendar end timestamp.
+    /// </param>
     public MicrosoftRun Create(
         MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null,
         DateTimeOffset? start = null, DateTimeOffset? end = null)
@@ -70,8 +82,12 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// <summary>
     /// Resumes a Microsoft Graph run from an existing run folder.
     /// </summary>
-    /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="continueFrom">
+    /// The existing run folder.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the operation.
+    /// </param>
     public async Task<MicrosoftRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);

@@ -14,10 +14,18 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <summary>
     /// Builds the compact filter prompt for a LinkedIn conversation.
     /// </summary>
-    /// <param name="context">The derived interaction being processed.</param>
-    /// <param name="sourceRef">The parsed source reference.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The filter prompt text.</returns>
+    /// <param name="context">
+    /// The derived interaction being processed.
+    /// </param>
+    /// <param name="sourceRef">
+    /// The parsed source reference.
+    /// </param>
+    /// <param name="snapshot">
+    /// The raw snapshot used to reload source material.
+    /// </param>
+    /// <returns>
+    /// The filter prompt text.
+    /// </returns>
     public string BuildFilterPrompt(
         EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
@@ -80,9 +88,15 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <summary>
     /// Extracts participants from the LinkedIn conversation window.
     /// </summary>
-    /// <param name="sourceRef">The parsed source reference.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The extracted participants.</returns>
+    /// <param name="sourceRef">
+    /// The parsed source reference.
+    /// </param>
+    /// <param name="snapshot">
+    /// The raw snapshot used to reload source material.
+    /// </param>
+    /// <returns>
+    /// The extracted participants.
+    /// </returns>
     public IReadOnlyList<(
         string? Address, string? Name, string? LinkedInProfileUrl
     )> ExtractRawParticipants(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
@@ -115,10 +129,18 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <summary>
     /// Builds the enrichment prompt for a LinkedIn conversation.
     /// </summary>
-    /// <param name="context">The derived interaction being processed.</param>
-    /// <param name="sourceRef">The parsed source reference.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The enrichment prompt text.</returns>
+    /// <param name="context">
+    /// The derived interaction being processed.
+    /// </param>
+    /// <param name="sourceRef">
+    /// The parsed source reference.
+    /// </param>
+    /// <param name="snapshot">
+    /// The raw snapshot used to reload source material.
+    /// </param>
+    /// <returns>
+    /// The enrichment prompt text.
+    /// </returns>
     public string BuildEnrichmentPrompt(
         EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {

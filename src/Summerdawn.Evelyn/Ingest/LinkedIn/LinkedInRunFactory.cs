@@ -17,8 +17,12 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
     /// <summary>
     /// Creates a new LinkedIn download run.
     /// </summary>
-    /// <param name="resource">The resource to download.</param>
-    /// <param name="output">The export output root.</param>
+    /// <param name="resource">
+    /// The resource to download.
+    /// </param>
+    /// <param name="output">
+    /// The export output root.
+    /// </param>
     public LinkedInRun Create(LinkedInDownloadResource resource, string? output = null)
     {
         string userId = GetUserId();
@@ -51,8 +55,12 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
     /// <summary>
     /// Resumes a LinkedIn run from an existing run folder.
     /// </summary>
-    /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="continueFrom">
+    /// The existing run folder.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the operation.
+    /// </param>
     public async Task<LinkedInRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);

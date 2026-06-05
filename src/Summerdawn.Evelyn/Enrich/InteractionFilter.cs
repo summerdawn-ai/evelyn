@@ -23,10 +23,18 @@ public sealed class InteractionFilter(
     /// <summary>
     /// Evaluates whether an interaction should be kept, hidden for privacy, or marked irrelevant.
     /// </summary>
-    /// <param name="filterPrompt">The compact filter prompt describing the interaction.</param>
-    /// <param name="interactionType">The derived interaction type.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The combined filter result.</returns>
+    /// <param name="filterPrompt">
+    /// The compact filter prompt describing the interaction.
+    /// </param>
+    /// <param name="interactionType">
+    /// The derived interaction type.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// A token to cancel the operation.
+    /// </param>
+    /// <returns>
+    /// The combined filter result.
+    /// </returns>
     public async Task<InteractionFilterResult> FilterAsync(
         string filterPrompt, string interactionType, CancellationToken cancellationToken = default)
     {

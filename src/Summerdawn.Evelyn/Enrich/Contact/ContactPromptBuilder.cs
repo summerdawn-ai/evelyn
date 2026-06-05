@@ -13,8 +13,12 @@ public sealed class ContactPromptBuilder
     /// <summary>
     /// Builds the full prompt for one contact-enrichment agent call.
     /// </summary>
-    /// <param name="context">The source data bundle for the contact.</param>
-    /// <returns>The prompt text sent to the contact-enrichment agent.</returns>
+    /// <param name="context">
+    /// The source data bundle for the contact.
+    /// </param>
+    /// <returns>
+    /// The prompt text sent to the contact-enrichment agent.
+    /// </returns>
     public string BuildEnrichmentPrompt(ContactEnrichmentContext context)
     {
         var builder = new StringBuilder();
