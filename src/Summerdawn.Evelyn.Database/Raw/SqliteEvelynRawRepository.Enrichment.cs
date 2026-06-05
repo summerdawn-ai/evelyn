@@ -4,6 +4,11 @@ namespace Summerdawn.Evelyn.Database.Raw;
 
 public sealed partial class SqliteEvelynRawRepository
 {
+    /// <summary>
+    /// Loads the raw snapshot used by convert and enrich workflows.
+    /// </summary>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The raw enrichment snapshot.</returns>
     public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
         CancellationToken cancellationToken = default)
     {

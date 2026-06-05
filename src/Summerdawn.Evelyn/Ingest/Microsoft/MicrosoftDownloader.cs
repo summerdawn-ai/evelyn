@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace Summerdawn.Evelyn.Ingest;
 
+/// <summary>
+/// Downloads Microsoft Graph pages and persists each page to the run folder.
+/// </summary>
 public sealed class MicrosoftDownloader(HttpClient client)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -11,6 +14,11 @@ public sealed class MicrosoftDownloader(HttpClient client)
         WriteIndented = false,
     };
 
+    /// <summary>
+    /// Downloads the remaining pages for one Microsoft Graph export run.
+    /// </summary>
+    /// <param name="run">The persisted run metadata to continue.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     public async Task DownloadAsync(MicrosoftRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");

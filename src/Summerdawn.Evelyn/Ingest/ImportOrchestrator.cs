@@ -751,9 +751,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
-
-    /// Extracts from a direct recipient item: { "emailAddress": { "name": ..., "address": ... } }
-
+    /// Extracts the display name and address from a direct recipient item.
     /// </summary>
     private static void GetEmailAddressFromItem(JsonElement item, out string? name, out string? address)
     {

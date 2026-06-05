@@ -4,6 +4,9 @@ using Azure.Core;
 
 namespace Summerdawn.Evelyn.Ingest;
 
+/// <summary>
+/// Adds Microsoft Graph bearer tokens to outgoing HTTP requests.
+/// </summary>
 public sealed class GraphAuthenticationHandler(TokenCredential credential) : DelegatingHandler
 {
     private const string GraphScope = "https://graph.microsoft.com/.default";
