@@ -30,7 +30,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the raw Evelyn database.
     /// </summary>
-    /// <param name="arguments"></param>
+    /// <param name="arguments">Optional positional arguments for the command.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the derived Evelyn database.
     /// </summary>
-    /// <param name="arguments"></param>
+    /// <param name="arguments">Optional positional arguments for the command.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
