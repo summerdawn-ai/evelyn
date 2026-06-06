@@ -15,8 +15,6 @@ using Summerdawn.Evelyn.Enrich;
 using Summerdawn.Evelyn.Ingest;
 using Summerdawn.Evelyn.Query;
 
-using SystemConvert = System.Convert;
-
 namespace Summerdawn.Evelyn.DevHarness;
 
 /// <summary>
@@ -250,7 +248,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)Enum.Parse(targetType, value, ignoreCase: true);
         }
 
-        return (T)SystemConvert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
+        return (T)System.Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
     }
 
     private static void EnsureDatabaseDoesNotExist(string path)
