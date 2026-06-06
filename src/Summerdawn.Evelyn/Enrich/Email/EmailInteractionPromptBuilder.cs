@@ -18,8 +18,7 @@ public sealed class EmailInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The filter prompt text.</returns>
-    public string BuildFilterPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadEmailMessages(sourceRef, snapshot);
         var builder = new StringBuilder();
@@ -100,13 +99,9 @@ public sealed class EmailInteractionPromptBuilder
                 null);
         }
 
-        foreach (
-            var participant in snapshot.EmailParticipants.Where(
-                participant => messageIds.Contains(participant.MessageId))
-        )
+        foreach (var participant in snapshot.EmailParticipants.Where(participant => messageIds.Contains(participant.MessageId)))
         {
-            InteractionPromptHelper.AddParticipant(
-                participants, seen, participant.Address, participant.DisplayName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, participant.Address, participant.DisplayName, null);
         }
 
         return participants;
@@ -119,13 +114,11 @@ public sealed class EmailInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The enrichment prompt text.</returns>
-    public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadEmailMessages(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
-        string?[] promptNames = context.LinkedContactNames.Concat(
-            rawParticipants.Select(participant => participant.Name)).ToArray();
+        string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
@@ -156,8 +149,7 @@ public sealed class EmailInteractionPromptBuilder
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
         }
 
-        builder.AppendLine(
-            "Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
+        builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
         string? direction = InteractionPromptHelper.InferDirection(
             InteractionPromptHelper.SelectEmailMessagesForPrompt(messages),
@@ -182,8 +174,7 @@ public sealed class EmailInteractionPromptBuilder
             builder.AppendLine("Messages:");
             foreach (var message in promptMessages)
             {
-                string sender = InteractionPromptHelper.PreferredDisplayName(
-                    message.SenderName ?? message.FromName, displayNameMap);
+                string sender = InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap);
                 string preview = (message.BodyPreview ?? message.BodyContent ?? string.Empty).Trim();
                 if (preview.Length == 0)
                 {

@@ -15,15 +15,11 @@ public sealed class InteractionPromptBuilder(
         Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>> filterPromptBuilders =
             new Dictionary<
                 string,
-                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(
-                StringComparer.OrdinalIgnoreCase)
+                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["EmailConversation"] = (
-                    context, sourceRef, snapshot) => emailBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
-                ["LinkedInConversation"] = (
-                    context, sourceRef, snapshot) => linkedInBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
-                ["CalendarEvent"] = (
-                    context, sourceRef, snapshot) => eventBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
+                ["EmailConversation"] = (context, sourceRef, snapshot) => emailBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
+                ["LinkedInConversation"] = (context, sourceRef, snapshot) => linkedInBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
+                ["CalendarEvent"] = (context, sourceRef, snapshot) => eventBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
             };
 
     private readonly IReadOnlyDictionary<string, Func<ParsedSourceReference, RawEnrichmentSnapshot, IReadOnlyList<(
@@ -32,8 +28,7 @@ public sealed class InteractionPromptBuilder(
             string? Address, string? Name, string? LinkedInProfileUrl)>>>(StringComparer.OrdinalIgnoreCase)
         {
             ["EmailConversation"] = (sourceRef, snapshot) => emailBuilder.ExtractRawParticipants(sourceRef, snapshot),
-            ["LinkedInConversation"] = (
-                sourceRef, snapshot) => linkedInBuilder.ExtractRawParticipants(sourceRef, snapshot),
+            ["LinkedInConversation"] = (sourceRef, snapshot) => linkedInBuilder.ExtractRawParticipants(sourceRef, snapshot),
             ["CalendarEvent"] = (sourceRef, snapshot) => eventBuilder.ExtractRawParticipants(sourceRef, snapshot),
         };
 
@@ -43,17 +38,11 @@ public sealed class InteractionPromptBuilder(
         enrichmentPromptBuilders =
             new Dictionary<
                 string,
-                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(
-                StringComparer.OrdinalIgnoreCase)
+                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["EmailConversation"] = (
-                    context, sourceRef, snapshot) => emailBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
-                ["LinkedInConversation"] = (
-                    context,
-                    sourceRef,
-                    snapshot) => linkedInBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
-                ["CalendarEvent"] = (
-                    context, sourceRef, snapshot) => eventBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
+                ["EmailConversation"] = (context, sourceRef, snapshot) => emailBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
+                ["LinkedInConversation"] = (context, sourceRef, snapshot) => linkedInBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
+                ["CalendarEvent"] = (context, sourceRef, snapshot) => eventBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
             };
 
     /// <summary>
@@ -63,8 +52,7 @@ public sealed class InteractionPromptBuilder(
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The filter prompt text.</returns>
-    public string BuildFilterPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
+    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(filterPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
 
     /// <summary>
@@ -85,8 +73,7 @@ public sealed class InteractionPromptBuilder(
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The enrichment prompt text.</returns>
-    public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
+    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(enrichmentPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
 
     /// <summary>

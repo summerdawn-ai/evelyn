@@ -18,8 +18,7 @@ public sealed class EventInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The filter prompt text.</returns>
-    public string BuildFilterPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var builder = new StringBuilder();
@@ -65,8 +64,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {calendarEvent.LocationDisplayName}");
             }
 
-            string preview = ConvertHeuristics.BestNonEmpty(
-                calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
+            string preview = ConvertHeuristics.BestNonEmpty(calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
             if (preview.Length > 0)
             {
                 builder.AppendLine(
@@ -94,8 +92,7 @@ public sealed class EventInteractionPromptBuilder
         var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         if (calendarEvent is not null)
         {
-            InteractionPromptHelper.AddParticipant(
-                participants, seen, calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null);
+            InteractionPromptHelper.AddParticipant(participants, seen, calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null);
         }
 
         foreach (var attendee in InteractionPromptHelper.LoadCalendarAttendees(sourceRef, snapshot))
@@ -113,13 +110,11 @@ public sealed class EventInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The enrichment prompt text.</returns>
-    public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
-        string?[] promptNames = context.LinkedContactNames.Concat(
-            rawParticipants.Select(participant => participant.Name)).ToArray();
+        string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
@@ -150,15 +145,12 @@ public sealed class EventInteractionPromptBuilder
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
         }
 
-        builder.AppendLine(
-            "Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
+        builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
         if (calendarEvent is not null)
         {
-            string organizer = InteractionPromptHelper.PreferredDisplayName(
-                calendarEvent.OrganizerName, displayNameMap);
-            string? userRole = InteractionPromptHelper.InferCalendarUserRole(
-                calendarEvent.OrganizerName, context.LinkedContactNames);
+            string organizer = InteractionPromptHelper.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
+            string? userRole = InteractionPromptHelper.InferCalendarUserRole(calendarEvent.OrganizerName, context.LinkedContactNames);
             if (userRole is not null)
             {
                 builder.AppendLine($"User role: {userRole}");
@@ -174,8 +166,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Title: {calendarEvent.Subject}");
             }
 
-            string? location = ConvertHeuristics.BestNonEmpty(
-                calendarEvent.LocationDisplayName, context.Interaction.LocationText);
+            string? location = ConvertHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName, context.Interaction.LocationText);
             if (!string.IsNullOrWhiteSpace(location))
             {
                 builder.AppendLine($"Location: {location}");

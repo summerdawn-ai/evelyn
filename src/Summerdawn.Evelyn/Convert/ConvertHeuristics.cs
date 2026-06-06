@@ -192,8 +192,7 @@ internal static class ConvertHeuristics
         if (normalizedAddress.Length > 0)
         {
             string localPart = normalizedAddress.Split('@', 2)[0];
-            if (AutomatedAddressPrefixes.Any(prefix =>
-                localPart.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            if (AutomatedAddressPrefixes.Any(prefix => localPart.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             {
                 return true;
             }
@@ -326,8 +325,7 @@ internal static class ConvertHeuristics
 
         if (DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateOnly))
         {
-            return dateOnly.ToDateTime(
-                TimeOnly.MinValue, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            return dateOnly.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
         }
 
         var parsed = ParseUtcish(value);
@@ -364,8 +362,7 @@ internal static class ConvertHeuristics
     /// Extracts distinct email addresses from JSON arrays that may contain comma- or semicolon-separated values.
     /// </summary>
     public static string[] ParseEmailAddresses(string? json) => ParseStringArray(json)
-        .SelectMany(
-            value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        .SelectMany(value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         .Select(value => value.Trim('<', '>', '"', '\''))
         .Where(value => value.Contains('@', StringComparison.Ordinal))
         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -409,11 +406,7 @@ internal static class ConvertHeuristics
         string result = value.Trim();
         while (true)
         {
-            string updated = Regex.Replace(
-                result,
-                @"^(re|fw|fwd|aw|wg)\s*:\s*",
-                string.Empty,
-                RegexOptions.IgnoreCase);
+            string updated = Regex.Replace(result, @"^(re|fw|fwd|aw|wg)\s*:\s*", string.Empty, RegexOptions.IgnoreCase);
             if (updated == result)
             {
                 break;

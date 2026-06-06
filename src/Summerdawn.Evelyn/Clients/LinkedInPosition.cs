@@ -9,5 +9,4 @@ namespace Summerdawn.Evelyn.Clients;
 /// <param name="Location">The position location.</param>
 /// <param name="StartedOn">The parsed start date text.</param>
 /// <param name="EndedOn">The parsed end date text.</param>
-public sealed record LinkedInPosition(
-    string? CompanyName, string? Title, string? Description, string? Location, string? StartedOn, string? EndedOn);
+public sealed record LinkedInPosition(string? CompanyName, string? Title, string? Description, string? Location, string? StartedOn, string? EndedOn);

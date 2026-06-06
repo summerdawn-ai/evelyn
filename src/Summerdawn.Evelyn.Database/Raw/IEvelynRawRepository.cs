@@ -30,6 +30,5 @@ public interface IEvelynRawRepository
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
-    public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        CancellationToken cancellationToken = default);
+    public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default);
 }

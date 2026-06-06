@@ -18,8 +18,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="resourceName">The embedded resource file name.</param>
     /// <param name="position">The optional insertion index.</param>
     /// <returns>The same configuration manager.</returns>
-    public static ConfigurationManager AddJsonResource<TMarker>(
-        this ConfigurationManager configurationManager, string resourceName, int? position = null)
+    public static ConfigurationManager AddJsonResource<TMarker>(this ConfigurationManager configurationManager, string resourceName, int? position = null)
     {
         var assembly = typeof(TMarker).Assembly;
         string resourceNamespace = typeof(TMarker).Namespace ?? assembly.GetName().Name ?? string.Empty;
@@ -59,8 +58,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="optional">Whether the file is optional.</param>
     /// <param name="position">The optional insertion index.</param>
     /// <returns>The same configuration manager.</returns>
-    public static ConfigurationManager AddJsonFile(
-        this ConfigurationManager configurationManager, string path, bool optional = false, int? position = null)
+    public static ConfigurationManager AddJsonFile(this ConfigurationManager configurationManager, string path, bool optional = false, int? position = null)
     {
         var source = new JsonConfigurationSource
         {
@@ -89,8 +87,7 @@ public static class ConfigurationManagerExtensions
     /// <param name="configurationManager">The configuration manager to update.</param>
     /// <param name="paths">The JSON file paths.</param>
     /// <returns>The same configuration manager.</returns>
-    public static ConfigurationManager AddJsonFiles(
-        this ConfigurationManager configurationManager, IEnumerable<string> paths)
+    public static ConfigurationManager AddJsonFiles(this ConfigurationManager configurationManager, IEnumerable<string> paths)
     {
         foreach (string path in paths)
         {

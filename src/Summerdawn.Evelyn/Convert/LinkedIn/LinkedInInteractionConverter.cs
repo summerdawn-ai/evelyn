@@ -20,8 +20,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     {
         var results = new List<InteractionEntity>();
 
-        foreach (
-            var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
+        foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
             var externalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -62,8 +61,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 }
                 else
                 {
-                    var recipientResolution = await contactManager.ResolveOrCreateAsync(
-                        null, message.ToName, null, allowCreate: false, cancellationToken);
+                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, allowCreate: false, cancellationToken);
 
                     if (recipientResolution is not null)
                     {
@@ -81,14 +79,9 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            string? sourceTitle = ConvertHeuristics.SummarizeSubjects(
-                conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
-            string namesText = string.Join(
-                ", ",
-                externalNames.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
-            string durationText = ConvertHeuristics.DescribeDaySpan(
-                conversation.StartedAtUtc,
-                conversation.EndedAtUtc);
+            string? sourceTitle = ConvertHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
+            string namesText = string.Join(", ", externalNames.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+            string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
             string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
                 conversation.Messages.Count, "message")}";
             string description = sourceTitle is null
@@ -142,11 +135,9 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Keeps the strongest resolved contact match when several LinkedIn rows point at the same contact.
     /// </summary>
-    private static void UpsertBestResolution(
-        IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
+    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
     {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) ||
-            candidate.Confidence > current.Confidence)
+        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
         {
             resolvedContacts[candidate.Contact.Id] = candidate;
         }

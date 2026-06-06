@@ -66,9 +66,7 @@ public sealed class ContactPromptBuilderTests
                 "Zurich, Switzerland",
                 "Software",
                 [
-                    new LinkedInPosition(
-                        "Example Corp", "Founder", "Building AI tooling for software teams.", "Zurich", "2022-01", null
-                    ),
+                    new LinkedInPosition("Example Corp", "Founder", "Building AI tooling for software teams.", "Zurich", "2022-01", null),
                 ]));
 
         string prompt = builder.BuildEnrichmentPrompt(context);

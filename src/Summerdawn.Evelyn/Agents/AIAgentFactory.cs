@@ -49,10 +49,7 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
                     + "Returns a JSON array of row objects. "
                     + "The 'query' parameter must be a valid SQLite SELECT statement.";
 
-                return AIFunctionFactory.Create(
-                    ExecuteSql,
-                    name: "execute_sql",
-                    description: executeSqlDescription);
+                return AIFunctionFactory.Create(ExecuteSql, name: "execute_sql", description: executeSqlDescription);
             }
         };
 
@@ -60,8 +57,7 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
     private static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
 
     /// <inheritdoc/>
-    public Task<AIAgent> CreateAsync(
-        string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+    public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
         if (!AgentConfigs.TryGetValue(key, out var config))
         {

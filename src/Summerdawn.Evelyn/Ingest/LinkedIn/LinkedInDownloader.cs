@@ -98,15 +98,12 @@ public sealed class LinkedInDownloader(HttpClient client)
         Console.WriteLine($"Run complete. Pages: {run.LastCompletedPageNumber}, status: {run.Status}");
     }
 
-    private async Task<(
-        string json, bool done, int itemCount, int? nextStart
-    )> SendRequestAsync(string domain, int start, CancellationToken cancellationToken)
+    private async Task<(string json, bool done, int itemCount, int? nextStart)> SendRequestAsync(string domain, int start, CancellationToken cancellationToken)
     {
         string url = $"{BaseUrl}?q=criteria&domain={Uri.EscapeDataString(domain)}&start={start}";
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        using var response = await client.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         string content = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
@@ -139,13 +136,10 @@ public sealed class LinkedInDownloader(HttpClient client)
 
         int itemCount = 0;
 
-        if (root.TryGetProperty("elements", out var elements) &&
-            elements.ValueKind == JsonValueKind.Array &&
-            elements.GetArrayLength() > 0)
+        if (root.TryGetProperty("elements", out var elements) && elements.ValueKind == JsonValueKind.Array && elements.GetArrayLength() > 0)
         {
             var first = elements[0];
-            if (first.TryGetProperty("snapshotData", out var snapshotData) &&
-                snapshotData.ValueKind == JsonValueKind.Array)
+            if (first.TryGetProperty("snapshotData", out var snapshotData) && snapshotData.ValueKind == JsonValueKind.Array)
             {
                 itemCount = snapshotData.GetArrayLength();
             }
@@ -162,8 +156,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             {
                 foreach (var link in links.EnumerateArray())
                 {
-                    if (link.TryGetProperty("rel", out var rel) && rel.GetString() == "next" &&
-                        link.TryGetProperty("href", out var href))
+                    if (link.TryGetProperty("rel", out var rel) && rel.GetString() == "next" && link.TryGetProperty("href", out var href))
                     {
                         string? hrefStr = href.GetString();
                         if (hrefStr != null)
@@ -199,10 +192,7 @@ public sealed class LinkedInDownloader(HttpClient client)
         await WriteTextAtomicallyAsync(runJsonPath, json, cancellationToken);
     }
 
-    private static async Task WriteTextAtomicallyAsync(
-        string path,
-        string content,
-        CancellationToken cancellationToken)
+    private static async Task WriteTextAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporaryPath = $"{path}.tmp";

@@ -82,10 +82,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Encodes the split conversation identity and its window bounds into the derived source reference.
     /// </summary>
-    private static string BuildSourceReference(
-        string conversationId,
-        string? startedAtUtc,
-        string? endedAtUtc) =>
+    private static string BuildSourceReference(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
         $"EmailConversation:ConversationId={conversationId};"
         + $"First={startedAtUtc ?? string.Empty};"
         + $"Last={endedAtUtc ?? string.Empty}";

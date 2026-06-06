@@ -82,9 +82,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
-        if (Directory.GetDirectories(root)
-            .Select(accountDir => Path.Combine(accountDir, "contacts"))
-            .Any(Directory.Exists))
+        if (Directory.GetDirectories(root).Select(accountDir => Path.Combine(accountDir, "contacts")).Any(Directory.Exists))
         {
             await ReplaceContactsAsync(conn, ct);
         }
@@ -109,14 +107,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         foreach (string accountDir in Directory.GetDirectories(root))
         {
             string account = Path.GetFileName(accountDir);
-            await ImportRunsAsync(
-                conn,
-                "LinkedIn",
-                account,
-                accountDir,
-                "connections",
-                ImportConnectionsPageAsync,
-                ct);
+            await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "connections", ImportConnectionsPageAsync, ct);
             await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "inbox", ImportInboxPageAsync, ct);
         }
     }
@@ -153,8 +144,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Email ─────────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportEmailPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportEmailPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -248,8 +238,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         return count;
     }
 
-    private static async Task InsertSingleParticipantAsync(
-        SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
+    private static async Task InsertSingleParticipantAsync(SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
     {
         GetEmailAddress(msg, prop, out string? name, out string? addr);
         if (name is null && addr is null)
@@ -264,8 +253,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task InsertRecipientArrayAsync(
-        SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
+    private static async Task InsertRecipientArrayAsync(SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
     {
         if (!msg.TryGetProperty(arrayProp, out var arr))
         {
@@ -286,8 +274,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Calendar ──────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportCalendarPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportCalendarPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -323,13 +310,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var attCmd = conn.CreateCommand();
         attCmd.CommandText = """
-            INSERT INTO calendar_attendees (
-                event_id, role, display_name, address, response_status, response_time_utc, ordinal)
+            INSERT INTO calendar_attendees (event_id, role, display_name, address, response_status, response_time_utc, ordinal)
             VALUES ($event_id, $role, $display_name, $address, $response_status, $response_time_utc, $ordinal)
             """;
-        AddParams(
-            attCmd, "$event_id", "$role", "$display_name", "$address", "$response_status", "$response_time_utc",
-            "$ordinal");
+        AddParams(attCmd, "$event_id", "$role", "$display_name", "$address", "$response_status", "$response_time_utc", "$ordinal");
 
         int count = 0;
         foreach (var ev in values.EnumerateArray())
@@ -432,8 +416,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Contacts ──────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportContactsPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportContactsPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -505,8 +488,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── LinkedIn connections ───────────────────────────────────────────────────
 
-    private static async Task<int> ImportConnectionsPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportConnectionsPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -572,8 +554,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── LinkedIn inbox ─────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportInboxPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportInboxPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -774,8 +755,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return null;
         }
 
-        return DateTime.TryParseExact(raw.Trim(), "dd MMM yyyy", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var dt)
+        return DateTime.TryParseExact(raw.Trim(), "dd MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
             ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : raw;
     }
@@ -789,8 +769,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
 
         string normalized = raw.Trim().Replace(" UTC", "Z").Replace(' ', 'T');
-        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ",
-            CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt)
+        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt)
             ? dt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
             : raw;
     }

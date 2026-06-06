@@ -38,8 +38,7 @@ public static class ServiceCollectionExtensions
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
     /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
-    public static EvelynServicesBuilder AddEvelynServices(
-        this IServiceCollection services, IConfiguration configuration)
+    public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
@@ -59,15 +58,13 @@ public static class ServiceCollectionExtensions
         string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
 
         // --- Register database access and cache-backed profile lookup. ---
-        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) =>
-            optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
+        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
         services.AddScoped<Func<string?, IEvelynRawRepository>>(serviceProvider => databasePath =>
             databasePath is null
                 ? serviceProvider.GetRequiredService<IEvelynRawRepository>()
                 : new SqliteEvelynRawRepository(databasePath));
-        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) =>
-            optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
+        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
@@ -91,8 +88,7 @@ public static class ServiceCollectionExtensions
         {
             if (string.IsNullOrWhiteSpace(agentApiKey))
             {
-                throw new InvalidOperationException(
-                    "No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
+                throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
             }
 
             return new OpenAIClient(
@@ -127,9 +123,7 @@ public static class ServiceCollectionExtensions
                     MaxDelay = TimeSpan.FromMinutes(5),
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
-                        .HandleResult(static response =>
-                            response.StatusCode == HttpStatusCode.TooManyRequests ||
-                            (int)response.StatusCode >= 500),
+                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
                 });
             });
 
@@ -149,9 +143,7 @@ public static class ServiceCollectionExtensions
                     MaxDelay = TimeSpan.FromMinutes(5),
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
-                        .HandleResult(static response =>
-                            response.StatusCode == HttpStatusCode.TooManyRequests ||
-                            (int)response.StatusCode >= 500),
+                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
                 });
             });
 
@@ -189,9 +181,7 @@ public static class ServiceCollectionExtensions
         string? clientId = options.Connectors.Microsoft.ClientId;
         string? clientSecret = options.Connectors.Microsoft.ClientSecret;
 
-        if (string.IsNullOrWhiteSpace(tenantId) ||
-            string.IsNullOrWhiteSpace(clientId) ||
-            string.IsNullOrWhiteSpace(clientSecret))
+        if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new InvalidOperationException(
                 "Missing Microsoft connector configuration. Set 'Evelyn:Connectors:Microsoft:TenantId', " +

@@ -15,8 +15,7 @@ public sealed class InteractionPromptBuilderTests
     [Fact]
     public void BuildFilterPrompt_EmailConversation_IncludesSubjectAndParticipants()
     {
-        var sourceRef = SourceReferenceParser.TryParse(
-            "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
+        var sourceRef = SourceReferenceParser.TryParse("EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
         var context = new EnrichInteractionContext(
             new InteractionEntity
             {
@@ -50,8 +49,7 @@ public sealed class InteractionPromptBuilderTests
     [Fact]
     public void BuildEnrichmentPrompt_EmailConversation_IncludesMessageContent()
     {
-        var sourceRef = SourceReferenceParser.TryParse(
-            "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
+        var sourceRef = SourceReferenceParser.TryParse("EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
         var context = new EnrichInteractionContext(
             new InteractionEntity
             {
@@ -126,9 +124,7 @@ public sealed class InteractionPromptBuilderTests
                     "2025-01-01T09:00:00Z"),
             ],
             [
-                new RawCalendarAttendeeRecord(
-                    "event-1", "Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-                new RawCalendarAttendeeRecord(
-                    "event-1", "Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
+                new RawCalendarAttendeeRecord("event-1", "Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                new RawCalendarAttendeeRecord("event-1", "Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
             ]);
 }

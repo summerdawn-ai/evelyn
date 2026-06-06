@@ -15,6 +15,5 @@ public interface IAIAgentFactory
     /// <param name="scopedServices">The caller's scoped service provider. Tool implementations resolve their dependencies
     /// (e.g. <c>IEvelynRawRepository</c>) from this scope.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public Task<AIAgent> CreateAsync(
-        string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default);
+    public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default);
 }

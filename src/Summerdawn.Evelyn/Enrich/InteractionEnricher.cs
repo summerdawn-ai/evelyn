@@ -15,8 +15,7 @@ public sealed class InteractionEnricher(
     IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder,
     ILogger<InteractionEnricher> logger) : IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(
-        () => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
+    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
     private bool disposed;
 
     /// <summary>
@@ -33,13 +32,11 @@ public sealed class InteractionEnricher(
     /// <summary>
     /// Runs the interaction enrichment agent against a pre-built prompt.
     /// </summary>
-    public async Task<InteractionEnricherResult> RunAsync(
-        string enrichmentPrompt, CancellationToken cancellationToken = default)
+    public async Task<InteractionEnricherResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (
-            await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
         var payload = TryParsePayload(response);
         if (payload is null)
         {
@@ -94,8 +91,7 @@ public sealed class InteractionEnricher(
                 : null;
 
             var topics = new List<string>();
-            if (root.TryGetProperty("topics", out var topicsElement) &&
-                topicsElement.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("topics", out var topicsElement) && topicsElement.ValueKind == JsonValueKind.Array)
             {
                 foreach (var topicElement in topicsElement.EnumerateArray())
                 {
@@ -105,8 +101,7 @@ public sealed class InteractionEnricher(
                     }
 
                     string? topic = topicElement.GetString()?.Trim();
-                    if (!string.IsNullOrWhiteSpace(topic) &&
-                        !topics.Contains(topic, StringComparer.OrdinalIgnoreCase))
+                    if (!string.IsNullOrWhiteSpace(topic) && !topics.Contains(topic, StringComparer.OrdinalIgnoreCase))
                     {
                         topics.Add(topic);
                     }
@@ -114,8 +109,7 @@ public sealed class InteractionEnricher(
             }
 
             var suggestedContacts = new List<SuggestedContact>();
-            if (root.TryGetProperty("suggested_contacts", out var suggestedContactsElement) &&
-                suggestedContactsElement.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("suggested_contacts", out var suggestedContactsElement) && suggestedContactsElement.ValueKind == JsonValueKind.Array)
             {
                 foreach (var contactElement in suggestedContactsElement.EnumerateArray())
                 {
@@ -143,10 +137,7 @@ public sealed class InteractionEnricher(
                 }
             }
 
-            return new InteractionEnricherResult(
-                string.IsNullOrWhiteSpace(summary) ? null : summary,
-                topics,
-                suggestedContacts);
+            return new InteractionEnricherResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedContacts);
         }
         catch (JsonException)
         {

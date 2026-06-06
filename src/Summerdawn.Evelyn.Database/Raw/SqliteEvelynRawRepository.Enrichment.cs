@@ -9,8 +9,7 @@ public sealed partial class SqliteEvelynRawRepository
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The raw enrichment snapshot.</returns>
-    public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        CancellationToken cancellationToken = default)
+    public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
 
@@ -225,9 +224,7 @@ public sealed partial class SqliteEvelynRawRepository
                 reader.GetInt32(6)),
             cancellationToken);
 
-        return new RawEnrichmentSnapshot(
-            contacts, linkedInConnections, linkedInMessages, emailMessages, emailParticipants, calendarEvents,
-            calendarAttendees);
+        return new RawEnrichmentSnapshot(contacts, linkedInConnections, linkedInMessages, emailMessages, emailParticipants, calendarEvents, calendarAttendees);
     }
 
     private static async Task<List<T>> ReadAllAsync<T>(

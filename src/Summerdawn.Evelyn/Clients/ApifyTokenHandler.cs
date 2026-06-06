@@ -5,8 +5,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// </summary>
 public sealed class ApifyTokenHandler(string token) : DelegatingHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.RequestUri is not null)
         {

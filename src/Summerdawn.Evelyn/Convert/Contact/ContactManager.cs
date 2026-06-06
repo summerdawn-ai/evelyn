@@ -10,8 +10,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// <summary>
 /// Owns the cached contact indexes and performs write-through contact creation and identity enrichment.
 /// </summary>
-public sealed class ContactManager(
-    EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
+public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private Dictionary<string, ContactEntity> contactsById = new(StringComparer.Ordinal);
@@ -39,11 +38,7 @@ public sealed class ContactManager(
 
         try
         {
-            var match = comparer.Match(
-                lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()),
-                emailAddress,
-                displayName,
-                linkedInProfileUrl);
+            var match = comparer.Match(lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()), emailAddress, displayName, linkedInProfileUrl);
 
             if (match is not null)
             {
@@ -76,8 +71,7 @@ public sealed class ContactManager(
 
             if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl) ||
                 (
-                    !string.IsNullOrWhiteSpace(
-                        emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
+                    !string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
                 ))
             {
                 return null;

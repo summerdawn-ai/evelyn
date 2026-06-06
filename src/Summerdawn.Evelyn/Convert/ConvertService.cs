@@ -22,8 +22,7 @@ public sealed class ConvertService(
     /// </summary>
     /// <param name="rawDatabasePath">The raw database path to convert from.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public async Task<ConvertRunResult> RunAsync(
-        string? rawDatabasePath = null, CancellationToken cancellationToken = default)
+    public async Task<ConvertRunResult> RunAsync(string? rawDatabasePath = null, CancellationToken cancellationToken = default)
     {
         var snapshot = rawDatabasePath is null
             ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
@@ -39,9 +38,7 @@ public sealed class ConvertService(
 
         var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
         var contactSeedInteractions = contactSeedInteractionBuilder.Build(convertedContacts);
-        await dbContext.Contacts.AddRangeAsync(
-            convertedContacts.Select(contact => contact.Contact),
-            cancellationToken);
+        await dbContext.Contacts.AddRangeAsync(convertedContacts.Select(contact => contact.Contact), cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
@@ -55,8 +52,7 @@ public sealed class ConvertService(
             linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
             cancellationToken);
 
-        var eventInteractions = await eventInteractionConverter.ConvertAsync(
-            snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
+        var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
 
         InteractionEntity[] allInteractions =
         [
@@ -95,11 +91,7 @@ public sealed class ConvertService(
         const string completionMessage =
             "Finished stage-two conversion with {ContactCount} contacts, "
             + "{InteractionCount} interactions, and {ContactIdentityCount} identities";
-        logger.LogInformation(
-            completionMessage,
-            stats["contacts_total"],
-            allInteractions.Length,
-            contactIdentityCount);
+        logger.LogInformation(completionMessage, stats["contacts_total"], allInteractions.Length, contactIdentityCount);
 
         return new ConvertRunResult(stats["contacts_total"], contactIdentityCount, allInteractions.Length, stats);
     }
@@ -123,13 +115,9 @@ public sealed class ConvertService(
     /// <summary>
     /// Verifies that every participation row points at a contact graph already staged for persistence.
     /// </summary>
-    private async Task EnsureParticipationContactsExistAsync(
-        IReadOnlyCollection<InteractionEntity> interactions, CancellationToken cancellationToken)
+    private async Task EnsureParticipationContactsExistAsync(IReadOnlyCollection<InteractionEntity> interactions, CancellationToken cancellationToken)
     {
-        var existingContactIds = (await dbContext.Contacts
-                .AsNoTracking()
-                .Select(contact => contact.Id)
-                .ToListAsync(cancellationToken))
+        var existingContactIds = (await dbContext.Contacts.AsNoTracking().Select(contact => contact.Id).ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
 
         string[] missingContactIds = interactions

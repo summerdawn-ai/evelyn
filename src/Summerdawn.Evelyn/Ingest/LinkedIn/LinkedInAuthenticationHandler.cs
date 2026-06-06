@@ -7,8 +7,7 @@ namespace Summerdawn.Evelyn.Ingest;
 /// </summary>
 public sealed class LinkedInAuthenticationHandler(string accessToken) : DelegatingHandler
 {
-    protected override Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         request.Headers.TryAddWithoutValidation("Linkedin-Version", "202312");

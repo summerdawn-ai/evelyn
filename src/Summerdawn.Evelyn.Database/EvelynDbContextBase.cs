@@ -34,7 +34,6 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// <summary>
     /// Executes a read-only SQL query against the database.
     /// </summary>
-    public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        string sql, CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default) =>
         ManifestSqlRunner.ExecuteReadOnlyQueryAsync(Database, DatabasePath, sql, cancellationToken);
 }

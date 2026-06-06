@@ -92,8 +92,7 @@ public sealed class ContactLookupIndex
 
                 fullMatches.Add(contact.Id);
 
-                string firstToken = key.Split(
-                    ' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+                string firstToken = key.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
                 if (firstToken.Length == 0)
                 {
                     continue;

@@ -23,8 +23,7 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     /// <param name="session">An optional session to use. If <see langword="null"/>, the default internal session is used,
     /// preserving conversation history across calls within the same scope.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public async Task<string> AskAsync(
-        string question, AgentSession? session = null, CancellationToken cancellationToken = default)
+    public async Task<string> AskAsync(string question, AgentSession? session = null, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         defaultSession ??= await agent.CreateSessionAsync(cancellationToken);

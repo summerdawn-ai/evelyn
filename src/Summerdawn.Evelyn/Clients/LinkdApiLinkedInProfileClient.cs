@@ -12,8 +12,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl, CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         string? username = UsernameFromProfileUrl(profileUrl);
         if (string.IsNullOrWhiteSpace(username))

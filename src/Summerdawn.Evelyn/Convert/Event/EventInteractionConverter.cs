@@ -30,10 +30,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
         var results = new List<InteractionEntity>();
 
-        foreach (
-            var calendarEvent in events.OrderBy(
-                calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase)
-        )
+        foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase))
         {
             if (calendarEvent.IsCancelled)
             {
@@ -128,8 +125,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Falls back to subject-line parsing to recover likely participants when no organizer or attendee resolved.
     /// </summary>
-    private static IReadOnlyList<ContactResolutionResult> MatchContactsFromSubject(
-        string? subject, ContactLookupIndex index)
+    private static IReadOnlyList<ContactResolutionResult> MatchContactsFromSubject(string? subject, ContactLookupIndex index)
     {
         if (string.IsNullOrWhiteSpace(subject))
         {
@@ -146,8 +142,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) &&
-                !ConvertHeuristics.IsSelf(displayName: key))
+            if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) && !ConvertHeuristics.IsSelf(displayName: key))
             {
                 var contact = index.ContactsById[contactId];
                 found[contactId] = new ContactResolutionResult(
@@ -166,11 +161,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
         {
             if (subjectText.Contains(separator, StringComparison.Ordinal))
             {
-                patterns.AddRange(
-                    subjectText.Split(
-                        separator,
-                        StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                );
+                patterns.AddRange(subjectText.Split(separator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             }
         }
 
@@ -187,8 +178,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             }
 
             string phrase = string.Join(" ", tokens.Take(4));
-            if (index.FullNameIndex.TryGetValue(phrase, out string? contactId) &&
-                !ConvertHeuristics.IsSelf(displayName: phrase))
+            if (index.FullNameIndex.TryGetValue(phrase, out string? contactId) && !ConvertHeuristics.IsSelf(displayName: phrase))
             {
                 found.TryAdd(
                     contactId,
@@ -217,11 +207,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Keeps the highest-confidence event participation match for each contact.
     /// </summary>
-    private static void UpsertBestResolution(
-        IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
+    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
     {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) ||
-            candidate.Confidence > current.Confidence)
+        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
         {
             resolvedContacts[candidate.Contact.Id] = candidate;
         }

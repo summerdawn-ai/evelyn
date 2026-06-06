@@ -25,8 +25,7 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
-        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(userId),
-            resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
 
         Directory.CreateDirectory(runFolder);

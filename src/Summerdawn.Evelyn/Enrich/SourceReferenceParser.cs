@@ -46,17 +46,11 @@ public static class SourceReferenceParser
         return interactionType switch
         {
             "EmailConversation" when values.TryGetValue("ConversationId", out string? emailConversationId) =>
-                new ParsedSourceReference(interactionType, emailConversationId, values.GetValueOrDefault("First"),
-                    values.GetValueOrDefault("Last"),
-                    null),
+                new ParsedSourceReference(interactionType, emailConversationId, values.GetValueOrDefault("First"), values.GetValueOrDefault("Last"), null),
             "LinkedInConversation" when values.TryGetValue("ConversationId", out string? linkedInConversationId) =>
-                new ParsedSourceReference(interactionType, linkedInConversationId, values.GetValueOrDefault("First"),
-                    values.GetValueOrDefault("Last"),
-                    null),
+                new ParsedSourceReference(interactionType, linkedInConversationId, values.GetValueOrDefault("First"), values.GetValueOrDefault("Last"), null),
             "CalendarEvent" when values.TryGetValue("EventId", out string? eventId) =>
-                new ParsedSourceReference(interactionType, null, values.GetValueOrDefault("First"),
-                    values.GetValueOrDefault("Last"),
-                    eventId),
+                new ParsedSourceReference(interactionType, null, values.GetValueOrDefault("First"), values.GetValueOrDefault("Last"), eventId),
             _ => null,
         };
     }

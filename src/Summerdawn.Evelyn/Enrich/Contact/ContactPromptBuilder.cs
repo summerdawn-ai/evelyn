@@ -153,7 +153,6 @@ public sealed class ContactPromptBuilder
             return null;
         }
 
-        return string.Join(
-            " ", value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+        return string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
     }
 }

@@ -39,18 +39,12 @@ public sealed class ContactSeedInteractionBuilderTests
         var interactions = builder.Build(convertedContacts);
 
         Assert.Equal(2, interactions.Count);
-        Assert.Contains(
-            interactions,
-            item =>
-                item.Type == "OutlookContactCreated"
-                && item.SourceReference == "OutlookContact:ContactId=outlook-1");
+        Assert.Contains(interactions, item => item.Type == "OutlookContactCreated" && item.SourceReference == "OutlookContact:ContactId=outlook-1");
         Assert.Contains(
             interactions,
             item =>
                 item.Type == "LinkedInConnectionCreated"
                 && item.SourceReference == "LinkedInConnection:ProfileUrl=https://www.linkedin.com/in/alice-example");
-        Assert.Contains(
-            interactions,
-            item => item.Type == "LinkedInConnectionCreated" && item.StartedAtUtc == "2025-01-10T00:00:00Z");
+        Assert.Contains(interactions, item => item.Type == "LinkedInConnectionCreated" && item.StartedAtUtc == "2025-01-10T00:00:00Z");
     }
 }

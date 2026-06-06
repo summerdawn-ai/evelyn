@@ -59,8 +59,7 @@ public static class Program
                     handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand(
                 "import-linkedin", "Import LinkedIn export data.",
-                static (
-                    handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)
+                static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)
             ),
             CreateCommand(
                 "import-microsoft", "Import Microsoft export data.",
@@ -80,8 +79,7 @@ public static class Program
         }
     }
 
-    private static Command CreateCommand(
-        string name, string description, Func<CommandHandler, string[], CancellationToken, Task> action)
+    private static Command CreateCommand(string name, string description, Func<CommandHandler, string[], CancellationToken, Task> action)
     {
         var argumentsOption = new Option<string[]>("--arguments")
         {
@@ -131,8 +129,7 @@ public static class Program
 
         builder.Configuration
             .AddJsonResource<AssemblyMarker>("appsettings.json", position: 0)
-            .AddJsonFile(
-                Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 1)
+            .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 1)
             .AddJsonFiles(settingsFiles);
 
         builder.Logging.AddConsole(options =>

@@ -29,8 +29,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
 
         var results = new List<InteractionEntity>();
 
-        foreach (
-            var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
+        foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
             var evidence = new List<string>();
@@ -51,10 +50,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                         continue;
                     }
 
-                    if (
-                        string.IsNullOrWhiteSpace(
-                            participant.Address) && string.IsNullOrWhiteSpace(participant.DisplayName)
-                    )
+                    if (string.IsNullOrWhiteSpace(participant.Address) && string.IsNullOrWhiteSpace(participant.DisplayName))
                     {
                         continue;
                     }
@@ -86,8 +82,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 }
             }
 
-            string? title = ConvertHeuristics.SummarizeSubjects(
-                conversation.Messages.Select(message => message.Subject));
+            string? title = ConvertHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
             if (resolvedContacts.Count == 0)
             {
                 continue;
@@ -98,15 +93,12 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            if (allExternalEntries.Count > 0 &&
-                allExternalEntries.All(entry => ConvertHeuristics.LooksAutomated(entry.Address, entry.DisplayName)))
+            if (allExternalEntries.Count > 0 && allExternalEntries.All(entry => ConvertHeuristics.LooksAutomated(entry.Address, entry.DisplayName)))
             {
                 continue;
             }
 
-            string durationText = ConvertHeuristics.DescribeDaySpan(
-                conversation.StartedAtUtc,
-                conversation.EndedAtUtc);
+            string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
             string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
                 conversation.Messages.Count, "message")}";
             string description = title is null
@@ -160,11 +152,9 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Keeps the highest-confidence resolution when multiple raw participants map to the same contact.
     /// </summary>
-    private static void UpsertBestResolution(
-        IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
+    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
     {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) ||
-            candidate.Confidence > current.Confidence)
+        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
         {
             resolvedContacts[candidate.Contact.Id] = candidate;
         }

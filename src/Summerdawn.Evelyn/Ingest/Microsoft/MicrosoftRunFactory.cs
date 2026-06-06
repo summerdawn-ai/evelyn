@@ -34,8 +34,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\graph");
-        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(settings.UserId),
-            resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(settings.UserId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
         string actualSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
         string? startIso = start?.ToUniversalTime().ToString("O");
@@ -57,8 +56,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             StartDateTime = startIso,
             EndDateTime = endIso,
             Select = actualSelect,
-            NextLink = BuildInitialMicrosoftUrl(
-                settings.UserId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
+            NextLink = BuildInitialMicrosoftUrl(settings.UserId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
             CompletedAtUtc = null,
@@ -134,12 +132,8 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
 
         return resource switch
         {
-            MicrosoftDownloadResource.Email => new MicrosoftResourceDefinition(
-                "email",
-                "messages",
-                defaultEmailSelect),
-            MicrosoftDownloadResource.Calendar => new MicrosoftResourceDefinition(
-                "calendar", "calendar/calendarView", defaultCalendarSelect),
+            MicrosoftDownloadResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
+            MicrosoftDownloadResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
             _ => new MicrosoftResourceDefinition("contacts", "contacts", defaultContactsSelect),
         };
     }
@@ -192,6 +186,5 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
 
     private sealed record MicrosoftRunSettings(string TenantId, string UserId);
 
-    private sealed record MicrosoftResourceDefinition(
-        string ManifestName, string EndpointSegment, string DefaultSelect);
+    private sealed record MicrosoftResourceDefinition(string ManifestName, string EndpointSegment, string DefaultSelect);
 }

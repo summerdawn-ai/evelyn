@@ -14,8 +14,7 @@ public sealed class ContactSeedInteractionBuilder
     /// </summary>
     /// <param name="contacts">The converted contacts.</param>
     /// <returns>The seed interactions.</returns>
-    public IReadOnlyList<InteractionEntity> Build(
-        IReadOnlyCollection<ConvertedContact> contacts)
+    public IReadOnlyList<InteractionEntity> Build(IReadOnlyCollection<ConvertedContact> contacts)
     {
         var interactions = new List<InteractionEntity>();
 

@@ -18,8 +18,7 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The filter prompt text.</returns>
-    public string BuildFilterPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var builder = new StringBuilder();
@@ -53,8 +52,7 @@ public sealed class LinkedInInteractionPromptBuilder
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
-        string? subject = ConvertHeuristics.SummarizeSubjects(
-            messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = ConvertHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? context.Interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {
@@ -92,8 +90,7 @@ public sealed class LinkedInInteractionPromptBuilder
 
         foreach (var message in InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot))
         {
-            InteractionPromptHelper.AddParticipant(
-                participants, seen, null, message.FromName, message.SenderProfileUrl);
+            InteractionPromptHelper.AddParticipant(participants, seen, null, message.FromName, message.SenderProfileUrl);
 
             string[] urls = ConvertHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
             if (urls.Length == 0)
@@ -119,13 +116,11 @@ public sealed class LinkedInInteractionPromptBuilder
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
     /// <returns>The enrichment prompt text.</returns>
-    public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
+    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var messages = InteractionPromptHelper.LoadLinkedInMessages(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
-        string?[] promptNames = context.LinkedContactNames.Concat(
-            rawParticipants.Select(participant => participant.Name)).ToArray();
+        string?[] promptNames = context.LinkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
         string[] displayParticipants = context.LinkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
@@ -156,18 +151,15 @@ public sealed class LinkedInInteractionPromptBuilder
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
         }
 
-        builder.AppendLine(
-            "Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
+        builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionPromptHelper.InferDirection(
-            messages, context.LinkedContactNames, static message => message.FromName);
+        string? direction = InteractionPromptHelper.InferDirection(messages, context.LinkedContactNames, static message => message.FromName);
         if (direction is not null)
         {
             builder.AppendLine($"Direction: {direction}");
         }
 
-        string? subject = ConvertHeuristics.SummarizeSubjects(
-            messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = ConvertHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? context.Interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {

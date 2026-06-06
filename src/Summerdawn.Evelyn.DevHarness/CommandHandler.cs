@@ -78,9 +78,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ConvertService>().RunAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<ConvertService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine($"contacts_total={result.ContactCount}");
         Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
@@ -98,9 +96,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<EnrichService>().RunAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<EnrichService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine($"processed={result.Processed}");
         Console.WriteLine($"filtered_private={result.FilteredPrivate}");
@@ -134,9 +130,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(
-            GetTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
     }
@@ -237,8 +231,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)(object)DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
         }
 
-        if (targetType == typeof(LinkedInDownloadResource)
-            && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
+        if (targetType == typeof(LinkedInDownloadResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
         {
             return (T)(object)LinkedInDownloadResource.Inbox;
         }

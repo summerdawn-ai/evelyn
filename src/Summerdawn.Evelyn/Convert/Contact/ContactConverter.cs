@@ -51,20 +51,10 @@ public sealed class ContactConverter
                 LastUpdatedUtc = persistedUtc,
             };
 
-            AddIdentity(
-                contact,
-                "OutlookContactId",
-                row.ContactId,
-                "OutlookContact",
-                true,
-                1.0,
-                "Immutable Outlook contact id.",
-                sourceObservedUtc);
+            AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
             foreach (string address in ConvertHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(
-                    contact, "EmailAddress", address, "OutlookContact", false, 0.95,
-                    "Email address from Outlook contact.", sourceObservedUtc);
+                AddIdentity(contact, "EmailAddress", address, "OutlookContact", false, 0.95, "Email address from Outlook contact.", sourceObservedUtc);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -79,8 +69,7 @@ public sealed class ContactConverter
                 continue;
             }
 
-            var index = ContactLookupIndex.Create(
-                convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
+            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (
                 string key in ConvertHeuristics.NameKeys(
@@ -122,8 +111,7 @@ public sealed class ContactConverter
 
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
-            contact.Category ??= ConvertHeuristics.InferCategory(
-                contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
+            contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
 
             string interactionTimestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

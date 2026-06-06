@@ -19,9 +19,7 @@ public sealed class MicrosoftDownloadService(MicrosoftRunFactory runFactory, Mic
         MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null,
         DateTimeOffset? start = null, DateTimeOffset? end = null, CancellationToken cancellationToken = default)
     {
-        return downloader.DownloadAsync(
-            runFactory.Create(resource, output, filter, select, start, end),
-            cancellationToken);
+        return downloader.DownloadAsync(runFactory.Create(resource, output, filter, select, start, end), cancellationToken);
     }
 
     /// <summary>
@@ -31,8 +29,6 @@ public sealed class MicrosoftDownloadService(MicrosoftRunFactory runFactory, Mic
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public async Task ContinueAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
-        await downloader.DownloadAsync(
-            await runFactory.ResumeAsync(continueFrom, cancellationToken),
-            cancellationToken);
+        await downloader.DownloadAsync(await runFactory.ResumeAsync(continueFrom, cancellationToken), cancellationToken);
     }
 }

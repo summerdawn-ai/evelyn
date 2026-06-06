@@ -18,13 +18,11 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
     };
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl, CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "run-sync-get-dataset-items")
         {
-            Content = JsonContent.Create(
-                new ApifyRunInputDto(ProfileScraperMode, [profileUrl]), options: RequestJsonOptions),
+            Content = JsonContent.Create(new ApifyRunInputDto(ProfileScraperMode, [profileUrl]), options: RequestJsonOptions),
         };
 
         using var response = await httpClient.SendAsync(request, cancellationToken);

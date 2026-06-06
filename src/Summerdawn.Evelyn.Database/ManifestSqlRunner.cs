@@ -19,17 +19,13 @@ internal static class ManifestSqlRunner
     /// <summary>
     /// Creates the database schema by executing the SQL files listed in <c>schema.json</c>.
     /// </summary>
-    internal static Task CreateAsync(
-        SqliteConnection connection, string resourceNamespace, CancellationToken cancellationToken = default) =>
-        ExecuteManifestAsync(
-            connection, resourceNamespace, "schema.json", ignoreAppliedMigrations: false, cancellationToken);
+    internal static Task CreateAsync(SqliteConnection connection, string resourceNamespace, CancellationToken cancellationToken = default) =>
+        ExecuteManifestAsync(connection, resourceNamespace, "schema.json", ignoreAppliedMigrations: false, cancellationToken);
 
     /// <summary>
     /// Creates the database schema by executing the SQL files listed in <c>schema.json</c>.
     /// </summary>
-    internal static Task CreateAsync(
-        DatabaseFacade database, string databasePath, string resourceNamespace,
-        CancellationToken cancellationToken = default) =>
+    internal static Task CreateAsync(DatabaseFacade database, string databasePath, string resourceNamespace, CancellationToken cancellationToken = default) =>
         ExecuteWithDatabaseAsync(database, databasePath, (
             connection, state, ct
         ) => ExecuteManifestAsync(connection, state, "schema.json", ignoreAppliedMigrations: false, ct),
@@ -39,17 +35,13 @@ internal static class ManifestSqlRunner
     /// <summary>
     /// Applies pending migrations by executing the SQL files listed in <c>migrations.json</c>.
     /// </summary>
-    internal static Task MigrateAsync(
-        SqliteConnection connection, string resourceNamespace, CancellationToken cancellationToken = default) =>
-        ExecuteManifestAsync(
-            connection, resourceNamespace, "migrations.json", ignoreAppliedMigrations: true, cancellationToken);
+    internal static Task MigrateAsync(SqliteConnection connection, string resourceNamespace, CancellationToken cancellationToken = default) =>
+        ExecuteManifestAsync(connection, resourceNamespace, "migrations.json", ignoreAppliedMigrations: true, cancellationToken);
 
     /// <summary>
     /// Applies pending migrations by executing the SQL files listed in <c>migrations.json</c>.
     /// </summary>
-    internal static Task MigrateAsync(
-        DatabaseFacade database, string databasePath, string resourceNamespace,
-        CancellationToken cancellationToken = default) =>
+    internal static Task MigrateAsync(DatabaseFacade database, string databasePath, string resourceNamespace, CancellationToken cancellationToken = default) =>
         ExecuteWithDatabaseAsync(database, databasePath, (
             connection, state, ct
         ) => ExecuteManifestAsync(connection, state, "migrations.json", ignoreAppliedMigrations: true, ct),
@@ -73,10 +65,7 @@ internal static class ManifestSqlRunner
         DatabaseFacade database, string databasePath, string sql, CancellationToken cancellationToken = default)
     {
         EnforceSelectOnly(sql);
-        return ExecuteWithDatabaseAsync(database, databasePath, static (
-            connection, state, ct) => ReadRowsAsync(connection, state, ct),
-            sql,
-            cancellationToken);
+        return ExecuteWithDatabaseAsync(database, databasePath, static (connection, state, ct) => ReadRowsAsync(connection, state, ct), sql, cancellationToken);
     }
 
     /// <summary>
@@ -98,9 +87,7 @@ internal static class ManifestSqlRunner
     {
         var trimmed = sql.AsSpan().TrimStart();
 
-        while (
-            trimmed.StartsWith("--", StringComparison.Ordinal)
-            || trimmed.StartsWith("/*", StringComparison.Ordinal))
+        while (trimmed.StartsWith("--", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal))
         {
             if (trimmed.StartsWith("--", StringComparison.Ordinal))
             {
@@ -114,11 +101,9 @@ internal static class ManifestSqlRunner
             }
         }
 
-        if (!trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) &&
-            !trimmed.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
+        if (!trimmed.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase) && !trimmed.StartsWith("WITH", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException(
-                "Only SELECT statements (and CTEs starting with WITH) are permitted.");
+            throw new InvalidOperationException("Only SELECT statements (and CTEs starting with WITH) are permitted.");
         }
     }
 
@@ -174,8 +159,7 @@ internal static class ManifestSqlRunner
         return rows;
     }
 
-    private static async Task ExecuteNonQueryAsync(
-        DbConnection connection, string sql, CancellationToken cancellationToken)
+    private static async Task ExecuteNonQueryAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
