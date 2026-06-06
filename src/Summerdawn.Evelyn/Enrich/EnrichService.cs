@@ -24,7 +24,7 @@ public sealed class EnrichService(
     /// Runs the stage-three enrichment pipeline over derived interactions first and contacts afterwards.
     /// </summary>
     /// <param name="rawDatabasePath">An optional override for the raw database path.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the enrichment run.</param>
     /// <returns>A summary of the enrichment run.</returns>
     public async Task<EnrichRunResult> RunAsync(string? rawDatabasePath = null, CancellationToken cancellationToken = default)
     {

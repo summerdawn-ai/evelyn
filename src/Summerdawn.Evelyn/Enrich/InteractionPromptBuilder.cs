@@ -51,7 +51,7 @@ public sealed class InteractionPromptBuilder(
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The filter prompt text.</returns>
+    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
     public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(filterPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
 
@@ -72,7 +72,7 @@ public sealed class InteractionPromptBuilder(
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference for the interaction.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The enrichment prompt text.</returns>
+    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
     public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(enrichmentPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
 

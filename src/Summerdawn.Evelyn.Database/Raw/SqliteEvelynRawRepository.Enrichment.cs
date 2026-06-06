@@ -7,8 +7,8 @@ public sealed partial class SqliteEvelynRawRepository
     /// <summary>
     /// Loads the raw snapshot used by convert and enrich workflows.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The raw enrichment snapshot.</returns>
+    /// <param name="cancellationToken">Cancels snapshot loading.</param>
+    /// <returns>The raw snapshot used by the convert and enrich workflows.</returns>
     public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();

@@ -35,7 +35,7 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// <summary>
     /// Creates the database schema by executing the SQL files listed in <c>schema.json</c>.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels schema creation.</param>
     public async Task CreateAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
@@ -45,7 +45,7 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// <summary>
     /// Applies pending migrations by executing the SQL files listed in <c>migrations.json</c>.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels migration execution.</param>
     public async Task MigrateAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
@@ -56,8 +56,8 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// Executes a read-only SQL query against the repository database.
     /// </summary>
     /// <param name="sql">A SQLite SELECT statement or a CTE starting with <c>WITH</c>.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>A list where each element is a dictionary mapping column names to their values.</returns>
+    /// <param name="cancellationToken">Cancels query execution.</param>
+    /// <returns>The query result rows keyed by column name.</returns>
     protected async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
         string sql, CancellationToken cancellationToken = default)
     {

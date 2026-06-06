@@ -13,7 +13,7 @@ public sealed class ContactSeedInteractionBuilder
     /// Builds contact seed interactions for the supplied converted contacts.
     /// </summary>
     /// <param name="contacts">The converted contacts.</param>
-    /// <returns>The seed interactions.</returns>
+    /// <returns>The synthetic interactions that record each contact source identity.</returns>
     public IReadOnlyList<InteractionEntity> Build(IReadOnlyCollection<ConvertedContact> contacts)
     {
         var interactions = new List<InteractionEntity>();

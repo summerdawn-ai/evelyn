@@ -15,8 +15,8 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// </summary>
     /// <param name="conversations">The split conversation windows to convert.</param>
     /// <param name="participants">The raw email participant rows.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The created interaction records together with their participations.</returns>
+    /// <param name="cancellationToken">Cancels interaction conversion.</param>
+    /// <returns>The derived interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<SplitEmailConversation> conversations,
         IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)

@@ -69,7 +69,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// Resumes a Microsoft Graph run from an existing run folder.
     /// </summary>
     /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels run restoration.</param>
     public async Task<MicrosoftRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);

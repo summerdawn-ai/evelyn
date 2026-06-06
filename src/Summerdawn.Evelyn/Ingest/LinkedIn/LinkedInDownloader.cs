@@ -62,7 +62,7 @@ public sealed class LinkedInDownloader(HttpClient client)
     /// Downloads the remaining pages for one LinkedIn export run.
     /// </summary>
     /// <param name="run">The persisted run metadata to continue.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
     public async Task DownloadAsync(LinkedInRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");

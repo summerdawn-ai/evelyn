@@ -13,8 +13,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     /// Converts the supplied LinkedIn conversation windows into derived interaction records.
     /// </summary>
     /// <param name="conversations">The split LinkedIn conversation windows to convert.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The created interaction records together with their participations.</returns>
+    /// <param name="cancellationToken">Cancels interaction conversion.</param>
+    /// <returns>The derived interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<SplitLinkedInConversation> conversations, CancellationToken cancellationToken = default)
     {

@@ -21,8 +21,8 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
     /// </summary>
     /// <param name="filterPrompt">The compact filter prompt describing the interaction.</param>
     /// <param name="interactionType">The derived interaction type.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The combined filter result.</returns>
+    /// <param name="cancellationToken">Cancels interaction filtering.</param>
+    /// <returns>The privacy and importance outcome for the interaction.</returns>
     public async Task<InteractionFilterResult> FilterAsync(string filterPrompt, string interactionType, CancellationToken cancellationToken = default)
     {
         var privacyAgent = await privacyAgentLazy.Value;

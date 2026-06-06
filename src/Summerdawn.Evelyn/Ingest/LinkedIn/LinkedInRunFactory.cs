@@ -51,7 +51,7 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
     /// Resumes a LinkedIn run from an existing run folder.
     /// </summary>
     /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels run restoration.</param>
     public async Task<LinkedInRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);

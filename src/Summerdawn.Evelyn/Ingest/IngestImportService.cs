@@ -12,7 +12,7 @@ public sealed class IngestImportService
     /// </summary>
     /// <param name="exportDir">The export directory to import from.</param>
     /// <param name="dbPath">The SQLite database path.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the LinkedIn import.</param>
     public Task ImportLinkedInAsync(string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
             dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
@@ -25,7 +25,7 @@ public sealed class IngestImportService
     /// </summary>
     /// <param name="exportDir">The export directory to import from.</param>
     /// <param name="dbPath">The SQLite database path.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the Microsoft import.</param>
     public Task ImportMicrosoftAsync(string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
         ExecuteImportAsync(
             dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),

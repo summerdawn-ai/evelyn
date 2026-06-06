@@ -49,7 +49,7 @@ public sealed class ContactLookupIndex
     /// Builds a lookup index from the supplied contacts.
     /// </summary>
     /// <param name="contacts">The contacts to index.</param>
-    /// <returns>The constructed lookup index.</returns>
+    /// <returns>The lookup index keyed by normalized identities and names.</returns>
     public static ContactLookupIndex Create(IEnumerable<ContactEntity> contacts)
     {
         var contactsById = contacts.ToDictionary(contact => contact.Id, StringComparer.Ordinal);

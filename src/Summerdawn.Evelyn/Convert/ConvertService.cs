@@ -21,7 +21,7 @@ public sealed class ConvertService(
     /// Runs the conversion phase.
     /// </summary>
     /// <param name="rawDatabasePath">The raw database path to convert from.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the conversion run.</param>
     public async Task<ConvertRunResult> RunAsync(string? rawDatabasePath = null, CancellationToken cancellationToken = default)
     {
         var snapshot = rawDatabasePath is null

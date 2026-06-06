@@ -13,7 +13,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// Splits the supplied raw email messages into conversation windows.
     /// </summary>
     /// <param name="messages">The raw email messages to split.</param>
-    /// <returns>The split conversation windows.</returns>
+    /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
     public IReadOnlyList<SplitEmailConversation> Split(IReadOnlyCollection<RawEmailMessageRecord> messages)
     {
         var results = new List<SplitEmailConversation>();

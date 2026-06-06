@@ -17,7 +17,7 @@ public static class SourceReferenceParser
     /// Parses a source reference into a structured representation when the interaction type is enrichable.
     /// </summary>
     /// <param name="sourceReference">The opaque source reference stored on the interaction row.</param>
-    /// <returns>The parsed source reference, or <see langword="null"/> when the source is unsupported.</returns>
+    /// <returns>The parsed source reference, or <see langword="null"/> when the interaction type is not enrichable.</returns>
     public static ParsedSourceReference? TryParse(string sourceReference)
     {
         if (string.IsNullOrWhiteSpace(sourceReference))

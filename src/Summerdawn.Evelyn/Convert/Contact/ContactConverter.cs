@@ -15,7 +15,7 @@ public sealed class ContactConverter
     /// </summary>
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
-    /// <returns>The converted contacts.</returns>
+    /// <returns>The converted contacts together with their seeded identities.</returns>
     public IReadOnlyList<ConvertedContact> Convert(
         IReadOnlyCollection<RawContactRecord> contacts,
         IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
