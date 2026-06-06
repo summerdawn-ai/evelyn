@@ -81,7 +81,7 @@ The interaction-enrichment agent returns JSON with:
 `topics` are reusable tags stored as `InteractionAttribute` rows.
 `suggested_contacts` are likely real people mentioned in the interaction body or subject.
 
-### Privacy And Naming Rules
+### Privacy and Naming Rules
 
 The interaction-enrichment system prompt enforces:
 

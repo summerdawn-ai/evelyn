@@ -38,7 +38,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Domains supported** — `Connections` and `Inbox` are the only current portability domains needed by Evelyn.
 - **`UserId` is for folder naming only** — it is not sent in API requests.
 
-### Pipeline And Enrichment
+### Pipeline and Enrichment
 
 - **The active pipeline is `raw.db` -> `derived.db` + `shared.db`** — the legacy clean database has been removed from the working architecture.
 - **No separate draft database** — convert and enrich write directly into the main derived tables and track workflow state in place.
@@ -74,7 +74,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **The derived database is both workflow state and query graph** — provisional rows and queryable rows live in the same tables today and are distinguished by workflow state and flags.
 - **A future cleanup/finalization stage is still expected** — it should reconcile provisional contacts, redirect/remove temporary scaffolding rows, and tighten the boundary between in-progress and query-ready data.
 
-### Schema And Naming
+### Schema and Naming
 
 - **Derived database naming** — use singular PascalCase table names, PascalCase columns, one file per C# type, string IDs, and string-valued enums.
 - **Primary/foreign key naming** — primary keys are `Id`; foreign keys are `<TargetType>Id`.
@@ -97,7 +97,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **EF Core contexts share the manifest SQL pipeline through a common base** — `EvelynDbContextBase` exposes `CreateAsync`, `MigrateAsync`, and read-only SQL execution without hiding `DbContext.Database`, while a shared manifest runner keeps repository and context schema behavior aligned.
 - **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
 
-### External Boundaries And Enrichment Writes
+### External Boundaries and Enrichment Writes
 
 - **External clients should expose normalized typed results** — provider-specific JSON belongs behind the client boundary; callers should not need to understand raw provider payload shapes.
 - **Stage-three attribute replacement is currently whole-result scoped** — when interaction enrichment is rerun, the current topic / marker attributes for that interaction are deleted and reinserted as a unit so the summary/topic projection stays internally consistent.

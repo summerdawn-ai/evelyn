@@ -57,7 +57,7 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 | `shared.db` | Shared cache database |
 | `appsettings.json` | Local configuration overrides |
 
-### Configuration And API Keys
+### Configuration and API Keys
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
