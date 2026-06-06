@@ -17,12 +17,8 @@ public static class Program
     /// <summary>
     /// Entry point.
     /// </summary>
-    /// <param name="args">
-    /// Command-line arguments.
-    /// </param>
-    /// <returns>
-    /// Exit code.
-    /// </returns>
+    /// <param name="args">Command-line arguments.</param>
+    /// <returns>Exit code.</returns>
     public static int Main(string[] args)
     {
         var rootCommand = new RootCommand("Evelyn dev harness")

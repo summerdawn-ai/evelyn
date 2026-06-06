@@ -10,36 +10,26 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Opens and returns a new connection to the database.
     /// </summary>
-    /// <returns>
-    /// An open SQLite connection.
-    /// </returns>
+    /// <returns>An open SQLite connection.</returns>
     public SqliteConnection OpenConnection();
 
     /// <summary>
     /// Creates the schema for the raw database.
     /// </summary>
-    /// <param name="cancellationToken">
-    /// A token to cancel the operation.
-    /// </param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     public Task CreateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies pending migrations for the raw database.
     /// </summary>
-    /// <param name="cancellationToken">
-    /// A token to cancel the operation.
-    /// </param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     public Task MigrateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw data needed to build the derived projection.
     /// </summary>
-    /// <param name="cancellationToken">
-    /// A token to cancel the operation.
-    /// </param>
-    /// <returns>
-    /// The raw snapshot used by the conversion and enrichment builders.
-    /// </returns>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
     public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
         CancellationToken cancellationToken = default);
 }

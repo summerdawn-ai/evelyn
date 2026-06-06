@@ -19,16 +19,10 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     /// Sends a natural-language question to the query agent and returns its response.
     /// Uses the service's default session unless <paramref name="session"/> is provided.
     /// </summary>
-    /// <param name="question">
-    /// The natural-language question.
-    /// </param>
-    /// <param name="session">
-    /// An optional session to use. If <see langword="null"/>, the default internal session is used,
-    /// preserving conversation history across calls within the same scope.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// A token to cancel the operation.
-    /// </param>
+    /// <param name="question">The natural-language question.</param>
+    /// <param name="session">An optional session to use. If <see langword="null"/>, the default internal session is used,
+    /// preserving conversation history across calls within the same scope.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     public async Task<string> AskAsync(
         string question, AgentSession? session = null, CancellationToken cancellationToken = default)
     {

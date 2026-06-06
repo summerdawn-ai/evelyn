@@ -59,18 +59,10 @@ public sealed class InteractionPromptBuilder(
     /// <summary>
     /// Builds the compact prompt used by the privacy and importance filters.
     /// </summary>
-    /// <param name="context">
-    /// The derived interaction being processed.
-    /// </param>
-    /// <param name="sourceRef">
-    /// The parsed source reference for the interaction.
-    /// </param>
-    /// <param name="snapshot">
-    /// The raw snapshot used to reload source material.
-    /// </param>
-    /// <returns>
-    /// The filter prompt text.
-    /// </returns>
+    /// <param name="context">The derived interaction being processed.</param>
+    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
+    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
+    /// <returns>The filter prompt text.</returns>
     public string BuildFilterPrompt(
         EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(filterPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
@@ -78,15 +70,9 @@ public sealed class InteractionPromptBuilder(
     /// <summary>
     /// Extracts the raw participants visible in the source material for deterministic contact creation.
     /// </summary>
-    /// <param name="sourceRef">
-    /// The parsed source reference for the interaction.
-    /// </param>
-    /// <param name="snapshot">
-    /// The raw snapshot used to reload source material.
-    /// </param>
-    /// <returns>
-    /// The extracted participants as address, display name, and LinkedIn profile triples.
-    /// </returns>
+    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
+    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
+    /// <returns>The extracted participants as address, display name, and LinkedIn profile triples.</returns>
     public IReadOnlyList<(
         string? Address, string? Name, string? LinkedInProfileUrl
     )> ExtractRawParticipants(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
@@ -95,18 +81,10 @@ public sealed class InteractionPromptBuilder(
     /// <summary>
     /// Builds the richer prompt sent to the interaction enrichment agent.
     /// </summary>
-    /// <param name="context">
-    /// The derived interaction being processed.
-    /// </param>
-    /// <param name="sourceRef">
-    /// The parsed source reference for the interaction.
-    /// </param>
-    /// <param name="snapshot">
-    /// The raw snapshot used to reload source material.
-    /// </param>
-    /// <returns>
-    /// The enrichment prompt text.
-    /// </returns>
+    /// <param name="context">The derived interaction being processed.</param>
+    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
+    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
+    /// <returns>The enrichment prompt text.</returns>
     public string BuildEnrichmentPrompt(
         EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         Resolve(enrichmentPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);

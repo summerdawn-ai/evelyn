@@ -8,21 +8,11 @@ public sealed class ContactComparer
     /// <summary>
     /// Attempts to match the supplied source evidence to an existing contact.
     /// </summary>
-    /// <param name="index">
-    /// The contact lookup indexes to search.
-    /// </param>
-    /// <param name="emailAddress">
-    /// The candidate email address.
-    /// </param>
-    /// <param name="displayName">
-    /// The candidate display name.
-    /// </param>
-    /// <param name="linkedInProfileUrl">
-    /// The candidate LinkedIn profile URL.
-    /// </param>
-    /// <returns>
-    /// The best deterministic match, or <see langword="null"/> when none applies.
-    /// </returns>
+    /// <param name="index">The contact lookup indexes to search.</param>
+    /// <param name="emailAddress">The candidate email address.</param>
+    /// <param name="displayName">The candidate display name.</param>
+    /// <param name="linkedInProfileUrl">The candidate LinkedIn profile URL.</param>
+    /// <returns>The best deterministic match, or <see langword="null"/> when none applies.</returns>
     public ContactComparisonResult? Match(
         ContactLookupIndex index, string? emailAddress, string? displayName, string? linkedInProfileUrl = null)
     {

@@ -20,12 +20,8 @@ public sealed class ConvertService(
     /// <summary>
     /// Runs the conversion phase.
     /// </summary>
-    /// <param name="rawDatabasePath">
-    /// The raw database path to convert from.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// A token to cancel the operation.
-    /// </param>
+    /// <param name="rawDatabasePath">The raw database path to convert from.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     public async Task<ConvertRunResult> RunAsync(
         string? rawDatabasePath = null, CancellationToken cancellationToken = default)
     {

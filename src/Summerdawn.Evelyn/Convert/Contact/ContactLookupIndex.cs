@@ -48,12 +48,8 @@ public sealed class ContactLookupIndex
     /// <summary>
     /// Builds a lookup index from the supplied contacts.
     /// </summary>
-    /// <param name="contacts">
-    /// The contacts to index.
-    /// </param>
-    /// <returns>
-    /// The constructed lookup index.
-    /// </returns>
+    /// <param name="contacts">The contacts to index.</param>
+    /// <returns>The constructed lookup index.</returns>
     public static ContactLookupIndex Create(IEnumerable<ContactEntity> contacts)
     {
         var contactsById = contacts.ToDictionary(contact => contact.Id, StringComparer.Ordinal);

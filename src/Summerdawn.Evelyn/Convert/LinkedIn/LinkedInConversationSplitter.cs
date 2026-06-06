@@ -12,12 +12,8 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Splits the supplied LinkedIn messages into conversation windows.
     /// </summary>
-    /// <param name="messages">
-    /// The raw LinkedIn messages to split.
-    /// </param>
-    /// <returns>
-    /// The split conversation windows.
-    /// </returns>
+    /// <param name="messages">The raw LinkedIn messages to split.</param>
+    /// <returns>The split conversation windows.</returns>
     public IReadOnlyList<SplitLinkedInConversation> Split(IReadOnlyCollection<RawLinkedInMessageRecord> messages)
     {
         var results = new List<SplitLinkedInConversation>();

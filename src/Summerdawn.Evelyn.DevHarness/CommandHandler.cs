@@ -32,12 +32,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the raw Evelyn database.
     /// </summary>
-    /// <param name="arguments">
-    ///
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments"></param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
@@ -50,12 +46,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the derived Evelyn database.
     /// </summary>
-    /// <param name="arguments">
-    ///
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments"></param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
@@ -69,12 +61,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the shared Evelyn database.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateSharedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
@@ -88,12 +76,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Runs the stage-two conversion from the raw database into the derived database.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<ConvertService>().RunAsync(
@@ -112,12 +96,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Runs stage-three enrichment on derived interactions and contacts.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<EnrichService>().RunAsync(
@@ -139,12 +119,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task QueryAsync(string[] arguments, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -156,12 +132,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Loads one LinkedIn profile through the cache-backed profile client and prints the result as JSON.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(
@@ -174,12 +146,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Downloads LinkedIn export data.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task DownloadLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<LinkedInDownloadService>();
@@ -196,12 +164,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Downloads Microsoft Graph export data.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<MicrosoftDownloadService>();
@@ -222,12 +186,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Imports LinkedIn export data into the Evelyn database.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
         services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(
             GetOptionalTypedArgument<string>(arguments, 0),
@@ -237,12 +197,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Imports Microsoft export data into the Evelyn database.
     /// </summary>
-    /// <param name="arguments">
-    /// Raw command arguments.
-    /// </param>
-    /// <param name="cancellationToken">
-    /// Cancellation token for the command.
-    /// </param>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
         services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(
             GetOptionalTypedArgument<string>(arguments, 0),
