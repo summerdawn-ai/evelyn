@@ -28,8 +28,7 @@ var app = builder.Build();
 
 app.UseCors();
 
-app.MapPost("/api/query", async (
-    QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
+app.MapPost("/api/query", async ( QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {

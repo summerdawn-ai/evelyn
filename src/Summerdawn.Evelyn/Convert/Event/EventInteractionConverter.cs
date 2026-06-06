@@ -24,8 +24,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     {
         var attendeesByEvent = attendees
             .GroupBy(attendee => attendee.EventId)
-            .ToDictionary(group => group.Key, group => (
-                IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
                 StringComparer.Ordinal);
 
         var results = new List<InteractionEntity>();

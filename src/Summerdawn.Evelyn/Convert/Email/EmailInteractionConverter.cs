@@ -23,8 +23,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     {
         var participantsByMessage = participants
             .GroupBy(participant => participant.MessageId)
-            .ToDictionary(group => group.Key, group => (
-                IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
                 StringComparer.Ordinal);
 
         var results = new List<InteractionEntity>();

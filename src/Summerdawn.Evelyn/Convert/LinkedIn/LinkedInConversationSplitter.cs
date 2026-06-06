@@ -57,9 +57,7 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
                 string startedAtUtc = window[0].SentAtUtc;
                 string endedAtUtc = window[^1].SentAtUtc;
 
-                results.Add(
-                    new SplitLinkedInConversation(group.Key, index, BuildSourceReference(
-                        group.Key, startedAtUtc, endedAtUtc),
+                results.Add(new SplitLinkedInConversation(group.Key, index, BuildSourceReference(group.Key, startedAtUtc, endedAtUtc),
                         startedAtUtc,
                         endedAtUtc,
                         window));

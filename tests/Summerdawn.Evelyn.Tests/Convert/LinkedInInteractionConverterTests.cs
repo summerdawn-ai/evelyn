@@ -7,8 +7,7 @@ public sealed class LinkedInInteractionConverterTests
     [Fact]
     public async Task ConvertAsync_WithSplitConversation_ReturnsLinkedInInteraction()
     {
-        var contactManager = new StubContactManager(
-            ("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
+        var contactManager = new StubContactManager( ("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
             ("https://www.linkedin.com/in/bob-example", "Bob Example", "contact-bob"));
         var converter = new LinkedInInteractionConverter(contactManager);
 

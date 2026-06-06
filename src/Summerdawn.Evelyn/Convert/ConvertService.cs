@@ -43,13 +43,11 @@ public sealed class ConvertService(
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
 
-        var emailInteractions = await emailInteractionConverter.ConvertAsync(
-            emailConversationSplitter.Split(snapshot.EmailMessages),
+        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversationSplitter.Split(snapshot.EmailMessages),
             snapshot.EmailParticipants,
             cancellationToken);
 
-        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(
-            linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
+        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
             cancellationToken);
 
         var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);

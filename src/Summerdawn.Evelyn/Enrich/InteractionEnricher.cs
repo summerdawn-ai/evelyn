@@ -127,8 +127,7 @@ public sealed class InteractionEnricher(
                         ? evidenceElement.GetString()?.Trim()
                         : null;
                     if (string.IsNullOrWhiteSpace(name) ||
-                        suggestedContacts.Any(
-                            existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        suggestedContacts.Any(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }

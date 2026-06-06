@@ -63,9 +63,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
                     !string.IsNullOrWhiteSpace(position.CompanyName) ||
                     !string.IsNullOrWhiteSpace(position.Title) ||
                     !string.IsNullOrWhiteSpace(position.Description))
-                .Select(
-                    position => new LinkedInPosition(
-                        position.CompanyName?.Trim(),
+                .Select(position => new LinkedInPosition(position.CompanyName?.Trim(),
                         position.Title?.Trim(),
                         position.Description?.Trim(),
                         position.LocationName?.Trim(),

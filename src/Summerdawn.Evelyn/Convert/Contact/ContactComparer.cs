@@ -59,9 +59,7 @@ public sealed class ContactComparer
                 string? lookupKey = ConvertHeuristics.IdentityLookupKey("EmailAddress", emailAddress);
                 if (lookupKey is not null && !index.IdentityIndex.ContainsKey(("EmailAddress", lookupKey)))
                 {
-                    suggestedIdentity = new SuggestedContactIdentity(
-                        "EmailAddress",
-                        ConvertHeuristics.NormalizeWhitespace(emailAddress),
+                    suggestedIdentity = new SuggestedContactIdentity("EmailAddress", ConvertHeuristics.NormalizeWhitespace(emailAddress),
                         "Derived",
                         false,
                         0.7,

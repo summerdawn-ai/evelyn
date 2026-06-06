@@ -26,9 +26,7 @@ public static class Program
             CreateCommand(
                 "query", "Send a query to the Evelyn agent and print the response.",
                 static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "create-db-raw", "Create the raw Evelyn database and fail if it already exists.",
-                static (handler, arguments, cancellationToken) =>
+            CreateCommand( "create-db-raw", "Create the raw Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) =>
                     handler.CreateRawDbAsync(arguments, cancellationToken)),
             CreateCommand(
                 "create-db-derived", "Create the derived Evelyn database and fail if it already exists.",
@@ -49,21 +47,15 @@ public static class Program
                 "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.",
                 static (handler, arguments, cancellationToken) =>
                     handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "download-linkedin", "Download LinkedIn data.",
-                static (handler, arguments, cancellationToken) =>
+            CreateCommand( "download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) =>
                     handler.DownloadLinkedInAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "download-microsoft", "Download Microsoft Graph data.",
-                static (handler, arguments, cancellationToken) =>
+            CreateCommand( "download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) =>
                     handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand(
                 "import-linkedin", "Import LinkedIn export data.",
                 static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)
             ),
-            CreateCommand(
-                "import-microsoft", "Import Microsoft export data.",
-                static (handler, arguments, cancellationToken) =>
+            CreateCommand( "import-microsoft", "Import Microsoft export data.", static (handler, arguments, cancellationToken) =>
                     handler.ImportMicrosoftAsync(arguments, cancellationToken)),
         };
 

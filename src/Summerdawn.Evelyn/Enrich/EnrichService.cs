@@ -87,10 +87,7 @@ public sealed class EnrichService(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var context = new EnrichInteractionContext(
-                interaction,
-                interaction.Participations
-                    .Select(participation => participation.Contact.DisplayName)
+            var context = new EnrichInteractionContext(interaction, interaction.Participations.Select(participation => participation.Contact.DisplayName)
                     .Where(name => !string.IsNullOrWhiteSpace(name))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray(),

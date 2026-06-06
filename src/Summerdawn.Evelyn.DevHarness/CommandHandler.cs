@@ -147,8 +147,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return continueFrom is not null
             ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(
-                GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            : service.DownloadAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 cancellationToken);
     }
@@ -165,8 +164,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return continueFrom is not null
             ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(
-                GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            : service.DownloadAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 GetOptionalTypedArgument<string>(arguments, 2),
                 GetOptionalTypedArgument<string>(arguments, 3),
@@ -181,8 +179,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
+        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0),
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 
@@ -192,8 +189,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
+        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0),
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 

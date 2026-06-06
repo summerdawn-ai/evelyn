@@ -78,9 +78,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
                     !string.IsNullOrWhiteSpace(position.CompanyName) ||
                     !string.IsNullOrWhiteSpace(position.Position) ||
                     !string.IsNullOrWhiteSpace(position.Description))
-                .Select(
-                    position => new LinkedInPosition(
-                        position.CompanyName?.Trim(),
+                .Select(position => new LinkedInPosition(position.CompanyName?.Trim(),
                         position.Position?.Trim(),
                         position.Description?.Trim(),
                         position.Location?.Trim(),

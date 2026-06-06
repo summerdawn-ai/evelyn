@@ -70,8 +70,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             }
 
             if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl) ||
-                (
-                    !string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
+                (!string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
                 ))
             {
                 return null;

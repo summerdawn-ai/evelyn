@@ -151,8 +151,7 @@ public sealed class EmailInteractionPromptBuilder
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionPromptHelper.InferDirection(
-            InteractionPromptHelper.SelectEmailMessagesForPrompt(messages),
+        string? direction = InteractionPromptHelper.InferDirection(InteractionPromptHelper.SelectEmailMessagesForPrompt(messages),
             context.LinkedContactNames,
             static message => message.SenderName ?? message.FromName);
         if (direction is not null)

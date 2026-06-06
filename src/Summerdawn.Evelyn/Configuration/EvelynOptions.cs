@@ -8,8 +8,7 @@ public class EvelynOptions
     /// <summary>
     /// Gets the default local data directory for Evelyn.
     /// </summary>
-    public static string DefaultDataDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    public static string DefaultDataDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Summerdawn.ai",
         "Evelyn");
 

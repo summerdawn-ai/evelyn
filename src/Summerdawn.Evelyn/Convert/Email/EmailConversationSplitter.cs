@@ -59,9 +59,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
                 string? startedAtUtc = GetSortTimestamp(window[0]);
                 string? endedAtUtc = GetSortTimestamp(window[^1]);
 
-                results.Add(
-                    new SplitEmailConversation(group.Key, index, BuildSourceReference(
-                        group.Key, startedAtUtc, endedAtUtc),
+                results.Add(new SplitEmailConversation(group.Key, index, BuildSourceReference(group.Key, startedAtUtc, endedAtUtc),
                         startedAtUtc,
                         endedAtUtc,
                         window));

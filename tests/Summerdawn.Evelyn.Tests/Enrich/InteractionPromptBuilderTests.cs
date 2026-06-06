@@ -7,8 +7,7 @@ namespace Summerdawn.Evelyn.Tests.Enrich;
 
 public sealed class InteractionPromptBuilderTests
 {
-    private readonly InteractionPromptBuilder builder = new(
-        new EmailInteractionPromptBuilder(),
+    private readonly InteractionPromptBuilder builder = new( new EmailInteractionPromptBuilder(),
         new LinkedInInteractionPromptBuilder(),
         new EventInteractionPromptBuilder());
 

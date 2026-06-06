@@ -79,8 +79,7 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
-            new CachingLinkedInProfileClient(
-                serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
+            new CachingLinkedInProfileClient(serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
                 innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
         // --- Register the agent layer. ---
@@ -91,8 +90,7 @@ public static class ServiceCollectionExtensions
                 throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
             }
 
-            return new OpenAIClient(
-                new ApiKeyCredential(agentApiKey),
+            return new OpenAIClient(new ApiKeyCredential(agentApiKey),
                 new OpenAIClientOptions { Endpoint = new Uri(agentBaseUrl) });
         });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
@@ -110,8 +108,7 @@ public static class ServiceCollectionExtensions
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
             .AddHttpMessageHandler(() => new LinkedInAuthenticationHandler(
-                linkedInAccessToken ?? throw new InvalidOperationException(
-                    "Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
+                linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
             .AddResilienceHandler("linkedin", static handler =>
             {
                 handler.AddRetry(new HttpRetryStrategyOptions
