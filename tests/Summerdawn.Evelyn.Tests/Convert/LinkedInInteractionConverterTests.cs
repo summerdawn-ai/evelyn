@@ -7,8 +7,7 @@ public sealed class LinkedInInteractionConverterTests
     [Fact]
     public async Task ConvertAsync_WithSplitConversation_ReturnsLinkedInInteraction()
     {
-        var contactManager = new StubContactManager(
-            ("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
+        var contactManager = new StubContactManager( ("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
             ("https://www.linkedin.com/in/bob-example", "Bob Example", "contact-bob"));
         var converter = new LinkedInInteractionConverter(contactManager);
 
@@ -17,19 +16,14 @@ public sealed class LinkedInInteractionConverterTests
             new(
                 "conversation-1",
                 1,
-                "LinkedInConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
+                "LinkedInConversation:ConversationId=conversation-1;"
+                    + "First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T08:00:00Z",
                 [
                     ConvertTestData.CreateLinkedInMessage(
-                        1,
-                        "conversation-1",
-                        "2025-01-01T08:00:00Z",
-                        "Founder intro",
-                        "Alice Example",
-                        "Bob Example",
-                        "https://www.linkedin.com/in/alice-example",
-                        "[\"https://www.linkedin.com/in/bob-example\"]"),
+                        1, "conversation-1", "2025-01-01T08:00:00Z", "Founder intro", "Alice Example", "Bob Example",
+                        "https://www.linkedin.com/in/alice-example", "[\"https://www.linkedin.com/in/bob-example\"]"),
                 ]),
         ];
 
@@ -59,14 +53,10 @@ public sealed class LinkedInInteractionConverterTests
             Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
 
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-            string? emailAddress,
-            string? displayName,
-            string? linkedInProfileUrl = null,
-            bool allowCreate = true,
+            string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
             CancellationToken cancellationToken = default)
         {
-            if (linkedInProfileUrl is not null &&
-                knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
+            if (linkedInProfileUrl is not null && knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
             {
                 return Task.FromResult<ContactResolutionResult?>(resolution);
             }

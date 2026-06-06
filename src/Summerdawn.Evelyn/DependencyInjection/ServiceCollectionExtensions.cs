@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Net;
 using System.Net.Http.Headers;
 
 using Azure.Core;
@@ -27,7 +28,7 @@ using Summerdawn.Evelyn.Query;
 namespace Summerdawn.Evelyn.DependencyInjection;
 
 /// <summary>
-/// Extension methods for <see cref="IServiceCollection"/> to configure Evelyn services.
+/// Provides extension methods for registering Evelyn services with <see cref="IServiceCollection"/>.
 /// </summary>
 public static class ServiceCollectionExtensions
 {
@@ -36,7 +37,7 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
-    /// <returns>An <see cref="EvelynServicesBuilder"/> for further configuration.</returns>
+    /// <returns>An <see cref="EvelynServicesBuilder"/> that can apply additional Evelyn-specific registration.</returns>
     public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
@@ -57,11 +58,13 @@ public static class ServiceCollectionExtensions
         string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
 
         // --- Register database access and cache-backed profile lookup. ---
-        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) =>
-            optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
+        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
-        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) =>
-            optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
+        services.AddScoped<Func<string?, IEvelynRawRepository>>(serviceProvider => databasePath =>
+            databasePath is null
+                ? serviceProvider.GetRequiredService<IEvelynRawRepository>()
+                : new SqliteEvelynRawRepository(databasePath));
+        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
@@ -76,8 +79,7 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
-            new CachingLinkedInProfileClient(
-                serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
+            new CachingLinkedInProfileClient(serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
                 innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
         // --- Register the agent layer. ---
@@ -88,8 +90,7 @@ public static class ServiceCollectionExtensions
                 throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
             }
 
-            return new OpenAIClient(
-                new ApiKeyCredential(agentApiKey),
+            return new OpenAIClient(new ApiKeyCredential(agentApiKey),
                 new OpenAIClientOptions { Endpoint = new Uri(agentBaseUrl) });
         });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
@@ -119,9 +120,7 @@ public static class ServiceCollectionExtensions
                     MaxDelay = TimeSpan.FromMinutes(5),
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
-                        .HandleResult(static response =>
-                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
-                            (int)response.StatusCode >= 500),
+                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
                 });
             });
 
@@ -141,9 +140,7 @@ public static class ServiceCollectionExtensions
                     MaxDelay = TimeSpan.FromMinutes(5),
                     ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
                         .Handle<HttpRequestException>()
-                        .HandleResult(static response =>
-                            response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ||
-                            (int)response.StatusCode >= 500),
+                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
                 });
             });
 
@@ -181,9 +178,7 @@ public static class ServiceCollectionExtensions
         string? clientId = options.Connectors.Microsoft.ClientId;
         string? clientSecret = options.Connectors.Microsoft.ClientSecret;
 
-        if (string.IsNullOrWhiteSpace(tenantId) ||
-            string.IsNullOrWhiteSpace(clientId) ||
-            string.IsNullOrWhiteSpace(clientSecret))
+        if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new InvalidOperationException(
                 "Missing Microsoft connector configuration. Set 'Evelyn:Connectors:Microsoft:TenantId', " +

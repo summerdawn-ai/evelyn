@@ -5,6 +5,4 @@ namespace Summerdawn.Evelyn.Enrich;
 /// </summary>
 /// <param name="Summary">The contact summary, when one could be inferred.</param>
 /// <param name="Topics">The reusable topic tags extracted for the contact.</param>
-public sealed record ContactEnricherResult(
-    string? Summary,
-    IReadOnlyList<string> Topics);
+public sealed record ContactEnricherResult(string? Summary, IReadOnlyList<string> Topics);

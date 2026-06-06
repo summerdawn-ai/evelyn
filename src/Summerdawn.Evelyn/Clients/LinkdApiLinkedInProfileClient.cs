@@ -6,17 +6,13 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Calls LinkdAPI and translates its response shape into the normalized public-profile model.
 /// </summary>
-public sealed class LinkdApiLinkedInProfileClient(
-    HttpClient httpClient,
-    string apiKey) : ILinkedInProfileClient
+public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string apiKey) : ILinkedInProfileClient
 {
     private const string SourceKind = "LinkdApi";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         string? username = UsernameFromProfileUrl(profileUrl);
         if (string.IsNullOrWhiteSpace(username))
@@ -24,7 +20,8 @@ public sealed class LinkdApiLinkedInProfileClient(
             return null;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
         request.Headers.Add("X-linkdapi-apikey", apiKey);
 
         using var response = await httpClient.SendAsync(request, cancellationToken);
@@ -66,9 +63,7 @@ public sealed class LinkdApiLinkedInProfileClient(
                     !string.IsNullOrWhiteSpace(position.CompanyName) ||
                     !string.IsNullOrWhiteSpace(position.Title) ||
                     !string.IsNullOrWhiteSpace(position.Description))
-                .Select(
-                    position => new LinkedInPosition(
-                        position.CompanyName?.Trim(),
+                .Select(position => new LinkedInPosition(position.CompanyName?.Trim(),
                         position.Title?.Trim(),
                         position.Description?.Trim(),
                         position.LocationName?.Trim(),
@@ -76,9 +71,7 @@ public sealed class LinkdApiLinkedInProfileClient(
                         BuildDateText(position.StartEndDate?.End)))
                 .ToArray();
 
-            var profile = new LinkedInProfile(
-                profileUrl,
-                data.Headline?.Trim(),
+            var profile = new LinkedInProfile(profileUrl, data.Headline?.Trim(),
                 data.Summary?.Trim(),
                 data.Geo?.Full?.Trim(),
                 data.Industry?.Name?.Trim(),
@@ -117,10 +110,14 @@ public sealed class LinkdApiLinkedInProfileClient(
     }
 
     private sealed record LinkdApiProfileResponseDto(int? Status, LinkdApiProfileDataDto? Data);
-    private sealed record LinkdApiProfileDataDto(string? Summary, string? Headline, LinkdApiGeoDto? Geo, LinkdApiIndustryDto? Industry, LinkdApiPositionDto[]? Position);
+    private sealed record LinkdApiProfileDataDto(
+        string? Summary, string? Headline, LinkdApiGeoDto? Geo, LinkdApiIndustryDto? Industry,
+        LinkdApiPositionDto[]? Position);
     private sealed record LinkdApiGeoDto(string? Full);
     private sealed record LinkdApiIndustryDto(string? Name);
-    private sealed record LinkdApiPositionDto(string? CompanyName, string? Title, string? Description, string? LocationName, LinkdApiDateRangeDto? StartEndDate);
+    private sealed record LinkdApiPositionDto(
+        string? CompanyName, string? Title, string? Description, string? LocationName,
+        LinkdApiDateRangeDto? StartEndDate);
     private sealed record LinkdApiDateRangeDto(LinkdApiDatePointDto? Start, LinkdApiDatePointDto? End);
     private sealed record LinkdApiDatePointDto(int? Year, int? Month);
 }

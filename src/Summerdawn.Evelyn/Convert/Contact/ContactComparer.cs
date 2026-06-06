@@ -13,11 +13,7 @@ public sealed class ContactComparer
     /// <param name="displayName">The candidate display name.</param>
     /// <param name="linkedInProfileUrl">The candidate LinkedIn profile URL.</param>
     /// <returns>The best deterministic match, or <see langword="null"/> when none applies.</returns>
-    public ContactComparisonResult? Match(
-        ContactLookupIndex index,
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl = null)
+    public ContactComparisonResult? Match(ContactLookupIndex index, string? emailAddress, string? displayName, string? linkedInProfileUrl = null)
     {
         if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl))
         {
@@ -27,18 +23,17 @@ public sealed class ContactComparer
         if (!string.IsNullOrWhiteSpace(linkedInProfileUrl))
         {
             string? lookupKey = ConvertHeuristics.IdentityLookupKey("LinkedInProfileUrl", linkedInProfileUrl);
-            if (lookupKey is not null &&
-                index.IdentityIndex.TryGetValue(("LinkedInProfileUrl", lookupKey), out string? contactId))
+            if (lookupKey is not null && index.IdentityIndex.TryGetValue(("LinkedInProfileUrl", lookupKey), out string? contactId))
             {
-                return new ContactComparisonResult(contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
+                return new ContactComparisonResult(
+                    contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
             }
         }
 
         if (!string.IsNullOrWhiteSpace(emailAddress))
         {
             string? lookupKey = ConvertHeuristics.IdentityLookupKey("EmailAddress", emailAddress);
-            if (lookupKey is not null &&
-                index.IdentityIndex.TryGetValue(("EmailAddress", lookupKey), out string? contactId))
+            if (lookupKey is not null && index.IdentityIndex.TryGetValue(("EmailAddress", lookupKey), out string? contactId))
             {
                 return new ContactComparisonResult(contactId, 0.98, $"Matched email address {emailAddress}.", null);
             }
@@ -59,15 +54,12 @@ public sealed class ContactComparer
             string contactId = candidateIds.Single();
             SuggestedContactIdentity? suggestedIdentity = null;
 
-            if (!string.IsNullOrWhiteSpace(emailAddress) &&
-                !ConvertHeuristics.LooksAutomated(emailAddress, displayName))
+            if (!string.IsNullOrWhiteSpace(emailAddress) && !ConvertHeuristics.LooksAutomated(emailAddress, displayName))
             {
                 string? lookupKey = ConvertHeuristics.IdentityLookupKey("EmailAddress", emailAddress);
                 if (lookupKey is not null && !index.IdentityIndex.ContainsKey(("EmailAddress", lookupKey)))
                 {
-                    suggestedIdentity = new SuggestedContactIdentity(
-                        "EmailAddress",
-                        ConvertHeuristics.NormalizeWhitespace(emailAddress),
+                    suggestedIdentity = new SuggestedContactIdentity("EmailAddress", ConvertHeuristics.NormalizeWhitespace(emailAddress),
                         "Derived",
                         false,
                         0.7,

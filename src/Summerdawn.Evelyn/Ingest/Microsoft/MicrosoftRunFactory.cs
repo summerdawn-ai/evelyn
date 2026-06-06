@@ -25,12 +25,8 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// <param name="start">The optional calendar start timestamp.</param>
     /// <param name="end">The optional calendar end timestamp.</param>
     public MicrosoftRun Create(
-        MicrosoftDownloadResource resource,
-        string? output = null,
-        string? filter = null,
-        string? select = null,
-        DateTimeOffset? start = null,
-        DateTimeOffset? end = null)
+        MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null,
+        DateTimeOffset? start = null, DateTimeOffset? end = null)
     {
         const int defaultPageSize = 200;
 
@@ -38,10 +34,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\graph");
-        string resourceRoot = Path.Combine(
-            outputRoot,
-            IngestPaths.SanitizePathSegment(settings.UserId),
-            resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(settings.UserId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
         string actualSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
         string? startIso = start?.ToUniversalTime().ToString("O");
@@ -63,14 +56,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             StartDateTime = startIso,
             EndDateTime = endIso,
             Select = actualSelect,
-            NextLink = BuildInitialMicrosoftUrl(
-                settings.UserId,
-                resourceDefinition,
-                actualSelect,
-                filter,
-                startIso,
-                endIso,
-                defaultPageSize),
+            NextLink = BuildInitialMicrosoftUrl(settings.UserId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
             CompletedAtUtc = null,
@@ -83,10 +69,8 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// Resumes a Microsoft Graph run from an existing run folder.
     /// </summary>
     /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public async Task<MicrosoftRun> ResumeAsync(
-        string continueFrom,
-        CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Cancels run restoration.</param>
+    public async Task<MicrosoftRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);
         string sourceRunJsonPath = Path.Combine(sourceRunFolder, "run.json");
@@ -125,9 +109,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     {
         var section = configuration.GetSection("Microsoft");
 
-        return new MicrosoftRunSettings(
-            section["TenantId"]!,
-            section["UserId"]!);
+        return new MicrosoftRunSettings(section["TenantId"]!, section["UserId"]!);
     }
 
     private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftDownloadResource resource)
@@ -157,13 +139,8 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     }
 
     private static string BuildInitialMicrosoftUrl(
-        string userId,
-        MicrosoftResourceDefinition resource,
-        string select,
-        string? filter,
-        string? startDateTime,
-        string? endDateTime,
-        int pageSize)
+        string userId, MicrosoftResourceDefinition resource, string select, string? filter, string? startDateTime,
+        string? endDateTime, int pageSize)
     {
         if (resource.ManifestName == "calendar")
         {
@@ -182,7 +159,9 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
                 queryBuilder.Append($"&$filter={Uri.EscapeDataString(filter)}");
             }
 
-            return $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userId)}/{resource.EndpointSegment}?{queryBuilder}";
+            string escapedUserId = Uri.EscapeDataString(userId);
+            return $"https://graph.microsoft.com/v1.0/users/{escapedUserId}/"
+                + $"{resource.EndpointSegment}?{queryBuilder}";
         }
 
         var queryParts = new List<string>
@@ -197,18 +176,15 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
         }
 
         string query = string.Join("&", queryParts);
-        return $"https://graph.microsoft.com/v1.0/users/{Uri.EscapeDataString(userId)}/{resource.EndpointSegment}?{query}";
+        string escapedBaseUserId = Uri.EscapeDataString(userId);
+        return $"https://graph.microsoft.com/v1.0/users/{escapedBaseUserId}/"
+            + $"{resource.EndpointSegment}?{query}";
     }
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private sealed record MicrosoftRunSettings(
-        string TenantId,
-        string UserId);
+    private sealed record MicrosoftRunSettings(string TenantId, string UserId);
 
-    private sealed record MicrosoftResourceDefinition(
-        string ManifestName,
-        string EndpointSegment,
-        string DefaultSelect);
+    private sealed record MicrosoftResourceDefinition(string ManifestName, string EndpointSegment, string DefaultSelect);
 }

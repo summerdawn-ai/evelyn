@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace Summerdawn.Evelyn.Ingest;
 
+/// <summary>
+/// Downloads Microsoft Graph pages and persists each page to the run folder.
+/// </summary>
 public sealed class MicrosoftDownloader(HttpClient client)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -11,6 +14,11 @@ public sealed class MicrosoftDownloader(HttpClient client)
         WriteIndented = false,
     };
 
+    /// <summary>
+    /// Downloads the remaining pages for one Microsoft Graph export run.
+    /// </summary>
+    /// <param name="run">The persisted run metadata to continue.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
     public async Task DownloadAsync(MicrosoftRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");
@@ -31,6 +39,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
 
             await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
 
+            // Advance the durable run state only after the page payload is safely on disk.
             run.LastCompletedPageNumber = nextPageNumber;
             run.NextLink = nextLink;
             run.Status = nextLink is null ? "done" : "running";
@@ -46,6 +55,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
     private async Task<string> SendRequestAsync(string requestUrl, int pageSize, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+        // Keep Graph object identifiers stable across reruns and follow-up processing.
         request.Headers.TryAddWithoutValidation("Prefer", "IdType=\"ImmutableId\"");
 
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -54,7 +64,8 @@ public sealed class MicrosoftDownloader(HttpClient client)
         if (!response.IsSuccessStatusCode)
         {
             throw new HttpRequestException(
-                $"Microsoft Graph request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
+                $"Microsoft Graph request failed with {(
+                    int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null,
                 response.StatusCode);
         }
@@ -89,8 +100,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
     {
         using var document = JsonDocument.Parse(json);
 
-        if (!document.RootElement.TryGetProperty("value", out var valueElement) ||
-            valueElement.ValueKind != JsonValueKind.Array)
+        if (!document.RootElement.TryGetProperty("value", out var valueElement) || valueElement.ValueKind != JsonValueKind.Array)
         {
             return 0;
         }

@@ -10,33 +10,27 @@ namespace Summerdawn.Evelyn.Convert;
 /// Coordinates the end-to-end stage-two conversion phase.
 /// </summary>
 public sealed class ConvertService(
-    IEvelynRawRepository rawRepository,
-    EvelynDerivedDbContext dbContext,
-    ContactConverter contactConverter,
-    ContactSeedInteractionBuilder contactSeedInteractionBuilder,
-    EmailConversationSplitter emailConversationSplitter,
-    EmailInteractionConverter emailInteractionConverter,
-    LinkedInConversationSplitter linkedInConversationSplitter,
-    LinkedInInteractionConverter linkedInInteractionConverter,
-    EventInteractionConverter eventInteractionConverter,
-    IContactManager contactManager,
-    ILogger<ConvertService> logger)
+    IEvelynRawRepository rawRepository, Func<string?, IEvelynRawRepository> rawRepositoryFactory,
+    EvelynDerivedDbContext dbContext, ContactConverter contactConverter,
+    ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter,
+    EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter,
+    LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter,
+    IContactManager contactManager, ILogger<ConvertService> logger)
 {
     /// <summary>
     /// Runs the conversion phase.
     /// </summary>
     /// <param name="rawDatabasePath">The raw database path to convert from.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public async Task<ConvertRunResult> RunAsync(
-        string? rawDatabasePath = null,
-        CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Cancels the conversion run.</param>
+    public async Task<ConvertRunResult> RunAsync(string? rawDatabasePath = null, CancellationToken cancellationToken = default)
     {
         var snapshot = rawDatabasePath is null
             ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
-            : await new SqliteEvelynRawRepository(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
+            : await rawRepositoryFactory(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
         string effectiveRawDatabasePath = rawDatabasePath ?? "configured raw database";
-        logger.LogInformation("Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
+        logger.LogInformation(
+            "Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
 
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
@@ -49,19 +43,14 @@ public sealed class ConvertService(
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
 
-        var emailInteractions = await emailInteractionConverter.ConvertAsync(
-            emailConversationSplitter.Split(snapshot.EmailMessages),
+        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversationSplitter.Split(snapshot.EmailMessages),
             snapshot.EmailParticipants,
             cancellationToken);
 
-        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(
-            linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
+        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
             cancellationToken);
 
-        var eventInteractions = await eventInteractionConverter.ConvertAsync(
-            snapshot.CalendarEvents,
-            snapshot.CalendarAttendees,
-            cancellationToken);
+        var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
 
         InteractionEntity[] allInteractions =
         [
@@ -97,17 +86,12 @@ public sealed class ConvertService(
         }
 
         int contactIdentityCount = await CountContactIdentitiesAsync(cancellationToken);
-        logger.LogInformation(
-            "Finished stage-two conversion with {ContactCount} contacts, {InteractionCount} interactions, and {ContactIdentityCount} identities",
-            stats["contacts_total"],
-            allInteractions.Length,
-            contactIdentityCount);
+        const string completionMessage =
+            "Finished stage-two conversion with {ContactCount} contacts, "
+            + "{InteractionCount} interactions, and {ContactIdentityCount} identities";
+        logger.LogInformation(completionMessage, stats["contacts_total"], allInteractions.Length, contactIdentityCount);
 
-        return new ConvertRunResult(
-            stats["contacts_total"],
-            contactIdentityCount,
-            allInteractions.Length,
-            stats);
+        return new ConvertRunResult(stats["contacts_total"], contactIdentityCount, allInteractions.Length, stats);
     }
 
     /// <summary>
@@ -129,14 +113,9 @@ public sealed class ConvertService(
     /// <summary>
     /// Verifies that every participation row points at a contact graph already staged for persistence.
     /// </summary>
-    private async Task EnsureParticipationContactsExistAsync(
-        IReadOnlyCollection<InteractionEntity> interactions,
-        CancellationToken cancellationToken)
+    private async Task EnsureParticipationContactsExistAsync(IReadOnlyCollection<InteractionEntity> interactions, CancellationToken cancellationToken)
     {
-        var existingContactIds = (await dbContext.Contacts
-                .AsNoTracking()
-                .Select(contact => contact.Id)
-                .ToListAsync(cancellationToken))
+        var existingContactIds = (await dbContext.Contacts.AsNoTracking().Select(contact => contact.Id).ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
 
         string[] missingContactIds = interactions
@@ -148,8 +127,11 @@ public sealed class ConvertService(
 
         if (missingContactIds.Length > 0)
         {
+            string missingSample = string.Join(", ", missingContactIds.Take(10));
             throw new InvalidOperationException(
-                $"Cannot persist interactions because {missingContactIds.Length} participation contact id(s) are missing from the derived database. Sample: {string.Join(", ", missingContactIds.Take(10))}");
+                $"Cannot persist interactions because {missingContactIds.Length} participation "
+                + "contact ids are missing from the derived database. "
+                + $"Sample: {missingSample}");
         }
     }
 

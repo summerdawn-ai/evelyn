@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Centralizes the normalization, matching, and small inference heuristics shared by convert and enrich.
+/// Provides the normalization, matching, and small inference heuristics shared by convert and enrich.
 /// </summary>
 internal static class ConvertHeuristics
 {
@@ -78,7 +78,8 @@ internal static class ConvertHeuristics
         value is null ? string.Empty : Regex.Replace(value, @"\s+", " ").Trim();
 
     /// <summary>
-    /// Normalizes free text for loose phrase matching while preserving word boundaries better than name normalization alone.
+    /// Normalizes free text for loose phrase matching while preserving word
+    /// boundaries better than name normalization alone.
     /// </summary>
     public static string NormalizeText(string? value) =>
         NormalizeName(value).Replace('\'', ' ');
@@ -361,8 +362,7 @@ internal static class ConvertHeuristics
     /// Extracts distinct email addresses from JSON arrays that may contain comma- or semicolon-separated values.
     /// </summary>
     public static string[] ParseEmailAddresses(string? json) => ParseStringArray(json)
-        .SelectMany(
-            value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        .SelectMany(value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         .Select(value => value.Trim('<', '>', '"', '\''))
         .Where(value => value.Contains('@', StringComparison.Ordinal))
         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -373,7 +373,8 @@ internal static class ConvertHeuristics
     /// </summary>
     public static string? InferCategory(string? displayName, string? title, string? company)
     {
-        string combined = $"{NormalizeWhitespace(displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
+        string combined = $"{NormalizeWhitespace(
+            displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
         if (Regex.IsMatch(combined, @"\b(ventures?|capital|vc|investor|fund|angel)\b", RegexOptions.IgnoreCase))
         {
             return "Investor";

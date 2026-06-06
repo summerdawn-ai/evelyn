@@ -30,7 +30,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the raw Evelyn database.
     /// </summary>
-    /// <param name="arguments"></param>
+    /// <param name="arguments">Optional positional arguments for the command.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <summary>
     /// Creates the derived Evelyn database.
     /// </summary>
-    /// <param name="arguments"></param>
+    /// <param name="arguments">Optional positional arguments for the command.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
@@ -78,9 +78,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ConvertService>().RunAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<ConvertService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine($"contacts_total={result.ContactCount}");
         Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
@@ -98,9 +96,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<EnrichService>().RunAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<EnrichService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine($"processed={result.Processed}");
         Console.WriteLine($"filtered_private={result.FilteredPrivate}");
@@ -134,9 +130,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(
-            GetTypedArgument<string>(arguments, 0),
-            cancellationToken);
+        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
     }
@@ -153,8 +147,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return continueFrom is not null
             ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(
-                GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            : service.DownloadAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 cancellationToken);
     }
@@ -171,8 +164,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return continueFrom is not null
             ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(
-                GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            : service.DownloadAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 GetOptionalTypedArgument<string>(arguments, 2),
                 GetOptionalTypedArgument<string>(arguments, 3),
@@ -187,8 +179,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
+        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0),
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 
@@ -198,8 +189,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(
-            GetOptionalTypedArgument<string>(arguments, 0),
+        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0),
             GetOptionalTypedArgument<string>(arguments, 1),
             cancellationToken);
 
@@ -237,8 +227,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)(object)DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
         }
 
-        if (targetType == typeof(LinkedInDownloadResource)
-            && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
+        if (targetType == typeof(LinkedInDownloadResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
         {
             return (T)(object)LinkedInDownloadResource.Inbox;
         }
@@ -278,8 +267,9 @@ internal sealed class CommandHandler(IServiceProvider services)
 
     private string GetConfiguredDatabasePath(string fileName)
     {
-        var options =
-            services.GetRequiredService<IConfiguration>().GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
+        var options = services.GetRequiredService<IConfiguration>()
+            .GetSection("Evelyn")
+            .Get<EvelynOptions>() ?? new EvelynOptions();
         return Path.Combine(options.DataDirectory, fileName);
     }
 }

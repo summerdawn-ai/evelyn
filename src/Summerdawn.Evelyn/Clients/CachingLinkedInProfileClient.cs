@@ -12,8 +12,11 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Wraps an inner <see cref="ILinkedInProfileClient"/> with a persistent shared-database cache so that
 /// each profile URL is only fetched from the external API once per cache lifetime.
+/// </summary>
+/// <remarks>
 /// <para>
 /// Cache semantics:
+/// </para>
 /// <list type="bullet">
 /// <item>Cache hit → return the stored result immediately (may have a <see langword="null"/>
 /// <see cref="LinkedInProfileClientResult.Profile"/> for tombstoned 404s).</item>
@@ -22,26 +25,18 @@ namespace Summerdawn.Evelyn.Clients;
 /// <item>Cache miss + inner returns a result → store the result (including 404 tombstones),
 /// then return it.</item>
 /// </list>
-/// </para>
-/// </summary>
-public sealed class CachingLinkedInProfileClient(
-    EvelynSharedDbContext sharedDbContext,
-    ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
+/// </remarks>
+public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbContext, ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
 {
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         var cached = await sharedDbContext.LinkedInProfiles
             .AsNoTracking()
             .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
         if (cached is not null)
         {
-            return new LinkedInProfileClientResult(
-                DeserializeProfile(cached.ProfileJson),
-                cached.RawResponseJson,
-                cached.SourceKind);
+            return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
         }
 
         if (innerClient is null)

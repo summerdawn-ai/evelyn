@@ -17,16 +17,17 @@ public sealed class EventInteractionPromptBuilder
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The filter prompt text.</returns>
-    public string BuildFilterPrompt(
-        EnrichInteractionContext context,
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
+    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
-        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine(
+            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine(
+            $"Date range: {InteractionPromptHelper.FormatDateRange(
+                context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}"
+        );
 
         if (!string.IsNullOrWhiteSpace(context.Interaction.Title))
         {
@@ -66,7 +67,10 @@ public sealed class EventInteractionPromptBuilder
             string preview = ConvertHeuristics.BestNonEmpty(calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
             if (preview.Length > 0)
             {
-                builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
+                builder.AppendLine(
+                    $"Notes preview: {preview[..Math.Min(
+                        preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}"
+                );
             }
         }
 
@@ -78,10 +82,10 @@ public sealed class EventInteractionPromptBuilder
     /// </summary>
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The extracted participants.</returns>
-    public IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ExtractRawParticipants(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    /// <returns>The raw participants as address, display name, and LinkedIn profile triples.</returns>
+    public IReadOnlyList<(
+        string? Address, string? Name, string? LinkedInProfileUrl
+    )> ExtractRawParticipants(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var participants = new List<(string? Address, string? Name, string? LinkedInProfileUrl)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -105,11 +109,8 @@ public sealed class EventInteractionPromptBuilder
     /// <param name="context">The derived interaction being processed.</param>
     /// <param name="sourceRef">The parsed source reference.</param>
     /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The enrichment prompt text.</returns>
-    public string BuildEnrichmentPrompt(
-        EnrichInteractionContext context,
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
+    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var calendarEvent = InteractionPromptHelper.LoadCalendarEvent(sourceRef, snapshot);
         var rawParticipants = ExtractRawParticipants(sourceRef, snapshot);
@@ -124,7 +125,8 @@ public sealed class EventInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
+        builder.AppendLine(
+            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(sourceRef.InteractionType)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -134,7 +136,10 @@ public sealed class EventInteractionPromptBuilder
             }
         }
 
-        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}");
+        builder.AppendLine(
+            $"Date range: {InteractionPromptHelper.FormatDateRange(
+                context.Interaction.StartedAtUtc, context.Interaction.EndedAtUtc)}"
+        );
         if (!string.IsNullOrWhiteSpace(context.Interaction.Description))
         {
             builder.AppendLine($"Existing description: {context.Interaction.Description}");
@@ -180,7 +185,10 @@ public sealed class EventInteractionPromptBuilder
             string preview = (calendarEvent.BodyPreview ?? calendarEvent.BodyContent ?? string.Empty).Trim();
             if (preview.Length > 0)
             {
-                builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
+                builder.AppendLine(
+                    $"Preview: {preview[..Math.Min(
+                        preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}"
+                );
             }
         }
 

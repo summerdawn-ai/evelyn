@@ -58,6 +58,11 @@ public sealed class LinkedInDownloader(HttpClient client)
         WriteIndented = false,
     };
 
+    /// <summary>
+    /// Downloads the remaining pages for one LinkedIn export run.
+    /// </summary>
+    /// <param name="run">The persisted run metadata to continue.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
     public async Task DownloadAsync(LinkedInRun run, CancellationToken cancellationToken = default)
     {
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");
@@ -93,10 +98,7 @@ public sealed class LinkedInDownloader(HttpClient client)
         Console.WriteLine($"Run complete. Pages: {run.LastCompletedPageNumber}, status: {run.Status}");
     }
 
-    private async Task<(string json, bool done, int itemCount, int? nextStart)> SendRequestAsync(
-        string domain,
-        int start,
-        CancellationToken cancellationToken)
+    private async Task<(string json, bool done, int itemCount, int? nextStart)> SendRequestAsync(string domain, int start, CancellationToken cancellationToken)
     {
         string url = $"{BaseUrl}?q=criteria&domain={Uri.EscapeDataString(domain)}&start={start}";
 
@@ -112,7 +114,8 @@ public sealed class LinkedInDownloader(HttpClient client)
             }
 
             throw new HttpRequestException(
-                $"LinkedIn API request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
+                $"LinkedIn API request failed with {(
+                    int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null,
                 response.StatusCode);
         }
@@ -133,13 +136,10 @@ public sealed class LinkedInDownloader(HttpClient client)
 
         int itemCount = 0;
 
-        if (root.TryGetProperty("elements", out var elements) &&
-            elements.ValueKind == JsonValueKind.Array &&
-            elements.GetArrayLength() > 0)
+        if (root.TryGetProperty("elements", out var elements) && elements.ValueKind == JsonValueKind.Array && elements.GetArrayLength() > 0)
         {
             var first = elements[0];
-            if (first.TryGetProperty("snapshotData", out var snapshotData) &&
-                snapshotData.ValueKind == JsonValueKind.Array)
+            if (first.TryGetProperty("snapshotData", out var snapshotData) && snapshotData.ValueKind == JsonValueKind.Array)
             {
                 itemCount = snapshotData.GetArrayLength();
             }
@@ -156,8 +156,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             {
                 foreach (var link in links.EnumerateArray())
                 {
-                    if (link.TryGetProperty("rel", out var rel) && rel.GetString() == "next" &&
-                        link.TryGetProperty("href", out var href))
+                    if (link.TryGetProperty("rel", out var rel) && rel.GetString() == "next" && link.TryGetProperty("href", out var href))
                     {
                         string? hrefStr = href.GetString();
                         if (hrefStr != null)

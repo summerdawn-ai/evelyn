@@ -9,10 +9,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Runs privacy and importance classification for a single interaction.
 /// </summary>
-public sealed class InteractionFilter(
-    IAIAgentFactory factory,
-    IServiceProvider services,
-    ILogger<InteractionFilter> logger) : IDisposable
+public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, ILogger<InteractionFilter> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
     private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
@@ -24,12 +21,9 @@ public sealed class InteractionFilter(
     /// </summary>
     /// <param name="filterPrompt">The compact filter prompt describing the interaction.</param>
     /// <param name="interactionType">The derived interaction type.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The combined filter result.</returns>
-    public async Task<InteractionFilterResult> FilterAsync(
-        string filterPrompt,
-        string interactionType,
-        CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Cancels interaction filtering.</param>
+    /// <returns>The privacy and importance outcome for the interaction.</returns>
+    public async Task<InteractionFilterResult> FilterAsync(string filterPrompt, string interactionType, CancellationToken cancellationToken = default)
     {
         var privacyAgent = await privacyAgentLazy.Value;
         var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
@@ -66,7 +60,8 @@ public sealed class InteractionFilter(
 
         if (importancePayload is null)
         {
-            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
+            logger.LogWarning(
+                "Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
         return new InteractionFilterResult(false, false, null);

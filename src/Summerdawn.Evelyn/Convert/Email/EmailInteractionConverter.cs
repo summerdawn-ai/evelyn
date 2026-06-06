@@ -15,18 +15,15 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// </summary>
     /// <param name="conversations">The split conversation windows to convert.</param>
     /// <param name="participants">The raw email participant rows.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The created interaction records together with their participations.</returns>
+    /// <param name="cancellationToken">Cancels interaction conversion.</param>
+    /// <returns>The derived interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
         IReadOnlyCollection<SplitEmailConversation> conversations,
-        IReadOnlyCollection<RawEmailParticipantRecord> participants,
-        CancellationToken cancellationToken = default)
+        IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
     {
         var participantsByMessage = participants
             .GroupBy(participant => participant.MessageId)
-            .ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
                 StringComparer.Ordinal);
 
         var results = new List<InteractionEntity>();
@@ -71,9 +68,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                     }
 
                     var resolution = await contactManager.ResolveOrCreateAsync(
-                        participant.Address,
-                        participant.DisplayName,
-                        allowCreate: false,
+                        participant.Address, participant.DisplayName, allowCreate: false,
                         cancellationToken: cancellationToken);
 
                     if (resolution is null)
@@ -97,14 +92,14 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            if (allExternalEntries.Count > 0 &&
-                allExternalEntries.All(entry => ConvertHeuristics.LooksAutomated(entry.Address, entry.DisplayName)))
+            if (allExternalEntries.Count > 0 && allExternalEntries.All(entry => ConvertHeuristics.LooksAutomated(entry.Address, entry.DisplayName)))
             {
                 continue;
             }
 
             string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(conversation.Messages.Count, "message")}";
+            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
+                conversation.Messages.Count, "message")}";
             string description = title is null
                 ? $"Email conversation across {durationText} and {messageText}"
                 : $"Email thread '{title}' across {durationText} and {messageText}";
@@ -156,12 +151,9 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Keeps the highest-confidence resolution when multiple raw participants map to the same contact.
     /// </summary>
-    private static void UpsertBestResolution(
-        IDictionary<string, ContactResolutionResult> resolvedContacts,
-        ContactResolutionResult candidate)
+    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
     {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) ||
-            candidate.Confidence > current.Confidence)
+        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
         {
             resolvedContacts[candidate.Contact.Id] = candidate;
         }

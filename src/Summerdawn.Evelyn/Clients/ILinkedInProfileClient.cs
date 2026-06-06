@@ -9,9 +9,7 @@ public interface ILinkedInProfileClient
     /// Fetches one public LinkedIn profile by URL.
     /// </summary>
     /// <param name="profileUrl">The public LinkedIn profile URL.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels the profile fetch.</param>
     /// <returns>The normalized LinkedIn profile result when the fetch succeeded.</returns>
-    public Task<LinkedInProfileClientResult?> GetProfileAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default);
+    public Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default);
 }

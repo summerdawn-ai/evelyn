@@ -6,9 +6,5 @@ namespace Summerdawn.Evelyn.Convert;
 /// Represents one split email conversation window ready for conversion.
 /// </summary>
 public sealed record SplitEmailConversation(
-    string ConversationId,
-    int WindowSequence,
-    string SourceReference,
-    string? StartedAtUtc,
-    string? EndedAtUtc,
+    string ConversationId, int WindowSequence, string SourceReference, string? StartedAtUtc, string? EndedAtUtc,
     IReadOnlyList<RawEmailMessageRecord> Messages);

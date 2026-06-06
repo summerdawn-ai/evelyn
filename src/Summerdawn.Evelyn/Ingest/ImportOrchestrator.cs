@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Enrich;
 
 namespace Summerdawn.Evelyn.Ingest;
 
@@ -81,9 +82,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
-        if (Directory.GetDirectories(root)
-            .Select(accountDir => Path.Combine(accountDir, "contacts"))
-            .Any(Directory.Exists))
+        if (Directory.GetDirectories(root).Select(accountDir => Path.Combine(accountDir, "contacts")).Any(Directory.Exists))
         {
             await ReplaceContactsAsync(conn, ct);
         }
@@ -114,13 +113,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     private static async Task ImportRunsAsync(
-        SqliteConnection conn,
-        string sourceSystem,
-        string account,
-        string accountDir,
-        string resourceType,
-        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter,
-        CancellationToken ct)
+        SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType,
+        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
     {
         string resourceDir = Path.Combine(accountDir, resourceType);
         if (!Directory.Exists(resourceDir))
@@ -150,8 +144,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Email ─────────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportEmailPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportEmailPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -161,13 +154,11 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
             INSERT OR REPLACE INTO email_messages (
-                message_id, conversation_id, internet_message_id,
-                subject, body_preview, body_content_type, body_content,
-                from_name, from_address, sender_name, sender_address,
-                sent_at_utc, received_at_utc, created_at_utc, last_modified_at_utc,
-                parent_folder_id, has_attachments, is_read, web_link,
-                source_run_folder, raw_json
-            ) VALUES (
+                message_id, conversation_id, internet_message_id, subject,
+                body_preview, body_content_type, body_content,
+                from_name, from_address, sender_name, sender_address, sent_at_utc, received_at_utc, created_at_utc,
+                last_modified_at_utc, parent_folder_id, has_attachments, is_read, web_link, source_run_folder, raw_json
+            )VALUES (
                 $message_id, $conversation_id, $internet_message_id,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $from_name, $from_address, $sender_name, $sender_address,
@@ -247,8 +238,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         return count;
     }
 
-    private static async Task InsertSingleParticipantAsync(
-        SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
+    private static async Task InsertSingleParticipantAsync(SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
     {
         GetEmailAddress(msg, prop, out string? name, out string? addr);
         if (name is null && addr is null)
@@ -263,8 +253,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task InsertRecipientArrayAsync(
-        SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
+    private static async Task InsertRecipientArrayAsync(SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
     {
         if (!msg.TryGetProperty(arrayProp, out var arr))
         {
@@ -285,8 +274,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Calendar ──────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportCalendarPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportCalendarPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -296,15 +284,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
             INSERT OR REPLACE INTO calendar_events (
-                event_id, ical_uid, series_master_id, type,
-                subject, body_preview, body_content_type, body_content,
-                organizer_name, organizer_address,
-                start_at_utc, end_at_utc, start_timezone, end_timezone,
-                is_all_day, is_cancelled, show_as,
-                location_display_name, web_link, categories_json,
-                change_key, created_at_utc, last_modified_at_utc,
-                source_run_folder, raw_json
-            ) VALUES (
+                event_id, ical_uid, series_master_id, type, subject, body_preview, body_content_type, body_content,
+                organizer_name, organizer_address, start_at_utc, end_at_utc, start_timezone, end_timezone, is_all_day,
+                is_cancelled, show_as, location_display_name, web_link, categories_json, change_key, created_at_utc,
+                last_modified_at_utc, source_run_folder, raw_json) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $organizer_name, $organizer_address,
@@ -433,8 +416,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── Contacts ──────────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportContactsPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportContactsPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -444,13 +426,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR REPLACE INTO contacts (
-                contact_id, display_name, given_name, surname,
-                company_name, job_title, personal_notes, mobile_phone,
-                business_phones_json, home_phones_json, email_addresses_json,
-                categories_json, parent_folder_id,
-                created_at_utc, last_modified_at_utc,
-                source_run_folder, raw_json
-            ) VALUES (
+                contact_id, display_name, given_name, surname, company_name, job_title, personal_notes, mobile_phone,
+                business_phones_json, home_phones_json, email_addresses_json, categories_json, parent_folder_id,
+                created_at_utc, last_modified_at_utc, source_run_folder, raw_json) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
@@ -510,8 +488,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── LinkedIn connections ───────────────────────────────────────────────────
 
-    private static async Task<int> ImportConnectionsPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportConnectionsPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -521,10 +498,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR REPLACE INTO linkedin_connections (
-                profile_url, first_name, last_name, full_name,
-                company, position, connected_on, email_address,
-                source_run_folder, raw_json
-            ) VALUES (
+                profile_url, first_name, last_name, full_name, company, position, connected_on, email_address,
+                source_run_folder, raw_json) VALUES (
                 $profile_url, $first_name, $last_name, $full_name,
                 $company, $position, $connected_on, $email_address,
                 $source_run_folder, $raw_json
@@ -579,8 +554,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     // ─── LinkedIn inbox ─────────────────────────────────────────────────────────
 
-    private static async Task<int> ImportInboxPageAsync(
-        SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
+    private static async Task<int> ImportInboxPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -590,11 +564,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             INSERT OR IGNORE INTO linkedin_messages (
-                conversation_id, sent_at_utc, subject, conversation_title, folder,
-                from_name, to_name, sender_profile_url,
-                recipient_profile_urls_json, attachments_json, content,
-                source_run_folder, raw_json
-            ) VALUES (
+                conversation_id, sent_at_utc, subject, conversation_title, folder, from_name, to_name,
+                sender_profile_url, recipient_profile_urls_json, attachments_json, content, source_run_folder, raw_json
+            )VALUES (
                 $conversation_id, $sent_at_utc, $subject, $conversation_title, $folder,
                 $from_name, $to_name, $sender_profile_url,
                 $recipient_profile_urls_json, $attachments_json, $content,
@@ -684,8 +656,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     private static async Task UpsertImportRunAsync(
-        SqliteConnection conn, string sourceSystem, string account,
-        string resourceType, string runFolder, CancellationToken ct)
+        SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder,
+        CancellationToken ct)
     {
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();
@@ -737,7 +709,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     private static string? RawOrNull(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) ? v.GetRawText() : null;
 
-    /// <summary>Extracts name and address from a Graph API recipient object: { "emailAddress": { "name": ..., "address": ... } }</summary>
+    /// <summary>
+    /// Extracts name and address from a Graph API recipient object:
+    /// <c>{ "emailAddress": { "name": ..., "address": ... } }</c>.
+    /// </summary>
     private static void GetEmailAddress(JsonElement parent, string prop, out string? name, out string? address)
     {
         name = null;
@@ -756,7 +731,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         address = ea.Str("address");
     }
 
-    /// <summary>Extracts from a direct recipient item: { "emailAddress": { "name": ..., "address": ... } }</summary>
+    /// <summary>
+    /// Extracts the display name and address from a direct recipient item.
+    /// </summary>
     private static void GetEmailAddressFromItem(JsonElement item, out string? name, out string? address)
     {
         name = null;
@@ -778,8 +755,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return null;
         }
 
-        return DateTime.TryParseExact(raw.Trim(), "dd MMM yyyy", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var dt)
+        return DateTime.TryParseExact(raw.Trim(), "dd MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
             ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : raw;
     }
@@ -793,8 +769,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
 
         string normalized = raw.Trim().Replace(" UTC", "Z").Replace(' ', 'T');
-        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ",
-            CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt)
+        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt)
             ? dt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
             : raw;
     }
@@ -809,11 +784,4 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         string[] parts = raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return "[" + string.Join(",", parts.Select(p => JsonSerializer.Serialize(p))) + "]";
     }
-}
-
-// JsonElement extension helper
-internal static class JsonElementExtensions
-{
-    internal static string? Str(this JsonElement el, string prop) =>
-        el.TryGetProperty(prop, out var v) ? v.GetString() : null;
 }

@@ -16,20 +16,19 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Creates the schema for the raw database.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels schema creation.</param>
     public Task CreateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies pending migrations for the raw database.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels migration execution.</param>
     public Task MigrateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw data needed to build the derived projection.
     /// </summary>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <param name="cancellationToken">Cancels snapshot loading.</param>
     /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
-    public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        CancellationToken cancellationToken = default);
+    public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default);
 }

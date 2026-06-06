@@ -6,9 +6,5 @@ namespace Summerdawn.Evelyn.Convert;
 /// Represents one split LinkedIn conversation window ready for conversion.
 /// </summary>
 public sealed record SplitLinkedInConversation(
-    string ConversationId,
-    int WindowSequence,
-    string SourceReference,
-    string? StartedAtUtc,
-    string? EndedAtUtc,
+    string ConversationId, int WindowSequence, string SourceReference, string? StartedAtUtc, string? EndedAtUtc,
     IReadOnlyList<RawLinkedInMessageRecord> Messages);

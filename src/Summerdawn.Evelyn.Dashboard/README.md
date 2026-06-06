@@ -1,6 +1,16 @@
 # Summerdawn.Evelyn.Dashboard
 
+## Overview
+
 Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and renders the markdown-formatted responses.
+
+## Configuration
+
+| Key | Default | Description |
+|---|---|---|
+| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
+
+By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
 
 ## Running
 
@@ -12,14 +22,6 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
 Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. A response confirms the full stack — Blazor → `QueryService` → `AIAgentFactory` → OpenRouter → SQLite — is working end to end.
-
-## Configuration
-
-| Key | Default | Description |
-|---|---|---|
-| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
-
-By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
 
 ## Dependencies
 

@@ -7,9 +7,7 @@ public sealed class EmailInteractionConverterTests
     [Fact]
     public async Task ConvertAsync_WithResolvedParticipants_ReturnsInteractionWithParticipations()
     {
-        var contactManager = new StubContactManager(
-            ("alice@example.com", "Alice Example", "contact-alice"),
-            ("bob@example.com", "Bob Example", "contact-bob"));
+        var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
         var converter = new EmailInteractionConverter(contactManager);
 
         SplitEmailConversation[] conversations =
@@ -39,16 +37,13 @@ public sealed class EmailInteractionConverterTests
         Assert.Equal("EmailConversation", interaction.Type);
         Assert.Equal("Coffee next week", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
-        Assert.Equal(
-            ["contact-alice", "contact-bob"],
-            interaction.Participations.Select(participation => participation.ContactId).OrderBy(id => id).ToArray());
+        Assert.Equal(["contact-alice", "contact-bob"], interaction.Participations.Select(participation => participation.ContactId).OrderBy(id => id).ToArray());
     }
 
     [Fact]
     public async Task ConvertAsync_WithMoreThanFiveExternalPeople_ReturnsNoInteractions()
     {
-        var contactManager = new StubContactManager(
-            ("one@example.com", "One Example", "contact-1"),
+        var contactManager = new StubContactManager( ("one@example.com", "One Example", "contact-1"),
             ("two@example.com", "Two Example", "contact-2"),
             ("three@example.com", "Three Example", "contact-3"),
             ("four@example.com", "Four Example", "contact-4"),
@@ -59,11 +54,9 @@ public sealed class EmailInteractionConverterTests
         SplitEmailConversation[] conversations =
         [
             new(
-                "conversation-1",
-                0,
+                "conversation-1", 0,
                 "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
+                "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                 [ConvertTestData.CreateMessage("message-1", "conversation-1", "Group intro", "2025-01-01T08:00:00Z")]),
         ];
 
@@ -86,8 +79,7 @@ public sealed class EmailInteractionConverterTests
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                tuple => new ContactResolutionResult( ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
                     0.98,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),
@@ -99,14 +91,10 @@ public sealed class EmailInteractionConverterTests
             Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-            string? emailAddress,
-            string? displayName,
-            string? linkedInProfileUrl = null,
-            bool allowCreate = true,
+            string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
             CancellationToken cancellationToken = default)
         {
-            if (emailAddress is not null &&
-                knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
+            if (emailAddress is not null && knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
             {
                 return Task.FromResult<ContactResolutionResult?>(resolution);
             }

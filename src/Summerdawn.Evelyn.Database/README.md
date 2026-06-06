@@ -1,8 +1,12 @@
 # Summerdawn.Evelyn.Database
 
+## Overview
+
 Owns Evelyn's SQLite schemas and repository implementations. SQL files are embedded resources; schema creation and migrations do not rely on runtime file paths.
 
-## Databases
+## Architecture
+
+### Databases
 
 Evelyn currently uses three SQLite databases:
 
@@ -12,7 +16,7 @@ Evelyn currently uses three SQLite databases:
 | `derived.db` | Contacts, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 
-## Structure
+### Structure
 
 ```text
 Summerdawn.Evelyn.Database/
@@ -44,7 +48,7 @@ Summerdawn.Evelyn.Database/
     └── SqliteEvelynSharedRepository.cs
 ```
 
-## Repository responsibilities
+### Repository Responsibilities
 
 ### SqliteManifestRepository
 
@@ -57,7 +61,7 @@ Shared base class for the concrete repositories. It provides:
 
 The repository methods are idempotent where appropriate, but the dev harness create commands intentionally add their own "fail if the file already exists" guard before calling `CreateAsync`.
 
-### Raw repository
+### Raw Repository
 
 `IEvelynRawRepository` owns:
 
@@ -67,7 +71,7 @@ The repository methods are idempotent where appropriate, but the dev harness cre
 
 The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean database bridge or `ATTACH DATABASE`.
 
-### Derived repository
+### Derived Repository
 
 `IEvelynDerivedRepository` owns:
 
@@ -75,13 +79,13 @@ The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean
 - stage-three enrichment reads and writes
 - query-agent SQL execution against the derived graph
 
-### Shared repository
+### Shared Repository
 
 `IEvelynSharedRepository` owns persistent shared-cache storage. Today that surface is the `LinkedInProfile` cache used by contact enrichment.
 
-## Tables
+### Tables
 
-### Raw tables
+#### Raw Tables
 
 | Table | Description |
 |---|---|
@@ -96,7 +100,7 @@ The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean
 | `email_search` | FTS5 index over email content |
 | `calendar_search` | FTS5 index over calendar content |
 
-### Derived tables
+#### Derived Tables
 
 | Table | Description |
 |---|---|
@@ -107,26 +111,28 @@ The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean
 | `Participation` | First-class interaction-contact links with provenance |
 | `InteractionAttribute` | Structured interaction attributes such as topic tags |
 
-### Shared tables
+#### Shared Tables
 
 | Table | Description |
 |---|---|
 | `LinkedInProfile` | Cached public LinkedIn profile payloads used by contact enrichment |
 
-## Adding schema files
+## Dependencies
+
+- **Microsoft.Data.Sqlite** — SQLite access
+- **Microsoft.Extensions.Logging.Abstractions** — repository logging abstractions where needed
+
+## Development
+
+### Adding Schema Files
 
 1. Add a `.sql` file under `Raw\sql\`, `Derived\Sql\`, or `Shared\Sql\`.
 2. Add the filename to the corresponding `schema.json` in execution order.
 3. Build the project to confirm the resource embeds correctly.
 
-## Adding migrations
+### Adding Migrations
 
 1. Add a migration file under the relevant SQL folder.
 2. Append the filename to the corresponding `migrations.json`.
 
 Applied migrations are tracked per database file in the `_migrations` table.
-
-## Dependencies
-
-- **Microsoft.Data.Sqlite** — SQLite access
-- **Microsoft.Extensions.Logging.Abstractions** — repository logging abstractions where needed

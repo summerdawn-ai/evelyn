@@ -12,8 +12,6 @@ The active pipeline uses three local SQLite databases:
 | `derived.db` | Contacts, interactions, participations, and attributes used by convert, enrich, and query |
 | `shared.db` | Reusable cache data, currently public LinkedIn profile payloads |
 
-For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
-
 ## Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
@@ -24,7 +22,7 @@ For background on goals and product direction see [docs/VISION.md](docs/VISION.m
 
 `clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
 
-## Repository structure
+## Repository Structure
 
 - `src`
   - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, convert, enrich, query, ingest, and DI registration
@@ -48,7 +46,7 @@ For background on goals and product direction see [docs/VISION.md](docs/VISION.m
 dotnet build src/
 ```
 
-### Local data directory
+## Configuration
 
 By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
@@ -59,13 +57,15 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 | `shared.db` | Shared cache database |
 | `appsettings.json` | Local configuration overrides |
 
-### Configuration and API keys
+### Configuration and API Keys
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 
-### Running the dev harness
+## Running
+
+### Running the Dev Harness
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
@@ -85,7 +85,7 @@ See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarn
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
 
-### Running the dashboard
+### Running the Dashboard
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
@@ -93,6 +93,10 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 
 Start the API first, then the dashboard.
 
-## Design decisions
+## Related Documentation
+
+For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
+
+## Design Decisions
 
 Important design decisions and durable architecture notes live in [`NOTES.md`](NOTES.md).

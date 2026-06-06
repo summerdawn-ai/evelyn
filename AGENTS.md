@@ -1,83 +1,49 @@
 # Agent Instructions
 
-## General rules
-
-- DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
-- DO run `dotnet format` before submitting your changes to automatically apply code style preferences and rules to your code.
-- DO fix any code style (and other) warnings shown by `dotnet build`.
-
-### Agentic working
+## Working Style
 
 - When you get a task, DO be diligent about it and do a build, run tests, get a code review etc. if appropriate.
 - DO NOT, however, start making additional changes that are outside the scope of the task because of unrelated code review feedback or because
   the change inadvertently breaks all test cases. Instead, DO stop and ask for guidance, UNLESS you were explicitly instructed to keep going.
   The scope of your work should be proportional to the scope of the given task - if it grows, ask if that is intended.
+- DO NOT attempt to fix a substantial bug or regression without investigating first. Reproduce the problem, inspect the current implementation, compare with the last known-good behavior or prior version when possible, and isolate the likely cause before changing code. Do not jump straight to speculative fixes.
+- DO read the existing implementation before changing it. Prefer the smallest change that fits the current design, conventions, and responsibilities instead of rewriting or redesigning the area prematurely.
+
+## Planning and Communication
+
+- DO confirm the goal, non-goals, done criteria, constraints, and validation checks before implementing a medium or large feature. Do not start coding until that is clear.
+- DO propose a concise implementation checklist after architecture discussion and before implementation. Recommend continuing in a fresh chat, or explicitly confirm staying in the current chat.
+
+## Architecture
+
+- DO start small and compose. A type should own one primary responsibility and one main reason to change. Prefer extracting collaborators early instead of letting orchestration, transport, mapping, formatting, validation, and persistence logic accumulate in one type.
+- DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
 - DO consult `NOTES.md` before making significant changes, to understand why the codebase is in its current state.
-- DO treat `NOTES.md` as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
 
-## C# specific rules
+## Documentation
 
-### Coding style
+- DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
+- DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
+- DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
+- DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
 
-- DO NOT add null checks to (constructor and other) arguments UNLESS the code is in reusable library in a public repository OR packaged and published as a NuGet package.
-- DO NOT create private fields just to hold constructor arguments unless there's a specific need (e.g. `foo = foo.Validated()`). With primary constructors, the parameter is directly accessible throughout the class.
-- DO NOT use fully qualified type names with their full namespaces. Instead, add a `using` statement at the top of the file and reference the type by its short name. For example, use `[JsonIgnore]` with `using System.Text.Json.Serialization;` rather than `[System.Text.Json.Serialization.JsonIgnore]`.
+## Validation and Formatting
 
-  So altogether, DO NOT this:
-  
-  ```csharp
-  public class CommandFactory
-  {
-      private readonly IAuthenticationService _authService;
-      private readonly IVibeApiClient _apiClient;
-  
-      public CommandFactory(IAuthenticationService authService, IVibeApiClient apiClient)
-      {
-          _authService = authService ?? throw new ArgumentNullException(nameof(authService));
-          _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
-      }
-      // ...
-  ```
-  
-  DO this:
+- DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
+- DO run `dotnet format` before submitting your changes to automatically apply code style preferences and rules to your code.
+- DO fix any code style (and other) warnings shown by `dotnet build`.
 
-  ```csharp
-  public class CommandFactory(IAuthenticationService authService, IVibeApiClient apiClient)
-  {
-      // ...
-  }
-  ```
+## Scoped Rules
 
-### XML documentation comments
+Read the instructions in these files if, based on the description, they are relevant to the current task.
 
-- DO add XML documentation to public types and public members when it improves clarity; document non-public members when they are especially central, reused, non-obvious, or implement substantial domain logic.
-- DO use multi-line XML doc tags with the opening and closing tags on their own lines:
-  ```csharp
-  /// <summary>
-  /// Summary text.
-  /// </summary>
-  ```
-- DO NOT use single-line summary tags (`/// <summary>Text.</summary>`).
-- DO follow standard wording conventions in summary text:
-  - Data/model types: **Represents ...**
-  - Enums and enum members: **Specifies ...** or **Indicates ...**
-  - Mutable properties: **Gets or sets the ...**
-  - Read-only properties: **Gets the ...**
-  - Methods and behavioral types: a concise verb that matches their role (e.g. *Computes ...*, *Fetches ...*, *Determines whether ...*)
-- DO use third-person, present tense, complete sentences that describe purpose rather than implementation. Avoid repeating the member name or obvious type information.
-- DO add `<param>` and `<returns>` when they add meaningful value. Avoid documenting parameters on non-public members unless especially useful; avoid documenting exceptions unless they are particularly relevant to callers.
-- DO add `<remarks>` when a summary alone is insufficient to describe important behavior, constraints, or multi-step protocols.
-- DO NOT duplicate inherited documentation. Prefer automatic inheritance where available; use `<inheritdoc>` only when required by build warnings or tooling.
-
-### Inline comments
-
-- DO use inline comments inside method bodies to explain *intent*, *rationale*, invariants, and non-obvious protocol decisions - not to restate what the code already says clearly.
-- DO add inline comments in larger methods to delineate logical phases or steps (e.g. `// --- Phase 1: read snapshots ---`), especially in service, builder, orchestration, or heuristic-heavy code.
-- DO add a brief leading comment or XML doc to non-public methods when the overall purpose would otherwise have to be inferred from a long implementation.
-- DO NOT add comments that simply repeat the method name or the type of statement being executed.
-
-### General comments
-
-- DO keep all comments accurate, concise, and non-redundant.
-- DO update comments whenever the behavior they describe changes.
-- DO NOT leave comments describing old behavior after a refactor.
+| File | Description | `applyTo` |
+| --- | --- | --- |
+| [.github/instructions/csharp-style.instructions.md](.github/instructions/csharp-style.instructions.md) | Use when writing or editing C# code and C# style guidance matters. | `**/*.cs` |
+| [.github/instructions/csharp-comments.instructions.md](.github/instructions/csharp-comments.instructions.md) | Use when writing or editing C# code and XML documentation or inline comments matter. | `**/*.cs` |
+| [.github/instructions/csharp-files.instructions.md](.github/instructions/csharp-files.instructions.md) | Use when creating, moving, renaming, or refactoring C# types and folders. | `**/*.cs` |
+| [.github/instructions/dependency-injection.instructions.md](.github/instructions/dependency-injection.instructions.md) | Use when composing services, registering dependencies, or wiring configuration in C# code. | `**/*.cs` |
+| [.github/instructions/logging.instructions.md](.github/instructions/logging.instructions.md) | Use when adding or adjusting logging in code. | - |
+| [.github/instructions/tests.instructions.md](.github/instructions/tests.instructions.md) | Use when writing or changing automated tests. | `tests/**/*.cs` |
+| [.github/instructions/tooling.instructions.md](.github/instructions/tooling.instructions.md) | Use when running shell commands or local tools from the agent. | - |
+| [.github/instructions/custom.instructions.md](.github/instructions/custom.instructions.md) | Use always because it contains repository-specific items for this repository. | - |

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
@@ -28,10 +30,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
     /// <inheritdoc />
     public async Task<ContactResolutionResult?> ResolveOrCreateAsync(
-        string? emailAddress,
-        string? displayName,
-        string? linkedInProfileUrl = null,
-        bool allowCreate = true,
+        string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
         CancellationToken cancellationToken = default)
     {
         await EnsureLoadedAsync(cancellationToken);
@@ -39,11 +38,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
         try
         {
-            var match = comparer.Match(
-                lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()),
-                emailAddress,
-                displayName,
-                linkedInProfileUrl);
+            var match = comparer.Match(lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()), emailAddress, displayName, linkedInProfileUrl);
 
             if (match is not null)
             {
@@ -75,7 +70,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             }
 
             if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl) ||
-                (!string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)))
+                (!string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
+                ))
             {
                 return null;
             }
@@ -144,7 +140,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         SourceKind = "Derived",
                         IsPrimary = true,
                         Confidence = 0.9,
-                        Evidence = $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
+                        Evidence =
+                            $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
                         CreatedUtc = persistedUtc,
                     });
             }
@@ -210,10 +207,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     .ToList();
             }
 
-            contactsById = contacts.ToDictionary(
-                contact => contact.Id,
-                contact => contact,
-                StringComparer.Ordinal);
+            contactsById = contacts.ToDictionary(contact => contact.Id, contact => contact, StringComparer.Ordinal);
 
             lookupIndex = ContactLookupIndex.Create(contactsById.Values);
             isLoaded = true;
@@ -225,5 +219,5 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
     }
 
     private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

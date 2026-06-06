@@ -13,9 +13,8 @@ public sealed class ContactSeedInteractionBuilder
     /// Builds contact seed interactions for the supplied converted contacts.
     /// </summary>
     /// <param name="contacts">The converted contacts.</param>
-    /// <returns>The seed interactions.</returns>
-    public IReadOnlyList<InteractionEntity> Build(
-        IReadOnlyCollection<ConvertedContact> contacts)
+    /// <returns>The synthetic interactions that record each contact source identity.</returns>
+    public IReadOnlyList<InteractionEntity> Build(IReadOnlyCollection<ConvertedContact> contacts)
     {
         var interactions = new List<InteractionEntity>();
 
@@ -36,9 +35,7 @@ public sealed class ContactSeedInteractionBuilder
     /// <summary>
     /// Creates the synthetic seed interaction that records how a contact first entered the graph.
     /// </summary>
-    private static InteractionEntity CreateInteraction(
-        ContactEntity contact,
-        ConvertedContactIdentity identity)
+    private static InteractionEntity CreateInteraction(ContactEntity contact, ConvertedContactIdentity identity)
     {
         string type;
         string description;
@@ -59,7 +56,8 @@ public sealed class ContactSeedInteractionBuilder
                 break;
 
             default:
-                throw new InvalidOperationException($"Unsupported contact seed identity kind: {identity.Identity.Kind}");
+                throw new InvalidOperationException(
+                    $"Unsupported contact seed identity kind: {identity.Identity.Kind}");
         }
 
         string timestamp = identity.SourceObservedUtc;

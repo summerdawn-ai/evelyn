@@ -10,9 +10,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// Calls the contact-enrichment agent and parses the structured result.
 /// </summary>
 public sealed class ContactEnricher(
-    IAIAgentFactory factory,
-    IServiceProvider services,
-    ContactPromptBuilder promptBuilder,
+    IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder,
     ILogger<ContactEnricher> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
@@ -21,9 +19,7 @@ public sealed class ContactEnricher(
     /// <summary>
     /// Builds and enriches one contact from its derived source context.
     /// </summary>
-    public async Task<ContactEnricherResult> EnrichAsync(
-        ContactEnrichmentContext context,
-        CancellationToken cancellationToken = default)
+    public async Task<ContactEnricherResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context);
         return await RunAsync(enrichmentPrompt, cancellationToken);
@@ -32,9 +28,7 @@ public sealed class ContactEnricher(
     /// <summary>
     /// Runs the contact enrichment agent against a pre-built prompt.
     /// </summary>
-    public async Task<ContactEnricherResult> RunAsync(
-        string enrichmentPrompt,
-        CancellationToken cancellationToken = default)
+    public async Task<ContactEnricherResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);
@@ -93,8 +87,7 @@ public sealed class ContactEnricher(
                 : null;
 
             var topics = new List<string>();
-            if (root.TryGetProperty("topics", out var topicsElement) &&
-                topicsElement.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("topics", out var topicsElement) && topicsElement.ValueKind == JsonValueKind.Array)
             {
                 foreach (var topicElement in topicsElement.EnumerateArray())
                 {
@@ -104,17 +97,14 @@ public sealed class ContactEnricher(
                     }
 
                     string? topic = topicElement.GetString()?.Trim();
-                    if (!string.IsNullOrWhiteSpace(topic) &&
-                        !topics.Contains(topic, StringComparer.OrdinalIgnoreCase))
+                    if (!string.IsNullOrWhiteSpace(topic) && !topics.Contains(topic, StringComparer.OrdinalIgnoreCase))
                     {
                         topics.Add(topic);
                     }
                 }
             }
 
-            return new ContactEnricherResult(
-                string.IsNullOrWhiteSpace(summary) ? null : summary,
-                topics);
+            return new ContactEnricherResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics);
         }
         catch (JsonException)
         {

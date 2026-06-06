@@ -4,8 +4,12 @@ namespace Summerdawn.Evelyn.Database.Raw;
 
 public sealed partial class SqliteEvelynRawRepository
 {
-    public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(
-        CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Loads the raw snapshot used by convert and enrich workflows.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels snapshot loading.</param>
+    /// <returns>The raw snapshot used by the convert and enrich workflows.</returns>
+    public async Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
 
@@ -30,8 +34,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM contacts
             ORDER BY COALESCE(last_modified_at_utc, created_at_utc, contact_id)
             """,
-            static reader => new RawContactRecord(
-                reader.GetString(0),
+            static reader => new RawContactRecord(reader.GetString(0),
                 GetStringOrNull(reader, 1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -62,8 +65,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM linkedin_connections
             ORDER BY COALESCE(connected_on, profile_url)
             """,
-            static reader => new RawLinkedInConnectionRecord(
-                reader.GetString(0),
+            static reader => new RawLinkedInConnectionRecord(reader.GetString(0),
                 GetStringOrNull(reader, 1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -91,8 +93,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM linkedin_messages
             ORDER BY conversation_id, sent_at_utc, id
             """,
-            static reader => new RawLinkedInMessageRecord(
-                reader.GetInt64(0),
+            static reader => new RawLinkedInMessageRecord(reader.GetInt64(0),
                 reader.GetString(1),
                 reader.GetString(2),
                 GetStringOrNull(reader, 3),
@@ -125,8 +126,7 @@ public sealed partial class SqliteEvelynRawRepository
             WHERE conversation_id IS NOT NULL
             ORDER BY conversation_id, COALESCE(sent_at_utc, received_at_utc, created_at_utc), message_id
             """,
-            static reader => new RawEmailMessageRecord(
-                reader.GetString(0),
+            static reader => new RawEmailMessageRecord(reader.GetString(0),
                 GetStringOrNull(reader, 1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -152,8 +152,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM email_participants
             ORDER BY message_id, ordinal, id
             """,
-            static reader => new RawEmailParticipantRecord(
-                reader.GetString(0),
+            static reader => new RawEmailParticipantRecord(reader.GetString(0),
                 reader.GetString(1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -180,8 +179,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM calendar_events
             ORDER BY COALESCE(start_at_utc, created_at_utc, event_id)
             """,
-            static reader => new RawCalendarEventRecord(
-                reader.GetString(0),
+            static reader => new RawCalendarEventRecord(reader.GetString(0),
                 GetStringOrNull(reader, 1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -210,8 +208,7 @@ public sealed partial class SqliteEvelynRawRepository
             FROM calendar_attendees
             ORDER BY event_id, ordinal, id
             """,
-            static reader => new RawCalendarAttendeeRecord(
-                reader.GetString(0),
+            static reader => new RawCalendarAttendeeRecord(reader.GetString(0),
                 GetStringOrNull(reader, 1),
                 GetStringOrNull(reader, 2),
                 GetStringOrNull(reader, 3),
@@ -220,21 +217,11 @@ public sealed partial class SqliteEvelynRawRepository
                 reader.GetInt32(6)),
             cancellationToken);
 
-        return new RawEnrichmentSnapshot(
-            contacts,
-            linkedInConnections,
-            linkedInMessages,
-            emailMessages,
-            emailParticipants,
-            calendarEvents,
-            calendarAttendees);
+        return new RawEnrichmentSnapshot(contacts, linkedInConnections, linkedInMessages, emailMessages, emailParticipants, calendarEvents, calendarAttendees);
     }
 
     private static async Task<List<T>> ReadAllAsync<T>(
-        SqliteConnection connection,
-        string sql,
-        Func<SqliteDataReader, T> map,
-        CancellationToken cancellationToken,
+        SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken,
         params (string Name, object? Value)[] parameters)
     {
         var results = new List<T>();
@@ -250,9 +237,7 @@ public sealed partial class SqliteEvelynRawRepository
     }
 
     private static SqliteCommand CreateCommand(
-        SqliteConnection connection,
-        SqliteTransaction? transaction,
-        string sql,
+        SqliteConnection connection, SqliteTransaction? transaction, string sql,
         params (string Name, object? Value)[] parameters)
     {
         var command = connection.CreateCommand();

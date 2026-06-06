@@ -22,23 +22,14 @@ public sealed class ContactConverterTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]",
-                null,
-                "2025-01-01T00:00:00Z",
-                "2025-01-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
         RawLinkedInConnectionRecord[] linkedInConnections =
         [
             new(
-                "https://www.linkedin.com/in/alice-example",
-                "Alice",
-                "Example",
-                "Alice Example",
-                "Example Ventures",
-                "Founder",
-                "2025-01-10",
-                "alice@example.com"),
+                "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Ventures",
+                "Founder", "2025-01-10", "alice@example.com"),
         ];
 
         var result = converter.Convert(contacts, linkedInConnections);

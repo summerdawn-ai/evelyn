@@ -11,10 +11,5 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <param name="Errors">The number of interactions that failed during enrichment.</param>
 /// <param name="Stats">Gets per-type counters captured during the run.</param>
 public sealed record EnrichRunResult(
-    int Processed,
-    int FilteredPrivate,
-    int FilteredIrrelevant,
-    int ContactsProcessed,
-    int ContactsSkipped,
-    int Errors,
+    int Processed, int FilteredPrivate, int FilteredIrrelevant, int ContactsProcessed, int ContactsSkipped, int Errors,
     IReadOnlyDictionary<string, int> Stats);

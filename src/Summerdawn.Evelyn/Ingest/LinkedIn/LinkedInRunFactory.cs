@@ -25,10 +25,7 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
-        string resourceRoot = Path.Combine(
-            outputRoot,
-            IngestPaths.SanitizePathSegment(userId),
-            resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, IngestPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
 
         Directory.CreateDirectory(runFolder);
@@ -54,10 +51,8 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
     /// Resumes a LinkedIn run from an existing run folder.
     /// </summary>
     /// <param name="continueFrom">The existing run folder.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public async Task<LinkedInRun> ResumeAsync(
-        string continueFrom,
-        CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Cancels run restoration.</param>
+    public async Task<LinkedInRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
     {
         string sourceRunFolder = Path.GetFullPath(continueFrom);
         string sourceRunJsonPath = Path.Combine(sourceRunFolder, "run.json");

@@ -4,7 +4,7 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Shared formatting and raw-source helpers used by the source-specific interaction prompt builders.
+/// Provides shared formatting and raw-source helpers for the source-specific interaction prompt builders.
 /// </summary>
 internal static class InteractionPromptHelper
 {
@@ -26,11 +26,9 @@ internal static class InteractionPromptHelper
         };
 
     /// <summary>
-    /// Reloads the raw email messages that belong to the split conversation window encoded in the source reference.
+    /// Loads the raw email messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
-    internal static IReadOnlyList<RawEmailMessageRecord> LoadEmailMessages(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    internal static IReadOnlyList<RawEmailMessageRecord> LoadEmailMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
         var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
@@ -44,11 +42,9 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Reloads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
+    /// Loads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
-    internal static IReadOnlyList<RawLinkedInMessageRecord> LoadLinkedInMessages(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot)
+    internal static IReadOnlyList<RawLinkedInMessageRecord> LoadLinkedInMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
         var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
         var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
@@ -62,20 +58,15 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Reloads the raw calendar event referenced by the derived interaction.
+    /// Loads the raw calendar event referenced by the derived interaction.
     /// </summary>
-    internal static RawCalendarEventRecord? LoadCalendarEvent(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot) =>
-        snapshot.CalendarEvents.FirstOrDefault(calendarEvent =>
-            string.Equals(calendarEvent.EventId, sourceRef.EventId, StringComparison.Ordinal));
+    internal static RawCalendarEventRecord? LoadCalendarEvent(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
+        snapshot.CalendarEvents.FirstOrDefault(calendarEvent => string.Equals(calendarEvent.EventId, sourceRef.EventId, StringComparison.Ordinal));
 
     /// <summary>
-    /// Reloads the raw attendee rows for the calendar event referenced by the derived interaction.
+    /// Loads the raw attendee rows for the calendar event referenced by the derived interaction.
     /// </summary>
-    internal static IReadOnlyList<RawCalendarAttendeeRecord> LoadCalendarAttendees(
-        ParsedSourceReference sourceRef,
-        RawEnrichmentSnapshot snapshot) =>
+    internal static IReadOnlyList<RawCalendarAttendeeRecord> LoadCalendarAttendees(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         snapshot.CalendarAttendees
             .Where(attendee => string.Equals(attendee.EventId, sourceRef.EventId, StringComparison.Ordinal))
             .OrderBy(attendee => attendee.Ordinal)
@@ -99,13 +90,14 @@ internal static class InteractionPromptHelper
             return;
         }
 
-        if (ConvertHeuristics.IsSelf(normalizedAddress, normalizedName, normalizedUrl) ||
-            ConvertHeuristics.LooksAutomated(normalizedAddress, normalizedName))
+        if (ConvertHeuristics.IsSelf(normalizedAddress, normalizedName, normalizedUrl) || ConvertHeuristics.LooksAutomated(normalizedAddress, normalizedName))
         {
             return;
         }
 
-        string key = $"{normalizedAddress.ToLowerInvariant()}|{ConvertHeuristics.NormalizeName(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
+        string normalizedNameKey = ConvertHeuristics.NormalizeName(normalizedName);
+        string key =
+            $"{normalizedAddress.ToLowerInvariant()}|{normalizedNameKey}|{normalizedUrl.ToLowerInvariant()}";
         if (!seen.Add(key))
         {
             return;
@@ -114,12 +106,11 @@ internal static class InteractionPromptHelper
         participants.Add(
             (
                 normalizedAddress.Length == 0 ? null : normalizedAddress,
-                normalizedName.Length == 0 ? null : normalizedName,
-                normalizedUrl.Length == 0 ? null : normalizedUrl));
+                normalizedName.Length == 0 ? null : normalizedName, normalizedUrl.Length == 0 ? null : normalizedUrl));
     }
 
     /// <summary>
-    /// Formats the stored UTC bounds into a short prompt-friendly date range.
+    /// Builds a short prompt-friendly date range from the stored UTC bounds.
     /// </summary>
     internal static string FormatDateRange(string? startedAtUtc, string? endedAtUtc)
     {
@@ -133,11 +124,13 @@ internal static class InteractionPromptHelper
             return startedAtUtc[..Math.Min(10, startedAtUtc.Length)];
         }
 
-        return $"{startedAtUtc[..Math.Min(10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
+        return $"{startedAtUtc[..Math.Min(
+            10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
     }
 
     /// <summary>
-    /// Chooses a bounded set of email messages so prompts keep the opening and closing context without exploding in size.
+    /// Chooses a bounded set of email messages so prompts keep the opening and
+    /// closing context without exploding in size.
     /// </summary>
     internal static IReadOnlyList<RawEmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<RawEmailMessageRecord> messages)
     {
@@ -187,9 +180,7 @@ internal static class InteractionPromptHelper
     /// Infers whether the visible thread is mainly incoming, outgoing, or mixed from sender names.
     /// </summary>
     internal static string? InferDirection<TMessage>(
-        IEnumerable<TMessage> messages,
-        IReadOnlyList<string> participantNames,
-        Func<TMessage, string?> senderSelector)
+        IEnumerable<TMessage> messages, IReadOnlyList<string> participantNames, Func<TMessage, string?> senderSelector)
     {
         bool participantSent = false;
         bool userSent = false;
@@ -388,7 +379,5 @@ internal static class InteractionPromptHelper
     private static string NormalizeName(string? value) =>
         value is null
             ? string.Empty
-            : string.Join(" ", value.Replace(",", " ", StringComparison.Ordinal)
-                .ToLowerInvariant()
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            : string.Join(" ", value.Replace(",", " ", StringComparison.Ordinal).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 }

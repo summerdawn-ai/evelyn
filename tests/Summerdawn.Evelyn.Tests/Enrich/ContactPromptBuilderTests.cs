@@ -47,12 +47,7 @@ public sealed class ContactPromptBuilderTests
                 ],
             },
             new RawContactRecord(
-                "outlook-1",
-                "Alice Example",
-                "Alice",
-                "Example",
-                "Example Corp",
-                "Founder",
+                "outlook-1", "Alice Example", "Alice", "Example", "Example Corp", "Founder",
                 "Met through the local AI meetup. Interested in applied ML tooling.",
                 null,
                 null,
@@ -62,14 +57,8 @@ public sealed class ContactPromptBuilderTests
                 null,
                 null),
             new RawLinkedInConnectionRecord(
-                "https://www.linkedin.com/in/alice-example",
-                "Alice",
-                "Example",
-                "Alice Example",
-                "Example Corp",
-                "Founder",
-                "2024-03-04",
-                null),
+                "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp",
+                "Founder", "2024-03-04", null),
             new LinkedInProfile(
                 "https://www.linkedin.com/in/alice-example",
                 "Founder at Example Corp",
@@ -77,13 +66,7 @@ public sealed class ContactPromptBuilderTests
                 "Zurich, Switzerland",
                 "Software",
                 [
-                    new LinkedInPosition(
-                        "Example Corp",
-                        "Founder",
-                        "Building AI tooling for software teams.",
-                        "Zurich",
-                        "2022-01",
-                        null),
+                    new LinkedInPosition("Example Corp", "Founder", "Building AI tooling for software teams.", "Zurich", "2022-01", null),
                 ]));
 
         string prompt = builder.BuildEnrichmentPrompt(context);

@@ -16,18 +16,15 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// </summary>
     /// <param name="events">The calendar events to convert.</param>
     /// <param name="attendees">The calendar attendees to convert.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The created interaction records together with their participations.</returns>
+    /// <param name="cancellationToken">Cancels interaction conversion.</param>
+    /// <returns>The derived interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<RawCalendarEventRecord> events,
-        IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
+        IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
         CancellationToken cancellationToken = default)
     {
         var attendeesByEvent = attendees
             .GroupBy(attendee => attendee.EventId)
-            .ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
                 StringComparer.Ordinal);
 
         var results = new List<InteractionEntity>();
@@ -42,9 +39,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
             var organizerResolution = await contactManager.ResolveOrCreateAsync(
-                calendarEvent.OrganizerAddress,
-                calendarEvent.OrganizerName,
-                allowCreate: false,
+                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, allowCreate: false,
                 cancellationToken: cancellationToken);
 
             if (organizerResolution is not null)
@@ -146,11 +141,11 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) &&
-                !ConvertHeuristics.IsSelf(displayName: key))
+            if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) && !ConvertHeuristics.IsSelf(displayName: key))
             {
                 var contact = index.ContactsById[contactId];
-                found[contactId] = new ContactResolutionResult(contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
+                found[contactId] = new ContactResolutionResult(
+                    contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
             }
         }
 
@@ -182,12 +177,13 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             }
 
             string phrase = string.Join(" ", tokens.Take(4));
-            if (index.FullNameIndex.TryGetValue(phrase, out string? contactId) &&
-                !ConvertHeuristics.IsSelf(displayName: phrase))
+            if (index.FullNameIndex.TryGetValue(phrase, out string? contactId) && !ConvertHeuristics.IsSelf(displayName: phrase))
             {
                 found.TryAdd(
                     contactId,
-                    new ContactResolutionResult(index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.", false));
+                    new ContactResolutionResult(
+                        index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.",
+                        false));
                 continue;
             }
 
@@ -198,7 +194,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             {
                 found.TryAdd(
                     firstNameContactId,
-                    new ContactResolutionResult(index.ContactsById[firstNameContactId], 0.62, $"Calendar subject parsed unique first name '{firstName}'.", false));
+                    new ContactResolutionResult(
+                        index.ContactsById[firstNameContactId], 0.62,
+                        $"Calendar subject parsed unique first name '{firstName}'.", false));
             }
         }
 
@@ -208,12 +206,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <summary>
     /// Keeps the highest-confidence event participation match for each contact.
     /// </summary>
-    private static void UpsertBestResolution(
-        IDictionary<string, ContactResolutionResult> resolvedContacts,
-        ContactResolutionResult candidate)
+    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
     {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) ||
-            candidate.Confidence > current.Confidence)
+        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
         {
             resolvedContacts[candidate.Contact.Id] = candidate;
         }

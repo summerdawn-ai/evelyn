@@ -12,13 +12,9 @@ public sealed class IngestImportService
     /// </summary>
     /// <param name="exportDir">The export directory to import from.</param>
     /// <param name="dbPath">The SQLite database path.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public Task ImportLinkedInAsync(
-        string? exportDir = null,
-        string? dbPath = null,
-        CancellationToken cancellationToken = default) =>
-        ExecuteImportAsync(
-            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
+    /// <param name="cancellationToken">Cancels the LinkedIn import.</param>
+    public Task ImportLinkedInAsync(string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
+        ExecuteImportAsync(dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
             static (orchestrator, ct) => orchestrator.RunLinkedInAsync(ct),
             cancellationToken);
@@ -28,21 +24,15 @@ public sealed class IngestImportService
     /// </summary>
     /// <param name="exportDir">The export directory to import from.</param>
     /// <param name="dbPath">The SQLite database path.</param>
-    /// <param name="cancellationToken">A token to cancel the operation.</param>
-    public Task ImportMicrosoftAsync(
-        string? exportDir = null,
-        string? dbPath = null,
-        CancellationToken cancellationToken = default) =>
-        ExecuteImportAsync(
-            dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
+    /// <param name="cancellationToken">Cancels the Microsoft import.</param>
+    public Task ImportMicrosoftAsync(string? exportDir = null, string? dbPath = null, CancellationToken cancellationToken = default) =>
+        ExecuteImportAsync(dbPath ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "raw.db"),
             exportDir ?? Path.Combine(IngestPaths.DefaultLocalAppDataRoot, "Export"),
             static (orchestrator, ct) => orchestrator.RunMicrosoftAsync(ct),
             cancellationToken);
 
     private static async Task ExecuteImportAsync(
-        string dbPath,
-        string exportDir,
-        Func<ImportOrchestrator, CancellationToken, Task> importAction,
+        string dbPath, string exportDir, Func<ImportOrchestrator, CancellationToken, Task> importAction,
         CancellationToken cancellationToken)
     {
         Console.WriteLine($"Database : {dbPath}");

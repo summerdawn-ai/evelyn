@@ -14,7 +14,8 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     protected abstract string ResourceNamespace { get; }
 
     private string DatabasePath =>
-        Database.GetDbConnection() is SqliteConnection sqliteConnection && !string.IsNullOrWhiteSpace(sqliteConnection.DataSource)
+        Database.GetDbConnection() is SqliteConnection sqliteConnection
+            && !string.IsNullOrWhiteSpace(sqliteConnection.DataSource)
             ? sqliteConnection.DataSource
             : throw new InvalidOperationException("The configured SQLite data source could not be determined.");
 
@@ -33,8 +34,6 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// <summary>
     /// Executes a read-only SQL query against the database.
     /// </summary>
-    public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        string sql,
-        CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default) =>
         ManifestSqlRunner.ExecuteReadOnlyQueryAsync(Database, DatabasePath, sql, cancellationToken);
 }

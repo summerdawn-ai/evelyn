@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Query;
@@ -20,17 +21,14 @@ builder.Services.AddEvelynServices(builder.Configuration);
 
 builder.Logging.AddConsole(options =>
 {
-    options.LogToStandardErrorThreshold = Microsoft.Extensions.Logging.LogLevel.Trace;
+    options.LogToStandardErrorThreshold = LogLevel.Trace;
 });
 
 var app = builder.Build();
 
 app.UseCors();
 
-app.MapPost("/api/query", async (
-    QueryRequest request,
-    QueryService queryService,
-    CancellationToken cancellationToken) =>
+app.MapPost("/api/query", async ( QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {
@@ -45,7 +43,3 @@ app.MapPost("/api/query", async (
 });
 
 await app.RunAsync();
-
-internal sealed record QueryRequest(string Question);
-
-internal sealed record QueryResponse(string Answer);
