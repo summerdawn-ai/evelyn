@@ -81,7 +81,7 @@ internal static class ManifestSqlRunner
         exception.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Validates that the supplied SQL is read-only.
+    /// Determines whether the supplied SQL is read-only.
     /// </summary>
     internal static void EnforceSelectOnly(string sql)
     {

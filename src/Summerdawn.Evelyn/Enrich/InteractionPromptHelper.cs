@@ -4,7 +4,7 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Shared formatting and raw-source helpers used by the source-specific interaction prompt builders.
+/// Provides shared formatting and raw-source helpers for the source-specific interaction prompt builders.
 /// </summary>
 internal static class InteractionPromptHelper
 {
@@ -26,7 +26,7 @@ internal static class InteractionPromptHelper
         };
 
     /// <summary>
-    /// Reloads the raw email messages that belong to the split conversation window encoded in the source reference.
+    /// Loads the raw email messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
     internal static IReadOnlyList<RawEmailMessageRecord> LoadEmailMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
@@ -42,7 +42,7 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Reloads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
+    /// Loads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
     /// </summary>
     internal static IReadOnlyList<RawLinkedInMessageRecord> LoadLinkedInMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
     {
@@ -58,13 +58,13 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Reloads the raw calendar event referenced by the derived interaction.
+    /// Loads the raw calendar event referenced by the derived interaction.
     /// </summary>
     internal static RawCalendarEventRecord? LoadCalendarEvent(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         snapshot.CalendarEvents.FirstOrDefault(calendarEvent => string.Equals(calendarEvent.EventId, sourceRef.EventId, StringComparison.Ordinal));
 
     /// <summary>
-    /// Reloads the raw attendee rows for the calendar event referenced by the derived interaction.
+    /// Loads the raw attendee rows for the calendar event referenced by the derived interaction.
     /// </summary>
     internal static IReadOnlyList<RawCalendarAttendeeRecord> LoadCalendarAttendees(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
         snapshot.CalendarAttendees
@@ -110,7 +110,7 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Formats the stored UTC bounds into a short prompt-friendly date range.
+    /// Builds a short prompt-friendly date range from the stored UTC bounds.
     /// </summary>
     internal static string FormatDateRange(string? startedAtUtc, string? endedAtUtc)
     {

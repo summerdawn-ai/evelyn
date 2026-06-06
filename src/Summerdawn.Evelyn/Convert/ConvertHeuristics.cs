@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Centralizes the normalization, matching, and small inference heuristics shared by convert and enrich.
+/// Provides the normalization, matching, and small inference heuristics shared by convert and enrich.
 /// </summary>
 internal static class ConvertHeuristics
 {
