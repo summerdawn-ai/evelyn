@@ -2,13 +2,15 @@
 
 ## Overview
 
-Owns Evelyn's SQLite schemas and repository implementations. SQL files are embedded resources; schema creation and migrations do not rely on runtime file paths.
+Owns Evelyn's SQLite persistence layer. The project contains the raw import repository, the EF Core models for the derived and shared databases, and the shared manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
+
+For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
 ## Architecture
 
 ### Databases
 
-Evelyn currently uses three SQLite databases:
+Evelyn currently uses three local SQLite databases:
 
 | File | Purpose |
 |---|---|
@@ -20,119 +22,81 @@ Evelyn currently uses three SQLite databases:
 
 ```text
 Summerdawn.Evelyn.Database/
-├── SqliteManifestRepository.cs
-├── Raw/
-│   ├── sql/
-│   ├── EnrichmentRecords.cs
-│   ├── IEvelynRawRepository.cs
-│   ├── schema.json
-│   ├── migrations.json
-│   ├── SqliteEvelynRawRepository.cs
-│   └── SqliteEvelynRawRepository.Enrichment.cs
-├── Derived/
-│   ├── Records/
-│   ├── Sql/
-│   ├── ContactRecordWithIdentities.cs
-│   ├── EnrichInteractionContext.cs
-│   ├── IEvelynDerivedRepository.cs
-│   ├── InteractionRecordWithParticipations.cs
-│   ├── schema.json
-│   ├── migrations.json
-│   └── SqliteEvelynDerivedRepository.cs
-└── Shared/
-    ├── Records/
-    ├── Sql/
-    ├── IEvelynSharedRepository.cs
-    ├── schema.json
-    ├── migrations.json
-    └── SqliteEvelynSharedRepository.cs
+├── Raw/      # raw records, manifest-driven repository, and source SQL files
+├── Derived/  # EF Core derived entities, DbContext, and source SQL files
+└── Shared/   # EF Core shared-cache entities, DbContext, and source SQL files
 ```
 
-### Repository Responsibilities
+## Repositories
 
-### SqliteManifestRepository
+### Raw Storage
 
-Shared base class for the concrete repositories. It provides:
+The raw database uses `IEvelynRawRepository` and `SqliteEvelynRawRepository` because the raw import snapshot is modeled as a record-based source bundle rather than as an EF Core entity graph.
 
-- `CreateAsync` — executes the SQL files listed in `schema.json`
-- `MigrateAsync` — applies the migration files listed in `migrations.json`
-- `OpenConnection` — opens a SQLite connection with foreign keys enabled
-- shared protected query helpers for repository implementations
-
-The repository methods are idempotent where appropriate, but the dev harness create commands intentionally add their own "fail if the file already exists" guard before calling `CreateAsync`.
-
-### Raw Repository
-
-`IEvelynRawRepository` owns:
+It owns:
 
 - raw import storage
 - raw lookup methods
 - `LoadRawEnrichmentSnapshotAsync`
 
-The raw snapshot loader now reads `raw.db` directly. It does not rely on a clean database bridge or `ATTACH DATABASE`.
+### Derived Model
 
-### Derived Repository
+`EvelynDerivedDbContext` exposes the queryable relationship graph in `derived.db` through EF Core.
 
-`IEvelynDerivedRepository` owns:
+It owns:
 
-- stage-two convert writes
-- stage-three enrichment reads and writes
-- query-agent SQL execution against the derived graph
+- `Contact`
+- `ContactIdentity`
+- `ContactAttribute`
+- `Interaction`
+- `Participation`
+- `InteractionAttribute`
 
-### Shared Repository
+### Shared Model
 
-`IEvelynSharedRepository` owns persistent shared-cache storage. Today that surface is the `LinkedInProfile` cache used by contact enrichment.
+`EvelynSharedDbContext` exposes the cache-backed shared database in `shared.db` through EF Core.
 
-### Tables
+It currently owns:
 
-#### Raw Tables
+- `LinkedInProfile`
 
-| Table | Description |
-|---|---|
-| `import_runs` | Import run metadata |
-| `email_messages` | Raw email messages |
-| `email_participants` | Recipients and other participants for email messages |
-| `calendar_events` | Raw calendar events |
-| `calendar_attendees` | Attendees for calendar events |
-| `contacts` | Raw Outlook contacts, including personal notes |
-| `linkedin_connections` | Raw LinkedIn connections |
-| `linkedin_messages` | Raw LinkedIn inbox messages |
-| `email_search` | FTS5 index over email content |
-| `calendar_search` | FTS5 index over calendar content |
+### Shared Helpers
 
-#### Derived Tables
+`EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases.
 
-| Table | Description |
-|---|---|
-| `Contact` | Derived contacts |
-| `ContactIdentity` | Contact identities such as email addresses and LinkedIn profile URLs |
-| `ContactAttribute` | Structured contact attributes |
-| `Interaction` | Derived interactions with workflow state |
-| `Participation` | First-class interaction-contact links with provenance |
-| `InteractionAttribute` | Structured interaction attributes such as topic tags |
+`ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
-#### Shared Tables
+`SqliteManifestRepository` provides the same manifest-driven behavior for the raw SQLite repository.
 
-| Table | Description |
-|---|---|
-| `LinkedInProfile` | Cached public LinkedIn profile payloads used by contact enrichment |
+## Configuration
 
-## Dependencies
-
-- **Microsoft.Data.Sqlite** — SQLite access
-- **Microsoft.Extensions.Logging.Abstractions** — repository logging abstractions where needed
+The database project itself does not own user-facing configuration. The host projects supply database paths and connection setup through their own options, and this library resolves the embedded SQL manifests from the project namespace.
 
 ## Development
 
-### Adding Schema Files
+### Raw Tables
 
-1. Add a `.sql` file under `Raw\sql\`, `Derived\Sql\`, or `Shared\Sql\`.
-2. Add the filename to the corresponding `schema.json` in execution order.
-3. Build the project to confirm the resource embeds correctly.
+1. Add a `.sql` file under `Raw\sql\`.
+2. Add or update the matching raw record type under `Raw\`.
+3. Update `Raw\schema.json` and `Raw\migrations.json` as needed.
 
-### Adding Migrations
+### Derived Tables
 
-1. Add a migration file under the relevant SQL folder.
-2. Append the filename to the corresponding `migrations.json`.
+1. Add a `.sql` file under `Derived\Sql\`.
+2. Add or update the matching entity type under `Derived\Entities\`.
+3. Expose the set on `EvelynDerivedDbContext`.
+4. Update `Derived\schema.json` and `Derived\migrations.json` as needed.
 
-Applied migrations are tracked per database file in the `_migrations` table.
+### Shared Tables
+
+1. Add a `.sql` file under `Shared\Sql\`.
+2. Add or update the matching entity type under `Shared\Entities\`.
+3. Expose the set on `EvelynSharedDbContext`.
+4. Update `Shared\schema.json` and `Shared\migrations.json` as needed.
+
+## Dependencies
+
+- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and shared models
+- **Microsoft.EntityFrameworkCore.Sqlite** — EF Core SQLite provider
+- **Microsoft.Data.Sqlite** — raw SQLite access and low-level connection handling
+- **Microsoft.Extensions.Logging.Abstractions** — logging abstractions used by the repository layer

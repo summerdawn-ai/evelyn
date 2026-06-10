@@ -95,7 +95,7 @@ Start the API first, then the dashboard.
 
 ## Related Documentation
 
-For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md).
+For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md). For the database graph and table catalog see [docs/DATAMODEL.md](docs/DATAMODEL.md).
 
 ## Design Decisions
 
