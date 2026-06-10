@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Enrich;
@@ -14,30 +13,11 @@ public sealed class InteractionPromptBuilderTests
     [Fact]
     public void BuildFilterPrompt_EmailConversation_IncludesSubjectAndParticipants()
     {
-        var sourceRef = SourceReferenceParser.TryParse("EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
-        var context = new EnrichInteractionContext(
-            new InteractionEntity
-            {
-                Id = "interaction-1",
-                ProcessingState = "Collated",
-                Type = "EmailConversation",
-                Title = "Coffee next week",
-                Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
-                Summary = null,
-                IsConfidential = false,
-                IsIrrelevant = false,
-                StartedAtUtc = "2025-01-01T08:00:00Z",
-                EndedAtUtc = "2025-01-01T09:00:00Z",
-                LocationText = null,
-                SourceReference = "EmailConversation:ConversationId=conversation-1;"
-                    + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-            },
-            ["Alice Example"],
-            ["contact-alice"]);
+        var interaction = CreateInteraction();
 
-        var snapshot = CreateSnapshot();
+        var rawContent = CreateEmailRawContent();
 
-        string prompt = builder.BuildFilterPrompt(context, sourceRef, snapshot);
+        string prompt = builder.BuildFilterPrompt(interaction, rawContent);
 
         Assert.Contains("Subject: Coffee next week", prompt);
         Assert.Contains("Participants: Alice Example, Bob Example", prompt);
@@ -46,30 +26,11 @@ public sealed class InteractionPromptBuilderTests
     [Fact]
     public void BuildEnrichmentPrompt_EmailConversation_IncludesMessageContent()
     {
-        var sourceRef = SourceReferenceParser.TryParse("EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z")!;
-        var context = new EnrichInteractionContext(
-            new InteractionEntity
-            {
-                Id = "interaction-1",
-                ProcessingState = "Collated",
-                Type = "EmailConversation",
-                Title = "Coffee next week",
-                Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
-                Summary = null,
-                IsConfidential = false,
-                IsIrrelevant = false,
-                StartedAtUtc = "2025-01-01T08:00:00Z",
-                EndedAtUtc = "2025-01-01T09:00:00Z",
-                LocationText = null,
-                SourceReference = "EmailConversation:ConversationId=conversation-1;"
-                    + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-            },
-            ["Alice Example"],
-            ["contact-alice"]);
+        var interaction = CreateInteraction();
 
-        var snapshot = CreateSnapshot();
+        var rawContent = CreateEmailRawContent();
 
-        string prompt = builder.BuildEnrichmentPrompt(context, sourceRef, snapshot);
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
         Assert.Contains("Messages:", prompt);
         Assert.Contains("Let's grab coffee on Tuesday", prompt);
@@ -78,20 +39,16 @@ public sealed class InteractionPromptBuilderTests
     [Fact]
     public void ExtractRawParticipants_CalendarEvent_ReturnsAttendees()
     {
-        var sourceRef = SourceReferenceParser.TryParse("CalendarEvent:EventId=event-1")!;
-        var snapshot = CreateSnapshot();
+        var rawContent = CreateCalendarRawContent();
 
-        var participants = builder.ExtractRawParticipants(sourceRef, snapshot);
+        var participants = rawContent.ParticipantCandidates;
 
         Assert.Contains(participants, participant => participant.Name == "Alice Example");
         Assert.Contains(participants, participant => participant.Name == "Bob Example");
     }
 
-    private static RawEnrichmentSnapshot CreateSnapshot() =>
+    private static EmailInteractionRawContent CreateEmailRawContent() =>
         new(
-            [],
-            [],
-            [],
             [
                 new RawEmailMessageRecord(
                     "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
@@ -106,18 +63,55 @@ public sealed class InteractionPromptBuilderTests
                 new RawEmailParticipantRecord("message-1", "To", "Alice Example", "alice@example.com", 1),
                 new RawEmailParticipantRecord("message-1", "Cc", "Bob Example", "bob@example.com", 2),
                 new RawEmailParticipantRecord("message-1", "From", "Bjorn Jarisch", "maverick@elemental.ch", 0),
-            ],
+            ]);
+
+    private static InteractionEntity CreateInteraction() =>
+        new()
+        {
+            Id = "interaction-1",
+            ProcessingState = "Collated",
+            Type = "EmailConversation",
+            Title = "Coffee next week",
+            Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
+            Summary = null,
+            IsConfidential = false,
+            IsIrrelevant = false,
+            StartedAtUtc = "2025-01-01T08:00:00Z",
+            EndedAtUtc = "2025-01-01T09:00:00Z",
+            LocationText = null,
+            SourceReference = "EmailConversation:ConversationId=conversation-1;"
+                + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+            Participations =
             [
-                new RawCalendarEventRecord(
-                    "event-1", "Coffee with Alice", "Meet for coffee", null, "Bjorn Jarisch", "maverick@elemental.ch",
-                    "2025-01-02T10:00:00Z",
-                    "2025-01-02T11:00:00Z",
-                    false,
-                    false,
-                    "Cafe Example",
-                    "2025-01-01T09:00:00Z",
-                    "2025-01-01T09:00:00Z"),
+                new ParticipationEntity
+                {
+                    Id = "participation-1",
+                    InteractionId = "interaction-1",
+                    ContactId = "contact-alice",
+                    LinkKind = "Participant",
+                    SourceMethod = "Deterministic",
+                    Contact = new ContactEntity
+                    {
+                        Id = "contact-alice",
+                        ProcessingState = "Enriched",
+                        SourceKind = "Person",
+                        DisplayName = "Alice Example",
+                    },
+                },
             ],
+        };
+
+    private static CalendarInteractionRawContent CreateCalendarRawContent() =>
+        new(
+            new RawCalendarEventRecord(
+                "event-1", "Coffee with Alice", "Meet for coffee", null, "Bjorn Jarisch", "maverick@elemental.ch",
+                "2025-01-02T10:00:00Z",
+                "2025-01-02T11:00:00Z",
+                false,
+                false,
+                "Cafe Example",
+                "2025-01-01T09:00:00Z",
+                "2025-01-01T09:00:00Z"),
             [
                 new RawCalendarAttendeeRecord("event-1", "Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
                 new RawCalendarAttendeeRecord("event-1", "Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),

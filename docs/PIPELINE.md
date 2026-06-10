@@ -10,6 +10,8 @@ Sensitive source material stays local. Evelyn's active pipeline is:
 
 There is no active `clean.db` stage anymore. Convert and enrich write directly into `derived.db`, and query reads that same derived graph.
 
+The active app wiring resolves `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` at startup. Import, convert, and enrich do not take per-run raw-database path overrides.
+
 ---
 
 ## Stage 1 - Ingest (Deterministic)
@@ -65,7 +67,7 @@ Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertServi
 
 ## Stage 3 - Enrich, Filter, and Summarize (Agentic)
 
-Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from the raw snapshot.
+Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from `raw.db`.
 
 This stage happens in a fixed order:
 
@@ -80,13 +82,14 @@ Overall orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich
 
 For each collated interaction, Evelyn reloads the matching raw messages or event rows and runs a compact filter pass before doing any full enrichment.
 
-1. Build a compact filter prompt from the collated interaction plus the relevant raw source material.
-2. Run the **Privacy filter** to decide whether the interaction is private and should remain local but hidden from the user-facing graph.
-3. Run the **Importance filter** for email and LinkedIn conversation interactions to decide whether the interaction is relevant enough to keep in the main graph.
-4. Run the **Event importance filter** for calendar events to distinguish meaningful social or professional events from low-signal reminders, logistics, or personal task items.
-5. If an interaction is filtered out, persist that decision in place in `derived.db` and keep the raw source data local for traceability.
+1. Reload the derived interaction plus the relevant raw source material inside an interaction worker scope.
+2. Build a compact filter prompt from that loaded context.
+3. Run the **Privacy filter** to decide whether the interaction is private and should remain local but hidden from the user-facing graph.
+4. Run the **Importance filter** for email and LinkedIn conversation interactions to decide whether the interaction is relevant enough to keep in the main graph.
+5. Run the **Event importance filter** for calendar events to distinguish meaningful social or professional events from low-signal reminders, logistics, or personal task items.
+6. If an interaction is filtered out, persist that decision in place in `derived.db` and keep the raw source data local for traceability.
 
-Implementation: prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs); filter execution lives in [`InteractionFilter`](../src/Summerdawn.Evelyn/Enrich/InteractionFilter.cs); the filter agents are defined by [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs) and configured in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
+Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), filter execution lives in [`InteractionFilter`](../src/Summerdawn.Evelyn/Enrich/InteractionFilter.cs), and the filter agents are defined by [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs) and configured in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
 
 ### Interaction Enrichment
 
@@ -103,7 +106,7 @@ For each interaction that survives filtering, Evelyn performs the richer stage-t
 
 These links are still stored as first-class `Participation` rows, with provenance kept on the participation itself.
 
-Implementation: prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), agent execution lives in [`InteractionEnricher`](../src/Summerdawn.Evelyn/Enrich/InteractionEnricher.cs), and persistence/orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs).
+Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), and agent execution lives in [`InteractionEnricher`](../src/Summerdawn.Evelyn/Enrich/InteractionEnricher.cs).
 
 ### Contact Enrichment
 
@@ -120,8 +123,8 @@ Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evely
 
 ### Execution Model
 
-- The current implementation is effectively serial through the interaction loop.
-- The stage is intentionally shaped so interactions can be processed independently later if parallelization is added.
+- The current implementation is worker-based and runs interactions and contacts in parallel with a bounded degree of concurrency.
+- Each work item gets its own DI scope and reloads only the raw source rows it needs.
 
 **State after this stage:** `derived.db` contains filtered and enriched interactions plus enriched contacts; raw source material still lives only in `raw.db`, and cached public-profile payloads live in `shared.db`.
 

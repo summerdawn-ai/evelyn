@@ -11,23 +11,70 @@ The stage has two passes:
 1. interaction filtering and interaction enrichment
 2. contact enrichment
 
-Both passes read detailed source context from the raw snapshot owned by `IEvelynRawRepository`. The stage writes summaries, attributes, flags, and new participations back into `derived.db`. Optional public LinkedIn profile data is read through the shared cache in `shared.db`.
+The current implementation is worker-based:
 
----
+- `EnrichService` queries only enrichable interaction/contact IDs from `derived.db`
+- each interaction/contact is processed in its own DI scope
+- the worker loads the tracked derived entity it needs
+- interaction workers reload only the raw source rows needed for that interaction via `SourceReference`
+- contact workers reload only the raw Outlook/LinkedIn rows needed for that contact
+- summaries, attributes, flags, and new participations are written back into `derived.db`
+- optional public LinkedIn profile data is read through the shared cache in `shared.db`
+
+The raw database used for those reloads comes from the configured DI graph. Stage-three workers do not accept a per-run raw-database path override.
+
+## Enrich Namespace Flow
+
+```mermaid
+flowchart TD
+    PES[EnrichService]
+    IW[InteractionEnrichmentWorker]
+    CW[ContactEnrichmentWorker]
+    IRCL[IInteractionRawContentLoader]
+    IRC[InteractionRawContent]
+    IPB[InteractionPromptBuilder]
+    IF[InteractionFilter]
+    IE[InteractionEnricher]
+    CPB[ContactPromptBuilder]
+    CE[ContactEnricher]
+    CM[ContactManager]
+
+    PES --> IW
+    PES --> CW
+
+    IW --> IRCL
+    IRCL --> IRC
+    IW --> IF
+    IW --> IE
+    IW --> CM
+    IW --> IRC
+
+    IF --> IPB
+    IE --> IPB
+
+    CW --> CE
+    CE --> CPB
+```
 
 ## Interaction Enrichment
 
 ### Execution Order
 
-`EnrichService` loads interactions in `DerivedProcessingStates.Collated` and processes them one at a time.
+`EnrichService` selects interactions in `DerivedProcessingStates.Collated` whose `Type` is actually enrichable (`EmailConversation`, `LinkedInConversation`, `CalendarEvent`) and runs them through `InteractionEnrichmentWorker`.
 
-For each interaction it:
+For each interaction the worker:
 
-1. parses the stored `SourceReference`
-2. reloads the matching raw email messages, LinkedIn messages, or calendar event rows from the snapshot
-3. runs the filter prompt
-4. either marks the interaction filtered or runs the full enrichment prompt
-5. writes the result back to `derived.db`
+1. loads the tracked derived interaction plus linked participations/contacts
+2. parses `SourceReference`
+3. reloads the matching raw email messages, LinkedIn messages, or calendar event rows through `IInteractionRawContentLoader`
+4. runs filtering from the derived interaction context plus the loaded raw content
+5. either marks the interaction filtered or runs the full enrichment prompt
+6. resolves deterministic and suggested participations
+7. writes the result back to `derived.db`
+
+The worker owns all database loading. `InteractionFilter` and `InteractionEnricher` build their own prompts internally from the loaded derived context and raw content, and the prompt builders do not load from storage.
+
+The loaded `InteractionRawContent` also owns raw participant extraction. It exposes normalized participant candidates directly, so prompt builders no longer parse raw participant rows themselves.
 
 ### Filtering Prompt
 
@@ -40,7 +87,7 @@ The filter step is intentionally compact. It includes only the pieces needed to 
 - a summarized subject/title
 - a short preview of the underlying source material
 
-If the filter says an interaction is private or irrelevant, the interaction is updated in place via `UpdateInteractionFilterAsync` and marked `Filtered`.
+If the filter says an interaction is private or irrelevant, the interaction is updated in place and marked `Filtered`.
 
 ### Full Enrichment Prompt
 
@@ -58,7 +105,7 @@ Shared prompt fields:
 
 Source-specific evidence:
 
-| Interaction type | Evidence included |
+| Interaction Type | Evidence Included |
 |---|---|
 | Email conversation | Bounded head-and-tail message selection, subject summary, sender display names, per-message previews capped at 255 characters |
 | LinkedIn conversation | Bounded head-and-tail message selection, conversation title or subject, sender display names, per-message content capped at 300 characters |
@@ -109,22 +156,20 @@ For surviving interactions, enrichment persists:
 - new participations
 - `DerivedProcessingStates.Enriched`
 
----
-
 ## Contact Enrichment
 
-After the interaction pass, `EnrichService` runs a separate contact-enrichment pass.
+After the interaction pass, `EnrichService` runs a separate contact-enrichment pass over contacts in `DerivedProcessingStates.Provisional`.
 
 ### Input Bundle
 
-`ContactPromptBuilder` builds one prompt from up to four sources:
+`ContactEnrichmentWorker` builds one prompt from up to four sources:
 
 1. the current derived contact and its identities
 2. the matching raw Outlook contact
 3. the matching raw LinkedIn connection
 4. the cached public LinkedIn profile, when available
 
-The contact prompt includes structured sections for each source so the agent can distinguish imported source data from already-derived contact fields.
+`ContactPromptBuilder` formats those sources into labeled sections so the agent can distinguish imported source data from already-derived contact fields.
 
 ### Output
 
@@ -135,24 +180,16 @@ The contact-enrichment agent returns JSON with:
 
 These results are written back to the contact and its attribute rows in `derived.db`.
 
+Contacts with no useful source material, or with empty agent output, are still advanced to `DerivedProcessingStates.Enriched` so the queue reflects completed review.
+
 ### LinkedIn Public Profile Cache
 
-Public LinkedIn profiles are not stored in `raw.db` or in the main derived graph tables. They live in `shared.db` behind `IEvelynSharedRepository`.
+Public LinkedIn profiles are not stored in `raw.db` or in the main derived graph tables. They live in `shared.db` behind the cache-backed `ILinkedInProfileClient`.
 
 Current runtime behavior:
 
 - the cache is always consulted first
-- the default DI setup does not register the live LinkdAPI HTTP client
-- therefore enrichment is currently cache-only unless the app wiring is changed later
+- the default DI setup does not register the live HTTP provider unless configured
+- therefore enrichment is cache-first and may be cache-only depending on app wiring
 
 That keeps stage-three contact enrichment working with already-cached profile data without requiring a live third-party account.
-
----
-
-## Current Limitations
-
-- Interaction enrichment is currently serialized through one loop in `EnrichService`.
-- Cleanup/finalization of provisional contacts is still a later stage.
-- Query relies on the in-place derived graph rather than on a separately finalized export.
-
-Those are workflow limitations, not schema mismatches: the active code path is already raw -> derived + shared, with enrichment writing back into the derived graph in place.

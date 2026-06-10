@@ -92,7 +92,7 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddEvelynServices_RegistersRawRepositoryFactory()
+    public void AddEvelynServices_RegistersConfiguredRawRepository()
     {
         var configuration = new ConfigurationBuilder().Build();
 
@@ -102,7 +102,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
 
-        Assert.NotNull(provider.GetRequiredService<Func<string?, IEvelynRawRepository>>());
+        Assert.NotNull(provider.GetRequiredService<IEvelynRawRepository>());
     }
 
     [Fact]

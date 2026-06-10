@@ -3,8 +3,7 @@ using System.Text.Json;
 using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -19,13 +18,14 @@ public sealed class InteractionEnricher(
     private bool disposed;
 
     /// <summary>
-    /// Builds and enriches one interaction from its derived context and raw source material.
+    /// Builds and enriches one interaction from its derived entity and raw source material.
     /// </summary>
     public async Task<InteractionEnricherResult> EnrichAsync(
-        EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot,
+        InteractionEntity interaction,
+        InteractionRawContent rawContent,
         CancellationToken cancellationToken = default)
     {
-        string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot);
+        string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(interaction, rawContent);
         return await RunAsync(enrichmentPrompt, cancellationToken);
     }
 

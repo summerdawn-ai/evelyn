@@ -1,5 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -12,69 +11,46 @@ public sealed class InteractionPromptBuilder(
 {
     private readonly IReadOnlyDictionary<
         string,
-        Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>> filterPromptBuilders =
+        Func<InteractionEntity, InteractionRawContent, string>> filterPromptBuilders =
             new Dictionary<
                 string,
-                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(StringComparer.OrdinalIgnoreCase)
+                Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["EmailConversation"] = (context, sourceRef, snapshot) => emailBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
-                ["LinkedInConversation"] = (context, sourceRef, snapshot) => linkedInBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
-                ["CalendarEvent"] = (context, sourceRef, snapshot) => eventBuilder.BuildFilterPrompt(context, sourceRef, snapshot),
+                ["EmailConversation"] = (interaction, rawContent) => emailBuilder.BuildFilterPrompt(interaction, (EmailInteractionRawContent)rawContent),
+                ["LinkedInConversation"] = (interaction, rawContent) => linkedInBuilder.BuildFilterPrompt(interaction, (LinkedInInteractionRawContent)rawContent),
+                ["CalendarEvent"] = (interaction, rawContent) => eventBuilder.BuildFilterPrompt(interaction, (CalendarInteractionRawContent)rawContent),
             };
-
-    private readonly IReadOnlyDictionary<string, Func<ParsedSourceReference, RawEnrichmentSnapshot, IReadOnlyList<(
-        string? Address, string? Name, string? LinkedInProfileUrl)>>> participantExtractors =
-        new Dictionary<string, Func<ParsedSourceReference, RawEnrichmentSnapshot, IReadOnlyList<(
-            string? Address, string? Name, string? LinkedInProfileUrl)>>>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["EmailConversation"] = (sourceRef, snapshot) => emailBuilder.ExtractRawParticipants(sourceRef, snapshot),
-            ["LinkedInConversation"] = (sourceRef, snapshot) => linkedInBuilder.ExtractRawParticipants(sourceRef, snapshot),
-            ["CalendarEvent"] = (sourceRef, snapshot) => eventBuilder.ExtractRawParticipants(sourceRef, snapshot),
-        };
 
     private readonly IReadOnlyDictionary<
         string,
-        Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>
+        Func<InteractionEntity, InteractionRawContent, string>>
         enrichmentPromptBuilders =
             new Dictionary<
                 string,
-                Func<EnrichInteractionContext, ParsedSourceReference, RawEnrichmentSnapshot, string>>(StringComparer.OrdinalIgnoreCase)
+                Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["EmailConversation"] = (context, sourceRef, snapshot) => emailBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
-                ["LinkedInConversation"] = (context, sourceRef, snapshot) => linkedInBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
-                ["CalendarEvent"] = (context, sourceRef, snapshot) => eventBuilder.BuildEnrichmentPrompt(context, sourceRef, snapshot),
+                ["EmailConversation"] = (interaction, rawContent) => emailBuilder.BuildEnrichmentPrompt(interaction, (EmailInteractionRawContent)rawContent),
+                ["LinkedInConversation"] = (interaction, rawContent) => linkedInBuilder.BuildEnrichmentPrompt(interaction, (LinkedInInteractionRawContent)rawContent),
+                ["CalendarEvent"] = (interaction, rawContent) => eventBuilder.BuildEnrichmentPrompt(interaction, (CalendarInteractionRawContent)rawContent),
             };
 
     /// <summary>
     /// Builds the compact prompt used by the privacy and importance filters.
     /// </summary>
-    /// <param name="context">The derived interaction being processed.</param>
-    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
+    /// <param name="interaction">The derived interaction being processed.</param>
+    /// <param name="rawContent">The raw source material loaded for the interaction.</param>
     /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
-    public string BuildFilterPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
-        Resolve(filterPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
-
-    /// <summary>
-    /// Extracts the raw participants visible in the source material for deterministic contact creation.
-    /// </summary>
-    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
-    /// <returns>The extracted participants as address, display name, and LinkedIn profile triples.</returns>
-    public IReadOnlyList<(
-        string? Address, string? Name, string? LinkedInProfileUrl
-    )> ExtractRawParticipants(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
-        Resolve(participantExtractors, sourceRef.InteractionType)(sourceRef, snapshot);
+    public string BuildFilterPrompt(InteractionEntity interaction, InteractionRawContent rawContent) =>
+        Resolve(filterPromptBuilders, interaction.Type)(interaction, rawContent);
 
     /// <summary>
     /// Builds the richer prompt sent to the interaction enrichment agent.
     /// </summary>
-    /// <param name="context">The derived interaction being processed.</param>
-    /// <param name="sourceRef">The parsed source reference for the interaction.</param>
-    /// <param name="snapshot">The raw snapshot used to reload source material.</param>
+    /// <param name="interaction">The derived interaction being processed.</param>
+    /// <param name="rawContent">The raw source material loaded for the interaction.</param>
     /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
-    public string BuildEnrichmentPrompt(EnrichInteractionContext context, ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
-        Resolve(enrichmentPromptBuilders, sourceRef.InteractionType)(context, sourceRef, snapshot);
+    public string BuildEnrichmentPrompt(InteractionEntity interaction, InteractionRawContent rawContent) =>
+        Resolve(enrichmentPromptBuilders, interaction.Type)(interaction, rawContent);
 
     /// <summary>
     /// Looks up the type-specific builder delegate for a derived interaction type.

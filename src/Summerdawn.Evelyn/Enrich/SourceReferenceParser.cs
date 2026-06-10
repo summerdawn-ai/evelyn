@@ -14,6 +14,16 @@ public static class SourceReferenceParser
     };
 
     /// <summary>
+    /// Gets the interaction types that can proceed through stage-three interaction enrichment.
+    /// </summary>
+    public static IReadOnlyList<string> EnrichableInteractionTypes { get; } =
+    [
+        "EmailConversation",
+        "LinkedInConversation",
+        "CalendarEvent",
+    ];
+
+    /// <summary>
     /// Parses a source reference into a structured representation when the interaction type is enrichable.
     /// </summary>
     /// <param name="sourceReference">The opaque source reference stored on the interaction row.</param>

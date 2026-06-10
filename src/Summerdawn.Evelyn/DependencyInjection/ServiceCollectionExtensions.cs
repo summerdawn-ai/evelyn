@@ -64,10 +64,6 @@ public static class ServiceCollectionExtensions
         // --- Register database access and cache-backed profile lookup. ---
         services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
-        services.AddScoped<Func<string?, IEvelynRawRepository>>(serviceProvider => databasePath =>
-            databasePath is null
-                ? serviceProvider.GetRequiredService<IEvelynRawRepository>()
-                : new SqliteEvelynRawRepository(databasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
@@ -165,9 +161,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<LinkedInInteractionPromptBuilder>();
         services.AddScoped<EventInteractionPromptBuilder>();
         services.AddScoped<InteractionPromptBuilder>();
+        services.AddScoped<IInteractionRawContentLoader, InteractionRawContentLoader>();
         services.AddScoped<InteractionEnricher>();
         services.AddScoped<ContactPromptBuilder>();
         services.AddScoped<ContactEnricher>();
+        services.AddScoped<ContactEnrichmentWorker>();
         services.AddScoped<EnrichService>();
 
         return new EvelynServicesBuilder(services);

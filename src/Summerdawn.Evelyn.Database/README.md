@@ -36,8 +36,8 @@ The raw database uses `IEvelynRawRepository` and `SqliteEvelynRawRepository` bec
 It owns:
 
 - raw import storage
-- raw lookup methods
-- `LoadRawEnrichmentSnapshotAsync`
+- targeted raw lookup methods used by convert and enrich
+- `LoadRawEnrichmentSnapshotAsync` as the stage-two snapshot loader
 
 ### Derived Model
 
