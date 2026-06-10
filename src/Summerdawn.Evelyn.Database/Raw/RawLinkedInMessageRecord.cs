@@ -14,6 +14,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="SenderProfileUrl">The source sender profile URL.</param>
 /// <param name="RecipientProfileUrlsJson">The raw recipient-profile JSON payload.</param>
 /// <param name="Content">The source message content.</param>
-public sealed record RawLinkedInMessageRecord(
-    long Id, string ConversationId, string SentAtUtc, string? Subject, string? ConversationTitle, string? Folder,
-    string? FromName, string? ToName, string? SenderProfileUrl, string? RecipientProfileUrlsJson, string? Content);
+public sealed record RawLinkedInMessageRecord(long Id, string ConversationId, string SentAtUtc, string? Subject, string? ConversationTitle, string? Folder, string? FromName, string? ToName, string? SenderProfileUrl, string? RecipientProfileUrlsJson, string? Content);

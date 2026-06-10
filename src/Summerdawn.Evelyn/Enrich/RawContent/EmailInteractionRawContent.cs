@@ -7,9 +7,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// </summary>
 /// <param name="Messages">The raw email messages in the interaction window.</param>
 /// <param name="Participants">The raw email participant rows for the loaded messages.</param>
-public sealed record EmailInteractionRawContent(
-    IReadOnlyList<RawEmailMessageRecord> Messages,
-    IReadOnlyList<RawEmailParticipantRecord> Participants) : InteractionRawContent
+public sealed record EmailInteractionRawContent(IReadOnlyList<RawEmailMessageRecord> Messages, IReadOnlyList<RawEmailParticipantRecord> Participants) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates

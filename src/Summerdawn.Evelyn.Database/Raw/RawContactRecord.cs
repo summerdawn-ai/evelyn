@@ -17,7 +17,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="CategoriesJson">The raw category JSON payload.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
-public sealed record RawContactRecord(
-    string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle,
-    string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson,
-    string? EmailAddressesJson, string? CategoriesJson, string? CreatedAtUtc, string? LastModifiedAtUtc);
+public sealed record RawContactRecord(string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle, string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson, string? EmailAddressesJson, string? CategoriesJson, string? CreatedAtUtc, string? LastModifiedAtUtc);

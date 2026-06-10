@@ -58,8 +58,7 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// <param name="sql">A SQLite SELECT statement or a CTE starting with <c>WITH</c>.</param>
     /// <param name="cancellationToken">Cancels query execution.</param>
     /// <returns>The query result rows keyed by column name.</returns>
-    protected async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        string sql, CancellationToken cancellationToken = default)
+    protected async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ManifestSqlRunner.ExecuteReadOnlyQueryAsync(connection, sql, cancellationToken);

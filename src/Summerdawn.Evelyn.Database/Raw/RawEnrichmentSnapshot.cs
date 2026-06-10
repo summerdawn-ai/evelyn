@@ -10,8 +10,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="EmailParticipants">The raw email participant rows.</param>
 /// <param name="CalendarEvents">The raw calendar events.</param>
 /// <param name="CalendarAttendees">The raw calendar attendee rows.</param>
-public sealed record RawEnrichmentSnapshot(
-    IReadOnlyList<RawContactRecord> Contacts, IReadOnlyList<RawLinkedInConnectionRecord> LinkedInConnections,
-    IReadOnlyList<RawLinkedInMessageRecord> LinkedInMessages, IReadOnlyList<RawEmailMessageRecord> EmailMessages,
-    IReadOnlyList<RawEmailParticipantRecord> EmailParticipants, IReadOnlyList<RawCalendarEventRecord> CalendarEvents,
-    IReadOnlyList<RawCalendarAttendeeRecord> CalendarAttendees);
+public sealed record RawEnrichmentSnapshot(IReadOnlyList<RawContactRecord> Contacts, IReadOnlyList<RawLinkedInConnectionRecord> LinkedInConnections, IReadOnlyList<RawLinkedInMessageRecord> LinkedInMessages, IReadOnlyList<RawEmailMessageRecord> EmailMessages, IReadOnlyList<RawEmailParticipantRecord> EmailParticipants, IReadOnlyList<RawCalendarEventRecord> CalendarEvents, IReadOnlyList<RawCalendarAttendeeRecord> CalendarAttendees);

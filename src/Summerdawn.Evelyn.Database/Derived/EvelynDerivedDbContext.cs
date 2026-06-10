@@ -42,8 +42,7 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
 
     /// <inheritdoc />
     protected override string ResourceNamespace => typeof(EvelynDerivedDbContext).Namespace
-        ?? throw new InvalidOperationException(
-            $"{typeof(EvelynDerivedDbContext).FullName} does not have a namespace.");
+        ?? throw new InvalidOperationException($"{typeof(EvelynDerivedDbContext).FullName} does not have a namespace.");
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

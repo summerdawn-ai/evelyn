@@ -10,9 +10,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Calls the interaction enrichment agent and parses the structured result.
 /// </summary>
-public sealed class InteractionEnricher(
-    IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder,
-    ILogger<InteractionEnricher> logger) : IDisposable
+public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnricher> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
     private bool disposed;
@@ -20,10 +18,7 @@ public sealed class InteractionEnricher(
     /// <summary>
     /// Builds and enriches one interaction from its derived entity and raw source material.
     /// </summary>
-    public async Task<InteractionEnricherResult> EnrichAsync(
-        InteractionEntity interaction,
-        InteractionRawContent rawContent,
-        CancellationToken cancellationToken = default)
+    public async Task<InteractionEnricherResult> EnrichAsync(InteractionEntity interaction, InteractionRawContent rawContent, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(interaction, rawContent);
         return await RunAsync(enrichmentPrompt, cancellationToken);

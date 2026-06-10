@@ -33,7 +33,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Evelyn services to the service collection with configuration from the specified section.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the convert, enrich, ingest, and query services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
@@ -68,11 +68,10 @@ public static class ServiceCollectionExtensions
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
+            // Register the live Apify client only when credentials are present; the cache wrapper is always available.
             services.AddHttpClient<ApifyLinkedInProfileClient>(client =>
                 {
-                    client.BaseAddress = new Uri(
-                        $"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/",
-                        UriKind.Absolute);
+                    client.BaseAddress = new Uri($"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/", UriKind.Absolute);
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 })
                 .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey));
@@ -103,6 +102,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<MicrosoftRunFactory>();
         services.AddTransient<MicrosoftDownloadService>();
         services.AddTransient<IngestImportService>();
+        // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDownloader>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -124,6 +124,7 @@ public static class ServiceCollectionExtensions
                 });
             });
 
+        // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.
         services.AddHttpClient<MicrosoftDownloader>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

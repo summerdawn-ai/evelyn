@@ -6,26 +6,24 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Converts raw Outlook contacts and LinkedIn connections into seeded derived contacts.
+/// Converts raw Outlook contacts and LinkedIn connections into seeded derived contacts by merging identities across sources.
 /// </summary>
 public sealed class ContactConverter
 {
     /// <summary>
-    /// Converts the supplied raw contacts and LinkedIn connections into derived contacts.
+    /// Converts raw contacts and LinkedIn connections into derived contacts, reusing an existing contact only when the LinkedIn row has a single clear name match.
     /// </summary>
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
     /// <returns>The converted contacts together with their seeded identities.</returns>
-    public IReadOnlyList<ConvertedContact> Convert(
-        IReadOnlyCollection<RawContactRecord> contacts,
-        IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
+    public IReadOnlyList<ConvertedContact> Convert(IReadOnlyCollection<RawContactRecord> contacts, IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
+        // Seed the graph from Outlook first because those rows provide the strongest email-backed identities.
         foreach (var row in contacts)
         {
-            string? displayName = ConvertHeuristics.BestNonEmpty(
-                row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
+            string? displayName = ConvertHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
             if (displayName is null)
             {
                 continue;
@@ -56,10 +54,10 @@ public sealed class ContactConverter
             convertedContacts[contact.Id] = contact;
         }
 
+        // Fold LinkedIn connections into that seed graph when a name maps to exactly one existing contact.
         foreach (var row in linkedInConnections)
         {
-            string? fullName = ConvertHeuristics.BestNonEmpty(
-                row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
+            string? fullName = ConvertHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
             if (fullName is null)
             {
                 continue;
@@ -68,8 +66,7 @@ public sealed class ContactConverter
             var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (
-                string key in ConvertHeuristics.NameKeys(
-                    fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
+                string key in ConvertHeuristics.NameKeys(fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
             )
             {
                 if (index.NameIndex.TryGetValue(key, out var matches))
@@ -101,6 +98,7 @@ public sealed class ContactConverter
                 convertedContacts[contact.Id] = contact;
             }
 
+            // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
             contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
@@ -128,10 +126,9 @@ public sealed class ContactConverter
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(
-        MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence,
-        string evidence, string sourceObservedUtc)
+    private static void AddIdentity(MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
     {
+        // Normalize kind/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
         string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
         if (lookupKey is null)
         {

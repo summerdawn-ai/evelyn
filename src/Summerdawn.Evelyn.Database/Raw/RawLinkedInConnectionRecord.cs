@@ -11,6 +11,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="Position">The source position title.</param>
 /// <param name="ConnectedOn">The source connection date text.</param>
 /// <param name="EmailAddress">The optional source email address.</param>
-public sealed record RawLinkedInConnectionRecord(
-    string ProfileUrl, string? FirstName, string? LastName, string? FullName, string? Company, string? Position,
-    string? ConnectedOn, string? EmailAddress);
+public sealed record RawLinkedInConnectionRecord(string ProfileUrl, string? FirstName, string? LastName, string? FullName, string? Company, string? Position, string? ConnectedOn, string? EmailAddress);

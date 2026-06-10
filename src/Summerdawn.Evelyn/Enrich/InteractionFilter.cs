@@ -8,10 +8,9 @@ using Summerdawn.Evelyn.Database.Derived.Entities;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Runs privacy and importance classification for a single interaction.
+/// Runs the privacy gate first and, when the interaction survives, the source-appropriate importance gate for a single interaction.
 /// </summary>
-public sealed class InteractionFilter(
-    IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
+public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
     private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
@@ -19,19 +18,16 @@ public sealed class InteractionFilter(
     private bool disposed;
 
     /// <summary>
-    /// Evaluates whether an interaction should be kept, hidden for privacy, or marked irrelevant.
+    /// Evaluates whether an interaction should be hidden for privacy, marked irrelevant, or allowed to continue to enrichment.
     /// </summary>
     /// <param name="interaction">The derived interaction being processed.</param>
     /// <param name="rawContent">The raw source material loaded for the interaction.</param>
     /// <param name="interactionType">The derived interaction type.</param>
     /// <param name="cancellationToken">Cancels interaction filtering.</param>
     /// <returns>The privacy and importance outcome for the interaction.</returns>
-    public async Task<InteractionFilterResult> FilterAsync(
-        InteractionEntity interaction,
-        InteractionRawContent rawContent,
-        string interactionType,
-        CancellationToken cancellationToken = default)
+    public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, string interactionType, CancellationToken cancellationToken = default)
     {
+        // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
         var privacyAgent = await privacyAgentLazy.Value;
         var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
@@ -42,6 +38,7 @@ public sealed class InteractionFilter(
             return new InteractionFilterResult(true, false, privacyPayload.Reason);
         }
 
+        // Reuse the email importance filter for LinkedIn conversations until there is a LinkedIn-specific model.
         string? importanceKey = interactionType switch
         {
             "EmailConversation" => AgentKeys.EmailImportanceFilter,
@@ -55,6 +52,7 @@ public sealed class InteractionFilter(
             return new InteractionFilterResult(false, false, null);
         }
 
+        // Default malformed importance payloads to "important" so parsing issues do not hide interactions.
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
             : await emailImportanceAgentLazy.Value;
@@ -68,8 +66,7 @@ public sealed class InteractionFilter(
 
         if (importancePayload is null)
         {
-            logger.LogWarning(
-                "Failed to parse importance payload for interaction type {InteractionType}", interactionType);
+            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
         return new InteractionFilterResult(false, false, null);

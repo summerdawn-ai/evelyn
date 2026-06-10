@@ -60,8 +60,7 @@ internal static class InteractionPromptHelper
             return startedAtUtc[..Math.Min(10, startedAtUtc.Length)];
         }
 
-        return $"{startedAtUtc[..Math.Min(
-            10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
+        return $"{startedAtUtc[..Math.Min(10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
     }
 
     /// <summary>
@@ -115,8 +114,7 @@ internal static class InteractionPromptHelper
     /// <summary>
     /// Infers whether the visible thread is mainly incoming, outgoing, or mixed from sender names.
     /// </summary>
-    internal static string? InferDirection<TMessage>(
-        IEnumerable<TMessage> messages, IReadOnlyList<string> participantNames, Func<TMessage, string?> senderSelector)
+    internal static string? InferDirection<TMessage>(IEnumerable<TMessage> messages, IReadOnlyList<string> participantNames, Func<TMessage, string?> senderSelector)
     {
         bool participantSent = false;
         bool userSent = false;

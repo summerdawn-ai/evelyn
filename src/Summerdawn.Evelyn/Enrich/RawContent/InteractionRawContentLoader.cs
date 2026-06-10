@@ -15,8 +15,7 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
             "EmailConversation" => await LoadEmailAsync(sourceReference, cancellationToken),
             "LinkedInConversation" => await LoadLinkedInAsync(sourceReference, cancellationToken),
             "CalendarEvent" => await LoadCalendarAsync(sourceReference, cancellationToken),
-            _ => throw new InvalidOperationException(
-                $"No raw-content loader is registered for interaction type '{sourceReference.InteractionType}'."),
+            _ => throw new InvalidOperationException($"No raw-content loader is registered for interaction type '{sourceReference.InteractionType}'."),
         };
     }
 
@@ -24,11 +23,7 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
     {
         string conversationId = sourceReference.ConversationId
             ?? throw new InvalidOperationException("Email interaction source references must include a conversation identifier.");
-        var messages = await rawRepository.LoadEmailMessagesAsync(
-            conversationId,
-            sourceReference.First,
-            sourceReference.Last,
-            cancellationToken);
+        var messages = await rawRepository.LoadEmailMessagesAsync(conversationId, sourceReference.First, sourceReference.Last, cancellationToken);
         var participants = messages.Count == 0
             ? Array.Empty<RawEmailParticipantRecord>()
             : await rawRepository.LoadEmailParticipantsAsync(messages.Select(message => message.MessageId).ToArray(), cancellationToken);
@@ -39,11 +34,7 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
     {
         string conversationId = sourceReference.ConversationId
             ?? throw new InvalidOperationException("LinkedIn interaction source references must include a conversation identifier.");
-        var messages = await rawRepository.LoadLinkedInMessagesAsync(
-            conversationId,
-            sourceReference.First,
-            sourceReference.Last,
-            cancellationToken);
+        var messages = await rawRepository.LoadLinkedInMessagesAsync(conversationId, sourceReference.First, sourceReference.Last, cancellationToken);
         return new LinkedInInteractionRawContent(messages);
     }
 

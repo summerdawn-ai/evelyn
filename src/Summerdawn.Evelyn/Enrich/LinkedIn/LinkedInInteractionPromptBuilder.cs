@@ -20,12 +20,8 @@ public sealed class LinkedInInteractionPromptBuilder
         var messages = rawContent.Messages;
         string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
         var builder = new StringBuilder();
-        builder.AppendLine(
-            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
-        builder.AppendLine(
-            $"Date range: {InteractionPromptHelper.FormatDateRange(
-                interaction.StartedAtUtc, interaction.EndedAtUtc)}"
-        );
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
         if (!string.IsNullOrWhiteSpace(interaction.Title))
         {
@@ -64,10 +60,7 @@ public sealed class LinkedInInteractionPromptBuilder
                 .Take(3));
         if (preview.Length > 0)
         {
-            builder.AppendLine(
-                $"Preview: {preview[..Math.Min(
-                    preview.Length, InteractionPromptHelper.MaxLinkedInCharactersPerMessage)]}"
-            );
+            builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxLinkedInCharactersPerMessage)]}");
         }
 
         return builder.ToString().TrimEnd();
@@ -95,8 +88,7 @@ public sealed class LinkedInInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine(
-            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -106,10 +98,7 @@ public sealed class LinkedInInteractionPromptBuilder
             }
         }
 
-        builder.AppendLine(
-            $"Date range: {InteractionPromptHelper.FormatDateRange(
-                interaction.StartedAtUtc, interaction.EndedAtUtc)}"
-        );
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(interaction.Description))
         {
             builder.AppendLine($"Existing description: {interaction.Description}");

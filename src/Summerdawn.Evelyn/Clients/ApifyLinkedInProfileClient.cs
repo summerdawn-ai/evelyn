@@ -138,23 +138,10 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
     }
 
     private sealed record ApifyRunInputDto(string ProfileScraperMode, string[] Queries);
-    private sealed record ApifyProfileDto(
-        int? Status,
-        string? Headline,
-        string? About,
-        ApifyLocationDto? Location,
-        ApifyExperienceDto[]? CurrentPosition,
-        ApifyExperienceDto[]? Experience);
+    private sealed record ApifyProfileDto(int? Status, string? Headline, string? About, ApifyLocationDto? Location, ApifyExperienceDto[]? CurrentPosition, ApifyExperienceDto[]? Experience);
     private sealed record ApifyLocationDto(string? LinkedinText, ApifyParsedLocationDto? Parsed);
     private sealed record ApifyParsedLocationDto(string? Text);
-    private sealed record ApifyExperienceDto(
-        string? Position,
-        string? Location,
-        string? CompanyName,
-        string? Description,
-        ApifyDateDto? StartDate,
-        ApifyDateDto? EndDate,
-        ApifyCompanyDto? Company);
+    private sealed record ApifyExperienceDto(string? Position, string? Location, string? CompanyName, string? Description, ApifyDateDto? StartDate, ApifyDateDto? EndDate, ApifyCompanyDto? Company);
     private sealed record ApifyDateDto(string? Text, string? Month, int? Year);
     private sealed record ApifyCompanyDto(ApifyIndustryDto[]? Industries);
     private sealed record ApifyIndustryDto(string? Name, string? Title);

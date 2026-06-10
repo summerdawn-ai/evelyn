@@ -20,12 +20,8 @@ public sealed class EventInteractionPromptBuilder
         var calendarEvent = rawContent.CalendarEvent;
         string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
         var builder = new StringBuilder();
-        builder.AppendLine(
-            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
-        builder.AppendLine(
-            $"Date range: {InteractionPromptHelper.FormatDateRange(
-                interaction.StartedAtUtc, interaction.EndedAtUtc)}"
-        );
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
         if (!string.IsNullOrWhiteSpace(interaction.Title))
         {
@@ -65,10 +61,7 @@ public sealed class EventInteractionPromptBuilder
             string preview = ConvertHeuristics.BestNonEmpty(calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
             if (preview.Length > 0)
             {
-                builder.AppendLine(
-                    $"Notes preview: {preview[..Math.Min(
-                        preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}"
-                );
+                builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
             }
         }
 
@@ -97,8 +90,7 @@ public sealed class EventInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
-        builder.AppendLine(
-            $"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
+        builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         if (displayParticipants.Length > 0)
         {
             builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
@@ -108,10 +100,7 @@ public sealed class EventInteractionPromptBuilder
             }
         }
 
-        builder.AppendLine(
-            $"Date range: {InteractionPromptHelper.FormatDateRange(
-                interaction.StartedAtUtc, interaction.EndedAtUtc)}"
-        );
+        builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(interaction.Description))
         {
             builder.AppendLine($"Existing description: {interaction.Description}");
@@ -157,10 +146,7 @@ public sealed class EventInteractionPromptBuilder
             string preview = (calendarEvent.BodyPreview ?? calendarEvent.BodyContent ?? string.Empty).Trim();
             if (preview.Length > 0)
             {
-                builder.AppendLine(
-                    $"Preview: {preview[..Math.Min(
-                        preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}"
-                );
+                builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
             }
         }
 

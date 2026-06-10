@@ -7,8 +7,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// </summary>
 public sealed class ContactLookupIndex
 {
-    private ContactLookupIndex(IReadOnlyDictionary<string, ContactEntity> contactsById, IReadOnlyDictionary<(
-        string Kind, string Value), string> identityIndex,
+    private ContactLookupIndex(IReadOnlyDictionary<string, ContactEntity> contactsById, IReadOnlyDictionary<(string Kind, string Value), string> identityIndex,
         IReadOnlyDictionary<string, IReadOnlyCollection<string>> nameIndex,
         IReadOnlyDictionary<string, string> fullNameIndex,
         IReadOnlyDictionary<string, string> firstNameIndex)
@@ -72,8 +71,7 @@ public sealed class ContactLookupIndex
             }
 
             foreach (
-                string key in ConvertHeuristics.NameKeys(
-                    contact.DisplayName, $"{contact.GivenName ?? string.Empty} {contact.FamilyName ?? string.Empty}")
+                string key in ConvertHeuristics.NameKeys(contact.DisplayName, $"{contact.GivenName ?? string.Empty} {contact.FamilyName ?? string.Empty}")
             )
             {
                 if (!nameIndex.TryGetValue(key, out var matches))

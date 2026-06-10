@@ -14,9 +14,7 @@ public sealed class ContactComparerTests
 
     [Theory]
     [MemberData(nameof(MatchCases))]
-    public void Match_WithKnownEvidence_ReturnsExpectedContact(
-        string? emailAddress, string? displayName, string? linkedInProfileUrl, string? expectedContactId,
-        double? expectedConfidence)
+    public void Match_WithKnownEvidence_ReturnsExpectedContact(string? emailAddress, string? displayName, string? linkedInProfileUrl, string? expectedContactId, double? expectedConfidence)
     {
         var comparer = new ContactComparer();
         var index = ContactLookupIndex.Create([ ConvertTestData.CreateContact("contact-alice", "Alice Example", ("EmailAddress", "alice@example.com"),

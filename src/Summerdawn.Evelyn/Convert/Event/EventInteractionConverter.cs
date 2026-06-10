@@ -12,16 +12,15 @@ namespace Summerdawn.Evelyn.Convert;
 public sealed class EventInteractionConverter(IContactManager contactManager)
 {
     /// <summary>
-    /// Converts the supplied calendar events into derived interaction records.
+    /// Converts calendar events into interactions by resolving organizer and attendee contacts first, then falling back to subject heuristics when needed.
     /// </summary>
     /// <param name="events">The calendar events to convert.</param>
     /// <param name="attendees">The calendar attendees to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees, CancellationToken cancellationToken = default)
     {
+        // Group attendees once so each event can resolve its participant list without repeated filtering.
         var attendeesByEvent = attendees
             .GroupBy(attendee => attendee.EventId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
@@ -36,6 +35,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Start with organizer and attendee identities because explicit participant rows are stronger than subject heuristics.
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
             var organizerResolution = await contactManager.ResolveOrCreateAsync(
@@ -68,6 +68,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
             if (resolvedContacts.Count == 0)
             {
+                // Fall back to subject parsing only when the explicit attendee graph resolved nobody.
                 var index = await contactManager.GetLookupIndexAsync(cancellationToken);
                 foreach (var subjectResolution in MatchContactsFromSubject(calendarEvent.Subject, index))
                 {
@@ -80,6 +81,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Persist only events with at least one resolved participant so the collated graph stays person-centered.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
             string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
             results.Add(
@@ -126,6 +128,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             return [];
         }
 
+        // First try exact full-name phrases before dropping to looser meeting-title heuristics.
         string subjectText = ConvertHeuristics.NormalizeText(subject);
         var found = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
@@ -139,11 +142,11 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) && !ConvertHeuristics.IsSelf(displayName: key))
             {
                 var contact = index.ContactsById[contactId];
-                found[contactId] = new ContactResolutionResult(
-                    contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
+                found[contactId] = new ContactResolutionResult(contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
             }
         }
 
+        // Then try the smaller set of patterns that often expose participant names inside meeting titles.
         var patterns = new List<string>();
         var matchWith = Regex.Match(subjectText, @"\bwith\s+(.+)$", RegexOptions.IgnoreCase);
         if (matchWith.Success)
@@ -176,9 +179,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             {
                 found.TryAdd(
                     contactId,
-                    new ContactResolutionResult(
-                        index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.",
-                        false));
+                    new ContactResolutionResult(index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.", false));
                 continue;
             }
 

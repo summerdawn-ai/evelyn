@@ -15,9 +15,7 @@ public sealed class MicrosoftDownloadService(MicrosoftRunFactory runFactory, Mic
     /// <param name="start">The optional calendar start timestamp.</param>
     /// <param name="end">The optional calendar end timestamp.</param>
     /// <param name="cancellationToken">Cancels the download.</param>
-    public Task DownloadAsync(
-        MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null,
-        DateTimeOffset? start = null, DateTimeOffset? end = null, CancellationToken cancellationToken = default)
+    public Task DownloadAsync(MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null, DateTimeOffset? start = null, DateTimeOffset? end = null, CancellationToken cancellationToken = default)
     {
         return downloader.DownloadAsync(runFactory.Create(resource, output, filter, select, start, end), cancellationToken);
     }

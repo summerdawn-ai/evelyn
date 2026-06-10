@@ -9,14 +9,14 @@ using Summerdawn.Evelyn.Enrich;
 namespace Summerdawn.Evelyn.Ingest;
 
 /// <summary>
-/// Imports downloaded export data from all sources into the Evelyn SQLite database.
+/// Imports downloaded Microsoft and LinkedIn export data into the raw Evelyn SQLite database and rebuilds the search indexes afterwards.
 /// </summary>
 public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
     /// <summary>
-    /// Imports all sources (Microsoft and LinkedIn), rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports Microsoft data first, then LinkedIn data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -37,7 +37,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
-    /// Imports only Microsoft data, rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports only Microsoft export data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunMicrosoftAsync(CancellationToken ct = default)
     {
@@ -55,7 +55,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
-    /// Imports only LinkedIn data, rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports only LinkedIn export data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunLinkedInAsync(CancellationToken ct = default)
     {
@@ -82,6 +82,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
+        // Replace contacts once up front so reruns remove deleted contacts before page imports refill the table.
         if (Directory.GetDirectories(root).Select(accountDir => Path.Combine(accountDir, "contacts")).Any(Directory.Exists))
         {
             await ReplaceContactsAsync(conn, ct);
@@ -112,9 +113,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
     }
 
-    private static async Task ImportRunsAsync(
-        SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType,
-        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
+    private static async Task ImportRunsAsync(SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType, Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
     {
         string resourceDir = Path.Combine(accountDir, resourceType);
         if (!Directory.Exists(resourceDir))
@@ -122,6 +121,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
+        // Import each run page-by-page inside short transactions so a partial failure does not discard earlier pages.
         foreach (string? runDir in Directory.GetDirectories(resourceDir).OrderBy(d => d))
         {
             int total = 0;
@@ -182,6 +182,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         AddParams(partCmd, "$message_id", "$role", "$display_name", "$address", "$ordinal");
 
         int count = 0;
+        // Upsert the message first, then rebuild its participant rows from the same payload page.
         foreach (var msg in values.EnumerateArray())
         {
             string? messageId = msg.Str("id");
@@ -655,9 +656,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
     }
 
-    private static async Task UpsertImportRunAsync(
-        SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder,
-        CancellationToken ct)
+    private static async Task UpsertImportRunAsync(SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder, CancellationToken ct)
     {
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();

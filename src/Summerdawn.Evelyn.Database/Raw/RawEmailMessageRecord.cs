@@ -15,7 +15,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="SentAtUtc">The source sent timestamp.</param>
 /// <param name="ReceivedAtUtc">The source received timestamp.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
-public sealed record RawEmailMessageRecord(
-    string MessageId, string? ConversationId, string? Subject, string? BodyPreview, string? BodyContent,
-    string? FromName, string? FromAddress, string? SenderName, string? SenderAddress, string? SentAtUtc,
-    string? ReceivedAtUtc, string? CreatedAtUtc);
+public sealed record RawEmailMessageRecord(string MessageId, string? ConversationId, string? Subject, string? BodyPreview, string? BodyContent, string? FromName, string? FromAddress, string? SenderName, string? SenderAddress, string? SentAtUtc, string? ReceivedAtUtc, string? CreatedAtUtc);

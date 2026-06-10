@@ -11,16 +11,15 @@ namespace Summerdawn.Evelyn.Convert;
 public sealed class EmailInteractionConverter(IContactManager contactManager)
 {
     /// <summary>
-    /// Converts the supplied email conversation windows into derived interaction records.
+    /// Converts email conversation windows into interactions by resolving participants, dropping noisy windows, and emitting deterministic participations.
     /// </summary>
     /// <param name="conversations">The split conversation windows to convert.</param>
     /// <param name="participants">The raw email participant rows.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<SplitEmailConversation> conversations,
-        IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitEmailConversation> conversations, IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
     {
+        // Pre-index participants by message so each conversation window can resolve people without repeated scans.
         var participantsByMessage = participants
             .GroupBy(participant => participant.MessageId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
@@ -30,6 +29,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
+            // Accumulate resolved contacts, raw evidence, and de-duplicated external people before deciding whether this window is useful.
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
             var evidence = new List<string>();
             var externalPeopleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -82,6 +82,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
             }
 
             string? title = ConvertHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
+            // Drop windows that resolved nobody, explode into too many people, or look entirely automated.
             if (resolvedContacts.Count == 0)
             {
                 continue;
@@ -97,9 +98,9 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Only now build the collated interaction payload that will be written to the derived graph.
             string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
-                conversation.Messages.Count, "message")}";
+            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(conversation.Messages.Count, "message")}";
             string description = title is null
                 ? $"Email conversation across {durationText} and {messageText}"
                 : $"Email thread '{title}' across {durationText} and {messageText}";

@@ -9,14 +9,12 @@ using Summerdawn.Evelyn.Database.Derived.Entities;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Enriches one interaction inside its own scoped service graph.
+/// Runs the stage-three pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
-public sealed class InteractionEnrichmentWorker(
-    EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilter filter,
-    InteractionEnricher interactionEnricher, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
+public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilter filter, InteractionEnricher interactionEnricher, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
 {
     /// <summary>
-    /// Loads, filters, enriches, and saves one interaction work item.
+    /// Processes one interaction work item and returns whether it was enriched, filtered, skipped, or failed.
     /// </summary>
     public async Task<InteractionWorkResult> RunAsync(string interactionId, SemaphoreSlim mutationGate, CancellationToken cancellationToken = default)
     {
@@ -37,9 +35,7 @@ public sealed class InteractionEnrichmentWorker(
         var sourceReference = SourceReferenceParser.TryParse(interaction.SourceReference);
         if (sourceReference is null)
         {
-            logger.LogDebug(
-                "Skipping interaction {InteractionId} because its source reference could not be parsed.",
-                interaction.Id);
+            logger.LogDebug("Skipping interaction {InteractionId} because its source reference could not be parsed.", interaction.Id);
             return new InteractionWorkResult(InteractionWorkStatus.Skipped, null);
         }
 
@@ -60,10 +56,7 @@ public sealed class InteractionEnrichmentWorker(
                 interaction.IsIrrelevant = filterResult.IsIrrelevant;
                 interaction.ProcessingState = DerivedProcessingStates.Filtered;
                 await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation(
-                    "Processed interaction {Interaction} as {Outcome}.",
-                    interaction.ToDisplayString(),
-                    DescribeFilteredOutcome(filterResult));
+                logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
                     filterResult switch
                     {
@@ -148,12 +141,7 @@ public sealed class InteractionEnrichmentWorker(
     /// <summary>
     /// Resolves directly observable raw participants into deterministic participation rows.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(
-        string interactionId,
-        IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants,
-        ISet<string> linkedContactIds,
-        IContactManager contactManager,
-        CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(string interactionId, IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
@@ -189,13 +177,7 @@ public sealed class InteractionEnrichmentWorker(
     /// <summary>
     /// Turns agent-suggested contacts into participation rows after duplicate suppression.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(
-        string interactionId,
-        IReadOnlyList<SuggestedContact> suggestedContacts,
-        IReadOnlyList<string> knownNames,
-        ISet<string> linkedContactIds,
-        IContactManager contactManager,
-        CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedContact> suggestedContacts, IReadOnlyList<string> knownNames, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
@@ -206,12 +188,7 @@ public sealed class InteractionEnrichmentWorker(
                 continue;
             }
 
-            var resolution = await contactManager.ResolveOrCreateAsync(
-                null,
-                suggestedContact.Name,
-                null,
-                allowCreate: true,
-                cancellationToken);
+            var resolution = await contactManager.ResolveOrCreateAsync(null, suggestedContact.Name, null, allowCreate: true, cancellationToken);
             if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
             {
                 continue;
@@ -226,9 +203,7 @@ public sealed class InteractionEnrichmentWorker(
                     LinkKind = "Participant",
                     SourceMethod = "Llm",
                     Confidence = resolution.Confidence,
-                    Evidence = ConvertHeuristics.BestNonEmpty(
-                        suggestedContact.Evidence,
-                        $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
+                    Evidence = ConvertHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
                 });
         }
 
@@ -285,13 +260,7 @@ public sealed class InteractionEnrichmentWorker(
     /// <summary>
     /// Saves one interaction's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(
-        string interactionId,
-        string? summary,
-        IReadOnlyList<string> topics,
-        string processingState,
-        DateTimeOffset timestampUtc,
-        CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, string processingState, DateTimeOffset timestampUtc, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

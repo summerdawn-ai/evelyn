@@ -9,6 +9,4 @@ namespace Summerdawn.Evelyn.Clients;
 /// <param name="Location">The public location string.</param>
 /// <param name="Industry">The public industry label.</param>
 /// <param name="Positions">The parsed employment history shown on the profile.</param>
-public sealed record LinkedInProfile(
-    string ProfileUrl, string? Headline, string? Summary, string? Location, string? Industry,
-    IReadOnlyList<LinkedInPosition> Positions);
+public sealed record LinkedInProfile(string ProfileUrl, string? Headline, string? Summary, string? Location, string? Industry, IReadOnlyList<LinkedInPosition> Positions);

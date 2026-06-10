@@ -25,16 +25,8 @@ public sealed class ConfigurationManagerExtensionsTests
 
         try
         {
-            File.WriteAllText(firstPath, """
-            {
-              "Value": "first"
-            }
-            """);
-            File.WriteAllText(secondPath, """
-            {
-              "Value": "second"
-            }
-            """);
+            File.WriteAllText(firstPath, """ { "Value": "first" } """);
+            File.WriteAllText(secondPath, """ { "Value": "second" } """);
 
             var configuration = new ConfigurationManager();
             configuration.AddJsonFile(firstPath, position: 0);

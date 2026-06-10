@@ -24,9 +24,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     /// <param name="select">The optional select override.</param>
     /// <param name="start">The optional calendar start timestamp.</param>
     /// <param name="end">The optional calendar end timestamp.</param>
-    public MicrosoftRun Create(
-        MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null,
-        DateTimeOffset? start = null, DateTimeOffset? end = null)
+    public MicrosoftRun Create(MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null, DateTimeOffset? start = null, DateTimeOffset? end = null)
     {
         const int defaultPageSize = 200;
 
@@ -138,9 +136,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
         };
     }
 
-    private static string BuildInitialMicrosoftUrl(
-        string userId, MicrosoftResourceDefinition resource, string select, string? filter, string? startDateTime,
-        string? endDateTime, int pageSize)
+    private static string BuildInitialMicrosoftUrl(string userId, MicrosoftResourceDefinition resource, string select, string? filter, string? startDateTime, string? endDateTime, int pageSize)
     {
         if (resource.ManifestName == "calendar")
         {

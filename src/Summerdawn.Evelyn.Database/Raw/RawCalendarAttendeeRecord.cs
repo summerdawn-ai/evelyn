@@ -10,11 +10,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="ResponseStatus">The attendee response state.</param>
 /// <param name="ResponseTimeUtc">The UTC timestamp of the attendee response.</param>
 /// <param name="Ordinal">The stable attendee order within the source event.</param>
-public sealed record RawCalendarAttendeeRecord(
-    string EventId,
-    string? Role,
-    string? DisplayName,
-    string? Address,
-    string? ResponseStatus,
-    string? ResponseTimeUtc,
-    int Ordinal);
+public sealed record RawCalendarAttendeeRecord(string EventId, string? Role, string? DisplayName, string? Address, string? ResponseStatus, string? ResponseTimeUtc, int Ordinal);

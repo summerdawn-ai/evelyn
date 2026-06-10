@@ -9,9 +9,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Calls the contact-enrichment agent and parses the structured result.
 /// </summary>
-public sealed class ContactEnricher(
-    IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder,
-    ILogger<ContactEnricher> logger) : IDisposable
+public sealed class ContactEnricher(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnricher> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
     private bool disposed;
