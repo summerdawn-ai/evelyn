@@ -31,6 +31,9 @@ public sealed class ConvertService(
         string effectiveRawDatabasePath = rawDatabasePath ?? "configured raw database";
         logger.LogInformation(
             "Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
+        logger.LogInformation(
+            "Raw snapshot contains {ContactCount} contacts, {LinkedInConnectionCount} LinkedIn connections, {EmailMessageCount} email messages, {LinkedInMessageCount} LinkedIn messages, and {CalendarEventCount} calendar events.",
+            snapshot.Contacts.Count, snapshot.LinkedInConnections.Count, snapshot.EmailMessages.Count, snapshot.LinkedInMessages.Count, snapshot.CalendarEvents.Count);
 
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
@@ -42,15 +45,32 @@ public sealed class ConvertService(
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
+        logger.LogInformation(
+            "Finished contact conversion with {ContactCount} contacts and {SeedInteractionCount} seed interactions.",
+            convertedContacts.Count, contactSeedInteractions.Count);
 
-        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversationSplitter.Split(snapshot.EmailMessages),
+        var emailConversations = emailConversationSplitter.Split(snapshot.EmailMessages);
+        logger.LogInformation("Starting email conversation conversion for {ConversationCount} conversations.", emailConversations.Count);
+        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversations,
             snapshot.EmailParticipants,
             cancellationToken);
+        logger.LogInformation(
+            "Finished email conversation conversion with {InteractionCount} interactions.",
+            emailInteractions.Count);
 
-        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversationSplitter.Split(snapshot.LinkedInMessages),
+        var linkedInConversations = linkedInConversationSplitter.Split(snapshot.LinkedInMessages);
+        logger.LogInformation("Starting LinkedIn conversation conversion for {ConversationCount} conversations.", linkedInConversations.Count);
+        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversations,
             cancellationToken);
+        logger.LogInformation(
+            "Finished LinkedIn conversation conversion with {InteractionCount} interactions.",
+            linkedInInteractions.Count);
 
+        logger.LogInformation("Starting calendar event conversion for {EventCount} events.", snapshot.CalendarEvents.Count);
         var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
+        logger.LogInformation(
+            "Finished calendar event conversion with {InteractionCount} interactions.",
+            eventInteractions.Count);
 
         InteractionEntity[] allInteractions =
         [
@@ -61,6 +81,7 @@ public sealed class ConvertService(
         ];
 
         await EnsureParticipationContactsExistAsync(allInteractions, cancellationToken);
+        logger.LogInformation("Persisting {InteractionCount} converted interactions.", allInteractions.Length);
         await dbContext.Interactions.AddRangeAsync(allInteractions, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
