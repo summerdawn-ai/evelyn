@@ -32,7 +32,9 @@ public sealed class EnrichService(
             ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
             : await rawRepositoryFactory(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
-        logger.LogInformation("Starting stage-three enrichment.");
+        logger.LogInformation(
+            "Starting stage-three enrichment from {EmailMessageCount} email messages, {LinkedInMessageCount} LinkedIn messages, {CalendarEventCount} calendar events, and {LinkedInConnectionCount} LinkedIn connections.",
+            snapshot.EmailMessages.Count, snapshot.LinkedInMessages.Count, snapshot.CalendarEvents.Count, snapshot.LinkedInConnections.Count);
         await contactManager.InitializeAsync(cancellationToken);
 
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -77,6 +79,8 @@ public sealed class EnrichService(
             .ThenBy(interaction => interaction.Id)
             .ToListAsync(cancellationToken);
 
+        logger.LogInformation("Starting interaction enrichment for {InteractionCount} interactions.", interactions.Count);
+
         int processed = 0;
         int filteredPrivate = 0;
         int filteredIrrelevant = 0;
@@ -101,6 +105,7 @@ public sealed class EnrichService(
             if (sourceRef is null)
             {
                 // Unparseable source references cannot be enriched safely, so leave them untouched.
+                logger.LogDebug("Skipping interaction {InteractionId} because its source reference could not be parsed.", interaction.Id);
                 continue;
             }
 
@@ -130,6 +135,10 @@ public sealed class EnrichService(
                         IncrementStat(stats, sourceRef.InteractionType);
                         break;
                 }
+
+                logger.LogInformation(
+                    "Processed interaction {InteractionId} ({Processed}/{Total}) as {Outcome}.",
+                    context.Interaction.Id, processed, interactions.Count, outcome);
             }
             catch (Exception ex)
             {
@@ -137,6 +146,10 @@ public sealed class EnrichService(
                 logger.LogError(ex, "Failed to enrich interaction {InteractionId}", context.Interaction.Id);
             }
         }
+
+        logger.LogInformation(
+            "Finished interaction enrichment with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, and {Errors} errors.",
+            processed, filteredPrivate, filteredIrrelevant, errors);
 
         return new InteractionStageStats(processed, filteredPrivate, filteredIrrelevant, errors);
     }
@@ -226,6 +239,9 @@ public sealed class EnrichService(
             .Include(contact => contact.Identities)
             .OrderBy(contact => contact.Id)
             .ToListAsync(cancellationToken);
+
+        logger.LogInformation("Starting contact enrichment for {ContactCount} contacts.", contacts.Count);
+
         int processed = 0;
         int skipped = 0;
         int errors = 0;
@@ -243,6 +259,9 @@ public sealed class EnrichService(
                     // Skip empty contacts rather than generating low-signal summaries from no evidence.
                     skipped++;
                     IncrementStat(stats, "Contact:Skipped");
+                    logger.LogInformation(
+                        "Skipped contact {ContactId} ({Completed}/{Total}) because no source material was available.",
+                        contact.Id, processed + skipped, contacts.Count);
                     continue;
                 }
 
@@ -251,6 +270,9 @@ public sealed class EnrichService(
                 {
                     skipped++;
                     IncrementStat(stats, "Contact:Empty");
+                    logger.LogInformation(
+                        "Skipped contact {ContactId} ({Completed}/{Total}) because enrichment returned no summary or topics.",
+                        contact.Id, processed + skipped, contacts.Count);
                     continue;
                 }
 
@@ -259,6 +281,7 @@ public sealed class EnrichService(
                 processed++;
                 IncrementStat(stats, "Contact");
                 IncrementStat(stats, $"Contact:{contact.SourceKind}");
+                logger.LogInformation("Enriched contact {ContactId} ({Processed}/{Total}).", contact.Id, processed, contacts.Count);
             }
             catch (Exception ex)
             {
@@ -266,6 +289,10 @@ public sealed class EnrichService(
                 logger.LogError(ex, "Failed to enrich contact {ContactId}", contact.Id);
             }
         }
+
+        logger.LogInformation(
+            "Finished contact enrichment with {Processed} processed contacts, {Skipped} skipped contacts, and {Errors} errors.",
+            processed, skipped, errors);
 
         return new ContactStageStats(processed, skipped, errors);
     }
