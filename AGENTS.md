@@ -8,6 +8,8 @@
   The scope of your work should be proportional to the scope of the given task - if it grows, ask if that is intended.
 - DO NOT attempt to fix a substantial bug or regression without investigating first. Reproduce the problem, inspect the current implementation, compare with the last known-good behavior or prior version when possible, and isolate the likely cause before changing code. Do not jump straight to speculative fixes.
 - DO read the existing implementation before changing it. Prefer the smallest change that fits the current design, conventions, and responsibilities instead of rewriting or redesigning the area prematurely.
+- When the user asks how you would change something, what you think, or what you recommend, DO stay in discussion mode and do not modify files unless the user explicitly asks you to implement the change.
+- DO prefer the simplest change that fits the existing design. Do not introduce new helpers, abstractions, or utility types unless they are clearly justified by reuse or complexity.
 
 ## Planning and Communication
 
@@ -25,7 +27,7 @@
 - DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
 - DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
 - DO ensure the root `README.md`, the affected project `README.md`, and any relevant `docs/*.md` pages stay in sync with any significant code changes.
-- DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
+- DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions only at the end of the relevant section rather than inserting them earlier in the section or rewriting older entries.
 - DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
 
 ## Validation and Formatting

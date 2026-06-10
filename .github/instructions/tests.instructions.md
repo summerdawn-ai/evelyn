@@ -8,6 +8,7 @@ applyTo: "tests/**/*.cs"
 - DO use xUnit for new and modified tests.
 - DO read the existing tests in the same area first, then match the local naming, structure, and test density. If an area is sparse, keep it sparse unless the task clearly calls for broader coverage.
 - DO prefer a small, focused set of tests for the changed behavior and the main edge or regression path. Add more cases only when they exercise meaningfully different behavior.
+- DO prefer tests that verify behavior and business logic over exact formatting or wording, unless the text itself is the specified behavior.
 - DO prefer `[Theory]` with `InlineData`, `MemberData`, or similar parameterized patterns when the same assertion shape repeats across multiple inputs. Use `[Fact]` for one-off scenarios.
 - DO add tests to an existing test project when one already covers the area. Do not create a new test project unless explicitly instructed or the surrounding code already has an established test-project pattern.
 
