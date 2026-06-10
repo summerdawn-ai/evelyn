@@ -8,7 +8,7 @@ using Summerdawn.Evelyn.Database.Derived.Entities;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Runs privacy and importance classification for a single interaction.
+/// Runs the privacy gate first and, when the interaction survives, the source-appropriate importance gate for a single interaction.
 /// </summary>
 public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
 {
@@ -18,7 +18,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
     private bool disposed;
 
     /// <summary>
-    /// Evaluates whether an interaction should be kept, hidden for privacy, or marked irrelevant.
+    /// Evaluates whether an interaction should be hidden for privacy, marked irrelevant, or allowed to continue to enrichment.
     /// </summary>
     /// <param name="interaction">The derived interaction being processed.</param>
     /// <param name="rawContent">The raw source material loaded for the interaction.</param>

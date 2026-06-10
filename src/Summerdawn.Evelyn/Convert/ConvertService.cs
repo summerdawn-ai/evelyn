@@ -7,12 +7,12 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Coordinates the end-to-end stage-two conversion phase.
+/// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
 public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConvertService> logger)
 {
     /// <summary>
-    /// Runs the conversion phase.
+    /// Rebuilds the derived graph from the current raw snapshot by converting contacts first and interactions afterwards.
     /// </summary>
     /// <param name="cancellationToken">Cancels the conversion run.</param>
     public async Task<ConvertRunResult> RunAsync(CancellationToken cancellationToken = default)

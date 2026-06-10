@@ -33,7 +33,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds Evelyn services to the service collection with configuration from the specified section.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the convert, enrich, ingest, and query services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>

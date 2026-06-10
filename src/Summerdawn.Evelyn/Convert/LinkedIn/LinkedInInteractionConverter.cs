@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Convert;
 public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 {
     /// <summary>
-    /// Converts the supplied LinkedIn conversation windows into derived interaction records.
+    /// Converts LinkedIn conversation windows into interactions by resolving sender and recipient contacts and keeping the strongest match per contact.
     /// </summary>
     /// <param name="conversations">The split LinkedIn conversation windows to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>

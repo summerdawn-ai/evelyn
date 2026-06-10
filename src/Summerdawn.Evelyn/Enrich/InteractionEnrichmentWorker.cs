@@ -9,12 +9,12 @@ using Summerdawn.Evelyn.Database.Derived.Entities;
 namespace Summerdawn.Evelyn.Enrich;
 
 /// <summary>
-/// Enriches one interaction inside its own scoped service graph.
+/// Runs the stage-three pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
 public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilter filter, InteractionEnricher interactionEnricher, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
 {
     /// <summary>
-    /// Loads, filters, enriches, and saves one interaction work item.
+    /// Processes one interaction work item and returns whether it was enriched, filtered, skipped, or failed.
     /// </summary>
     public async Task<InteractionWorkResult> RunAsync(string interactionId, SemaphoreSlim mutationGate, CancellationToken cancellationToken = default)
     {

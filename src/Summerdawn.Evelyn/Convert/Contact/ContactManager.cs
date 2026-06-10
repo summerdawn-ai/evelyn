@@ -6,7 +6,7 @@ using Summerdawn.Evelyn.Database.Derived.Entities;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Owns the cached contact indexes and performs write-through contact creation and identity enrichment.
+/// Maintains the in-memory contact lookup indexes and serializes contact resolution, identity enrichment, and provisional contact creation.
 /// </summary>
 public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComparer comparer) : IContactManager, IAsyncDisposable
 {

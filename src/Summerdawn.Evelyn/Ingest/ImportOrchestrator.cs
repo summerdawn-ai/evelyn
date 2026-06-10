@@ -9,14 +9,14 @@ using Summerdawn.Evelyn.Enrich;
 namespace Summerdawn.Evelyn.Ingest;
 
 /// <summary>
-/// Imports downloaded export data from all sources into the Evelyn SQLite database.
+/// Imports downloaded Microsoft and LinkedIn export data into the raw Evelyn SQLite database and rebuilds the search indexes afterwards.
 /// </summary>
 public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
     /// <summary>
-    /// Imports all sources (Microsoft and LinkedIn), rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports Microsoft data first, then LinkedIn data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -37,7 +37,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
-    /// Imports only Microsoft data, rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports only Microsoft export data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunMicrosoftAsync(CancellationToken ct = default)
     {
@@ -55,7 +55,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
-    /// Imports only LinkedIn data, rebuilds FTS indexes, and prints a row-count summary.
+    /// Imports only LinkedIn export data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunLinkedInAsync(CancellationToken ct = default)
     {

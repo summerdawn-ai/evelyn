@@ -6,12 +6,12 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
-/// Converts raw Outlook contacts and LinkedIn connections into seeded derived contacts.
+/// Converts raw Outlook contacts and LinkedIn connections into seeded derived contacts by merging identities across sources.
 /// </summary>
 public sealed class ContactConverter
 {
     /// <summary>
-    /// Converts the supplied raw contacts and LinkedIn connections into derived contacts.
+    /// Converts raw contacts and LinkedIn connections into derived contacts, reusing an existing contact only when the LinkedIn row has a single clear name match.
     /// </summary>
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
