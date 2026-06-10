@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
@@ -55,7 +53,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         IsPrimary = match.SuggestedIdentity.IsPrimary,
                         Confidence = match.SuggestedIdentity.Confidence,
                         Evidence = match.SuggestedIdentity.Evidence,
-                        CreatedUtc = FormatUtc(DateTimeOffset.UtcNow),
                     };
 
                     await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
@@ -87,9 +84,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return null;
             }
 
-            var now = DateTimeOffset.UtcNow;
             (string? givenName, string? familyName) = ConvertHeuristics.SplitDisplayName(displayName);
-            string persistedUtc = FormatUtc(now);
             var createdContact = new ContactEntity
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -105,8 +100,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 StrengthLabel = null,
                 Summary = null,
                 Notes = null,
-                CreatedUtc = persistedUtc,
-                LastUpdatedUtc = persistedUtc,
                 Identities = [],
             };
 
@@ -124,7 +117,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         IsPrimary = true,
                         Confidence = 0.85,
                         Evidence = $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
-                        CreatedUtc = persistedUtc,
                     });
             }
 
@@ -142,7 +134,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         Confidence = 0.9,
                         Evidence =
                             $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
-                        CreatedUtc = persistedUtc,
                     });
             }
 
@@ -217,7 +208,4 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             gate.Release();
         }
     }
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

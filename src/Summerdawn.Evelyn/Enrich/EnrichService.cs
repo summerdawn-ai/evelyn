@@ -271,7 +271,6 @@ public sealed class EnrichService(
         CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
-        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
         foreach (var rawParticipant in rawParticipants)
         {
@@ -297,8 +296,6 @@ public sealed class EnrichService(
                     SourceMethod = "Deterministic",
                     Confidence = resolution.Confidence,
                     Evidence = evidence,
-                    CreatedUtc = persistedUtc,
-                    LastUpdatedUtc = persistedUtc,
                 });
         }
 
@@ -316,7 +313,6 @@ public sealed class EnrichService(
         CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
-        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
 
         foreach (var suggestedContact in suggestedContacts)
         {
@@ -343,8 +339,6 @@ public sealed class EnrichService(
                     Evidence = ConvertHeuristics.BestNonEmpty(
                         suggestedContact.Evidence,
                         $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
-                    CreatedUtc = persistedUtc,
-                    LastUpdatedUtc = persistedUtc,
                 });
         }
 
@@ -395,8 +389,6 @@ public sealed class EnrichService(
                 SourceMethod = participation.SourceMethod,
                 Confidence = participation.Confidence,
                 Evidence = participation.Evidence,
-                CreatedUtc = participation.CreatedUtc,
-                LastUpdatedUtc = participation.LastUpdatedUtc,
             })
             .ToArray();
 
@@ -426,7 +418,6 @@ public sealed class EnrichService(
         interaction.IsConfidential = false;
         interaction.IsIrrelevant = false;
         interaction.ProcessingState = processingState;
-        interaction.LastUpdatedUtc = FormatUtc(timestampUtc);
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes
@@ -448,7 +439,6 @@ public sealed class EnrichService(
                     SourceMethod = "Llm",
                     Confidence = 0.9,
                     Evidence = null,
-                    CreatedUtc = FormatUtc(timestampUtc),
                 },
                 cancellationToken);
         }
@@ -463,7 +453,6 @@ public sealed class EnrichService(
                 SourceMethod = "Llm",
                 Confidence = 1.0,
                 Evidence = null,
-                CreatedUtc = FormatUtc(timestampUtc),
             },
             cancellationToken);
 
@@ -484,7 +473,6 @@ public sealed class EnrichService(
         interaction.IsConfidential = filterResult.IsPrivate;
         interaction.IsIrrelevant = filterResult.IsIrrelevant;
         interaction.ProcessingState = DerivedProcessingStates.Filtered;
-        interaction.LastUpdatedUtc = FormatUtc(timestampUtc);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
     }
@@ -742,7 +730,6 @@ public sealed class EnrichService(
 
         contact.ProcessingState = DerivedProcessingStates.Enriched;
         contact.Summary = summary;
-        contact.LastUpdatedUtc = FormatUtc(timestampUtc);
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes
@@ -764,7 +751,6 @@ public sealed class EnrichService(
                     SourceMethod = "Llm",
                     Confidence = 0.9,
                     Evidence = null,
-                    CreatedUtc = FormatUtc(timestampUtc),
                 },
                 cancellationToken);
         }
@@ -779,7 +765,6 @@ public sealed class EnrichService(
                 SourceMethod = "Llm",
                 Confidence = 1.0,
                 Evidence = null,
-                CreatedUtc = FormatUtc(timestampUtc),
             },
             cancellationToken);
 
@@ -797,7 +782,6 @@ public sealed class EnrichService(
             ?? throw new InvalidOperationException($"Contact '{contactId}' was not found.");
 
         contact.ProcessingState = DerivedProcessingStates.Enriched;
-        contact.LastUpdatedUtc = FormatUtc(timestampUtc);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
     }

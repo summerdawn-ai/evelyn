@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// Represents an attribute attached to a derived interaction.
 /// </summary>
 [Table("InteractionAttribute")]
-public sealed class InteractionAttributeEntity
+public sealed class InteractionAttributeEntity : IHasCreatedUtc
 {
     /// <summary>
     /// Gets or sets the unique identifier of the interaction attribute.
@@ -50,10 +50,10 @@ public sealed class InteractionAttributeEntity
     public string? Evidence { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public required string CreatedUtc { get; set; }
+    public string CreatedUtc { get; private set; } = null!;
 
     /// <summary>
     /// Gets or sets the interaction that owns this attribute.

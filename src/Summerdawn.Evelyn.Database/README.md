@@ -64,6 +64,8 @@ It currently owns:
 
 `EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases.
 
+It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`.
+
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
 `SqliteManifestRepository` provides the same manifest-driven behavior for the raw SQLite repository.

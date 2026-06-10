@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,4 +38,65 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// </summary>
     public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default) =>
         ManifestSqlRunner.ExecuteReadOnlyQueryAsync(Database, DatabasePath, sql, cancellationToken);
+
+    /// <inheritdoc />
+    public sealed override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    /// <inheritdoc />
+    public sealed override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SetAuditTimestamps();
+        OnSavingChanges();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// <inheritdoc />
+    public sealed override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    /// <inheritdoc />
+    public sealed override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        SetAuditTimestamps();
+        OnSavingChanges();
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs just before EF Core persists pending changes.
+    /// </summary>
+    protected virtual void OnSavingChanges()
+    {
+    }
+
+    /// <summary>
+    /// Applies centralized UTC audit timestamps to added and modified tracked entities.
+    /// </summary>
+    private void SetAuditTimestamps()
+    {
+        var entries = ChangeTracker
+            .Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
+        string utcNow = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+        foreach (var entry in entries)
+        {
+            if (entry.Entity is IHasCreatedUtc)
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    entry.Property(nameof(IHasCreatedUtc.CreatedUtc)).CurrentValue = utcNow;
+                }
+                else
+                {
+                    entry.Property(nameof(IHasCreatedUtc.CreatedUtc)).IsModified = false;
+                }
+            }
+
+            if (entry.Entity is IHasLastUpdatedUtc)
+            {
+                entry.Property(nameof(IHasLastUpdatedUtc.LastUpdatedUtc)).CurrentValue = utcNow;
+            }
+        }
+    }
 }

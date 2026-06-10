@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// Represents a derived contact row and its related graph edges.
 /// </summary>
 [Table("Contact")]
-public sealed class ContactEntity
+public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
     /// Gets or sets the unique identifier of the contact.
@@ -80,16 +80,16 @@ public sealed class ContactEntity
     public string? Notes { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public required string CreatedUtc { get; set; }
+    public string CreatedUtc { get; private set; } = null!;
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was last updated.
+    /// Gets the UTC timestamp when the entity row was last updated.
     /// </summary>
     [Required]
-    public required string LastUpdatedUtc { get; set; }
+    public string LastUpdatedUtc { get; private set; } = null!;
 
     /// <summary>
     /// Gets or sets the identity rows loaded for this contact.

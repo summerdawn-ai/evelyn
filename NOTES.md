@@ -99,6 +99,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Entity types replace the old derived/shared record wrappers** — graph-shaped reads now use EF navigation properties on `*Entity` types instead of bespoke `...WithIdentities`, `...WithParticipations`, or repository-specific snapshot wrappers.
 - **EF Core contexts share the manifest SQL pipeline through a common base** — `EvelynDbContextBase` exposes `CreateAsync`, `MigrateAsync`, and read-only SQL execution without hiding `DbContext.Database`, while a shared manifest runner keeps repository and context schema behavior aligned.
 - **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
+- **EF Core now stamps row-lifetime timestamps centrally** — derived entities opt into `CreatedUtc` / `LastUpdatedUtc` handling through marker interfaces, and `EvelynDbContextBase.SaveChanges` applies the timestamps so callers no longer assign them manually.
 
 ### External Boundaries and Enrichment Writes
 

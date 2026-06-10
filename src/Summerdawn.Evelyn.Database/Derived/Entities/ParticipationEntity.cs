@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// Represents a first-class interaction-contact link with provenance.
 /// </summary>
 [Table("Participation")]
-public sealed class ParticipationEntity
+public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
     /// Gets or sets the unique identifier of the participation.
@@ -51,16 +51,16 @@ public sealed class ParticipationEntity
     public string? Evidence { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public required string CreatedUtc { get; set; }
+    public string CreatedUtc { get; private set; } = null!;
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was last updated.
+    /// Gets the UTC timestamp when the entity row was last updated.
     /// </summary>
     [Required]
-    public required string LastUpdatedUtc { get; set; }
+    public string LastUpdatedUtc { get; private set; } = null!;
 
     /// <summary>
     /// Gets or sets the linked interaction.

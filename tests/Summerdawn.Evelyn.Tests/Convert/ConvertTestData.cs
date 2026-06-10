@@ -20,7 +20,6 @@ internal static class ConvertTestData
                     IsPrimary = index == 0,
                     Confidence = 1.0,
                     Evidence = "test identity",
-                    CreatedUtc = "2025-01-01T00:00:00Z",
                 })
             .ToArray();
 
@@ -41,8 +40,6 @@ internal static class ConvertTestData
             StrengthLabel = null,
             Summary = null,
             Notes = null,
-            CreatedUtc = "2025-01-01T00:00:00Z",
-            LastUpdatedUtc = "2025-01-01T00:00:00Z",
             Identities = identityEntities,
         };
     }
