@@ -43,7 +43,7 @@ public sealed class EmailInteractionConverterTests
     [Fact]
     public async Task ConvertAsync_WithMoreThanFiveExternalPeople_ReturnsNoInteractions()
     {
-        var contactManager = new StubContactManager( ("one@example.com", "One Example", "contact-1"),
+        var contactManager = new StubContactManager(("one@example.com", "One Example", "contact-1"),
             ("two@example.com", "Two Example", "contact-2"),
             ("three@example.com", "Three Example", "contact-3"),
             ("four@example.com", "Four Example", "contact-4"),
@@ -79,7 +79,7 @@ public sealed class EmailInteractionConverterTests
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult( ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
                     0.98,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),
