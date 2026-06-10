@@ -42,6 +42,10 @@ public static class ServiceCollectionExtensions
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
+        services.Configure<EnrichServiceOptions>(enrichOptions =>
+        {
+            enrichOptions.MaxConcurrentWorkers = options.Enrich.MaxConcurrentWorkers;
+        });
 
         // --- Resolve the three local database files from the configured data directory. ---
         string dataDirectory = options.DataDirectory;

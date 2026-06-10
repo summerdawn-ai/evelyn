@@ -53,6 +53,8 @@ This file is append-only. Existing entries are historical records and later chan
 - **Enrichment prompts and config are embedded resources** — prompt markdown and `agents.json` live in the core project so agent behavior stays versioned with the code.
 - **UTC timestamps, not date-only values** — interaction history stores UTC instants and leaves timezone-sensitive display decisions to later layers.
 - **Contact processing state now drives the remaining stage-three queue** — contact enrichment only loads `Provisional` contacts, and contacts move to `Enriched` once stage three has fully reviewed them.
+- **Enrichment now overlaps agent calls but keeps one derived-db writer** — `EnrichService` runs interaction/contact agent work with bounded concurrency, then serializes derived-db commits so partial progress is durable without sharing EF Core state across workers.
+- **The LinkedIn profile cache client owns its own EF-safety gate** — callers should be able to treat `ILinkedInProfileClient` as thread-safe, so `CachingLinkedInProfileClient` serializes access to its scoped shared-db context internally instead of pushing that concern into enrichment services.
 
 ### AI Agent Layer Design
 
