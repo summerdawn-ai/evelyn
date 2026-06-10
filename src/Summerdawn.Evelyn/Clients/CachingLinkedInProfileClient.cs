@@ -25,18 +25,33 @@ namespace Summerdawn.Evelyn.Clients;
 /// <item>Cache miss + inner returns a result → store the result (including 404 tombstones),
 /// then return it.</item>
 /// </list>
+/// <para>
+/// The client serializes all access to its scoped <see cref="EvelynSharedDbContext"/> so callers can
+/// treat it as thread-safe even though EF Core contexts themselves are not.
+/// </para>
 /// </remarks>
-public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbContext, ILinkedInProfileClient? innerClient) : ILinkedInProfileClient
+public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbContext, ILinkedInProfileClient? innerClient) : ILinkedInProfileClient, IDisposable
 {
+    // This gate makes the cache client safe to share across concurrent callers while it uses one scoped DbContext.
+    private readonly SemaphoreSlim cacheGate = new(1, 1);
+
     /// <inheritdoc />
     public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
-        var cached = await sharedDbContext.LinkedInProfiles
-            .AsNoTracking()
-            .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
-        if (cached is not null)
+        await cacheGate.WaitAsync(cancellationToken);
+        try
         {
-            return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
+            var cached = await sharedDbContext.LinkedInProfiles
+                .AsNoTracking()
+                .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
+            if (cached is not null)
+            {
+                return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
+            }
+        }
+        finally
+        {
+            cacheGate.Release();
         }
 
         if (innerClient is null)
@@ -51,33 +66,51 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
         }
 
         string profileJson = JsonSerializer.Serialize(result.Profile);
-        var cachedEntity = await sharedDbContext.LinkedInProfiles
-            .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
-
-        if (cachedEntity is null)
+        await cacheGate.WaitAsync(cancellationToken);
+        try
         {
-            await sharedDbContext.LinkedInProfiles.AddAsync(
-                new SharedLinkedInProfileEntity
-                {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-                    LinkedInProfileUrl = profileUrl,
-                    SourceKind = result.SourceKind,
-                    ProfileJson = profileJson,
-                    RawResponseJson = result.RawResponseJson,
-                },
-                cancellationToken);
+            var cached = await sharedDbContext.LinkedInProfiles
+                .AsNoTracking()
+                .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
+            if (cached is not null)
+            {
+                return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
+            }
+
+            var cachedEntity = await sharedDbContext.LinkedInProfiles
+                .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
+
+            if (cachedEntity is null)
+            {
+                await sharedDbContext.LinkedInProfiles.AddAsync(
+                    new SharedLinkedInProfileEntity
+                    {
+                        Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                        LinkedInProfileUrl = profileUrl,
+                        SourceKind = result.SourceKind,
+                        ProfileJson = profileJson,
+                        RawResponseJson = result.RawResponseJson,
+                    },
+                    cancellationToken);
+            }
+            else
+            {
+                cachedEntity.SourceKind = result.SourceKind;
+                cachedEntity.ProfileJson = profileJson;
+                cachedEntity.RawResponseJson = result.RawResponseJson;
+            }
+
+            await sharedDbContext.SaveChangesAsync(cancellationToken);
+            return result;
         }
-        else
+        finally
         {
-            cachedEntity.SourceKind = result.SourceKind;
-            cachedEntity.ProfileJson = profileJson;
-            cachedEntity.RawResponseJson = result.RawResponseJson;
+            cacheGate.Release();
         }
-
-        await sharedDbContext.SaveChangesAsync(cancellationToken);
-
-        return result;
     }
+
+    /// <inheritdoc />
+    public void Dispose() => cacheGate.Dispose();
 
     private static LinkedInProfile? DeserializeProfile(string profileJson)
     {

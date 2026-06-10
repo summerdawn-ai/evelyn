@@ -26,4 +26,9 @@ public class EvelynOptions
     /// Gets or sets the connector configuration.
     /// </summary>
     public ConnectorsOptions Connectors { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the stage-three enrichment configuration.
+    /// </summary>
+    public EnrichServiceOptions Enrich { get; set; } = new();
 }

@@ -64,11 +64,12 @@ Owns stage-three enrichment on top of the derived graph.
 `EnrichService`:
 
 - reloads detailed source context from the raw snapshot via `SourceReference`
+- runs interaction and contact agent calls with bounded parallelism while serializing derived-db writes
 - filters and enriches collated interactions
 - adds deterministic and suggested participations
 - enriches contacts from raw Outlook notes, raw LinkedIn connection data, and optional shared-cache profile data
 
-`ILinkedInProfileClient` is currently wired as a cache-backed client without a live HTTP provider in the default DI setup, so shared-cache hits work and cache misses simply return no profile.
+`ILinkedInProfileClient` is currently wired as a cache-backed client without a live HTTP provider in the default DI setup, so shared-cache hits work and cache misses simply return no profile. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 
 ### Query
 
@@ -81,6 +82,7 @@ All settings live under the `Evelyn` key.
 | Key | Default | Description |
 |---|---|---|
 | `Evelyn:DataDirectory` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` | Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json` |
+| `Evelyn:Enrich:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact enrichment workers while derived-db writes stay serialized |
 | `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
 | `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
@@ -94,6 +96,8 @@ All settings live under the `Evelyn` key.
 | `Evelyn:Connectors:Apify:ApiKey` | *(none)* | Apify API key |
 
 Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
+
+`EvelynOptions` mirrors the full `Evelyn` configuration surface, including `Evelyn:Enrich`.
 
 Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
 
