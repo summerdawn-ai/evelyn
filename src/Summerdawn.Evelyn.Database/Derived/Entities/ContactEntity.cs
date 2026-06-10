@@ -108,4 +108,13 @@ public sealed class ContactEntity
     /// </summary>
     [InverseProperty(nameof(ParticipationEntity.Contact))]
     public ICollection<ParticipationEntity> Participations { get; set; } = [];
+
+    /// <summary>
+    /// Returns a concise human-readable label for the contact.
+    /// </summary>
+    /// <returns>A log-friendly contact label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(DisplayName) ? SourceKind : DisplayName)} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, ProcessingState={ProcessingState}, Id={Id} }}";
 }

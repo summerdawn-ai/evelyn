@@ -39,4 +39,13 @@ public sealed class LinkedInProfileEntity
     /// </summary>
     [Required]
     public required string RawResponseJson { get; set; }
+
+    /// <summary>
+    /// Returns a concise human-readable label for the cached LinkedIn profile row.
+    /// </summary>
+    /// <returns>A log-friendly LinkedIn-profile label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(LinkedInProfileUrl) ? SourceKind : LinkedInProfileUrl)} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"LinkedInProfile {{ LinkedInProfileUrl={LinkedInProfileUrl}, SourceKind={SourceKind}, Id={Id} }}";
 }

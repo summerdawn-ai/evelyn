@@ -67,4 +67,13 @@ public sealed class ContactIdentityEntity
     [ForeignKey(nameof(ContactId))]
     [InverseProperty(nameof(Entities.ContactEntity.Identities))]
     public ContactEntity Contact { get; set; } = null!;
+
+    /// <summary>
+    /// Returns a concise human-readable label for the contact identity.
+    /// </summary>
+    /// <returns>A log-friendly contact-identity label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Kind : $"{Kind}: {Value}")} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"ContactIdentity {{ Kind={Kind}, Value={Value}, SourceKind={SourceKind}, ContactId={ContactId}, Id={Id} }}";
 }
