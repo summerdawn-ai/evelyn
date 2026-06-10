@@ -24,6 +24,7 @@
 
 - DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
 - DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
+- DO ensure the root `README.md`, the affected project `README.md`, and any relevant `docs/*.md` pages stay in sync with any significant code changes.
 - DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions by appending bullets to the end of the relevant section rather than rewriting or deleting older entries.
 - DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
 
