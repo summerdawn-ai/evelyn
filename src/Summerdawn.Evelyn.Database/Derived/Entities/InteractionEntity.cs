@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// Represents a derived interaction row and its related graph edges.
 /// </summary>
 [Table("Interaction")]
-public sealed class InteractionEntity
+public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
     /// Gets or sets the unique identifier of the interaction.
@@ -75,16 +75,16 @@ public sealed class InteractionEntity
     public required string SourceReference { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was created.
+    /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public required string CreatedUtc { get; set; }
+    public DateTime CreatedUtc { get; private set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the entity row was last updated.
+    /// Gets the UTC timestamp when the entity row was last updated.
     /// </summary>
     [Required]
-    public required string LastUpdatedUtc { get; set; }
+    public DateTime LastUpdatedUtc { get; private set; }
 
     /// <summary>
     /// Gets or sets the participation rows loaded for this interaction.

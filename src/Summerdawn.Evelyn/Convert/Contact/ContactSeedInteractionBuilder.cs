@@ -61,7 +61,6 @@ public sealed class ContactSeedInteractionBuilder
         }
 
         string timestamp = identity.SourceObservedUtc;
-        string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
         string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
 
         return new InteractionEntity
@@ -78,8 +77,6 @@ public sealed class ContactSeedInteractionBuilder
             EndedAtUtc = timestamp,
             LocationText = null,
             SourceReference = sourceReference,
-            CreatedUtc = persistedUtc,
-            LastUpdatedUtc = persistedUtc,
             Participations =
             [
                 new ParticipationEntity
@@ -91,13 +88,8 @@ public sealed class ContactSeedInteractionBuilder
                     SourceMethod = "Deterministic",
                     Confidence = 1.0,
                     Evidence = $"Seed interaction for {type}.",
-                    CreatedUtc = persistedUtc,
-                    LastUpdatedUtc = persistedUtc,
                 },
             ],
         };
     }
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

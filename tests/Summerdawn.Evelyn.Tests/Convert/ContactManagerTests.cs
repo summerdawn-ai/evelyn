@@ -29,8 +29,6 @@ public sealed class ContactManagerTests
                 StrengthLabel = null,
                 Summary = null,
                 Notes = null,
-                CreatedUtc = "2025-01-01T00:00:00Z",
-                LastUpdatedUtc = "2025-01-01T00:00:00Z",
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -43,7 +41,6 @@ public sealed class ContactManagerTests
                         IsPrimary = true,
                         Confidence = 1.0,
                         Evidence = "seed",
-                        CreatedUtc = "2025-01-01T00:00:00Z",
                     },
                 ],
             });
@@ -77,8 +74,6 @@ public sealed class ContactManagerTests
                 StrengthLabel = null,
                 Summary = null,
                 Notes = null,
-                CreatedUtc = "2025-01-01T00:00:00Z",
-                LastUpdatedUtc = "2025-01-01T00:00:00Z",
                 Identities = [],
             });
 

@@ -31,8 +31,6 @@ public sealed class InteractionPromptBuilderTests
                 LocationText = null,
                 SourceReference = "EmailConversation:ConversationId=conversation-1;"
                     + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-                CreatedUtc = "2025-01-01T09:00:00Z",
-                LastUpdatedUtc = "2025-01-01T09:00:00Z",
             },
             ["Alice Example"],
             ["contact-alice"]);
@@ -65,8 +63,6 @@ public sealed class InteractionPromptBuilderTests
                 LocationText = null,
                 SourceReference = "EmailConversation:ConversationId=conversation-1;"
                     + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
-                CreatedUtc = "2025-01-01T09:00:00Z",
-                LastUpdatedUtc = "2025-01-01T09:00:00Z",
             },
             ["Alice Example"],
             ["contact-alice"]);

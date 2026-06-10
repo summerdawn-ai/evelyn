@@ -33,8 +33,6 @@ public sealed class ContactConverter
 
             string sourceObservedUtc = ConvertHeuristics.BestNonEmpty(row.CreatedAtUtc, row.LastModifiedAtUtc) ??
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-            string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
-
             var contact = new MutableContact
             {
                 Id = $"Outlook:{row.ContactId}",
@@ -47,8 +45,6 @@ public sealed class ContactConverter
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
                 Category = ConvertHeuristics.InferCategory(displayName, row.JobTitle, row.CompanyName),
                 Notes = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
-                CreatedUtc = persistedUtc,
-                LastUpdatedUtc = persistedUtc,
             };
 
             AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
@@ -89,8 +85,6 @@ public sealed class ContactConverter
             }
             else
             {
-                string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
-
                 contact = new MutableContact
                 {
                     Id = $"LinkedIn:{ConvertHeuristics.Sha1Short(row.ProfileUrl)}",
@@ -102,8 +96,6 @@ public sealed class ContactConverter
                     PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.Position),
                     Category = ConvertHeuristics.InferCategory(fullName, row.Position, row.Company),
-                    CreatedUtc = persistedUtc,
-                    LastUpdatedUtc = persistedUtc,
                 };
 
                 convertedContacts[contact.Id] = contact;
@@ -164,13 +156,9 @@ public sealed class ContactConverter
             IsPrimary = isPrimary,
             Confidence = confidence,
             Evidence = evidence,
-            CreatedUtc = FormatUtc(DateTimeOffset.UtcNow),
             SourceObservedUtc = sourceObservedUtc,
         };
     }
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     private sealed class MutableContact
     {
@@ -194,10 +182,6 @@ public sealed class ContactConverter
 
         public string? Notes { get; init; }
 
-        public required string CreatedUtc { get; init; }
-
-        public required string LastUpdatedUtc { get; set; }
-
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
@@ -219,7 +203,6 @@ public sealed class ContactConverter
                             IsPrimary = identity.IsPrimary,
                             Confidence = identity.Confidence,
                             Evidence = identity.Evidence,
-                            CreatedUtc = identity.CreatedUtc,
                         },
                         SourceObservedUtc = identity.SourceObservedUtc,
                     })
@@ -240,8 +223,6 @@ public sealed class ContactConverter
                 StrengthLabel = null,
                 Summary = null,
                 Notes = Notes,
-                CreatedUtc = CreatedUtc,
-                LastUpdatedUtc = LastUpdatedUtc,
                 Identities = identities.Select(identity => identity.Identity).ToList(),
             };
 
@@ -270,8 +251,6 @@ public sealed class ContactConverter
         public required double Confidence { get; set; }
 
         public required string Evidence { get; init; }
-
-        public required string CreatedUtc { get; init; }
 
         public required string SourceObservedUtc { get; init; }
     }

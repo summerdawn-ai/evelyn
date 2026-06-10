@@ -108,7 +108,6 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 ? title
                 : $"Continued email conversation: {title}";
 
-            string persistedUtc = FormatUtc(DateTimeOffset.UtcNow);
             string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
             results.Add(
                 new InteractionEntity
@@ -125,8 +124,6 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                     EndedAtUtc = conversation.EndedAtUtc,
                     LocationText = null,
                     SourceReference = conversation.SourceReference,
-                    CreatedUtc = persistedUtc,
-                    LastUpdatedUtc = persistedUtc,
                     Participations = resolvedContacts.Values
                         .Select(
                             resolution => new ParticipationEntity
@@ -138,8 +135,6 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                                 SourceMethod = "Deterministic",
                                 Confidence = resolution.Confidence,
                                 Evidence = resolution.Evidence,
-                                CreatedUtc = persistedUtc,
-                                LastUpdatedUtc = persistedUtc,
                             })
                         .ToArray(),
                 });
@@ -158,7 +153,4 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
             resolvedContacts[candidate.Contact.Id] = candidate;
         }
     }
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

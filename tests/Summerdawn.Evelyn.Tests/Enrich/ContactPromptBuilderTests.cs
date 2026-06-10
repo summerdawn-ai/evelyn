@@ -28,8 +28,6 @@ public sealed class ContactPromptBuilderTests
                 StrengthLabel = null,
                 Summary = null,
                 Notes = null,
-                CreatedUtc = "2025-01-01T00:00:00Z",
-                LastUpdatedUtc = "2025-01-01T00:00:00Z",
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -42,7 +40,6 @@ public sealed class ContactPromptBuilderTests
                         IsPrimary = true,
                         Confidence = 1.0,
                         Evidence = "seed",
-                        CreatedUtc = "2025-01-01T00:00:00Z",
                     },
                 ],
             },
