@@ -100,6 +100,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **EF Core contexts share the manifest SQL pipeline through a common base** — `EvelynDbContextBase` exposes `CreateAsync`, `MigrateAsync`, and read-only SQL execution without hiding `DbContext.Database`, while a shared manifest runner keeps repository and context schema behavior aligned.
 - **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
 - **EF Core now stamps row-lifetime timestamps centrally** — derived entities opt into `CreatedUtc` / `LastUpdatedUtc` handling through marker interfaces, and `EvelynDbContextBase.SaveChanges` applies the timestamps so callers no longer assign them manually.
+- **Entity audit timestamps are UTC `DateTime` values in code** — SQLite still stores the underlying values through its text-compatible date/time mapping, but EF normalizes reads and writes to UTC `DateTime` so ordering and comparisons stay in the CLR type system.
 
 ### External Boundaries and Enrichment Writes
 

@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +12,13 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// Gets the embedded-resource namespace used to resolve manifests and SQL files.
     /// </summary>
     protected abstract string ResourceNamespace { get; }
+
+    /// <inheritdoc />
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     private string DatabasePath =>
         Database.GetDbConnection() is SqliteConnection sqliteConnection
@@ -77,7 +82,7 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
         var entries = ChangeTracker
             .Entries()
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
-        string utcNow = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        var utcNow = DateTime.UtcNow;
 
         foreach (var entry in entries)
         {

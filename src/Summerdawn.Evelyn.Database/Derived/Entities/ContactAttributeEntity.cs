@@ -53,7 +53,7 @@ public sealed class ContactAttributeEntity : IHasCreatedUtc
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public string CreatedUtc { get; private set; } = null!;
+    public DateTime CreatedUtc { get; private set; }
 
     /// <summary>
     /// Gets or sets the contact that owns this attribute.

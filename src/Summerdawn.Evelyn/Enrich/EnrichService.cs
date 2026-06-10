@@ -74,7 +74,8 @@ public sealed class EnrichService(
             .Include(interaction => interaction.Participations)
             .ThenInclude(participation => participation.Contact)
             .Where(interaction => interaction.ProcessingState == DerivedProcessingStates.Collated)
-            .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? interaction.CreatedUtc)
+            .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
+            .ThenBy(interaction => interaction.CreatedUtc)
             .ThenBy(interaction => interaction.Id)
             .ToListAsync(cancellationToken);
 
@@ -819,7 +820,7 @@ public sealed class EnrichService(
         contact.Identities
             .Where(identity => string.Equals(identity.Kind, kind, StringComparison.Ordinal))
             .OrderByDescending(identity => identity.IsPrimary)
-            .ThenBy(identity => identity.CreatedUtc, StringComparer.Ordinal)
+            .ThenBy(identity => identity.CreatedUtc)
             .Select(identity => identity.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 

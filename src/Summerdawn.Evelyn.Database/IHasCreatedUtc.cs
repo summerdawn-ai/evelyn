@@ -8,5 +8,5 @@ public interface IHasCreatedUtc
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
-    public string CreatedUtc { get; }
+    public DateTime CreatedUtc { get; }
 }

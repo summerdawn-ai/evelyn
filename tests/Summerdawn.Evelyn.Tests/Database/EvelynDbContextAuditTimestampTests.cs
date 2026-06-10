@@ -34,7 +34,7 @@ public sealed class EvelynDbContextAuditTimestampTests
         await dbContext.Contacts.AddAsync(contact);
         await dbContext.SaveChangesAsync();
 
-        Assert.False(string.IsNullOrWhiteSpace(contact.CreatedUtc));
+        Assert.Equal(DateTimeKind.Utc, contact.CreatedUtc.Kind);
         Assert.Equal(contact.CreatedUtc, contact.LastUpdatedUtc);
     }
 
@@ -53,8 +53,10 @@ public sealed class EvelynDbContextAuditTimestampTests
         contact.Summary = "Updated summary";
         await dbContext.SaveChangesAsync();
 
-        Assert.Equal("2025-01-01T00:00:00Z", contact.CreatedUtc);
-        Assert.NotEqual("2025-01-01T00:00:00Z", contact.LastUpdatedUtc);
+        DateTime expectedCreatedUtc = new(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expectedCreatedUtc, contact.CreatedUtc);
+        Assert.NotEqual(expectedCreatedUtc, contact.LastUpdatedUtc);
+        Assert.Equal(DateTimeKind.Utc, contact.LastUpdatedUtc.Kind);
     }
 
     private sealed class DerivedDatabaseFixture : IAsyncDisposable

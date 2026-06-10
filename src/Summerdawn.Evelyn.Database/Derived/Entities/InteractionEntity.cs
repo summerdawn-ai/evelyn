@@ -78,13 +78,13 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
-    public string CreatedUtc { get; private set; } = null!;
+    public DateTime CreatedUtc { get; private set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was last updated.
     /// </summary>
     [Required]
-    public string LastUpdatedUtc { get; private set; } = null!;
+    public DateTime LastUpdatedUtc { get; private set; }
 
     /// <summary>
     /// Gets or sets the participation rows loaded for this interaction.

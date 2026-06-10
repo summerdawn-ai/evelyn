@@ -8,5 +8,5 @@ public interface IHasLastUpdatedUtc
     /// <summary>
     /// Gets the UTC timestamp when the entity row was last updated.
     /// </summary>
-    public string LastUpdatedUtc { get; }
+    public DateTime LastUpdatedUtc { get; }
 }
