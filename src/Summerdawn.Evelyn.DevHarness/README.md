@@ -37,16 +37,14 @@ evelyn-dev create-db-shared
 evelyn-dev create-db-shared --arguments "C:\Data\shared.db"
 
 # convert
-# optional first argument overrides the raw database path
+# always uses the configured raw.db / derived.db under Evelyn:DataDirectory
 
 evelyn-dev convert
-evelyn-dev convert --arguments "C:\Data\raw.db"
 
 # enrich
-# optional first argument overrides the raw database path used for snapshot loading
+# always uses the configured raw.db / derived.db / shared.db under Evelyn:DataDirectory
 
 evelyn-dev enrich
-evelyn-dev enrich --arguments "C:\Data\raw.db"
 
 # download-linkedin
 
@@ -58,11 +56,11 @@ evelyn-dev download-microsoft --arguments <resource> [output] [filter] [select] 
 
 # import-linkedin
 
-evelyn-dev import-linkedin --arguments [export-dir] [db-path]
+evelyn-dev import-linkedin --arguments [export-dir]
 
 # import-microsoft
 
-evelyn-dev import-microsoft --arguments [export-dir] [db-path]
+evelyn-dev import-microsoft --arguments [export-dir]
 
 # load-linkedin-profile
 # fetches via the cache-backed LinkedIn profile client and prints JSON
@@ -80,6 +78,7 @@ Resources:
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
 - `convert`, `enrich`, and `query` run directly against the core services rather than calling the HTTP API.
+- `import-linkedin`, `import-microsoft`, `convert`, and `enrich` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
 - `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.
 

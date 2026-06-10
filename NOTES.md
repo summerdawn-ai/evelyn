@@ -55,6 +55,11 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact processing state now drives the remaining stage-three queue** — contact enrichment only loads `Provisional` contacts, and contacts move to `Enriched` once stage three has fully reviewed them.
 - **Enrichment now overlaps agent calls but keeps one derived-db writer** — `EnrichService` runs interaction/contact agent work with bounded concurrency, then serializes derived-db commits so partial progress is durable without sharing EF Core state across workers.
 - **The LinkedIn profile cache client owns its own EF-safety gate** — callers should be able to treat `ILinkedInProfileClient` as thread-safe, so `CachingLinkedInProfileClient` serializes access to its scoped shared-db context internally instead of pushing that concern into enrichment services.
+- **Stage-three enrichment now runs through per-item workers** — the active enrichment path queries only enrichable interaction/contact IDs, creates a DI scope per work item, reloads targeted raw rows on demand, and leaves snapshot-style raw loading as a legacy helper rather than the stage-three execution model.
+- **Stage-three queue counts exclude non-enrichable synthetic contact-created interactions** — `OutlookContactCreated` and `LinkedInConnectionCreated` rows can remain collated without inflating the actionable interaction queue.
+- **`EnrichService` is once again the canonical stage-three orchestrator name** — the temporary `ParallelEnrichService` split was removed after validation, and the worker-based parallel implementation now lives directly under the historical `EnrichService` type name.
+- **Raw database selection is composition-root only** — import, convert, and enrich now always use the DI-configured raw repository resolved from `Evelyn:DataDirectory`; switching database sets happens by changing configuration, not by passing raw database paths into service methods.
+- **Live LinkedIn profile lookups are gated only by Apify credentials** — `CachingLinkedInProfileClient` is always the outer client, and the live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured; there is no separate provider selector in the current config shape.
 
 ### AI Agent Layer Design
 

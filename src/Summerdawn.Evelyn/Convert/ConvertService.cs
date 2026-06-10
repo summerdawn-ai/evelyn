@@ -10,8 +10,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// Coordinates the end-to-end stage-two conversion phase.
 /// </summary>
 public sealed class ConvertService(
-    IEvelynRawRepository rawRepository, Func<string?, IEvelynRawRepository> rawRepositoryFactory,
-    EvelynDerivedDbContext dbContext, ContactConverter contactConverter,
+    IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter,
     ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter,
     EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter,
     LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter,
@@ -20,17 +19,12 @@ public sealed class ConvertService(
     /// <summary>
     /// Runs the conversion phase.
     /// </summary>
-    /// <param name="rawDatabasePath">The raw database path to convert from.</param>
     /// <param name="cancellationToken">Cancels the conversion run.</param>
-    public async Task<ConvertRunResult> RunAsync(string? rawDatabasePath = null, CancellationToken cancellationToken = default)
+    public async Task<ConvertRunResult> RunAsync(CancellationToken cancellationToken = default)
     {
-        var snapshot = rawDatabasePath is null
-            ? await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken)
-            : await rawRepositoryFactory(rawDatabasePath).LoadRawEnrichmentSnapshotAsync(cancellationToken);
+        var snapshot = await rawRepository.LoadRawEnrichmentSnapshotAsync(cancellationToken);
 
-        string effectiveRawDatabasePath = rawDatabasePath ?? "configured raw database";
-        logger.LogInformation(
-            "Starting stage-two conversion from raw database {RawDatabasePath}", effectiveRawDatabasePath);
+        logger.LogInformation("Starting stage-two conversion from the configured raw repository.");
         logger.LogInformation(
             "Raw snapshot contains {ContactCount} contacts, {LinkedInConnectionCount} LinkedIn connections, {EmailMessageCount} email messages, {LinkedInMessageCount} LinkedIn messages, and {CalendarEventCount} calendar events.",
             snapshot.Contacts.Count, snapshot.LinkedInConnections.Count, snapshot.EmailMessages.Count, snapshot.LinkedInMessages.Count, snapshot.CalendarEvents.Count);

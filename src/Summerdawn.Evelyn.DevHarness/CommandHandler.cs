@@ -78,7 +78,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ConvertService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+        var result = await services.GetRequiredService<ConvertService>().RunAsync(cancellationToken);
 
         Console.WriteLine($"contacts_total={result.ContactCount}");
         Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
@@ -96,7 +96,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<EnrichService>().RunAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+        var result = await services.GetRequiredService<EnrichService>().RunAsync(cancellationToken);
 
         Console.WriteLine($"processed={result.Processed}");
         Console.WriteLine($"filtered_private={result.FilteredPrivate}");
@@ -179,9 +179,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0),
-            GetOptionalTypedArgument<string>(arguments, 1),
-            cancellationToken);
+        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
     /// <summary>
     /// Imports Microsoft export data into the Evelyn database.
@@ -189,9 +187,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0),
-            GetOptionalTypedArgument<string>(arguments, 1),
-            cancellationToken);
+        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {

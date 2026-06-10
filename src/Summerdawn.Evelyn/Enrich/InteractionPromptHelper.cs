@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Enrich;
@@ -14,6 +14,26 @@ internal static class InteractionPromptHelper
     internal const int MaxLinkedInCharactersPerMessage = 300;
 
     /// <summary>
+    /// Extracts the display names of contacts already linked to the interaction.
+    /// </summary>
+    internal static string[] GetLinkedContactNames(InteractionEntity interaction) =>
+        interaction.Participations
+            .Select(participation => participation.Contact.DisplayName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    /// <summary>
+    /// Extracts the identifiers of contacts already linked to the interaction.
+    /// </summary>
+    internal static string[] GetLinkedContactIds(InteractionEntity interaction) =>
+        interaction.Participations
+            .Select(participation => participation.ContactId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
     /// Converts stored interaction type codes into lower-case prompt labels.
     /// </summary>
     internal static string FormatInteractionType(string interactionType) =>
@@ -24,90 +44,6 @@ internal static class InteractionPromptHelper
             "CalendarEvent" => "calendar event",
             _ => interactionType,
         };
-
-    /// <summary>
-    /// Loads the raw email messages that belong to the split conversation window encoded in the source reference.
-    /// </summary>
-    internal static IReadOnlyList<RawEmailMessageRecord> LoadEmailMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
-    {
-        var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
-        var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
-
-        return snapshot.EmailMessages
-            .Where(message => string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
-            .Where(message => IsWithinWindow(first, last, message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc))
-            .OrderBy(message => ConvertHeuristics.ParseUtcish(message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc))
-            .ThenBy(message => message.MessageId, StringComparer.Ordinal)
-            .ToArray();
-    }
-
-    /// <summary>
-    /// Loads the raw LinkedIn messages that belong to the split conversation window encoded in the source reference.
-    /// </summary>
-    internal static IReadOnlyList<RawLinkedInMessageRecord> LoadLinkedInMessages(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot)
-    {
-        var first = ConvertHeuristics.ParseUtcish(sourceRef.First);
-        var last = ConvertHeuristics.ParseUtcish(sourceRef.Last);
-
-        return snapshot.LinkedInMessages
-            .Where(message => string.Equals(message.ConversationId, sourceRef.ConversationId, StringComparison.Ordinal))
-            .Where(message => IsWithinWindow(first, last, message.SentAtUtc))
-            .OrderBy(message => ConvertHeuristics.ParseUtcish(message.SentAtUtc))
-            .ThenBy(message => message.Id)
-            .ToArray();
-    }
-
-    /// <summary>
-    /// Loads the raw calendar event referenced by the derived interaction.
-    /// </summary>
-    internal static RawCalendarEventRecord? LoadCalendarEvent(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
-        snapshot.CalendarEvents.FirstOrDefault(calendarEvent => string.Equals(calendarEvent.EventId, sourceRef.EventId, StringComparison.Ordinal));
-
-    /// <summary>
-    /// Loads the raw attendee rows for the calendar event referenced by the derived interaction.
-    /// </summary>
-    internal static IReadOnlyList<RawCalendarAttendeeRecord> LoadCalendarAttendees(ParsedSourceReference sourceRef, RawEnrichmentSnapshot snapshot) =>
-        snapshot.CalendarAttendees
-            .Where(attendee => string.Equals(attendee.EventId, sourceRef.EventId, StringComparison.Ordinal))
-            .OrderBy(attendee => attendee.Ordinal)
-            .ToArray();
-
-    /// <summary>
-    /// Adds one participant candidate unless it is empty, self, automated, or already seen.
-    /// </summary>
-    internal static void AddParticipant(
-        ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants,
-        ISet<string> seen,
-        string? address,
-        string? name,
-        string? linkedInProfileUrl)
-    {
-        string normalizedAddress = ConvertHeuristics.NormalizeWhitespace(address);
-        string normalizedName = ConvertHeuristics.NormalizeWhitespace(name);
-        string normalizedUrl = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl);
-        if (normalizedAddress.Length == 0 && normalizedName.Length == 0 && normalizedUrl.Length == 0)
-        {
-            return;
-        }
-
-        if (ConvertHeuristics.IsSelf(normalizedAddress, normalizedName, normalizedUrl) || ConvertHeuristics.LooksAutomated(normalizedAddress, normalizedName))
-        {
-            return;
-        }
-
-        string normalizedNameKey = ConvertHeuristics.NormalizeName(normalizedName);
-        string key =
-            $"{normalizedAddress.ToLowerInvariant()}|{normalizedNameKey}|{normalizedUrl.ToLowerInvariant()}";
-        if (!seen.Add(key))
-        {
-            return;
-        }
-
-        participants.Add(
-            (
-                normalizedAddress.Length == 0 ? null : normalizedAddress,
-                normalizedName.Length == 0 ? null : normalizedName, normalizedUrl.Length == 0 ? null : normalizedUrl));
-    }
 
     /// <summary>
     /// Builds a short prompt-friendly date range from the stored UTC bounds.
@@ -282,30 +218,6 @@ internal static class InteractionPromptHelper
             : ExtractFirstName(clean) is { Length: > 0 } firstName
                 ? firstName
                 : clean;
-    }
-
-    /// <summary>
-    /// Checks whether a raw message timestamp falls inside the window encoded on the source reference.
-    /// </summary>
-    private static bool IsWithinWindow(DateTimeOffset? first, DateTimeOffset? last, string? timestampText)
-    {
-        var timestamp = ConvertHeuristics.ParseUtcish(timestampText);
-        if (timestamp is null)
-        {
-            return true;
-        }
-
-        if (first is not null && timestamp < first.Value)
-        {
-            return false;
-        }
-
-        if (last is not null && timestamp > last.Value)
-        {
-            return false;
-        }
-
-        return true;
     }
 
     /// <summary>

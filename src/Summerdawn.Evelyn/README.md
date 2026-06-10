@@ -26,7 +26,7 @@ The agent layer is infrastructure, not workflow orchestration.
 
 - `AIAgentFactory` loads embedded `agents.json` definitions and creates named agents.
 - Prompts are embedded markdown resources under `Agents\Prompts`.
-- The query agent's `execute_sql` tool runs against `IEvelynDerivedRepository`.
+- The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper.
 
 ### Ingest
 
@@ -63,13 +63,15 @@ Owns stage-three enrichment on top of the derived graph.
 
 `EnrichService`:
 
-- reloads detailed source context from the raw snapshot via `SourceReference`
+- queries enrichable interaction/contact IDs from `derived.db`
+- creates a scope per interaction/contact worker
+- reloads interaction source context from `raw.db` via `SourceReference`
 - runs interaction and contact agent calls with bounded parallelism while serializing derived-db writes
 - filters and enriches collated interactions
 - adds deterministic and suggested participations
 - enriches contacts from raw Outlook notes, raw LinkedIn connection data, and optional shared-cache profile data
 
-`ILinkedInProfileClient` is currently wired as a cache-backed client without a live HTTP provider in the default DI setup, so shared-cache hits work and cache misses simply return no profile. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
+`ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 
 ### Query
 
@@ -100,6 +102,8 @@ Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
 `EvelynOptions` mirrors the full `Evelyn` configuration surface, including `Evelyn:Enrich`.
 
 Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
+
+Import, convert, and enrich all resolve `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` through DI. To point Evelyn at a different database set, change that configured data directory instead of passing database paths into the core services.
 
 ## Running
 
