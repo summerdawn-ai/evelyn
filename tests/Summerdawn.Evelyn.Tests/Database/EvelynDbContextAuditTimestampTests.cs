@@ -42,10 +42,7 @@ public sealed class EvelynDbContextAuditTimestampTests
     public async Task SaveChangesAsync_WithModifiedTrackedEntity_PreservesCreatedUtcAndUpdatesLastUpdatedUtc()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await fixture.InsertContactAsync(
-            "contact-1",
-            "2025-01-01T00:00:00Z",
-            "2025-01-01T00:00:00Z");
+        await fixture.InsertContactAsync("contact-1", "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z");
 
         await using var dbContext = fixture.CreateDbContext();
         var contact = await dbContext.Contacts.SingleAsync(candidate => candidate.Id == "contact-1");

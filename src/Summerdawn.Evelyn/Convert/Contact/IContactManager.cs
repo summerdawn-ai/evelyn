@@ -28,7 +28,5 @@ public interface IContactManager
     /// match exists.</param>
     /// <param name="cancellationToken">Cancels contact resolution.</param>
     /// <returns>The resolved or created contact, or <see langword="null"/> when the input should be ignored.</returns>
-    public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-        string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
-        CancellationToken cancellationToken = default);
+    public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default);
 }

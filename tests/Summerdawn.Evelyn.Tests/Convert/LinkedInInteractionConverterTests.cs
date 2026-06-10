@@ -52,9 +52,7 @@ public sealed class LinkedInInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(
-            string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
-            CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (linkedInProfileUrl is not null && knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
             {

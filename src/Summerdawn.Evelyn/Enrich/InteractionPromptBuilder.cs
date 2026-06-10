@@ -5,29 +5,19 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Routes interaction prompt-building work to the source-specific enrich builders.
 /// </summary>
-public sealed class InteractionPromptBuilder(
-    EmailInteractionPromptBuilder emailBuilder, LinkedInInteractionPromptBuilder linkedInBuilder,
-    EventInteractionPromptBuilder eventBuilder)
+public sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder emailBuilder, LinkedInInteractionPromptBuilder linkedInBuilder, EventInteractionPromptBuilder eventBuilder)
 {
-    private readonly IReadOnlyDictionary<
-        string,
-        Func<InteractionEntity, InteractionRawContent, string>> filterPromptBuilders =
-            new Dictionary<
-                string,
-                Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
+    private readonly IReadOnlyDictionary<string, Func<InteractionEntity, InteractionRawContent, string>> filterPromptBuilders =
+            new Dictionary<string, Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
             {
                 ["EmailConversation"] = (interaction, rawContent) => emailBuilder.BuildFilterPrompt(interaction, (EmailInteractionRawContent)rawContent),
                 ["LinkedInConversation"] = (interaction, rawContent) => linkedInBuilder.BuildFilterPrompt(interaction, (LinkedInInteractionRawContent)rawContent),
                 ["CalendarEvent"] = (interaction, rawContent) => eventBuilder.BuildFilterPrompt(interaction, (CalendarInteractionRawContent)rawContent),
             };
 
-    private readonly IReadOnlyDictionary<
-        string,
-        Func<InteractionEntity, InteractionRawContent, string>>
+    private readonly IReadOnlyDictionary<string, Func<InteractionEntity, InteractionRawContent, string>>
         enrichmentPromptBuilders =
-            new Dictionary<
-                string,
-                Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
+            new Dictionary<string, Func<InteractionEntity, InteractionRawContent, string>>(StringComparer.OrdinalIgnoreCase)
             {
                 ["EmailConversation"] = (interaction, rawContent) => emailBuilder.BuildEnrichmentPrompt(interaction, (EmailInteractionRawContent)rawContent),
                 ["LinkedInConversation"] = (interaction, rawContent) => linkedInBuilder.BuildEnrichmentPrompt(interaction, (LinkedInInteractionRawContent)rawContent),
@@ -58,6 +48,5 @@ public sealed class InteractionPromptBuilder(
     private static TValue Resolve<TValue>(IReadOnlyDictionary<string, TValue> dictionary, string interactionType) =>
         dictionary.TryGetValue(interactionType, out var value)
             ? value
-            : throw new InvalidOperationException(
-                $"No interaction input builder is registered for type '{interactionType}'.");
+            : throw new InvalidOperationException($"No interaction input builder is registered for type '{interactionType}'.");
 }

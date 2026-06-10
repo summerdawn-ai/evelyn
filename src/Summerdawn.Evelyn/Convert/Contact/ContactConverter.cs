@@ -16,16 +16,13 @@ public sealed class ContactConverter
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
     /// <returns>The converted contacts together with their seeded identities.</returns>
-    public IReadOnlyList<ConvertedContact> Convert(
-        IReadOnlyCollection<RawContactRecord> contacts,
-        IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
+    public IReadOnlyList<ConvertedContact> Convert(IReadOnlyCollection<RawContactRecord> contacts, IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
         foreach (var row in contacts)
         {
-            string? displayName = ConvertHeuristics.BestNonEmpty(
-                row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
+            string? displayName = ConvertHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
             if (displayName is null)
             {
                 continue;
@@ -58,8 +55,7 @@ public sealed class ContactConverter
 
         foreach (var row in linkedInConnections)
         {
-            string? fullName = ConvertHeuristics.BestNonEmpty(
-                row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
+            string? fullName = ConvertHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
             if (fullName is null)
             {
                 continue;
@@ -68,8 +64,7 @@ public sealed class ContactConverter
             var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (
-                string key in ConvertHeuristics.NameKeys(
-                    fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
+                string key in ConvertHeuristics.NameKeys(fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
             )
             {
                 if (index.NameIndex.TryGetValue(key, out var matches))
@@ -128,9 +123,7 @@ public sealed class ContactConverter
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(
-        MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence,
-        string evidence, string sourceObservedUtc)
+    private static void AddIdentity(MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
     {
         string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
         if (lookupKey is null)

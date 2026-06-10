@@ -61,8 +61,7 @@ public static class Program
 
         try
         {
-            return rootCommand.Parse(
-                args).Invoke(new InvocationConfiguration { EnableDefaultExceptionHandler = false });
+            return rootCommand.Parse(args).Invoke(new InvocationConfiguration { EnableDefaultExceptionHandler = false });
         }
         catch (Exception ex)
         {

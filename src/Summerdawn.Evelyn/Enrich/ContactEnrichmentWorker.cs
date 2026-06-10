@@ -13,9 +13,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-public sealed class ContactEnrichmentWorker(
-    EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient,
-    ContactEnricher contactEnricher, ILogger<ContactEnrichmentWorker> logger)
+public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, ContactEnricher contactEnricher, ILogger<ContactEnrichmentWorker> logger)
 {
     /// <summary>
     /// Loads, enriches, and saves one contact work item.
@@ -38,9 +36,7 @@ public sealed class ContactEnrichmentWorker(
             {
                 contact.ProcessingState = DerivedProcessingStates.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation(
-                    "Skipped contact {Contact} because no source material was available.",
-                    contact.ToDisplayString());
+                logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
@@ -49,9 +45,7 @@ public sealed class ContactEnrichmentWorker(
             {
                 contact.ProcessingState = DerivedProcessingStates.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation(
-                    "Skipped contact {Contact} because enrichment returned no summary or topics.",
-                    contact.ToDisplayString());
+                logger.LogInformation("Skipped contact {Contact} because enrichment returned no summary or topics.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
@@ -69,10 +63,7 @@ public sealed class ContactEnrichmentWorker(
     /// <summary>
     /// Loads the raw and public-profile sources that feed one contact-enrichment prompt.
     /// </summary>
-    private async Task<ContactEnrichmentContext> BuildContactContextAsync(
-        ContactEntity contact,
-        IEvelynRawRepository rawRepository,
-        CancellationToken cancellationToken)
+    private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
         string? outlookContactId = GetIdentityValue(contact, "OutlookContactId");
         string? linkedInProfileUrl = GetIdentityValue(contact, "LinkedInProfileUrl");
@@ -112,12 +103,7 @@ public sealed class ContactEnrichmentWorker(
     /// <summary>
     /// Saves one contact's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveContactEnrichmentAsync(
-        ContactEntity contact,
-        string? summary,
-        IReadOnlyList<string> topics,
-        DateTimeOffset timestampUtc,
-        CancellationToken cancellationToken)
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, DateTimeOffset timestampUtc, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

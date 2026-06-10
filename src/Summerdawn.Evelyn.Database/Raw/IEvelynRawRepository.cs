@@ -35,27 +35,17 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads the raw email messages for one conversation window.
     /// </summary>
-    public Task<IReadOnlyList<RawEmailMessageRecord>> LoadEmailMessagesAsync(
-        string conversationId,
-        string? firstUtc,
-        string? lastUtc,
-        CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<RawEmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw email participant rows for the specified message identifiers.
     /// </summary>
-    public Task<IReadOnlyList<RawEmailParticipantRecord>> LoadEmailParticipantsAsync(
-        IReadOnlyCollection<string> messageIds,
-        CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<RawEmailParticipantRecord>> LoadEmailParticipantsAsync(IReadOnlyCollection<string> messageIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw LinkedIn messages for one conversation window.
     /// </summary>
-    public Task<IReadOnlyList<RawLinkedInMessageRecord>> LoadLinkedInMessagesAsync(
-        string conversationId,
-        string? firstUtc,
-        string? lastUtc,
-        CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<RawLinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw calendar event for the specified identifier.
@@ -65,9 +55,7 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads the raw calendar attendees for the specified event identifier.
     /// </summary>
-    public Task<IReadOnlyList<RawCalendarAttendeeRecord>> LoadCalendarAttendeesAsync(
-        string eventId,
-        CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<RawCalendarAttendeeRecord>> LoadCalendarAttendeesAsync(string eventId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw Outlook contact for the specified identifier.
@@ -77,7 +65,5 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads the raw LinkedIn connection row for the specified profile URL.
     /// </summary>
-    public Task<RawLinkedInConnectionRecord?> LoadLinkedInConnectionAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default);
+    public Task<RawLinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default);
 }

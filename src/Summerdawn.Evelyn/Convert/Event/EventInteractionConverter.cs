@@ -18,9 +18,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <param name="attendees">The calendar attendees to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees, CancellationToken cancellationToken = default)
     {
         var attendeesByEvent = attendees
             .GroupBy(attendee => attendee.EventId)
@@ -139,8 +137,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) && !ConvertHeuristics.IsSelf(displayName: key))
             {
                 var contact = index.ContactsById[contactId];
-                found[contactId] = new ContactResolutionResult(
-                    contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
+                found[contactId] = new ContactResolutionResult(contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
             }
         }
 
@@ -176,9 +173,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             {
                 found.TryAdd(
                     contactId,
-                    new ContactResolutionResult(
-                        index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.",
-                        false));
+                    new ContactResolutionResult(index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.", false));
                 continue;
             }
 

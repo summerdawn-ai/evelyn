@@ -7,9 +7,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// </summary>
 /// <param name="CalendarEvent">The raw calendar event row, when one exists.</param>
 /// <param name="Attendees">The raw attendee rows for the event.</param>
-public sealed record CalendarInteractionRawContent(
-    RawCalendarEventRecord? CalendarEvent,
-    IReadOnlyList<RawCalendarAttendeeRecord> Attendees) : InteractionRawContent
+public sealed record CalendarInteractionRawContent(RawCalendarEventRecord? CalendarEvent, IReadOnlyList<RawCalendarAttendeeRecord> Attendees) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates

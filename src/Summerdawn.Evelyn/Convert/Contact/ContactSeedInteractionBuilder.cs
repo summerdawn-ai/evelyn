@@ -56,8 +56,7 @@ public sealed class ContactSeedInteractionBuilder
                 break;
 
             default:
-                throw new InvalidOperationException(
-                    $"Unsupported contact seed identity kind: {identity.Identity.Kind}");
+                throw new InvalidOperationException($"Unsupported contact seed identity kind: {identity.Identity.Kind}");
         }
 
         string timestamp = identity.SourceObservedUtc;

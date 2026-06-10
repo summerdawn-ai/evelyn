@@ -51,8 +51,7 @@ internal static class ManifestSqlRunner
     /// <summary>
     /// Executes a read-only SQL query against a SQLite connection.
     /// </summary>
-    internal static Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        SqliteConnection connection, string sql, CancellationToken cancellationToken = default)
+    internal static Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(SqliteConnection connection, string sql, CancellationToken cancellationToken = default)
     {
         EnforceSelectOnly(sql);
         return ReadRowsAsync(connection, sql, cancellationToken);
@@ -61,8 +60,7 @@ internal static class ManifestSqlRunner
     /// <summary>
     /// Executes a read-only SQL query against a database facade.
     /// </summary>
-    internal static Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(
-        DatabaseFacade database, string databasePath, string sql, CancellationToken cancellationToken = default)
+    internal static Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(DatabaseFacade database, string databasePath, string sql, CancellationToken cancellationToken = default)
     {
         EnforceSelectOnly(sql);
         return ExecuteWithDatabaseAsync(database, databasePath, static (connection, state, ct) => ReadRowsAsync(connection, state, ct), sql, cancellationToken);
@@ -116,9 +114,7 @@ internal static class ManifestSqlRunner
         }
     }
 
-    private static async Task ExecuteManifestAsync(
-        DbConnection connection, string resourceNamespace, string manifestFileName, bool ignoreAppliedMigrations,
-        CancellationToken cancellationToken)
+    private static async Task ExecuteManifestAsync(DbConnection connection, string resourceNamespace, string manifestFileName, bool ignoreAppliedMigrations, CancellationToken cancellationToken)
     {
         foreach (string relativePath in LoadManifest(resourceNamespace, manifestFileName))
         {
@@ -135,8 +131,7 @@ internal static class ManifestSqlRunner
         }
     }
 
-    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ReadRowsAsync(
-        DbConnection connection, string sql, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ReadRowsAsync(DbConnection connection, string sql, CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
@@ -166,10 +161,7 @@ internal static class ManifestSqlRunner
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private static async Task<TResult> ExecuteWithDatabaseAsync<TState, TResult>(
-        DatabaseFacade database, string databasePath,
-        Func<DbConnection, TState, CancellationToken, Task<TResult>> action, TState state,
-        CancellationToken cancellationToken)
+    private static async Task<TResult> ExecuteWithDatabaseAsync<TState, TResult>(DatabaseFacade database, string databasePath, Func<DbConnection, TState, CancellationToken, Task<TResult>> action, TState state, CancellationToken cancellationToken)
     {
         EnsureDatabaseDirectoryExists(databasePath);
 
@@ -193,9 +185,7 @@ internal static class ManifestSqlRunner
         }
     }
 
-    private static async Task ExecuteWithDatabaseAsync<TState>(
-        DatabaseFacade database, string databasePath, Func<DbConnection, TState, CancellationToken, Task> action,
-        TState state, CancellationToken cancellationToken)
+    private static async Task ExecuteWithDatabaseAsync<TState>(DatabaseFacade database, string databasePath, Func<DbConnection, TState, CancellationToken, Task> action, TState state, CancellationToken cancellationToken)
     {
         EnsureDatabaseDirectoryExists(databasePath);
 

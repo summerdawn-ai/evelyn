@@ -27,9 +27,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
     }
 
     /// <inheritdoc />
-    public async Task<ContactResolutionResult?> ResolveOrCreateAsync(
-        string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true,
-        CancellationToken cancellationToken = default)
+    public async Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
     {
         await EnsureLoadedAsync(cancellationToken);
         await gate.WaitAsync(cancellationToken);

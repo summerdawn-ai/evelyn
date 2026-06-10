@@ -69,8 +69,7 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
         var tools = config.Tools
             .Select(toolKey => Tools.TryGetValue(toolKey, out var factory)
                 ? factory(scopedServices)
-                : throw new KeyNotFoundException(
-                    $"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
+                : throw new KeyNotFoundException($"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
             .ToArray();
 
         AIAgent agent = openAIClient
@@ -90,13 +89,11 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
 
         if (config.SystemPromptFile is { Length: > 0 })
         {
-            string resourceName = $"{AgentsResourceNamespace}.{config.SystemPromptFile.Replace(
-                '/', '.').Replace('\\', '.')}";
+            string resourceName = $"{AgentsResourceNamespace}.{config.SystemPromptFile.Replace('/', '.').Replace('\\', '.')}";
             return LoadEmbeddedResource(resourceName);
         }
 
-        throw new InvalidOperationException(
-            $"Agent '{config.Key}' must specify either 'SystemPrompt' or 'SystemPromptFile' in agents.json.");
+        throw new InvalidOperationException($"Agent '{config.Key}' must specify either 'SystemPrompt' or 'SystemPromptFile' in agents.json.");
     }
 
     private static string LoadEmbeddedResource(string resourceName)

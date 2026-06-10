@@ -15,8 +15,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     /// <param name="conversations">The split LinkedIn conversation windows to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<SplitLinkedInConversation> conversations, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitLinkedInConversation> conversations, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();
 
@@ -27,8 +26,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 
             foreach (var message in conversation.Messages)
             {
-                var senderResolution = await contactManager.ResolveOrCreateAsync(
-                    null, message.FromName, message.SenderProfileUrl, allowCreate: false, cancellationToken);
+                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, allowCreate: false, cancellationToken);
 
                 if (senderResolution is not null)
                 {
@@ -44,8 +42,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 {
                     foreach (string recipientUrl in recipientUrls)
                     {
-                        var recipientResolution = await contactManager.ResolveOrCreateAsync(
-                            null, message.ToName, recipientUrl, allowCreate: false, cancellationToken);
+                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl, allowCreate: false, cancellationToken);
 
                         if (recipientResolution is null)
                         {
@@ -82,8 +79,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
             string? sourceTitle = ConvertHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
             string namesText = string.Join(", ", externalNames.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
             string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
-                conversation.Messages.Count, "message")}";
+            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(conversation.Messages.Count, "message")}";
             string description = sourceTitle is null
                 ? $"LinkedIn conversation with {namesText} across {durationText} and {messageText}"
                 : $"LinkedIn conversation '{sourceTitle}' with {namesText} across {durationText} and {messageText}";

@@ -70,9 +70,7 @@ public static class ServiceCollectionExtensions
         {
             services.AddHttpClient<ApifyLinkedInProfileClient>(client =>
                 {
-                    client.BaseAddress = new Uri(
-                        $"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/",
-                        UriKind.Absolute);
+                    client.BaseAddress = new Uri($"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/", UriKind.Absolute);
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 })
                 .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey));

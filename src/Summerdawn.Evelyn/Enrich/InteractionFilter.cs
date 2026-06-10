@@ -10,8 +10,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Runs privacy and importance classification for a single interaction.
 /// </summary>
-public sealed class InteractionFilter(
-    IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
+public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
     private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
@@ -26,11 +25,7 @@ public sealed class InteractionFilter(
     /// <param name="interactionType">The derived interaction type.</param>
     /// <param name="cancellationToken">Cancels interaction filtering.</param>
     /// <returns>The privacy and importance outcome for the interaction.</returns>
-    public async Task<InteractionFilterResult> FilterAsync(
-        InteractionEntity interaction,
-        InteractionRawContent rawContent,
-        string interactionType,
-        CancellationToken cancellationToken = default)
+    public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, string interactionType, CancellationToken cancellationToken = default)
     {
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
         var privacyAgent = await privacyAgentLazy.Value;
@@ -68,8 +63,7 @@ public sealed class InteractionFilter(
 
         if (importancePayload is null)
         {
-            logger.LogWarning(
-                "Failed to parse importance payload for interaction type {InteractionType}", interactionType);
+            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
         return new InteractionFilterResult(false, false, null);

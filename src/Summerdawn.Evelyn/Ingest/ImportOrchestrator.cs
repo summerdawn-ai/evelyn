@@ -112,9 +112,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
     }
 
-    private static async Task ImportRunsAsync(
-        SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType,
-        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
+    private static async Task ImportRunsAsync(SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType, Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
     {
         string resourceDir = Path.Combine(accountDir, resourceType);
         if (!Directory.Exists(resourceDir))
@@ -655,9 +653,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
     }
 
-    private static async Task UpsertImportRunAsync(
-        SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder,
-        CancellationToken ct)
+    private static async Task UpsertImportRunAsync(SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder, CancellationToken ct)
     {
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();

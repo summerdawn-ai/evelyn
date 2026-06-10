@@ -9,12 +9,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// <summary>
 /// Coordinates the end-to-end stage-two conversion phase.
 /// </summary>
-public sealed class ConvertService(
-    IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter,
-    ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter,
-    EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter,
-    LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter,
-    IContactManager contactManager, ILogger<ConvertService> logger)
+public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConvertService> logger)
 {
     /// <summary>
     /// Runs the conversion phase.
@@ -39,32 +34,21 @@ public sealed class ConvertService(
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
-        logger.LogInformation(
-            "Finished contact conversion with {ContactCount} contacts and {SeedInteractionCount} seed interactions.",
-            convertedContacts.Count, contactSeedInteractions.Count);
+        logger.LogInformation("Finished contact conversion with {ContactCount} contacts and {SeedInteractionCount} seed interactions.", convertedContacts.Count, contactSeedInteractions.Count);
 
         var emailConversations = emailConversationSplitter.Split(snapshot.EmailMessages);
         logger.LogInformation("Starting email conversation conversion for {ConversationCount} conversations.", emailConversations.Count);
-        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversations,
-            snapshot.EmailParticipants,
-            cancellationToken);
-        logger.LogInformation(
-            "Finished email conversation conversion with {InteractionCount} interactions.",
-            emailInteractions.Count);
+        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversations, snapshot.EmailParticipants, cancellationToken);
+        logger.LogInformation("Finished email conversation conversion with {InteractionCount} interactions.", emailInteractions.Count);
 
         var linkedInConversations = linkedInConversationSplitter.Split(snapshot.LinkedInMessages);
         logger.LogInformation("Starting LinkedIn conversation conversion for {ConversationCount} conversations.", linkedInConversations.Count);
-        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversations,
-            cancellationToken);
-        logger.LogInformation(
-            "Finished LinkedIn conversation conversion with {InteractionCount} interactions.",
-            linkedInInteractions.Count);
+        var linkedInInteractions = await linkedInInteractionConverter.ConvertAsync(linkedInConversations, cancellationToken);
+        logger.LogInformation("Finished LinkedIn conversation conversion with {InteractionCount} interactions.", linkedInInteractions.Count);
 
         logger.LogInformation("Starting calendar event conversion for {EventCount} events.", snapshot.CalendarEvents.Count);
         var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
-        logger.LogInformation(
-            "Finished calendar event conversion with {InteractionCount} interactions.",
-            eventInteractions.Count);
+        logger.LogInformation("Finished calendar event conversion with {InteractionCount} interactions.", eventInteractions.Count);
 
         InteractionEntity[] allInteractions =
         [

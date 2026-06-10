@@ -17,9 +17,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// <param name="participants">The raw email participant rows.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(
-        IReadOnlyCollection<SplitEmailConversation> conversations,
-        IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitEmailConversation> conversations, IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
     {
         var participantsByMessage = participants
             .GroupBy(participant => participant.MessageId)
@@ -98,8 +96,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
             }
 
             string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(
-                conversation.Messages.Count, "message")}";
+            string messageText = $"{conversation.Messages.Count} {ConvertHeuristics.Pluralize(conversation.Messages.Count, "message")}";
             string description = title is null
                 ? $"Email conversation across {durationText} and {messageText}"
                 : $"Email thread '{title}' across {durationText} and {messageText}";

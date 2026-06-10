@@ -25,8 +25,7 @@ public sealed class ContactComparer
             string? lookupKey = ConvertHeuristics.IdentityLookupKey("LinkedInProfileUrl", linkedInProfileUrl);
             if (lookupKey is not null && index.IdentityIndex.TryGetValue(("LinkedInProfileUrl", lookupKey), out string? contactId))
             {
-                return new ContactComparisonResult(
-                    contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
+                return new ContactComparisonResult(contactId, 1.0, $"Matched LinkedIn profile URL {linkedInProfileUrl}.", null);
             }
         }
 
@@ -67,11 +66,7 @@ public sealed class ContactComparer
                 }
             }
 
-            return new ContactComparisonResult(
-                contactId,
-                0.75,
-                $"Matched unique normalized name '{displayName}'.",
-                suggestedIdentity);
+            return new ContactComparisonResult(contactId, 0.75, $"Matched unique normalized name '{displayName}'.", suggestedIdentity);
         }
 
         return null;

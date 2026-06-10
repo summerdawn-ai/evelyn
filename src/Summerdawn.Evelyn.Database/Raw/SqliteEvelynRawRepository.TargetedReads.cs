@@ -5,11 +5,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 public sealed partial class SqliteEvelynRawRepository
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RawEmailMessageRecord>> LoadEmailMessagesAsync(
-        string conversationId,
-        string? firstUtc,
-        string? lastUtc,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RawEmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -54,9 +50,7 @@ public sealed partial class SqliteEvelynRawRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RawEmailParticipantRecord>> LoadEmailParticipantsAsync(
-        IReadOnlyCollection<string> messageIds,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RawEmailParticipantRecord>> LoadEmailParticipantsAsync(IReadOnlyCollection<string> messageIds, CancellationToken cancellationToken = default)
     {
         if (messageIds.Count == 0)
         {
@@ -104,11 +98,7 @@ public sealed partial class SqliteEvelynRawRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RawLinkedInMessageRecord>> LoadLinkedInMessagesAsync(
-        string conversationId,
-        string? firstUtc,
-        string? lastUtc,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RawLinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -193,9 +183,7 @@ public sealed partial class SqliteEvelynRawRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RawCalendarAttendeeRecord>> LoadCalendarAttendeesAsync(
-        string eventId,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RawCalendarAttendeeRecord>> LoadCalendarAttendeesAsync(string eventId, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -270,9 +258,7 @@ public sealed partial class SqliteEvelynRawRepository
     }
 
     /// <inheritdoc />
-    public async Task<RawLinkedInConnectionRecord?> LoadLinkedInConnectionAsync(
-        string profileUrl,
-        CancellationToken cancellationToken = default)
+    public async Task<RawLinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
@@ -303,12 +289,7 @@ public sealed partial class SqliteEvelynRawRepository
             ("@profileUrl", profileUrl));
     }
 
-    private static async Task<T?> ReadSingleOrDefaultAsync<T>(
-        SqliteConnection connection,
-        string sql,
-        Func<SqliteDataReader, T> map,
-        CancellationToken cancellationToken,
-        params (string Name, object? Value)[] parameters)
+    private static async Task<T?> ReadSingleOrDefaultAsync<T>(SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
     {
         await using var command = CreateCommand(connection, transaction: null, sql, parameters);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);

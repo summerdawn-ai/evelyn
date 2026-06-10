@@ -20,8 +20,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
             return null;
         }
 
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"profile/full?username={Uri.EscapeDataString(username)}");
         request.Headers.Add("X-linkdapi-apikey", apiKey);
 
         using var response = await httpClient.SendAsync(request, cancellationToken);
@@ -110,14 +109,10 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
     }
 
     private sealed record LinkdApiProfileResponseDto(int? Status, LinkdApiProfileDataDto? Data);
-    private sealed record LinkdApiProfileDataDto(
-        string? Summary, string? Headline, LinkdApiGeoDto? Geo, LinkdApiIndustryDto? Industry,
-        LinkdApiPositionDto[]? Position);
+    private sealed record LinkdApiProfileDataDto(string? Summary, string? Headline, LinkdApiGeoDto? Geo, LinkdApiIndustryDto? Industry, LinkdApiPositionDto[]? Position);
     private sealed record LinkdApiGeoDto(string? Full);
     private sealed record LinkdApiIndustryDto(string? Name);
-    private sealed record LinkdApiPositionDto(
-        string? CompanyName, string? Title, string? Description, string? LocationName,
-        LinkdApiDateRangeDto? StartEndDate);
+    private sealed record LinkdApiPositionDto(string? CompanyName, string? Title, string? Description, string? LocationName, LinkdApiDateRangeDto? StartEndDate);
     private sealed record LinkdApiDateRangeDto(LinkdApiDatePointDto? Start, LinkdApiDatePointDto? End);
     private sealed record LinkdApiDatePointDto(int? Year, int? Month);
 }

@@ -220,9 +220,7 @@ public sealed partial class SqliteEvelynRawRepository
         return new RawEnrichmentSnapshot(contacts, linkedInConnections, linkedInMessages, emailMessages, emailParticipants, calendarEvents, calendarAttendees);
     }
 
-    private static async Task<List<T>> ReadAllAsync<T>(
-        SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken,
-        params (string Name, object? Value)[] parameters)
+    private static async Task<List<T>> ReadAllAsync<T>(SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
     {
         var results = new List<T>();
         await using var command = CreateCommand(connection, transaction: null, sql, parameters);
@@ -236,9 +234,7 @@ public sealed partial class SqliteEvelynRawRepository
         return results;
     }
 
-    private static SqliteCommand CreateCommand(
-        SqliteConnection connection, SqliteTransaction? transaction, string sql,
-        params (string Name, object? Value)[] parameters)
+    private static SqliteCommand CreateCommand(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
     {
         var command = connection.CreateCommand();
         command.Transaction = transaction;

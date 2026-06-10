@@ -12,12 +12,7 @@ namespace Summerdawn.Evelyn.Enrich;
 /// <summary>
 /// Coordinates stage-three enrichment by running per-item workers in parallel scopes.
 /// </summary>
-public sealed class EnrichService(
-    EvelynDerivedDbContext dbContext,
-    IContactManager contactManager,
-    IServiceScopeFactory serviceScopeFactory,
-    IOptions<EnrichServiceOptions> options,
-    ILogger<EnrichService> logger) : IDisposable
+public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<EnrichServiceOptions> options, ILogger<EnrichService> logger) : IDisposable
 {
     private readonly SemaphoreSlim interactionMutationGate = new(1, 1);
 
@@ -41,14 +36,8 @@ public sealed class EnrichService(
         int remainingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingContactsAsync(cancellationToken);
 
-        var result = new EnrichRunResult(
-            interactionStats.Processed,
-            interactionStats.FilteredPrivate,
-            interactionStats.FilteredIrrelevant,
-            contactStats.Processed,
-            contactStats.Skipped,
-            interactionStats.Errors + contactStats.Errors,
-            new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        var result = new EnrichRunResult(interactionStats.Processed, interactionStats.FilteredPrivate, interactionStats.FilteredIrrelevant, contactStats.Processed, contactStats.Skipped,
+            interactionStats.Errors + contactStats.Errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
 
         logger.LogInformation(
             "Finished parallel stage-three enrichment with {Processed} processed interactions, {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, {RemainingInteractions} interactions remaining, and {RemainingContacts} contacts remaining.",

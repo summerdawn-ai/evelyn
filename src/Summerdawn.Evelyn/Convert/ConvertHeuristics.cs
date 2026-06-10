@@ -373,8 +373,7 @@ internal static class ConvertHeuristics
     /// </summary>
     public static string? InferCategory(string? displayName, string? title, string? company)
     {
-        string combined = $"{NormalizeWhitespace(
-            displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
+        string combined = $"{NormalizeWhitespace(displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
         if (Regex.IsMatch(combined, @"\b(ventures?|capital|vc|investor|fund|angel)\b", RegexOptions.IgnoreCase))
         {
             return "Investor";
