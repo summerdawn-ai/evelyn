@@ -52,6 +52,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Shared cache is a separate concern from the main relationship graph** — public-profile payloads belong in `shared.db`, not in `raw.db` and not in the main derived graph tables.
 - **Enrichment prompts and config are embedded resources** — prompt markdown and `agents.json` live in the core project so agent behavior stays versioned with the code.
 - **UTC timestamps, not date-only values** — interaction history stores UTC instants and leaves timezone-sensitive display decisions to later layers.
+- **Contact processing state now drives the remaining stage-three queue** — contact enrichment only loads `Provisional` contacts, and contacts move to `Enriched` once stage three has fully reviewed them.
 
 ### AI Agent Layer Design
 

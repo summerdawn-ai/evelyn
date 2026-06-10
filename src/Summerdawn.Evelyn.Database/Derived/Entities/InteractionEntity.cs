@@ -97,4 +97,13 @@ public sealed class InteractionEntity
     /// </summary>
     [InverseProperty(nameof(InteractionAttributeEntity.Interaction))]
     public ICollection<InteractionAttributeEntity> Attributes { get; set; } = [];
+
+    /// <summary>
+    /// Returns a concise human-readable label for the interaction.
+    /// </summary>
+    /// <returns>A log-friendly interaction label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Title) ? string.IsNullOrWhiteSpace(Summary) ? string.IsNullOrWhiteSpace(Description) ? Type : Description : Summary : Title)} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"Interaction {{ Type={Type}, Title={Title}, ProcessingState={ProcessingState}, Id={Id} }}";
 }

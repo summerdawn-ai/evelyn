@@ -19,7 +19,7 @@ public sealed class ContactComparerTests
         double? expectedConfidence)
     {
         var comparer = new ContactComparer();
-        var index = ContactLookupIndex.Create( [ ConvertTestData.CreateContact("contact-alice", "Alice Example", ("EmailAddress", "alice@example.com"),
+        var index = ContactLookupIndex.Create([ ConvertTestData.CreateContact("contact-alice", "Alice Example", ("EmailAddress", "alice@example.com"),
                 ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
             ConvertTestData.CreateContact("contact-chris-1", "Chris Example", ("EmailAddress", "chris.one@example.com")),
             ConvertTestData.CreateContact("contact-chris-2", "Chris Example", ("EmailAddress", "chris.two@example.com")),

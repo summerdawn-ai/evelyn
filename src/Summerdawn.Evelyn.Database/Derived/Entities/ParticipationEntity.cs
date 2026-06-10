@@ -75,4 +75,13 @@ public sealed class ParticipationEntity
     [ForeignKey(nameof(ContactId))]
     [InverseProperty(nameof(Entities.ContactEntity.Participations))]
     public ContactEntity Contact { get; set; } = null!;
+
+    /// <summary>
+    /// Returns a concise human-readable label for the participation.
+    /// </summary>
+    /// <returns>A log-friendly participation label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(LinkKind) ? $"{ContactId} -> {InteractionId}" : $"{LinkKind} {ContactId} -> {InteractionId}")} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"Participation {{ LinkKind={LinkKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }

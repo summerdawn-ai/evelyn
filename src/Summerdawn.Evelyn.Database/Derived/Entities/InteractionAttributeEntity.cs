@@ -61,4 +61,13 @@ public sealed class InteractionAttributeEntity
     [ForeignKey(nameof(InteractionId))]
     [InverseProperty(nameof(Entities.InteractionEntity.Attributes))]
     public InteractionEntity Interaction { get; set; } = null!;
+
+    /// <summary>
+    /// Returns a concise human-readable label for the interaction attribute.
+    /// </summary>
+    /// <returns>A log-friendly interaction-attribute label that keeps the identifier visible.</returns>
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Type : $"{Type}: {Value}")} [{Id}]";
+
+    /// <inheritdoc />
+    public override string ToString() => $"InteractionAttribute {{ Type={Type}, Value={Value}, InteractionId={InteractionId}, Id={Id} }}";
 }
