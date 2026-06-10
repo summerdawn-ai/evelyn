@@ -1,16 +1,14 @@
 # Data Pipeline
 
-This document describes Evelyn's current local-first pipeline from imported source material to a queryable relationship graph. For the agentic stage in more detail, see [ENRICHMENT.md](ENRICHMENT.md).
+This document describes Evelyn's current local-first pipeline from imported source material to the queryable relationship graph used by the app today. For the stage-three agentic behavior in more detail, see [ENRICHMENT.md](ENRICHMENT.md).
 
-## Data Stores
+Sensitive source material stays local. Evelyn's active pipeline is:
 
-Evelyn currently uses three local SQLite databases:
+- `raw.db` for imported Outlook and LinkedIn source data
+- `derived.db` for contacts, interactions, participations, attributes, and workflow state
+- `shared.db` for reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
 
-| File | Purpose |
-|---|---|
-| `raw.db` | Sensitive source material imported from Outlook and LinkedIn |
-| `derived.db` | Contacts, interactions, participations, attributes, and workflow state used by convert, enrich, and query |
-| `shared.db` | Reusable cache data that is not part of the main relationship graph, currently public LinkedIn profile cache entries |
+There is no active `clean.db` stage anymore. Convert and enrich write directly into `derived.db`, and query reads that same derived graph.
 
 ---
 
@@ -19,112 +17,131 @@ Evelyn currently uses three local SQLite databases:
 Import raw Outlook and LinkedIn exports into `raw.db`.
 
 - This stage stores source payloads only.
-- The raw database is the source of truth for sensitive material.
-- Re-running ingest is allowed; later stages rebuild from raw data rather than mutating raw records in place.
+- The raw database is the source of truth for sensitive imported material.
+- Re-running ingest is allowed; later stages rebuild from raw data rather than treating earlier derived rows as the source of truth.
 
 **State after this stage:** raw source data only.
 
 ---
 
-## Stage 2 - Convert (Deterministic, In Place)
+## Stage 2 - Convert (Deterministic)
 
-Convert raw source data into initial derived contacts, interactions, and participations inside `derived.db`.
+Build the initial relationship graph in `derived.db` from raw data without any LLM involvement.
 
-### Inputs
-
-`ConvertService` asks the raw repository for a `RawEnrichmentSnapshot`, which contains the source rows needed by the stage-two and stage-three pipeline.
+Overall orchestration lives in [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs).
 
 ### Contacts
 
-- `ContactConverter` converts usable Outlook contacts and LinkedIn connections into derived contacts plus identities.
-- `ContactManager` owns contact lookup and write-through creation during the run.
-- Contacts created at this stage are kept in the main `Contact` table even before final cleanup exists.
+1. Load the raw snapshot that will drive the rest of the pipeline run.
+2. Convert usable Outlook contacts and LinkedIn connections into derived contacts and identities.
+3. Store those contacts directly in the main derived contact tables.
+4. Keep provisional contacts in place; there is no separate draft database.
 
-### Seed Interactions
+Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) coordinates the stage and persists the initial derived graph.
 
-`ContactSeedInteractionBuilder` creates synthetic interactions for source facts that are useful later even without message text:
+### Interactions
 
-- `OutlookContactCreated`
-- `LinkedInConnectionCreated`
+1. Add synthetic seed interactions for source facts that matter even when there is no message text yet:
+   - `OutlookContactCreated`
+   - `LinkedInConnectionCreated`
+2. Group email messages into conversation windows using deterministic gap rules.
+3. Group LinkedIn inbox messages into conversation windows using the same general approach.
+4. Project calendar events directly into derived interactions.
+5. Persist the resulting interactions into `derived.db`.
 
-### Source-Specific Interactions
+Implementation: [`ContactSeedInteractionBuilder`](../src/Summerdawn.Evelyn/Convert/Contact/ContactSeedInteractionBuilder.cs) creates the synthetic contact-created interactions, [`EmailConversationSplitter`](../src/Summerdawn.Evelyn/Convert/Email/EmailConversationSplitter.cs) groups raw email messages into conversation windows, [`EmailInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Email/EmailInteractionConverter.cs) turns those windows into derived email interactions, [`LinkedInConversationSplitter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInConversationSplitter.cs) groups raw LinkedIn messages, [`LinkedInInteractionConverter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInInteractionConverter.cs) turns those windows into derived LinkedIn interactions, and [`EventInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Event/EventInteractionConverter.cs) projects calendar events directly into derived interactions.
 
-- `EmailConversationSplitter` groups raw email messages into conversation windows using deterministic gap rules.
-- `LinkedInConversationSplitter` does the same for LinkedIn inbox messages.
-- `EventInteractionConverter` projects calendar events directly.
-- `EmailInteractionConverter`, `LinkedInInteractionConverter`, and `EventInteractionConverter` create derived `Interaction` rows plus `Participation` rows.
+### Participations And Provenance
 
-### Persistence Model
+1. Create `Participation` rows for contacts that are already known from the source material.
+2. Store a `SourceReference` on each interaction so later stages can reload the detailed raw context without copying raw payloads into `derived.db`.
+3. Reset and rebuild the derived graph from the latest raw snapshot for each convert run.
 
-- Derived rows are written directly into `derived.db`; there is no separate draft database.
-- Contacts and interactions carry workflow state in place.
-- Interactions created by convert are stored with raw `SourceReference` values so enrichment can reload the detailed source context later without copying raw payloads into the derived database.
+Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) resets the derived state for the run and persists the rebuilt contacts, interactions, and participations.
 
-**State after this stage:** provisional contacts, collated interactions, and provenance-carrying participations exist in `derived.db`.
+**State after this stage:** provisional contacts, collated interactions, and participations exist in `derived.db`, all built deterministically from `raw.db`.
 
 ---
 
-## Stage 3 - Enrich (Agentic, In Place)
+## Stage 3 - Enrich, Filter, and Summarize (Agentic)
 
 Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from the raw snapshot.
 
-### Interaction Pass
+This stage happens in a fixed order:
 
-`EnrichService` first loads collated interactions from `derived.db` and processes them one by one.
+1. interaction filtering and interaction enrichment
+2. contact enrichment
 
-For each interaction:
+Interaction enrichment runs first so any new contact-shaped entities discovered there are available to the same stage-three run.
 
-1. Parse the stored `SourceReference`.
-2. Reload the relevant raw messages or event rows from the raw snapshot.
-3. Run the filtering step.
-4. If the interaction survives filtering, build the enrichment prompt.
-5. Persist the updated summary, topic attributes, and any new participations back into `derived.db`.
+Overall orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs).
 
-### Filtering
+### Interaction Filtering
 
-The filtering step marks interactions in place as filtered when they are private or irrelevant.
+For each collated interaction, Evelyn reloads the matching raw messages or event rows and runs a compact filter pass before doing any full enrichment.
 
-- Private interactions remain local but should stay out of the user-facing query graph.
-- Unimportant interactions remain stored for traceability but are explicitly flagged.
+1. Build a compact filter prompt from the collated interaction plus the relevant raw source material.
+2. Run the **Privacy filter** to decide whether the interaction is private and should remain local but hidden from the user-facing graph.
+3. Run the **Importance filter** for email and LinkedIn conversation interactions to decide whether the interaction is relevant enough to keep in the main graph.
+4. Run the **Event importance filter** for calendar events to distinguish meaningful social or professional events from low-signal reminders, logistics, or personal task items.
+5. If an interaction is filtered out, persist that decision in place in `derived.db` and keep the raw source data local for traceability.
 
-### Participant Handling
+Implementation: prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs); filter execution lives in [`InteractionFilter`](../src/Summerdawn.Evelyn/Enrich/InteractionFilter.cs); the filter agents are defined by [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs) and configured in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
 
-For surviving interactions, enrichment may add more graph structure:
+### Interaction Enrichment
 
-- deterministic participations recovered from the raw source rows
-- suggested contacts returned by the LLM as likely real people mentioned in the interaction
+For each interaction that survives filtering, Evelyn performs the richer stage-three enrichment pass.
 
-Those links are still stored as first-class `Participation` rows, with provenance preserved on the participation rather than on a temporary contact object.
+1. Reload the detailed raw context from `raw.db` using the stored `SourceReference`.
+2. Recover directly observable participants from the raw source material and attach them deterministically where possible.
+3. Build the full enrichment prompt from the interaction plus its reloaded source context.
+4. Extract and return:
+    - a privacy-safe **summary**
+    - reusable **topic tags**
+    - **participant candidates** for likely real people mentioned in the interaction
+5. Persist the summary, topic attributes, and any new participations back into `derived.db`.
 
-### Contact Pass
+These links are still stored as first-class `Participation` rows, with provenance kept on the participation itself.
 
-After interaction enrichment, `EnrichService` runs a separate contact-enrichment pass.
+Implementation: prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), agent execution lives in [`InteractionEnricher`](../src/Summerdawn.Evelyn/Enrich/InteractionEnricher.cs), and persistence/orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs).
 
-- Inputs come from the derived contact, matching raw Outlook contact, matching raw LinkedIn connection, and optional public LinkedIn profile data.
-- Public LinkedIn profiles are looked up through `ILinkedInProfileClient`, which currently uses only the persistent `shared.db` cache in the default app wiring.
-- Contact enrichment writes structured summaries and topic-style attributes back into `derived.db`.
+### Contact Enrichment
+
+After the interaction pass, Evelyn enriches contacts.
+
+1. Load the current derived contact together with any matching raw Outlook contact, matching raw LinkedIn connection, and cached public LinkedIn profile data.
+2. Build one prompt from that combined evidence.
+3. Extract a contact **summary** and reusable **topic tags**.
+4. Write those results back into `derived.db`.
+
+Public LinkedIn profiles are loaded through the profile client and currently come from the persistent cache in `shared.db` in the default app wiring.
+
+Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction lives in [`ContactPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/Contact/ContactPromptBuilder.cs), and agent execution lives in [`ContactEnricher`](../src/Summerdawn.Evelyn/Enrich/Contact/ContactEnricher.cs).
 
 ### Execution Model
 
-The current implementation is single-process and effectively serial through the interaction loop. The design intentionally keeps each interaction as an independent unit so this stage can be parallelized later.
+- The current implementation is effectively serial through the interaction loop.
+- The stage is intentionally shaped so interactions can be processed independently later if parallelization is added.
 
-**State after this stage:** `derived.db` contains filtered and enriched interactions plus enriched contacts, while raw source material still lives only in `raw.db` and cached public-profile payloads live in `shared.db`.
+**State after this stage:** `derived.db` contains filtered and enriched interactions plus enriched contacts; raw source material still lives only in `raw.db`, and cached public-profile payloads live in `shared.db`.
 
 ---
 
 ## Stage 4 - Query (Deterministic)
 
-`QueryService` and the query agent execute SQL directly against `derived.db`.
+Query the derived relationship graph directly.
 
-- Query does not read from `raw.db`.
-- Query does not depend on the legacy clean database.
-- The main query graph is the same derived graph that convert and enrich update in place.
+1. Execute SQL-backed queries directly against `derived.db`.
+2. Keep query isolated from `raw.db` so sensitive source payloads are not part of the normal query surface.
+3. Read from the same derived graph that convert and enrich update in place.
 
-**State after this stage:** the user can query the derived relationship graph in natural language.
+Implementation: [`QueryService`](../src/Summerdawn.Evelyn/Query/QueryService.cs), [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs), and [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
+
+**State after this stage:** the current local relationship graph is ready for natural-language and SQL-backed query.
 
 ---
 
-## Planned Later Stage: Cleanup / Finalization
+## Planned Later Stage - Cleanup / Finalization
 
 A dedicated cleanup/finalization stage is still planned but is not implemented yet.
 
