@@ -82,6 +82,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
+        // Replace contacts once up front so reruns remove deleted contacts before page imports refill the table.
         if (Directory.GetDirectories(root).Select(accountDir => Path.Combine(accountDir, "contacts")).Any(Directory.Exists))
         {
             await ReplaceContactsAsync(conn, ct);
@@ -120,6 +121,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
+        // Import each run page-by-page inside short transactions so a partial failure does not discard earlier pages.
         foreach (string? runDir in Directory.GetDirectories(resourceDir).OrderBy(d => d))
         {
             int total = 0;
@@ -180,6 +182,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         AddParams(partCmd, "$message_id", "$role", "$display_name", "$address", "$ordinal");
 
         int count = 0;
+        // Upsert the message first, then rebuild its participant rows from the same payload page.
         foreach (var msg in values.EnumerateArray())
         {
             string? messageId = msg.Str("id");

@@ -20,6 +20,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// <returns>The derived interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees, CancellationToken cancellationToken = default)
     {
+        // Group attendees once so each event can resolve its participant list without repeated filtering.
         var attendeesByEvent = attendees
             .GroupBy(attendee => attendee.EventId)
             .ToDictionary(group => group.Key, group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
@@ -34,6 +35,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Start with organizer and attendee identities because explicit participant rows are stronger than subject heuristics.
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
             var organizerResolution = await contactManager.ResolveOrCreateAsync(
@@ -66,6 +68,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
             if (resolvedContacts.Count == 0)
             {
+                // Fall back to subject parsing only when the explicit attendee graph resolved nobody.
                 var index = await contactManager.GetLookupIndexAsync(cancellationToken);
                 foreach (var subjectResolution in MatchContactsFromSubject(calendarEvent.Subject, index))
                 {
@@ -78,6 +81,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Persist only events with at least one resolved participant so the collated graph stays person-centered.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
             string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
             results.Add(
@@ -124,6 +128,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             return [];
         }
 
+        // First try exact full-name phrases before dropping to looser meeting-title heuristics.
         string subjectText = ConvertHeuristics.NormalizeText(subject);
         var found = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
@@ -141,6 +146,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             }
         }
 
+        // Then try the smaller set of patterns that often expose participant names inside meeting titles.
         var patterns = new List<string>();
         var matchWith = Regex.Match(subjectText, @"\bwith\s+(.+)$", RegexOptions.IgnoreCase);
         if (matchWith.Success)

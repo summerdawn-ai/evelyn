@@ -59,6 +59,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
     /// </summary>
     private async Task<InteractionStageStats> EnrichInteractionsAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Snapshot the current interaction queue up front so workers operate on a stable set of ids.
         var interactionIds = await dbContext.Interactions
             .AsNoTracking()
             .Where(interaction =>
@@ -80,6 +81,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
             CancellationToken = cancellationToken,
         };
 
+        // Fan out one scoped worker per interaction and keep only run-level counters in this coordinator.
         await Parallel.ForEachAsync(
             interactionIds,
             options,
@@ -116,6 +118,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
                 }
             });
 
+        // Emit one summary after the queue snapshot has been drained.
         logger.LogInformation(
             "Finished interaction enrichment with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, {Errors} errors, and {Remaining} interactions remaining.",
             processed,
@@ -132,6 +135,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
     /// </summary>
     private async Task<ContactStageStats> EnrichContactsAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Contact enrichment starts only after interaction enrichment so any newly created contacts are visible here.
         var contactIds = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact => contact.ProcessingState == DerivedProcessingStates.Provisional)
@@ -152,6 +156,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
             CancellationToken = cancellationToken,
         };
 
+        // Run one scoped worker per contact while this service only aggregates run-wide counters.
         await Parallel.ForEachAsync(
             contactIds,
             options,
@@ -177,6 +182,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
                 }
             });
 
+        // Log the queue outcome after all provisional contacts in this snapshot were attempted.
         logger.LogInformation(
             "Finished contact enrichment with {Processed} processed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} contacts remaining.",
             processed,

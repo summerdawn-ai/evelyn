@@ -27,6 +27,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
     /// <returns>The privacy and importance outcome for the interaction.</returns>
     public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, string interactionType, CancellationToken cancellationToken = default)
     {
+        // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
         var privacyAgent = await privacyAgentLazy.Value;
         var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
@@ -37,6 +38,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
             return new InteractionFilterResult(true, false, privacyPayload.Reason);
         }
 
+        // Reuse the email importance filter for LinkedIn conversations until there is a LinkedIn-specific model.
         string? importanceKey = interactionType switch
         {
             "EmailConversation" => AgentKeys.EmailImportanceFilter,
@@ -50,6 +52,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
             return new InteractionFilterResult(false, false, null);
         }
 
+        // Default malformed importance payloads to "important" so parsing issues do not hide interactions.
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
             : await emailImportanceAgentLazy.Value;

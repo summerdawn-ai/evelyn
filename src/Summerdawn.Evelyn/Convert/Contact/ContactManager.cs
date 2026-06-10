@@ -34,6 +34,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
         try
         {
+            // Prefer an existing match, but enrich that contact with a newly discovered identity when the comparer found one.
             var match = comparer.Match(lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()), emailAddress, displayName, linkedInProfileUrl);
 
             if (match is not null)
@@ -64,6 +65,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return new ContactResolutionResult(contact, match.Confidence, match.Evidence, false);
             }
 
+            // Stop here for self/automated addresses because they should never become real contacts in the graph.
             if (ConvertHeuristics.IsSelf(emailAddress, displayName, linkedInProfileUrl) ||
                 (!string.IsNullOrWhiteSpace(emailAddress) && ConvertHeuristics.LooksAutomated(emailAddress, displayName)
                 ))
@@ -76,6 +78,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return null;
             }
 
+            // Create a provisional contact only when there is enough display evidence to represent a person.
             string? createdDisplayName = ConvertHeuristics.BestNonEmpty(displayName, emailAddress, linkedInProfileUrl);
             if (createdDisplayName is null)
             {
@@ -140,6 +143,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             await dbContext.SaveChangesAsync(cancellationToken);
             dbContext.ChangeTracker.Clear();
 
+            // Refresh the in-memory caches immediately so later resolutions in the same run can see the new contact.
             contactsById[createdContact.Id] = createdContact;
             lookupIndex = ContactLookupIndex.Create(contactsById.Values);
 
@@ -181,6 +185,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return;
             }
 
+            // Load and normalize the current contact graph once so all later resolutions can stay in-memory.
             var contacts = await dbContext.Contacts
                 .AsNoTracking()
                 .Include(contact => contact.Identities)

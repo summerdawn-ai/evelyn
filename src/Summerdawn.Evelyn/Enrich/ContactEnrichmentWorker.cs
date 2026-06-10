@@ -20,6 +20,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// </summary>
     public async Task<ContactWorkResult> RunAsync(string contactId, CancellationToken cancellationToken = default)
     {
+        // Load the tracked contact with identities because enrichment may update summary and generated attributes.
         var contact = await dbContext.Contacts
             .Include(candidate => candidate.Identities)
             .SingleOrDefaultAsync(candidate => candidate.Id == contactId, cancellationToken);
@@ -31,6 +32,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
 
         try
         {
+            // Gather all raw/profile material first so we can cheaply skip contacts with no meaningful source input.
             var context = await BuildContactContextAsync(contact, rawRepository, cancellationToken);
             if (!HasContactSourceMaterial(context))
             {
@@ -40,6 +42,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
+            // Treat an empty agent result as a reviewed no-op rather than a hard failure.
             var result = await contactEnricher.EnrichAsync(context, cancellationToken);
             if (result.Summary is null && result.Topics.Count == 0)
             {
@@ -49,6 +52,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
+            // Persist the summary/topics and workflow marker together so reruns stay idempotent.
             await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, DateTimeOffset.UtcNow, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
@@ -65,6 +69,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// </summary>
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
+        // Resolve the raw-source keys from derived identities before fetching any external context.
         string? outlookContactId = GetIdentityValue(contact, "OutlookContactId");
         string? linkedInProfileUrl = GetIdentityValue(contact, "LinkedInProfileUrl");
 
@@ -78,6 +83,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             ? null
             : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
 
+        // Keep all source material in one prompt context so the enricher does not need to perform more I/O.
         return new ContactEnrichmentContext(contact, rawOutlookContact, rawLinkedInConnection, linkedInPublicProfile);
     }
 

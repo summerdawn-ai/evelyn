@@ -21,6 +21,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
+            // Gather the strongest resolved contacts across sender and recipient roles before building the interaction.
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
             var externalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -76,6 +77,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
+            // Derive the human-facing title and description only after the kept participant set is known.
             string? sourceTitle = ConvertHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
             string namesText = string.Join(", ", externalNames.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
             string durationText = ConvertHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);

@@ -20,6 +20,7 @@ public sealed class ContactConverter
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
+        // Seed the graph from Outlook first because those rows provide the strongest email-backed identities.
         foreach (var row in contacts)
         {
             string? displayName = ConvertHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
@@ -53,6 +54,7 @@ public sealed class ContactConverter
             convertedContacts[contact.Id] = contact;
         }
 
+        // Fold LinkedIn connections into that seed graph when a name maps to exactly one existing contact.
         foreach (var row in linkedInConnections)
         {
             string? fullName = ConvertHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
@@ -96,6 +98,7 @@ public sealed class ContactConverter
                 convertedContacts[contact.Id] = contact;
             }
 
+            // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
             contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
@@ -125,6 +128,7 @@ public sealed class ContactConverter
     /// </summary>
     private static void AddIdentity(MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
     {
+        // Normalize kind/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
         string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
         if (lookupKey is null)
         {
