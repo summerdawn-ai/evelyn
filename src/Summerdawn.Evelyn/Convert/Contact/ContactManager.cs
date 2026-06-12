@@ -92,7 +92,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             var createdContact = new ContactEntity
             {
                 Id = Guid.NewGuid().ToString("D"),
-                ProcessingState = DerivedProcessingStates.Provisional,
+                ProcessingState = ProcessingState.Provisional,
                 DisplayName = createdDisplayName,
                 GivenName = givenName,
                 FamilyName = familyName,
@@ -117,7 +117,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     {
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
-                        Type = "EmailAddress",
+                        Type = ContactIdentityType.EmailAddress,
                         Value = ConvertHeuristics.NormalizeWhitespace(emailAddress),
                         SourceMethod = sourceMethod,
                         SourceKind = sourceKind,
@@ -134,7 +134,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     {
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
-                        Type = "LinkedInProfileUrl",
+                        Type = ContactIdentityType.LinkedInProfileUrl,
                         Value = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),
                         SourceMethod = sourceMethod,
                         SourceKind = sourceKind,

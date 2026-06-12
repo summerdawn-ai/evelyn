@@ -16,7 +16,7 @@ public sealed class EvelynDbContextAuditTimestampTests
         var contact = new ContactEntity
         {
             Id = "contact-1",
-            ProcessingState = "Provisional",
+            ProcessingState = ProcessingState.Provisional,
             DisplayName = "Alice Example",
             GivenName = "Alice",
             FamilyName = "Example",

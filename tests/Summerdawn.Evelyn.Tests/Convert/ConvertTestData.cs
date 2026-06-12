@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -6,7 +5,7 @@ namespace Summerdawn.Evelyn.Tests.Convert;
 
 internal static class ConvertTestData
 {
-    public static ContactEntity CreateContact(string id, string displayName, params (string Type, string Value)[] identities)
+    public static ContactEntity CreateContact(string id, string displayName, params (ContactIdentityType Type, string Value)[] identities)
     {
         var identityEntities = identities
             .Select(
@@ -27,7 +26,7 @@ internal static class ConvertTestData
         return new ContactEntity
         {
             Id = id,
-            ProcessingState = DerivedProcessingStates.Provisional,
+            ProcessingState = ProcessingState.Provisional,
             DisplayName = displayName,
             GivenName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
             FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()

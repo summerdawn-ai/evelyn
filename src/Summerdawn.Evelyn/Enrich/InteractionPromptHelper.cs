@@ -36,13 +36,13 @@ internal static class InteractionPromptHelper
     /// <summary>
     /// Converts stored interaction type codes into lower-case prompt labels.
     /// </summary>
-    internal static string FormatInteractionType(string interactionType) =>
+    internal static string FormatInteractionType(InteractionType interactionType) =>
         interactionType switch
         {
-            "EmailConversation" => "email conversation",
-            "LinkedInConversation" => "linkedin conversation",
-            "CalendarEvent" => "calendar event",
-            _ => interactionType,
+            InteractionType.EmailConversation => "email conversation",
+            InteractionType.LinkedInConversation => "linkedin conversation",
+            InteractionType.CalendarEvent => "calendar event",
+            _ => interactionType.ToString(),
         };
 
     /// <summary>

@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// </summary>
 public sealed class ContactLookupIndex
 {
-    private ContactLookupIndex(IReadOnlyDictionary<string, ContactEntity> contactsById, IReadOnlyDictionary<(string Type, string Value), string> identityIndex,
+    private ContactLookupIndex(IReadOnlyDictionary<string, ContactEntity> contactsById, IReadOnlyDictionary<(ContactIdentityType Type, string Value), string> identityIndex,
         IReadOnlyDictionary<string, IReadOnlyCollection<string>> nameIndex,
         IReadOnlyDictionary<string, string> fullNameIndex,
         IReadOnlyDictionary<string, string> firstNameIndex)
@@ -27,7 +27,7 @@ public sealed class ContactLookupIndex
     /// <summary>
     /// Gets the identity index keyed by normalized identity type and value.
     /// </summary>
-    public IReadOnlyDictionary<(string Type, string Value), string> IdentityIndex { get; }
+    public IReadOnlyDictionary<(ContactIdentityType Type, string Value), string> IdentityIndex { get; }
 
     /// <summary>
     /// Gets the normalized-name index keyed by normalized name.
@@ -52,7 +52,7 @@ public sealed class ContactLookupIndex
     public static ContactLookupIndex Create(IEnumerable<ContactEntity> contacts)
     {
         var contactsById = contacts.ToDictionary(contact => contact.Id, StringComparer.Ordinal);
-        var identityIndex = new Dictionary<(string Type, string Value), string>();
+        var identityIndex = new Dictionary<(ContactIdentityType Type, string Value), string>();
         var nameIndex = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var fullNameCandidates = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var firstNameCandidates = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);

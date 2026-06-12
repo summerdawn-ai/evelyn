@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Summerdawn.Evelyn.Database.Derived.Entities;
+
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
@@ -149,7 +151,7 @@ internal static class ConvertHeuristics
     /// <summary>
     /// Produces the normalized value used to index deterministic contact identities by kind.
     /// </summary>
-    public static string? IdentityLookupKey(string identityType, string? value)
+    public static string? IdentityLookupKey(ContactIdentityType identityType, string? value)
     {
         string text = NormalizeWhitespace(value);
         if (text.Length == 0)
@@ -157,7 +159,7 @@ internal static class ConvertHeuristics
             return null;
         }
 
-        return identityType is "EmailAddress" or "LinkedInProfileUrl" or "OutlookContactId"
+        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
             ? text.ToLowerInvariant()
             : text;
     }

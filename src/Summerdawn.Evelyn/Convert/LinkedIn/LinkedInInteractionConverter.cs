@@ -96,8 +96,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "LinkedInConversation",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.LinkedInConversation,
                     Title = derivedTitle,
                     Description = description,
                     Summary = null,

@@ -5,5 +5,5 @@ namespace Summerdawn.Evelyn.Convert;
 /// <summary>
 /// Represents an identity that should be attached to an existing contact after a successful match.
 /// </summary>
-public sealed record SuggestedContactIdentity(string Type, string Value, DataSourceMethod SourceMethod, DataSourceKind SourceKind, bool IsPrimary,
+public sealed record SuggestedContactIdentity(ContactIdentityType Type, string Value, DataSourceMethod SourceMethod, DataSourceKind SourceKind, bool IsPrimary,
     double SourceConfidence, string SourceEvidence);

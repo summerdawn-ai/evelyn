@@ -10,11 +10,11 @@ public static class SourceReferenceParser
     /// <summary>
     /// Gets the interaction types that can proceed through stage-three interaction enrichment.
     /// </summary>
-    public static IReadOnlyList<string> EnrichableInteractionTypes { get; } =
+    public static IReadOnlyList<InteractionType> EnrichableInteractionTypes { get; } =
     [
-        "EmailConversation",
-        "LinkedInConversation",
-        "CalendarEvent",
+        InteractionType.EmailConversation,
+        InteractionType.LinkedInConversation,
+        InteractionType.CalendarEvent,
     ];
 
     /// <summary>

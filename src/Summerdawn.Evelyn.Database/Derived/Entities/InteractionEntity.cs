@@ -17,16 +17,16 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the current workflow state of the interaction.
+    /// Gets or sets the workflow state of the interaction within Evelyn's pipeline.
     /// </summary>
     [Required]
-    public required string ProcessingState { get; set; }
+    public required ProcessingState ProcessingState { get; set; }
 
     /// <summary>
     /// Gets or sets the interaction type.
     /// </summary>
     [Required]
-    public required string Type { get; set; }
+    public required InteractionType Type { get; set; }
 
     /// <summary>
     /// Gets or sets the short title of the interaction.

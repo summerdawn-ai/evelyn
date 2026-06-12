@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
@@ -34,7 +33,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var context = await BuildContactContextAsync(contact, rawRepository, cancellationToken);
             if (!HasContactSourceMaterial(context))
             {
-                contact.ProcessingState = DerivedProcessingStates.Enriched;
+                contact.ProcessingState = ProcessingState.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
@@ -44,7 +43,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var result = await contactEnricher.EnrichAsync(context, cancellationToken);
             if (result.Summary is null && result.Topics.Count == 0)
             {
-                contact.ProcessingState = DerivedProcessingStates.Enriched;
+                contact.ProcessingState = ProcessingState.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because enrichment returned no summary or topics.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
@@ -68,8 +67,8 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
         // Resolve the raw-source keys from derived identities before fetching any external context.
-        string? outlookContactId = GetIdentityValue(contact, "OutlookContactId");
-        string? linkedInProfileUrl = GetIdentityValue(contact, "LinkedInProfileUrl");
+        string? outlookContactId = GetIdentityValue(contact, ContactIdentityType.OutlookContactId);
+        string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 
         var rawOutlookContact = outlookContactId is null
             ? null
@@ -96,9 +95,9 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Reads one identity value from a contact aggregate.
     /// </summary>
-    private static string? GetIdentityValue(ContactEntity contact, string kind) =>
+    private static string? GetIdentityValue(ContactEntity contact, ContactIdentityType kind) =>
         contact.Identities
-            .Where(identity => string.Equals(identity.Type, kind, StringComparison.Ordinal))
+            .Where(identity => identity.Type == kind)
             .OrderByDescending(identity => identity.IsPrimary)
             .ThenBy(identity => identity.CreatedUtc)
             .Select(identity => identity.Value)
@@ -111,7 +110,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        contact.ProcessingState = DerivedProcessingStates.Enriched;
+        contact.ProcessingState = ProcessingState.Enriched;
         contact.Summary = summary;
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.

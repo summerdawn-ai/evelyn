@@ -30,7 +30,7 @@ public sealed class LinkedInInteractionConverterTests
         var result = await converter.ConvertAsync(conversations);
 
         var interaction = Assert.Single(result);
-        Assert.Equal("LinkedInConversation", interaction.Type);
+        Assert.Equal(InteractionType.LinkedInConversation, interaction.Type);
         Assert.Equal("Continued LinkedIn conversation: Founder intro", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
     }
@@ -41,7 +41,7 @@ public sealed class LinkedInInteractionConverterTests
             .ToDictionary(
                 tuple => tuple.ProfileUrl,
                 tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("LinkedInProfileUrl", tuple.ProfileUrl)),
+                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.LinkedInProfileUrl, tuple.ProfileUrl)),
                     1.0,
                     $"Matched LinkedIn profile URL {tuple.ProfileUrl}.",
                     false),

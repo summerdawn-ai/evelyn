@@ -26,7 +26,7 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// Gets or sets the type of identity, such as email address or profile URL.
     /// </summary>
     [Required]
-    public required string Type { get; set; }
+    public required ContactIdentityType Type { get; set; }
 
     /// <summary>
     /// Gets or sets the identity value.

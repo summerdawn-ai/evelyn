@@ -16,7 +16,7 @@ public sealed class ContactPromptBuilderTests
             new ContactEntity
             {
                 Id = "contact-1",
-                ProcessingState = "Provisional",
+                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -36,7 +36,7 @@ public sealed class ContactPromptBuilderTests
                     {
                         Id = "identity-1",
                         ContactId = "contact-1",
-                        Type = "LinkedInProfileUrl",
+                        Type = ContactIdentityType.LinkedInProfileUrl,
                         Value = "https://www.linkedin.com/in/alice-example",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConnection,

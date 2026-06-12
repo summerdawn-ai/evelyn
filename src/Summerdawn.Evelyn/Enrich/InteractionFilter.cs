@@ -25,7 +25,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
     /// <param name="interactionType">The derived interaction type.</param>
     /// <param name="cancellationToken">Cancels interaction filtering.</param>
     /// <returns>The privacy and importance outcome for the interaction.</returns>
-    public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, string interactionType, CancellationToken cancellationToken = default)
+    public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, InteractionType interactionType, CancellationToken cancellationToken = default)
     {
         // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
@@ -41,9 +41,9 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
         // Reuse the email importance filter for LinkedIn conversations until there is a LinkedIn-specific model.
         string? importanceKey = interactionType switch
         {
-            "EmailConversation" => AgentKeys.EmailImportanceFilter,
-            "LinkedInConversation" => AgentKeys.EmailImportanceFilter,
-            "CalendarEvent" => AgentKeys.EventImportanceFilter,
+            InteractionType.EmailConversation => AgentKeys.EmailImportanceFilter,
+            InteractionType.LinkedInConversation => AgentKeys.EmailImportanceFilter,
+            InteractionType.CalendarEvent => AgentKeys.EventImportanceFilter,
             _ => null,
         };
 

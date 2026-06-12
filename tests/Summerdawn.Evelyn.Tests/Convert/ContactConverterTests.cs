@@ -37,7 +37,7 @@ public sealed class ContactConverterTests
 
         var contact = Assert.Single(result);
         Assert.True(Guid.TryParse(contact.Contact.Id, out _));
-        Assert.Contains(contact.Identities, identity => identity.Identity.Type == "LinkedInProfileUrl");
+        Assert.Contains(contact.Identities, identity => identity.Identity.Type == ContactIdentityType.LinkedInProfileUrl);
         var note = Assert.Single(contact.Contact.Notes);
         Assert.Equal(NoteType.ImportedNote, note.Type);
         Assert.Equal(DataSourceKind.OutlookContact, note.SourceKind);

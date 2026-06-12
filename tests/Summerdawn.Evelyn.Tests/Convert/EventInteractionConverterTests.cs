@@ -24,7 +24,7 @@ public sealed class EventInteractionConverterTests
         var result = await converter.ConvertAsync(events, attendees);
 
         var interaction = Assert.Single(result);
-        Assert.Equal("CalendarEvent", interaction.Type);
+        Assert.Equal(InteractionType.CalendarEvent, interaction.Type);
         Assert.Equal("Lunch with Bob", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
     }
@@ -34,7 +34,7 @@ public sealed class EventInteractionConverterTests
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.EmailAddress, tuple.EmailAddress)),
                     0.95,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),

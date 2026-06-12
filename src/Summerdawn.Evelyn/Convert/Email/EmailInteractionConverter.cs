@@ -112,8 +112,8 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "EmailConversation",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.EmailConversation,
                     Title = derivedTitle,
                     Description = description,
                     Summary = null,

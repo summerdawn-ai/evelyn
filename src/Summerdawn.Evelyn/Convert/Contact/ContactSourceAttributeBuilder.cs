@@ -23,8 +23,8 @@ public sealed class ContactSourceAttributeBuilder
         foreach (var contact in contacts.OrderBy(item => item.Contact.Id, StringComparer.OrdinalIgnoreCase))
         {
             foreach (var identity in contact.Identities
-                .Where(identity => identity.Identity.Type is "OutlookContactId" or "LinkedInProfileUrl")
-                .OrderBy(identity => identity.Identity.Type, StringComparer.OrdinalIgnoreCase)
+                .Where(identity => identity.Identity.Type is ContactIdentityType.OutlookContactId or ContactIdentityType.LinkedInProfileUrl)
+                .OrderBy(identity => identity.Identity.Type)
                 .ThenBy(identity => identity.Identity.Value, StringComparer.Ordinal))
             {
                 var attribute = CreateAttribute(contact.Contact, identity);
@@ -45,12 +45,12 @@ public sealed class ContactSourceAttributeBuilder
 
         switch (identity.Identity.Type)
         {
-            case "OutlookContactId":
+            case ContactIdentityType.OutlookContactId:
                 relation = "outlook-contact-created-on";
                 evidence = "Outlook contact creation date imported from source.";
                 break;
 
-            case "LinkedInProfileUrl":
+            case ContactIdentityType.LinkedInProfileUrl:
                 relation = "linkedin-connected-on";
                 evidence = "LinkedIn connection date imported from source.";
                 break;
@@ -74,7 +74,7 @@ public sealed class ContactSourceAttributeBuilder
             ObservedUtc = DateOnly.ParseExact(dateValue, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             Stability = AttributeStability.Permanent,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = identity.Identity.Type == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
+            SourceKind = identity.Identity.Type == ContactIdentityType.OutlookContactId ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
             SourceConfidence = 1.0,
             SourceEvidence = evidence,
         };

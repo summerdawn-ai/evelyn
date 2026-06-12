@@ -69,8 +69,8 @@ public sealed class InteractionPromptBuilderTests
         new()
         {
             Id = "interaction-1",
-            ProcessingState = "Collated",
-            Type = "EmailConversation",
+            ProcessingState = ProcessingState.Collated,
+            Type = InteractionType.EmailConversation,
             Title = "Coffee next week",
             Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
             Summary = null,
@@ -95,7 +95,7 @@ public sealed class InteractionPromptBuilderTests
                     Contact = new ContactEntity
                     {
                         Id = "contact-alice",
-                        ProcessingState = "Enriched",
+                        ProcessingState = ProcessingState.Enriched,
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.OutlookContact,
                         DisplayName = "Alice Example",

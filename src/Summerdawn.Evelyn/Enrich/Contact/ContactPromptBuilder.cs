@@ -2,6 +2,7 @@ using System.Text;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -26,7 +27,7 @@ public sealed class ContactPromptBuilder
         AppendIfPresent(builder, "Primary title", context.Contact.PrimaryTitle);
 
         string[] emails = context.Contact.Identities
-            .Where(identity => identity.Type == "EmailAddress")
+            .Where(identity => identity.Type == ContactIdentityType.EmailAddress)
             .Select(identity => identity.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -36,7 +37,7 @@ public sealed class ContactPromptBuilder
         }
 
         string[] linkedInUrls = context.Contact.Identities
-            .Where(identity => identity.Type == "LinkedInProfileUrl")
+            .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl)
             .Select(identity => identity.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();

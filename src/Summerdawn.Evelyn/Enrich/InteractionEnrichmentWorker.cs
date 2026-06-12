@@ -45,7 +45,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // worth enriching at all. This keeps the expensive agent call and any contact mutations off the path
             // for confidential or irrelevant items.
             var rawContent = await rawContentLoader.LoadAsync(sourceReference, cancellationToken);
-            var filterResult = await filter.FilterAsync(interaction, rawContent, sourceReference.SourceKind.ToString(), cancellationToken);
+            var filterResult = await filter.FilterAsync(interaction, rawContent, interaction.Type, cancellationToken);
             var now = DateTimeOffset.UtcNow;
 
             if (filterResult.IsPrivate || filterResult.IsIrrelevant)
@@ -54,7 +54,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 // immediately without entering the serialized mutation section below.
                 interaction.IsConfidential = filterResult.IsPrivate;
                 interaction.IsIrrelevant = filterResult.IsIrrelevant;
-                interaction.ProcessingState = DerivedProcessingStates.Filtered;
+                interaction.ProcessingState = ProcessingState.Filtered;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
@@ -64,7 +64,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                         { IsPrivate: true } => InteractionWorkStatus.FilteredPrivate,
                         _ => InteractionWorkStatus.FilteredIrrelevant,
                     },
-                    sourceReference.SourceKind.ToString());
+                    interaction.Type);
             }
 
             // Keep track of everyone we already know about from existing links and directly observed raw
@@ -121,7 +121,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     interaction.Id,
                     enrichment.Summary,
                     enrichment.Topics,
-                    DerivedProcessingStates.Enriched,
+                    ProcessingState.Enriched,
                     cancellationToken);
             }
             finally
@@ -130,12 +130,12 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             }
 
             logger.LogInformation("Processed interaction {Interaction} as Enriched.", interaction.ToDisplayString());
-            return new InteractionWorkResult(InteractionWorkStatus.Enriched, sourceReference.SourceKind.ToString());
+            return new InteractionWorkResult(InteractionWorkStatus.Enriched, interaction.Type);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to enrich interaction {Interaction}", interaction.ToDisplayString());
-            return new InteractionWorkResult(InteractionWorkStatus.Error, sourceReference.SourceKind.ToString());
+            return new InteractionWorkResult(InteractionWorkStatus.Error, interaction.Type);
         }
     }
 
@@ -265,7 +265,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// <summary>
     /// Saves one interaction's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, string processingState, CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics,
+        ProcessingState processingState, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -360,7 +361,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// <summary>
     /// Represents the worker outcome for one interaction.
     /// </summary>
-    public sealed record InteractionWorkResult(InteractionWorkStatus Status, string? InteractionType);
+    public sealed record InteractionWorkResult(InteractionWorkStatus Status, InteractionType? InteractionType);
 
     /// <summary>
     /// Specifies the worker outcome for one interaction.

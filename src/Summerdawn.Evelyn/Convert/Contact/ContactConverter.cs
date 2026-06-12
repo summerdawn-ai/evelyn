@@ -34,7 +34,7 @@ public sealed class ContactConverter
             var contact = new MutableContact
             {
                 Id = Guid.NewGuid().ToString("D"),
-                ProcessingState = DerivedProcessingStates.Provisional,
+                ProcessingState = ProcessingState.Provisional,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
@@ -47,11 +47,11 @@ public sealed class ContactConverter
                 NoteText = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
             };
 
-            AddIdentity(contact, "OutlookContactId", row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, true, 1.0,
+            AddIdentity(contact, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, true, 1.0,
                 "Immutable Outlook contact id.", sourceObservedUtc);
             foreach (string address in ConvertHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(contact, "EmailAddress", address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, false, 0.95,
+                AddIdentity(contact, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, false, 0.95,
                     "Email address from Outlook contact.", sourceObservedUtc);
             }
 
@@ -89,7 +89,7 @@ public sealed class ContactConverter
                 contact = new MutableContact
                 {
                     Id = Guid.NewGuid().ToString("D"),
-                    ProcessingState = DerivedProcessingStates.Provisional,
+                    ProcessingState = ProcessingState.Provisional,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConnection,
                     SourceConfidence = 1.0,
@@ -111,12 +111,12 @@ public sealed class ContactConverter
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
             AddIdentity(
-                contact, "LinkedInProfileUrl", row.ProfileUrl, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, true, 1.0,
+                contact, ContactIdentityType.LinkedInProfileUrl, row.ProfileUrl, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, true, 1.0,
                 "LinkedIn profile URL from connections export.", interactionTimestamp);
             if (!string.IsNullOrWhiteSpace(row.EmailAddress))
             {
                 AddIdentity(
-                    contact, "EmailAddress", row.EmailAddress!, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, false, 0.75,
+                    contact, ContactIdentityType.EmailAddress, row.EmailAddress!, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, false, 0.75,
                     "Email address from LinkedIn connections export.", interactionTimestamp);
             }
         }
@@ -130,7 +130,7 @@ public sealed class ContactConverter
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(MutableContact contact, string type, string value, DataSourceKind sourceKind, DataSourceMethod sourceMethod, bool isPrimary,
+    private static void AddIdentity(MutableContact contact, ContactIdentityType type, string value, DataSourceKind sourceKind, DataSourceMethod sourceMethod, bool isPrimary,
         double confidence, string evidence, string sourceObservedUtc)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
@@ -167,7 +167,7 @@ public sealed class ContactConverter
     {
         public required string Id { get; init; }
 
-        public required string ProcessingState { get; init; }
+        public required ProcessingState ProcessingState { get; init; }
 
         public required DataSourceMethod SourceMethod { get; init; }
 
@@ -272,7 +272,7 @@ public sealed class ContactConverter
 
         public required string ContactId { get; init; }
 
-        public required string Type { get; init; }
+        public required ContactIdentityType Type { get; init; }
 
         public required string Value { get; init; }
 

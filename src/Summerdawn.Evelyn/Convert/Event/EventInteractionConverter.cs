@@ -90,8 +90,8 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "CalendarEvent",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.CalendarEvent,
                     Title = calendarEvent.Subject,
                     Description = description,
                     Summary = null,

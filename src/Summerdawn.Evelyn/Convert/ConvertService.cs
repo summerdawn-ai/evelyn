@@ -93,8 +93,8 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
         };
 
         foreach (var group in allInteractions
-            .GroupBy(interaction => interaction.Type, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(interaction => interaction.Type)
+            .OrderBy(group => group.Key))
         {
             stats[$"interaction_type_{group.Key}"] = group.Count();
         }

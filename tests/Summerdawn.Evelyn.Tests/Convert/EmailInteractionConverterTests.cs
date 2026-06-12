@@ -35,7 +35,7 @@ public sealed class EmailInteractionConverterTests
         var result = await converter.ConvertAsync(conversations, participants);
 
         var interaction = Assert.Single(result);
-        Assert.Equal("EmailConversation", interaction.Type);
+        Assert.Equal(InteractionType.EmailConversation, interaction.Type);
         Assert.Equal("Coffee next week", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
         Assert.Equal(["contact-alice", "contact-bob"], interaction.Participations.Select(participation => participation.ContactId).OrderBy(id => id).ToArray());
@@ -80,7 +80,7 @@ public sealed class EmailInteractionConverterTests
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.EmailAddress, tuple.EmailAddress)),
                     0.98,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),

@@ -17,7 +17,7 @@ public sealed class ContactManagerTests
             new ContactEntity
             {
                 Id = "contact-alice",
-                ProcessingState = DerivedProcessingStates.Provisional,
+                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -37,7 +37,7 @@ public sealed class ContactManagerTests
                     {
                         Id = "identity-alice",
                         ContactId = "contact-alice",
-                        Type = "EmailAddress",
+                        Type = ContactIdentityType.EmailAddress,
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.EmailConversation,
@@ -66,7 +66,7 @@ public sealed class ContactManagerTests
             new ContactEntity
             {
                 Id = "contact-alice",
-                ProcessingState = DerivedProcessingStates.Provisional,
+                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Dr. Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -106,7 +106,7 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(result);
         Assert.True(result.WasCreated);
-        Assert.Equal(DerivedProcessingStates.Provisional, result.Contact.ProcessingState);
+        Assert.Equal(ProcessingState.Provisional, result.Contact.ProcessingState);
         Assert.Single(contacts);
         Assert.Single(identities);
         Assert.Equal("bob@example.com", identities[0].Value);
