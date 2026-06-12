@@ -1,6 +1,6 @@
 # Data Pipeline
 
-This document describes Evelyn's current local-first pipeline from imported source material to the queryable relationship graph used by the app today. For the stage-three agentic behavior in more detail, see [ENRICHMENT.md](ENRICHMENT.md).
+This document describes Evelyn's current local-first pipeline from imported source material to the queryable relationship graph used by the app today. For the stage-three agentic behavior in more detail, see [ENRICHMENT.md](ENRICHMENT.md). For the table-level schema, see [DATAMODEL.md](DATAMODEL.md). For the behavior and intent of attributes and notes, see [ATTRIBUTES.md](ATTRIBUTES.md).
 
 Sensitive source material stays local. Evelyn's active pipeline is:
 

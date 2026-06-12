@@ -1,6 +1,6 @@
 # Enrichment
 
-This document describes Evelyn's current stage-three agentic enrichment pipeline. For the full stage sequence, see [PIPELINE.md](PIPELINE.md).
+This document describes Evelyn's current stage-three agentic enrichment pipeline. For the full stage sequence, see [PIPELINE.md](PIPELINE.md). For the table-level schema, see [DATAMODEL.md](DATAMODEL.md). For the behavior and intent of attributes and notes, see [ATTRIBUTES.md](ATTRIBUTES.md).
 
 ## Overview
 
@@ -60,7 +60,7 @@ flowchart TD
 
 ### Execution Order
 
-`EnrichService` selects interactions in `DerivedProcessingStates.Collated` whose `Type` is actually enrichable (`EmailConversation`, `LinkedInConversation`, `CalendarEvent`) and runs them through `InteractionEnrichmentWorker`.
+`EnrichService` selects interactions with `ProcessingState = Collated` whose `Type` is actually enrichable (`EmailConversation`, `LinkedInConversation`, `CalendarEvent`) and runs them through `InteractionEnrichmentWorker`.
 
 For each interaction the worker:
 
@@ -154,11 +154,11 @@ For surviving interactions, enrichment persists:
 - `Interaction.Summary`
 - topic attributes
 - new participations
-- `DerivedProcessingStates.Enriched`
+- `ProcessingState = Enriched`
 
 ## Contact Enrichment
 
-After the interaction pass, `EnrichService` runs a separate contact-enrichment pass over contacts in `DerivedProcessingStates.Provisional`.
+After the interaction pass, `EnrichService` runs a separate contact-enrichment pass over contacts with `ProcessingState = Provisional`.
 
 ### Input Bundle
 
@@ -180,7 +180,7 @@ The contact-enrichment agent returns JSON with:
 
 These results are written back to the contact and its attribute rows in `derived.db`.
 
-Contacts with no useful source material, or with empty agent output, are still advanced to `DerivedProcessingStates.Enriched` so the queue reflects completed review.
+Contacts with no useful source material, or with empty agent output, are still advanced to `ProcessingState = Enriched` so the queue reflects completed review.
 
 ### LinkedIn Public Profile Cache
 
