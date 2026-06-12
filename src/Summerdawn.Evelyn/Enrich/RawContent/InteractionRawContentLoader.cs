@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Enrich;
@@ -10,12 +11,12 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
     /// <inheritdoc />
     public async Task<InteractionRawContent> LoadAsync(ParsedSourceReference sourceReference, CancellationToken cancellationToken = default)
     {
-        return sourceReference.InteractionType switch
+        return sourceReference.SourceKind switch
         {
-            "EmailConversation" => await LoadEmailAsync(sourceReference, cancellationToken),
-            "LinkedInConversation" => await LoadLinkedInAsync(sourceReference, cancellationToken),
-            "CalendarEvent" => await LoadCalendarAsync(sourceReference, cancellationToken),
-            _ => throw new InvalidOperationException($"No raw-content loader is registered for interaction type '{sourceReference.InteractionType}'."),
+            DataSourceKind.EmailConversation => await LoadEmailAsync(sourceReference, cancellationToken),
+            DataSourceKind.LinkedInConversation => await LoadLinkedInAsync(sourceReference, cancellationToken),
+            DataSourceKind.CalendarEvent => await LoadCalendarAsync(sourceReference, cancellationToken),
+            _ => throw new InvalidOperationException($"No raw-content loader is registered for interaction source kind '{sourceReference.SourceKind}'."),
         };
     }
 

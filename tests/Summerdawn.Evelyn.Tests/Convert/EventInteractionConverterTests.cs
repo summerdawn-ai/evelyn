@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -23,7 +24,7 @@ public sealed class EventInteractionConverterTests
         var result = await converter.ConvertAsync(events, attendees);
 
         var interaction = Assert.Single(result);
-        Assert.Equal("CalendarEvent", interaction.Type);
+        Assert.Equal(InteractionType.CalendarEvent, interaction.Type);
         Assert.Equal("Lunch with Bob", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
     }
@@ -33,7 +34,7 @@ public sealed class EventInteractionConverterTests
         private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("EmailAddress", tuple.EmailAddress)),
+                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.EmailAddress, tuple.EmailAddress)),
                     0.95,
                     $"Matched email address {tuple.EmailAddress}.",
                     false),
@@ -44,7 +45,8 @@ public sealed class EventInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (emailAddress is not null && knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
             {

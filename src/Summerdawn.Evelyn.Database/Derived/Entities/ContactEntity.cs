@@ -17,16 +17,10 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the current workflow state of the contact.
+    /// Gets or sets the workflow state of the contact within Evelyn's pipeline.
     /// </summary>
     [Required]
-    public required string ProcessingState { get; set; }
-
-    /// <summary>
-    /// Gets or sets the source classification that produced the contact.
-    /// </summary>
-    [Required]
-    public required string SourceKind { get; set; }
+    public required ProcessingState ProcessingState { get; set; }
 
     /// <summary>
     /// Gets or sets the preferred display name of the contact.
@@ -55,11 +49,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? PrimaryTitle { get; set; }
 
     /// <summary>
-    /// Gets or sets the derived category of the contact.
-    /// </summary>
-    public string? Category { get; set; }
-
-    /// <summary>
     /// Gets or sets the derived relationship strength score.
     /// </summary>
     public double? StrengthScore { get; set; }
@@ -75,9 +64,26 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? Summary { get; set; }
 
     /// <summary>
-    /// Gets or sets the user-authored or imported notes for the contact.
+    /// Gets or sets the method that produced the contact.
     /// </summary>
-    public string? Notes { get; set; }
+    [Required]
+    public required DataSourceMethod SourceMethod { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source classification that produced the contact.
+    /// </summary>
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the contact provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the contact exists.
+    /// </summary>
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -104,6 +110,12 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public ICollection<ContactAttributeEntity> Attributes { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the note rows loaded for this contact.
+    /// </summary>
+    [InverseProperty(nameof(ContactNoteEntity.Contact))]
+    public ICollection<ContactNoteEntity> Notes { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the participation rows loaded for this contact.
     /// </summary>
     [InverseProperty(nameof(ParticipationEntity.Contact))]
@@ -116,5 +128,5 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(DisplayName) ? SourceKind : DisplayName)} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, ProcessingState={ProcessingState}, Id={Id} }}";
+    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ProcessingState={ProcessingState}, Id={Id} }}";
 }

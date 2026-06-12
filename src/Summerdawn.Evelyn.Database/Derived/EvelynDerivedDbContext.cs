@@ -36,9 +36,19 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
     public DbSet<ContactAttributeEntity> ContactAttributes => Set<ContactAttributeEntity>();
 
     /// <summary>
+    /// Gets the derived contact notes.
+    /// </summary>
+    public DbSet<ContactNoteEntity> ContactNotes => Set<ContactNoteEntity>();
+
+    /// <summary>
     /// Gets the derived interaction attributes.
     /// </summary>
     public DbSet<InteractionAttributeEntity> InteractionAttributes => Set<InteractionAttributeEntity>();
+
+    /// <summary>
+    /// Gets the derived interaction notes.
+    /// </summary>
+    public DbSet<InteractionNoteEntity> InteractionNotes => Set<InteractionNoteEntity>();
 
     /// <inheritdoc />
     protected override string ResourceNamespace => typeof(EvelynDerivedDbContext).Namespace
@@ -47,5 +57,6 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
     }
 }

@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -6,7 +5,7 @@ namespace Summerdawn.Evelyn.Tests.Convert;
 
 internal static class ConvertTestData
 {
-    public static ContactEntity CreateContact(string id, string displayName, params (string Kind, string Value)[] identities)
+    public static ContactEntity CreateContact(string id, string displayName, params (ContactIdentityType Type, string Value)[] identities)
     {
         var identityEntities = identities
             .Select(
@@ -14,20 +13,20 @@ internal static class ConvertTestData
                 {
                     Id = $"{id}-identity-{index + 1}",
                     ContactId = id,
-                    Kind = identity.Kind,
+                    Type = identity.Type,
                     Value = identity.Value,
-                    SourceKind = "Derived",
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
                     IsPrimary = index == 0,
-                    Confidence = 1.0,
-                    Evidence = "test identity",
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "test identity",
                 })
             .ToArray();
 
         return new ContactEntity
         {
             Id = id,
-            ProcessingState = DerivedProcessingStates.Provisional,
-            SourceKind = "Derived",
+            ProcessingState = ProcessingState.Provisional,
             DisplayName = displayName,
             GivenName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
             FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
@@ -35,11 +34,14 @@ internal static class ConvertTestData
                 : null,
             PrimaryCompany = null,
             PrimaryTitle = null,
-            Category = null,
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
-            Notes = null,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.EmailConversation,
+            SourceConfidence = 1.0,
+            SourceEvidence = "test contact",
+            Notes = [],
             Identities = identityEntities,
         };
     }

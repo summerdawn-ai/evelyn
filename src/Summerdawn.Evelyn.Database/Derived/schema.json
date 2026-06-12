@@ -2,8 +2,10 @@
   "Sql/Pragmas.sql",
   "Sql/Contact.sql",
   "Sql/ContactIdentity.sql",
+  "Sql/ContactNote.sql",
   "Sql/ContactAttribute.sql",
   "Sql/Interaction.sql",
   "Sql/Participation.sql",
+  "Sql/InteractionNote.sql",
   "Sql/InteractionAttribute.sql"
 ]

@@ -16,18 +16,20 @@ public sealed class EvelynDbContextAuditTimestampTests
         var contact = new ContactEntity
         {
             Id = "contact-1",
-            ProcessingState = "Provisional",
-            SourceKind = "Derived",
+            ProcessingState = ProcessingState.Provisional,
             DisplayName = "Alice Example",
             GivenName = "Alice",
             FamilyName = "Example",
             PrimaryCompany = null,
             PrimaryTitle = null,
-            Category = null,
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
-            Notes = null,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.OutlookContact,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
+            Notes = [],
             Identities = [],
         };
 
@@ -82,24 +84,24 @@ public sealed class EvelynDbContextAuditTimestampTests
                 INSERT INTO Contact (
                     Id,
                     ProcessingState,
-                    SourceKind,
                     DisplayName,
                     GivenName,
                     FamilyName,
                     PrimaryCompany,
                     PrimaryTitle,
-                    Category,
                     StrengthScore,
                     StrengthLabel,
                     Summary,
-                    Notes,
+                    SourceMethod,
+                    SourceKind,
+                    SourceConfidence,
+                    SourceEvidence,
                     CreatedUtc,
                     LastUpdatedUtc
                 )
                 VALUES (
                     {0},
                     'Provisional',
-                    'Derived',
                     'Alice Example',
                     'Alice',
                     'Example',
@@ -108,8 +110,10 @@ public sealed class EvelynDbContextAuditTimestampTests
                     NULL,
                     NULL,
                     NULL,
-                    NULL,
-                    NULL,
+                    'Deterministic',
+                    'OutlookContact',
+                    1.0,
+                    'seed',
                     {1},
                     {2}
                 );

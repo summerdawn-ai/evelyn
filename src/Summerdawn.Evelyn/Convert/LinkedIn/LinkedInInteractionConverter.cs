@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
@@ -27,7 +25,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 
             foreach (var message in conversation.Messages)
             {
-                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, allowCreate: false, cancellationToken);
+                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, DataSourceKind.LinkedInConversation,
+                    DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                 if (senderResolution is not null)
                 {
@@ -43,7 +42,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 {
                     foreach (string recipientUrl in recipientUrls)
                     {
-                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl, allowCreate: false, cancellationToken);
+                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl,
+                            DataSourceKind.LinkedInConversation, DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                         if (recipientResolution is null)
                         {
@@ -59,7 +59,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 }
                 else
                 {
-                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, allowCreate: false, cancellationToken);
+                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, DataSourceKind.LinkedInConversation,
+                        DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                     if (recipientResolution is not null)
                     {
@@ -90,13 +91,13 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 ? sourceTitle
                 : $"Continued LinkedIn conversation: {sourceTitle}";
 
-            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "LinkedInConversation",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.LinkedInConversation,
                     Title = derivedTitle,
                     Description = description,
                     Summary = null,
@@ -104,19 +105,22 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = conversation.StartedAtUtc,
                     EndedAtUtc = conversation.EndedAtUtc,
-                    LocationText = null,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.LinkedInConversation,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Built deterministically from a LinkedIn conversation window.",
                     SourceReference = conversation.SourceReference,
                     Participations = resolvedContacts.Values
                         .Select(
                             resolution => new ParticipationEntity
                             {
-                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                LinkKind = "Participant",
-                                SourceMethod = "Deterministic",
-                                Confidence = resolution.Confidence,
-                                Evidence = resolution.Evidence,
+                                SourceMethod = DataSourceMethod.Deterministic,
+                                SourceKind = DataSourceKind.LinkedInConversation,
+                                SourceConfidence = resolution.Confidence,
+                                SourceEvidence = resolution.Evidence,
                             })
                         .ToArray(),
                 });

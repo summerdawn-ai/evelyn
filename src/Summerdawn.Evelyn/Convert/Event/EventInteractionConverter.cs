@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Summerdawn.Evelyn.Database.Derived.Entities;
@@ -39,7 +38,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
             var organizerResolution = await contactManager.ResolveOrCreateAsync(
-                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, allowCreate: false,
+                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null, DataSourceKind.CalendarEvent, DataSourceMethod.Deterministic, allowCreate: false,
                 cancellationToken: cancellationToken);
 
             if (organizerResolution is not null)
@@ -54,6 +53,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     var attendeeResolution = await contactManager.ResolveOrCreateAsync(
                         attendee.Address,
                         attendee.DisplayName,
+                        null,
+                        DataSourceKind.CalendarEvent,
+                        DataSourceMethod.Deterministic,
                         allowCreate: false,
                         cancellationToken: cancellationToken);
 
@@ -83,13 +85,13 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
             // Persist only events with at least one resolved participant so the collated graph stays person-centered.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
-            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "CalendarEvent",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.CalendarEvent,
                     Title = calendarEvent.Subject,
                     Description = description,
                     Summary = null,
@@ -97,19 +99,22 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = calendarEvent.StartAtUtc,
                     EndedAtUtc = calendarEvent.EndAtUtc,
-                    LocationText = ConvertHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName),
-                    SourceReference = $"CalendarEvent:EventId={calendarEvent.EventId}",
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.CalendarEvent,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Built deterministically from a calendar event.",
+                    SourceReference = $"EventId={calendarEvent.EventId}",
                     Participations = resolvedContacts.Values
                         .Select(
                             resolution => new ParticipationEntity
                             {
-                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                LinkKind = "Participant",
-                                SourceMethod = "Deterministic",
-                                Confidence = resolution.Confidence,
-                                Evidence = resolution.Evidence,
+                                SourceMethod = DataSourceMethod.Deterministic,
+                                SourceKind = DataSourceKind.CalendarEvent,
+                                SourceConfidence = resolution.Confidence,
+                                SourceEvidence = resolution.Evidence,
                             })
                         .ToArray(),
                 });

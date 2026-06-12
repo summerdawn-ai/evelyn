@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -68,7 +66,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                     }
 
                     var resolution = await contactManager.ResolveOrCreateAsync(
-                        participant.Address, participant.DisplayName, allowCreate: false,
+                        participant.Address, participant.DisplayName, null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic, allowCreate: false,
                         cancellationToken: cancellationToken);
 
                     if (resolution is null)
@@ -109,13 +107,13 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                 ? title
                 : $"Continued email conversation: {title}";
 
-            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = DerivedProcessingStates.Collated,
-                    Type = "EmailConversation",
+                    ProcessingState = ProcessingState.Collated,
+                    Type = InteractionType.EmailConversation,
                     Title = derivedTitle,
                     Description = description,
                     Summary = null,
@@ -123,19 +121,22 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = conversation.StartedAtUtc,
                     EndedAtUtc = conversation.EndedAtUtc,
-                    LocationText = null,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Built deterministically from an email conversation window.",
                     SourceReference = conversation.SourceReference,
                     Participations = resolvedContacts.Values
                         .Select(
                             resolution => new ParticipationEntity
                             {
-                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                LinkKind = "Participant",
-                                SourceMethod = "Deterministic",
-                                Confidence = resolution.Confidence,
-                                Evidence = resolution.Evidence,
+                                SourceMethod = DataSourceMethod.Deterministic,
+                                SourceKind = DataSourceKind.EmailConversation,
+                                SourceConfidence = resolution.Confidence,
+                                SourceEvidence = resolution.Evidence,
                             })
                         .ToArray(),
                 });

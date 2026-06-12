@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
@@ -85,7 +84,7 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
                 await sharedDbContext.LinkedInProfiles.AddAsync(
                     new SharedLinkedInProfileEntity
                     {
-                        Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                        Id = Guid.NewGuid().ToString("D"),
                         LinkedInProfileUrl = profileUrl,
                         SourceKind = result.SourceKind,
                         ProfileJson = profileJson,

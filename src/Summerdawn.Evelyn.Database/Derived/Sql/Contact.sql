@@ -1,17 +1,18 @@
 CREATE TABLE IF NOT EXISTS Contact (
     Id              TEXT NOT NULL PRIMARY KEY,
     ProcessingState TEXT NOT NULL,
-    SourceKind      TEXT NOT NULL,
     DisplayName     TEXT NOT NULL,
     GivenName       TEXT,
     FamilyName      TEXT,
     PrimaryCompany  TEXT,
     PrimaryTitle    TEXT,
-    Category        TEXT,
     StrengthScore   REAL,
     StrengthLabel   TEXT,
     Summary         TEXT,
-    Notes           TEXT,
+    SourceMethod    TEXT NOT NULL,
+    SourceKind      TEXT NOT NULL,
+    SourceConfidence REAL,
+    SourceEvidence  TEXT,
     CreatedUtc      TEXT NOT NULL,
     LastUpdatedUtc  TEXT NOT NULL
 );

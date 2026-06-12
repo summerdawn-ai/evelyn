@@ -23,10 +23,10 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required string ContactId { get; set; }
 
     /// <summary>
-    /// Gets or sets the kind of identity, such as email address or profile URL.
+    /// Gets or sets the type of identity, such as email address or profile URL.
     /// </summary>
     [Required]
-    public required string Kind { get; set; }
+    public required ContactIdentityType Type { get; set; }
 
     /// <summary>
     /// Gets or sets the identity value.
@@ -35,10 +35,16 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required string Value { get; set; }
 
     /// <summary>
+    /// Gets or sets the method that produced the identity.
+    /// </summary>
+    [Required]
+    public required DataSourceMethod SourceMethod { get; set; }
+
+    /// <summary>
     /// Gets or sets the source classification that produced the identity.
     /// </summary>
     [Required]
-    public required string SourceKind { get; set; }
+    public required DataSourceKind SourceKind { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether this is the primary identity of its kind.
@@ -46,14 +52,14 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public bool IsPrimary { get; set; }
 
     /// <summary>
-    /// Gets or sets the confidence score of the identity mapping.
+    /// Gets or sets the confidence score of the identity provenance.
     /// </summary>
-    public double? Confidence { get; set; }
+    public double? SourceConfidence { get; set; }
 
     /// <summary>
     /// Gets or sets the evidence explaining why the identity exists.
     /// </summary>
-    public string? Evidence { get; set; }
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -72,8 +78,8 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// Returns a concise human-readable label for the contact identity.
     /// </summary>
     /// <returns>A log-friendly contact-identity label that keeps the identifier visible.</returns>
-    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Kind : $"{Kind}: {Value}")} [{Id}]";
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Type : $"{Type}: {Value}")} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"ContactIdentity {{ Kind={Kind}, Value={Value}, SourceKind={SourceKind}, ContactId={ContactId}, Id={Id} }}";
+    public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, Id={Id} }}";
 }

@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Summerdawn.Evelyn.Database;
 
@@ -18,6 +19,13 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     {
         base.ConfigureConventions(configurationBuilder);
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        ApplyEnumStringConversions(modelBuilder);
     }
 
     private string DatabasePath =>
@@ -101,6 +109,30 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
             if (entry.Entity is IHasLastUpdatedUtc)
             {
                 entry.Property(nameof(IHasLastUpdatedUtc.LastUpdatedUtc)).CurrentValue = utcNow;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Configures all enum properties in the model to persist as strings in SQLite.
+    /// </summary>
+    private static void ApplyEnumStringConversions(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            foreach (var property in entityType.GetProperties())
+            {
+                var clrType = property.ClrType;
+                var nullableUnderlyingType = Nullable.GetUnderlyingType(clrType);
+                var enumType = clrType.IsEnum ? clrType : nullableUnderlyingType?.IsEnum == true ? nullableUnderlyingType : null;
+                if (enumType is null)
+                {
+                    continue;
+                }
+
+                var converterType = typeof(EnumToStringConverter<>).MakeGenericType(enumType);
+                var converter = (ValueConverter)Activator.CreateInstance(converterType)!;
+                property.SetValueConverter(converter);
             }
         }
     }

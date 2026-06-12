@@ -90,6 +90,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **`Participation` is a first-class entity** — interaction-contact links carry provenance such as link kind, source method, confidence, and evidence on the participation row itself.
 - **Contact rollups are derived data** — fields such as relationship strength, category, and summary should be recalculated when the linked interaction history changes.
 - **Avoid one overloaded state field for everything** — use `ProcessingState` for workflow progression and independent flags for independent concerns such as confidentiality or irrelevance.
+- **Application-owned IDs use canonical dashed GUID strings** — SQLite stores those IDs in normal `TEXT` columns, but derived/shared primary and foreign keys should serialize as dashed GUID text rather than source-shaped or dashless identifiers.
 
 ### Implementation Choices
 
@@ -112,6 +113,17 @@ This file is append-only. Existing entries are historical records and later chan
 - **External clients should expose normalized typed results** — provider-specific JSON belongs behind the client boundary; callers should not need to understand raw provider payload shapes.
 - **Stage-three attribute replacement is currently whole-result scoped** — when interaction enrichment is rerun, the current topic / marker attributes for that interaction are deleted and reinserted as a unit so the summary/topic projection stays internally consistent.
 - **If multiple attribute sources start contributing to the same rows, add an explicit change-log model** — do not let one source silently overwrite another forever.
+- **Attributes remain the umbrella term even though the rows are statement-like** — the stored row is effectively a structured fact such as “likes eels” or “grew up in Australia,” but `Attribute` still fits the role of normalized owner-bound metadata better than renaming the model to facts or statements.
+- **Contact and interaction attributes share one logical schema but keep separate physical tables** — `ContactAttribute` and `InteractionAttribute` should use the same columns and conventions while keeping explicit ownership boundaries that fit EF Core naturally.
+- **Standardize primary row classifiers on `Type`, and provenance on `SourceKind` / `SourceMethod` / `SourceReference` where applicable** — first-class content rows should use `Type` for their main category rather than mixing `Type` and `Kind`, while provenance fields should consistently answer where a row came from, how it was produced, and, when needed, which source record it points back to.
+- **Attribute rows should stay small and semantic** — use `Type`, `Value`, `Relation`, `Confidence`, `ObservedUtc`, `Stability`, `Evidence`, and row-lifetime timestamps; do not add a qualifier column, and keep disambiguation in `Value` when it is actually needed.
+- **Attribute types are a fixed app-defined set, while relations stay open** — `Type` should be a small closed string-valued enum shared across contacts and interactions, while `Relation` should stay normalized but open-ended and stored in kebab-case rather than as a strict enum.
+- **The initial attribute type set is intentionally compact** — the current state uses `Topic`, `Location`, `Person`, `Organization`, `Occupation`, and `Date`; person-to-person and user-to-contact relationships live under `Person`, and role facts use `Occupation` rather than a separate `RoleTitle` type.
+- **Attribute rows should not carry explicit source-reference columns** — once contact enrichment becomes a fuzzy recalculation over source material plus repeated interaction evidence, per-row source fields create false precision; if human-readable justification is needed, put it in `Evidence` instead.
+- **Attribute stability is a first-class concept** — the field name is `Stability`, and the current value set is `Transient`, `Durable`, and `Permanent`.
+- **Notes are a separate prose model, not overloaded attributes** — contacts and interactions should each keep dedicated note tables so user and imported prose remain readable, searchable, and preserved across enrichment reruns.
+- **Imported source dates belong on the contact as attributes, not as pseudo interactions** — Outlook contact creation and LinkedIn connection dates are real contact facts and should replace the current `OutlookContactCreated` and `LinkedInConnectionCreated` scaffolding interactions.
+- **Derived provenance now uses one standardized source bundle across the graph** — provenance-bearing derived rows should consistently use `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, while `Interaction` keeps `SourceReference` as a separate payload and no longer prefixes it with the source kind.
 
 ## API
 

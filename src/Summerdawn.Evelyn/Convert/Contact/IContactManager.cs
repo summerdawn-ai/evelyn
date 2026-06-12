@@ -1,3 +1,5 @@
+using Summerdawn.Evelyn.Database.Derived.Entities;
+
 namespace Summerdawn.Evelyn.Convert;
 
 /// <summary>
@@ -24,9 +26,11 @@ public interface IContactManager
     /// <param name="emailAddress">The candidate email address.</param>
     /// <param name="displayName">The candidate display name.</param>
     /// <param name="linkedInProfileUrl">The candidate LinkedIn profile URL.</param>
-    /// <param name="allowCreate">Indicates whether a new provisional contact may be created when no
-    /// match exists.</param>
+    /// <param name="sourceKind">The source classification that produced the source evidence.</param>
+    /// <param name="sourceMethod">The method that produced the source evidence.</param>
+    /// <param name="allowCreate">Indicates whether a new provisional contact may be created when no match exists.</param>
     /// <param name="cancellationToken">Cancels contact resolution.</param>
     /// <returns>The resolved or created contact, or <see langword="null"/> when the input should be ignored.</returns>
-    public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default);
+    public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+        DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default);
 }

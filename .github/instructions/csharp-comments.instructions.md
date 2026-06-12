@@ -13,7 +13,7 @@ applyTo: "**/*.cs"
 
 ## XML Documentation Comments
 
-- DO add XML summary tags to public types and public members in production code.
+- DO add XML summary tags to public types, public members, and public enum members in production code.
 - DO add XML summary tags to non-public members when they are especially central, reused, non-obvious, or implement substantial domain logic.
 - DO use multi-line XML doc tags for longer text elements such as `<summary>`, `<remarks>`, and `<example>`. Use `<param>`, `<returns>`, and `<exception>` tags without a line break immediately after the opening tag or immediately before the closing tag.
 - DO follow standard wording conventions in summary text:

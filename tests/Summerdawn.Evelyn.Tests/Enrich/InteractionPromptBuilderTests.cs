@@ -69,8 +69,8 @@ public sealed class InteractionPromptBuilderTests
         new()
         {
             Id = "interaction-1",
-            ProcessingState = "Collated",
-            Type = "EmailConversation",
+            ProcessingState = ProcessingState.Collated,
+            Type = InteractionType.EmailConversation,
             Title = "Coffee next week",
             Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
             Summary = null,
@@ -78,9 +78,11 @@ public sealed class InteractionPromptBuilderTests
             IsIrrelevant = false,
             StartedAtUtc = "2025-01-01T08:00:00Z",
             EndedAtUtc = "2025-01-01T09:00:00Z",
-            LocationText = null,
-            SourceReference = "EmailConversation:ConversationId=conversation-1;"
-                + "First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.EmailConversation,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
+            SourceReference = "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
             Participations =
             [
                 new ParticipationEntity
@@ -88,13 +90,14 @@ public sealed class InteractionPromptBuilderTests
                     Id = "participation-1",
                     InteractionId = "interaction-1",
                     ContactId = "contact-alice",
-                    LinkKind = "Participant",
-                    SourceMethod = "Deterministic",
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
                     Contact = new ContactEntity
                     {
                         Id = "contact-alice",
-                        ProcessingState = "Enriched",
-                        SourceKind = "Person",
+                        ProcessingState = ProcessingState.Enriched,
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.OutlookContact,
                         DisplayName = "Alice Example",
                     },
                 },

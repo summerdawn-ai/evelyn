@@ -29,26 +29,26 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string ContactId { get; set; }
 
     /// <summary>
-    /// Gets or sets the kind of link between the interaction and the contact.
-    /// </summary>
-    [Required]
-    public required string LinkKind { get; set; }
-
-    /// <summary>
     /// Gets or sets the method that produced the participation link.
     /// </summary>
     [Required]
-    public required string SourceMethod { get; set; }
+    public required DataSourceMethod SourceMethod { get; set; }
 
     /// <summary>
-    /// Gets or sets the confidence score of the participation link.
+    /// Gets or sets the source classification that produced the participation link.
     /// </summary>
-    public double? Confidence { get; set; }
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the participation provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
 
     /// <summary>
     /// Gets or sets the evidence explaining why the participation exists.
     /// </summary>
-    public string? Evidence { get; set; }
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -80,8 +80,8 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Returns a concise human-readable label for the participation.
     /// </summary>
     /// <returns>A log-friendly participation label that keeps the identifier visible.</returns>
-    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(LinkKind) ? $"{ContactId} -> {InteractionId}" : $"{LinkKind} {ContactId} -> {InteractionId}")} [{Id}]";
+    public string ToDisplayString() => $"{ContactId} -> {InteractionId} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Participation {{ LinkKind={LinkKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
+    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }

@@ -1,8 +1,9 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
 
@@ -150,7 +151,7 @@ internal static class ConvertHeuristics
     /// <summary>
     /// Produces the normalized value used to index deterministic contact identities by kind.
     /// </summary>
-    public static string? IdentityLookupKey(string identityType, string? value)
+    public static string? IdentityLookupKey(ContactIdentityType identityType, string? value)
     {
         string text = NormalizeWhitespace(value);
         if (text.Length == 0)
@@ -158,7 +159,7 @@ internal static class ConvertHeuristics
             return null;
         }
 
-        return identityType is "EmailAddress" or "LinkedInProfileUrl" or "OutlookContactId"
+        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
             ? text.ToLowerInvariant()
             : text;
     }
@@ -305,15 +306,6 @@ internal static class ConvertHeuristics
     }
 
     /// <summary>
-    /// Computes a short stable identifier fragment for deterministic derived IDs.
-    /// </summary>
-    public static string Sha1Short(string value)
-    {
-        byte[] bytes = SHA1.HashData(Encoding.UTF8.GetBytes(value));
-        return System.Convert.ToHexString(bytes).ToLowerInvariant()[..16];
-    }
-
-    /// <summary>
     /// Normalizes a date-only or date-time string to a UTC-midnight timestamp when possible.
     /// </summary>
     public static string? NormalizeDateToUtcMidnight(string? value)
@@ -367,30 +359,6 @@ internal static class ConvertHeuristics
         .Where(value => value.Contains('@', StringComparison.Ordinal))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
-
-    /// <summary>
-    /// Infers a coarse contact category from name, role, and company hints.
-    /// </summary>
-    public static string? InferCategory(string? displayName, string? title, string? company)
-    {
-        string combined = $"{NormalizeWhitespace(displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
-        if (Regex.IsMatch(combined, @"\b(ventures?|capital|vc|investor|fund|angel)\b", RegexOptions.IgnoreCase))
-        {
-            return "Investor";
-        }
-
-        if (Regex.IsMatch(combined, @"\b(founder|ceo|cto|co-founder|entrepreneur|startup)\b", RegexOptions.IgnoreCase))
-        {
-            return "Founder";
-        }
-
-        if (Regex.IsMatch(combined, @"\b(doctor|dr\.|professor|research|scientist|phd)\b", RegexOptions.IgnoreCase))
-        {
-            return "Research";
-        }
-
-        return null;
-    }
 
     /// <summary>
     /// Removes reply/forward prefixes and normalizes whitespace before subject comparison.

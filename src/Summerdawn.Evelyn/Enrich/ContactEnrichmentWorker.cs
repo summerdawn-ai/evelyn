@@ -1,9 +1,6 @@
-using System.Globalization;
-
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
@@ -36,7 +33,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var context = await BuildContactContextAsync(contact, rawRepository, cancellationToken);
             if (!HasContactSourceMaterial(context))
             {
-                contact.ProcessingState = DerivedProcessingStates.Enriched;
+                contact.ProcessingState = ProcessingState.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
@@ -46,14 +43,14 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var result = await contactEnricher.EnrichAsync(context, cancellationToken);
             if (result.Summary is null && result.Topics.Count == 0)
             {
-                contact.ProcessingState = DerivedProcessingStates.Enriched;
+                contact.ProcessingState = ProcessingState.Enriched;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because enrichment returned no summary or topics.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
             // Persist the summary/topics and workflow marker together so reruns stay idempotent.
-            await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, DateTimeOffset.UtcNow, cancellationToken);
+            await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
         }
@@ -70,8 +67,8 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
         // Resolve the raw-source keys from derived identities before fetching any external context.
-        string? outlookContactId = GetIdentityValue(contact, "OutlookContactId");
-        string? linkedInProfileUrl = GetIdentityValue(contact, "LinkedInProfileUrl");
+        string? outlookContactId = GetIdentityValue(contact, ContactIdentityType.OutlookContactId);
+        string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 
         var rawOutlookContact = outlookContactId is null
             ? null
@@ -98,9 +95,9 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Reads one identity value from a contact aggregate.
     /// </summary>
-    private static string? GetIdentityValue(ContactEntity contact, string kind) =>
+    private static string? GetIdentityValue(ContactEntity contact, ContactIdentityType kind) =>
         contact.Identities
-            .Where(identity => string.Equals(identity.Kind, kind, StringComparison.Ordinal))
+            .Where(identity => identity.Type == kind)
             .OrderByDescending(identity => identity.IsPrimary)
             .ThenBy(identity => identity.CreatedUtc)
             .Select(identity => identity.Value)
@@ -109,16 +106,18 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Saves one contact's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, DateTimeOffset timestampUtc, CancellationToken cancellationToken)
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        contact.ProcessingState = DerivedProcessingStates.Enriched;
+        contact.ProcessingState = ProcessingState.Enriched;
         contact.Summary = summary;
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes
-            .Where(attribute => attribute.ContactId == contact.Id && (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
+            .Where(attribute => attribute.ContactId == contact.Id
+                && attribute.SourceKind == DataSourceKind.ContactEnrichment
+                && attribute.SourceMethod == DataSourceMethod.Llm)
             .ExecuteDeleteAsync(cancellationToken);
 
         foreach (string topic in topics
@@ -129,49 +128,48 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             await dbContext.ContactAttributes.AddAsync(
                 new ContactAttributeEntity
                 {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    Id = Guid.NewGuid().ToString("D"),
                     ContactId = contact.Id,
-                    Type = "Topic",
+                    Type = AttributeType.Topic,
                     Value = topic,
-                    SourceMethod = "Llm",
-                    Confidence = 0.9,
-                    Evidence = null,
+                    Relation = "about",
+                    ObservedUtc = null,
+                    Stability = AttributeStability.Durable,
+                    SourceKind = DataSourceKind.ContactEnrichment,
+                    SourceMethod = DataSourceMethod.Llm,
+                    SourceEvidence = null,
+                    SourceConfidence = 0.9,
                 },
                 cancellationToken);
         }
-
-        await dbContext.ContactAttributes.AddAsync(
-            new ContactAttributeEntity
-            {
-                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-                ContactId = contact.Id,
-                Type = "LlmEnriched",
-                Value = FormatUtc(timestampUtc),
-                SourceMethod = "Llm",
-                Confidence = 1.0,
-                Evidence = null,
-            },
-            cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-
     /// <summary>
     /// Represents the worker outcome for one contact.
     /// </summary>
-    public sealed record ContactWorkResult(ContactWorkStatus Status, string? SourceKind);
+    public sealed record ContactWorkResult(ContactWorkStatus Status, DataSourceKind? SourceKind);
 
     /// <summary>
     /// Specifies the worker outcome for one contact.
     /// </summary>
     public enum ContactWorkStatus
     {
+        /// <summary>
+        /// Indicates that the contact was enriched successfully.
+        /// </summary>
         Enriched,
+
+        /// <summary>
+        /// Indicates that the contact was reviewed but skipped.
+        /// </summary>
         Skipped,
+
+        /// <summary>
+        /// Indicates that the contact work item failed.
+        /// </summary>
         Error,
     }
 }

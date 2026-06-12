@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Convert;
 /// <summary>
 /// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, ContactSeedInteractionBuilder contactSeedInteractionBuilder, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConvertService> logger)
+public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, ContactSourceAttributeBuilder contactSourceAttributeBuilder, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConvertService> logger)
 {
     /// <summary>
     /// Rebuilds the derived graph from the current raw snapshot by converting contacts first and interactions afterwards.
@@ -31,12 +31,22 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
 
         // Seed contacts first because all later interaction converters depend on contact resolution being initialized.
         var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
-        var contactSeedInteractions = contactSeedInteractionBuilder.Build(convertedContacts);
+        var contactSourceAttributes = contactSourceAttributeBuilder.Build(convertedContacts);
         await dbContext.Contacts.AddRangeAsync(convertedContacts.Select(contact => contact.Contact), cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
-        logger.LogInformation("Finished contact conversion with {ContactCount} contacts and {SeedInteractionCount} seed interactions.", convertedContacts.Count, contactSeedInteractions.Count);
+        int sourceNoteCount = convertedContacts.Sum(contact => contact.Contact.Notes.Count);
+        logger.LogInformation(
+            "Finished contact conversion with {ContactCount} contacts, {SourceAttributeCount} source date attributes, and {SourceNoteCount} source notes.",
+            convertedContacts.Count,
+            contactSourceAttributes.Count,
+            sourceNoteCount);
+
+        // Persist source date attributes before initializing the interaction converters.
+        await dbContext.ContactAttributes.AddRangeAsync(contactSourceAttributes, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        dbContext.ChangeTracker.Clear();
 
         // Convert each source stream separately before merging the collated interactions into one write batch.
         var emailConversations = emailConversationSplitter.Split(snapshot.EmailMessages);
@@ -55,7 +65,6 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
 
         InteractionEntity[] allInteractions =
         [
-            .. contactSeedInteractions,
             .. emailInteractions,
             .. linkedInInteractions,
             .. eventInteractions,
@@ -75,16 +84,17 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
             ["seed_contacts_total"] = convertedContacts.Count,
             ["outlook_contacts_total"] = snapshot.Contacts.Count,
             ["linkedin_connections_total"] = snapshot.LinkedInConnections.Count,
+            ["source_attributes_total"] = contactSourceAttributes.Count,
+            ["source_notes_total"] = sourceNoteCount,
             ["email_conversations_total"] = emailInteractions.Count,
             ["linkedin_conversations_total"] = linkedInInteractions.Count,
             ["calendar_events_total"] = eventInteractions.Count,
-            ["seed_interactions_total"] = contactSeedInteractions.Count,
             ["interactions_total"] = allInteractions.Length,
         };
 
         foreach (var group in allInteractions
-            .GroupBy(interaction => interaction.Type, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(interaction => interaction.Type)
+            .OrderBy(group => group.Key))
         {
             stats[$"interaction_type_{group.Key}"] = group.Count();
         }

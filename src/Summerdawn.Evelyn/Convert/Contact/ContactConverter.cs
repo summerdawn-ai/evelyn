@@ -33,22 +33,26 @@ public sealed class ContactConverter
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
             var contact = new MutableContact
             {
-                Id = $"Outlook:{row.ContactId}",
-                ProcessingState = DerivedProcessingStates.Provisional,
-                SourceKind = "OutlookContact",
+                Id = Guid.NewGuid().ToString("D"),
+                ProcessingState = ProcessingState.Provisional,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "Imported from Outlook contact.",
                 DisplayName = displayName,
                 GivenName = ConvertHeuristics.BestNonEmpty(row.GivenName),
                 FamilyName = ConvertHeuristics.BestNonEmpty(row.Surname),
                 PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.CompanyName),
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
-                Category = ConvertHeuristics.InferCategory(displayName, row.JobTitle, row.CompanyName),
-                Notes = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
+                NoteText = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
             };
 
-            AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
+            AddIdentity(contact, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, true, 1.0,
+                "Immutable Outlook contact id.", sourceObservedUtc);
             foreach (string address in ConvertHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(contact, "EmailAddress", address, "OutlookContact", false, 0.95, "Email address from Outlook contact.", sourceObservedUtc);
+                AddIdentity(contact, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, false, 0.95,
+                    "Email address from Outlook contact.", sourceObservedUtc);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -84,15 +88,17 @@ public sealed class ContactConverter
             {
                 contact = new MutableContact
                 {
-                    Id = $"LinkedIn:{ConvertHeuristics.Sha1Short(row.ProfileUrl)}",
-                    ProcessingState = DerivedProcessingStates.Provisional,
-                    SourceKind = "LinkedInConnection",
+                    Id = Guid.NewGuid().ToString("D"),
+                    ProcessingState = ProcessingState.Provisional,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.LinkedInConnection,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Imported from LinkedIn connection.",
                     DisplayName = fullName,
                     GivenName = ConvertHeuristics.BestNonEmpty(row.FirstName),
                     FamilyName = ConvertHeuristics.BestNonEmpty(row.LastName),
                     PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.Position),
-                    Category = ConvertHeuristics.InferCategory(fullName, row.Position, row.Company),
                 };
 
                 convertedContacts[contact.Id] = contact;
@@ -101,18 +107,16 @@ public sealed class ContactConverter
             // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
-            contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
-
             string interactionTimestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
             AddIdentity(
-                contact, "LinkedInProfileUrl", row.ProfileUrl, "LinkedInConnection", true, 1.0,
+                contact, ContactIdentityType.LinkedInProfileUrl, row.ProfileUrl, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, true, 1.0,
                 "LinkedIn profile URL from connections export.", interactionTimestamp);
             if (!string.IsNullOrWhiteSpace(row.EmailAddress))
             {
                 AddIdentity(
-                    contact, "EmailAddress", row.EmailAddress!, "LinkedInConnection", false, 0.75,
+                    contact, ContactIdentityType.EmailAddress, row.EmailAddress!, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, false, 0.75,
                     "Email address from LinkedIn connections export.", interactionTimestamp);
             }
         }
@@ -126,33 +130,35 @@ public sealed class ContactConverter
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
+    private static void AddIdentity(MutableContact contact, ContactIdentityType type, string value, DataSourceKind sourceKind, DataSourceMethod sourceMethod, bool isPrimary,
+        double confidence, string evidence, string sourceObservedUtc)
     {
-        // Normalize kind/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
-        string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
+        // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
+        string? lookupKey = ConvertHeuristics.IdentityLookupKey(type, value);
         if (lookupKey is null)
         {
             return;
         }
 
-        string dictKey = $"{kind}:{lookupKey}";
+        string dictKey = $"{type}:{lookupKey}";
         if (contact.Identities.TryGetValue(dictKey, out var existing))
         {
             existing.IsPrimary |= isPrimary;
-            existing.Confidence = Math.Max(existing.Confidence, confidence);
+            existing.SourceConfidence = Math.Max(existing.SourceConfidence, confidence);
             return;
         }
 
         contact.Identities[dictKey] = new MutableIdentity
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = Guid.NewGuid().ToString("D"),
             ContactId = contact.Id,
-            Kind = kind,
+            Type = type,
             Value = ConvertHeuristics.NormalizeWhitespace(value),
+            SourceMethod = sourceMethod,
             SourceKind = sourceKind,
             IsPrimary = isPrimary,
-            Confidence = confidence,
-            Evidence = evidence,
+            SourceConfidence = confidence,
+            SourceEvidence = evidence,
             SourceObservedUtc = sourceObservedUtc,
         };
     }
@@ -161,9 +167,15 @@ public sealed class ContactConverter
     {
         public required string Id { get; init; }
 
-        public required string ProcessingState { get; init; }
+        public required ProcessingState ProcessingState { get; init; }
 
-        public required string SourceKind { get; init; }
+        public required DataSourceMethod SourceMethod { get; init; }
+
+        public required DataSourceKind SourceKind { get; init; }
+
+        public required double? SourceConfidence { get; init; }
+
+        public required string? SourceEvidence { get; init; }
 
         public required string DisplayName { get; set; }
 
@@ -175,9 +187,7 @@ public sealed class ContactConverter
 
         public string? PrimaryTitle { get; set; }
 
-        public string? Category { get; set; }
-
-        public string? Notes { get; init; }
+        public string? NoteText { get; init; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -194,12 +204,13 @@ public sealed class ContactConverter
                         {
                             Id = identity.Id,
                             ContactId = identity.ContactId,
-                            Kind = identity.Kind,
+                            Type = identity.Type,
                             Value = identity.Value,
+                            SourceMethod = identity.SourceMethod,
                             SourceKind = identity.SourceKind,
                             IsPrimary = identity.IsPrimary,
-                            Confidence = identity.Confidence,
-                            Evidence = identity.Evidence,
+                            SourceConfidence = identity.SourceConfidence,
+                            SourceEvidence = identity.SourceEvidence,
                         },
                         SourceObservedUtc = identity.SourceObservedUtc,
                     })
@@ -209,17 +220,19 @@ public sealed class ContactConverter
             {
                 Id = Id,
                 ProcessingState = ProcessingState,
-                SourceKind = SourceKind,
                 DisplayName = DisplayName,
                 GivenName = GivenName,
                 FamilyName = FamilyName,
                 PrimaryCompany = PrimaryCompany,
                 PrimaryTitle = PrimaryTitle,
-                Category = Category,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = Notes,
+                SourceMethod = SourceMethod,
+                SourceKind = SourceKind,
+                SourceConfidence = SourceConfidence,
+                SourceEvidence = SourceEvidence,
+                Notes = BuildImportedNotes(Id, NoteText),
                 Identities = identities.Select(identity => identity.Identity).ToList(),
             };
 
@@ -229,6 +242,28 @@ public sealed class ContactConverter
                 Identities = identities,
             };
         }
+
+        private static List<ContactNoteEntity> BuildImportedNotes(string contactId, string? noteText)
+        {
+            if (string.IsNullOrWhiteSpace(noteText))
+            {
+                return [];
+            }
+
+            return
+            [
+                new ContactNoteEntity
+                {
+                    Id = Guid.NewGuid().ToString("D"),
+                    ContactId = contactId,
+                    Type = NoteType.ImportedNote,
+                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    Text = noteText.Trim(),
+                    ObservedUtc = null,
+                },
+            ];
+        }
     }
 
     private sealed class MutableIdentity
@@ -237,17 +272,19 @@ public sealed class ContactConverter
 
         public required string ContactId { get; init; }
 
-        public required string Kind { get; init; }
+        public required ContactIdentityType Type { get; init; }
 
         public required string Value { get; init; }
 
-        public required string SourceKind { get; init; }
+        public required DataSourceMethod SourceMethod { get; init; }
+
+        public required DataSourceKind SourceKind { get; init; }
 
         public required bool IsPrimary { get; set; }
 
-        public required double Confidence { get; set; }
+        public required double SourceConfidence { get; set; }
 
-        public required string Evidence { get; init; }
+        public required string SourceEvidence { get; init; }
 
         public required string SourceObservedUtc { get; init; }
     }

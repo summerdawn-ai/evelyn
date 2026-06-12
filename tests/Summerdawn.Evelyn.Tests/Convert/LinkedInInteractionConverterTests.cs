@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -16,8 +17,7 @@ public sealed class LinkedInInteractionConverterTests
             new(
                 "conversation-1",
                 1,
-                "LinkedInConversation:ConversationId=conversation-1;"
-                    + "First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
+                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T08:00:00Z",
                 [
@@ -30,7 +30,7 @@ public sealed class LinkedInInteractionConverterTests
         var result = await converter.ConvertAsync(conversations);
 
         var interaction = Assert.Single(result);
-        Assert.Equal("LinkedInConversation", interaction.Type);
+        Assert.Equal(InteractionType.LinkedInConversation, interaction.Type);
         Assert.Equal("Continued LinkedIn conversation: Founder intro", interaction.Title);
         Assert.Equal(2, interaction.Participations.Count);
     }
@@ -41,7 +41,7 @@ public sealed class LinkedInInteractionConverterTests
             .ToDictionary(
                 tuple => tuple.ProfileUrl,
                 tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, ("LinkedInProfileUrl", tuple.ProfileUrl)),
+                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.LinkedInProfileUrl, tuple.ProfileUrl)),
                     1.0,
                     $"Matched LinkedIn profile URL {tuple.ProfileUrl}.",
                     false),
@@ -52,7 +52,8 @@ public sealed class LinkedInInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (linkedInProfileUrl is not null && knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
             {

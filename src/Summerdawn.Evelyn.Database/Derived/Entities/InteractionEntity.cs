@@ -17,16 +17,16 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the current workflow state of the interaction.
+    /// Gets or sets the workflow state of the interaction within Evelyn's pipeline.
     /// </summary>
     [Required]
-    public required string ProcessingState { get; set; }
+    public required ProcessingState ProcessingState { get; set; }
 
     /// <summary>
     /// Gets or sets the interaction type.
     /// </summary>
     [Required]
-    public required string Type { get; set; }
+    public required InteractionType Type { get; set; }
 
     /// <summary>
     /// Gets or sets the short title of the interaction.
@@ -64,12 +64,29 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? EndedAtUtc { get; set; }
 
     /// <summary>
-    /// Gets or sets the human-readable location text of the interaction.
+    /// Gets or sets the method that produced the interaction.
     /// </summary>
-    public string? LocationText { get; set; }
+    [Required]
+    public required DataSourceMethod SourceMethod { get; set; }
 
     /// <summary>
-    /// Gets or sets the opaque source reference used to reload the raw source later.
+    /// Gets or sets the source classification that produced the interaction.
+    /// </summary>
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the interaction provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the interaction exists.
+    /// </summary>
+    public string? SourceEvidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source reference payload used to reload the raw source later.
     /// </summary>
     [Required]
     public required string SourceReference { get; set; }
@@ -99,11 +116,17 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public ICollection<InteractionAttributeEntity> Attributes { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the note rows loaded for this interaction.
+    /// </summary>
+    [InverseProperty(nameof(InteractionNoteEntity.Interaction))]
+    public ICollection<InteractionNoteEntity> Notes { get; set; } = [];
+
+    /// <summary>
     /// Returns a concise human-readable label for the interaction.
     /// </summary>
     /// <returns>A log-friendly interaction label that keeps the identifier visible.</returns>
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Title) ? Type : $"'{Title}'")} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Interaction {{ Type={Type}, Title={Title}, ProcessingState={ProcessingState}, Id={Id} }}";
+    public override string ToString() => $"Interaction {{ Type={Type}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, Title={Title}, ProcessingState={ProcessingState}, Id={Id} }}";
 }

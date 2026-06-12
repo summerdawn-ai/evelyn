@@ -22,5 +22,6 @@ public sealed class EvelynSharedDbContext(DbContextOptions<EvelynSharedDbContext
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
     }
 }
