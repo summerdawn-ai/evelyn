@@ -368,11 +368,34 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// </summary>
     public enum InteractionWorkStatus
     {
+        /// <summary>
+        /// Indicates that the interaction was reviewed but skipped.
+        /// </summary>
         Skipped,
+
+        /// <summary>
+        /// Indicates that the interaction was enriched successfully.
+        /// </summary>
         Enriched,
+
+        /// <summary>
+        /// Indicates that the interaction was filtered because it was private.
+        /// </summary>
         FilteredPrivate,
+
+        /// <summary>
+        /// Indicates that the interaction was filtered because it was irrelevant.
+        /// </summary>
         FilteredIrrelevant,
+
+        /// <summary>
+        /// Indicates that the interaction was filtered for both privacy and irrelevance.
+        /// </summary>
         FilteredPrivateAndIrrelevant,
+
+        /// <summary>
+        /// Indicates that the interaction work item failed.
+        /// </summary>
         Error,
     }
 }

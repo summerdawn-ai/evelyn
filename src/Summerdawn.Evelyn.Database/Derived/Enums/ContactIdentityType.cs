@@ -5,7 +5,18 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// </summary>
 public enum ContactIdentityType
 {
+    /// <summary>
+    /// Specifies the immutable identifier imported from an Outlook contact row.
+    /// </summary>
     OutlookContactId,
+
+    /// <summary>
+    /// Specifies an email-address identity.
+    /// </summary>
     EmailAddress,
+
+    /// <summary>
+    /// Specifies a LinkedIn profile URL identity.
+    /// </summary>
     LinkedInProfileUrl,
 }

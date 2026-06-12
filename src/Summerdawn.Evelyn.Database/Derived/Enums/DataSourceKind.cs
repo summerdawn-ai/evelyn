@@ -5,12 +5,43 @@ namespace Summerdawn.Evelyn.Database.Derived.Entities;
 /// </summary>
 public enum DataSourceKind
 {
+    /// <summary>
+    /// Specifies data entered directly by the user.
+    /// </summary>
     User,
+
+    /// <summary>
+    /// Specifies data originating from an Outlook contact.
+    /// </summary>
     OutlookContact,
+
+    /// <summary>
+    /// Specifies data originating from a LinkedIn connection.
+    /// </summary>
     LinkedInConnection,
+
+    /// <summary>
+    /// Specifies data originating from an email conversation.
+    /// </summary>
     EmailConversation,
+
+    /// <summary>
+    /// Specifies data originating from a calendar event.
+    /// </summary>
     CalendarEvent,
+
+    /// <summary>
+    /// Specifies data originating from a LinkedIn conversation.
+    /// </summary>
     LinkedInConversation,
+
+    /// <summary>
+    /// Specifies data produced by contact enrichment.
+    /// </summary>
     ContactEnrichment,
+
+    /// <summary>
+    /// Specifies data produced by interaction enrichment.
+    /// </summary>
     InteractionEnrichment,
 }

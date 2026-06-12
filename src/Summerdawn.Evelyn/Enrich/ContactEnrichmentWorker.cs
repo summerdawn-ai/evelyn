@@ -157,8 +157,19 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// </summary>
     public enum ContactWorkStatus
     {
+        /// <summary>
+        /// Indicates that the contact was enriched successfully.
+        /// </summary>
         Enriched,
+
+        /// <summary>
+        /// Indicates that the contact was reviewed but skipped.
+        /// </summary>
         Skipped,
+
+        /// <summary>
+        /// Indicates that the contact work item failed.
+        /// </summary>
         Error,
     }
 }
