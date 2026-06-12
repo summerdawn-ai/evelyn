@@ -18,7 +18,6 @@ public sealed class ContactManagerTests
             {
                 Id = "contact-alice",
                 ProcessingState = DerivedProcessingStates.Provisional,
-                SourceKind = "Derived",
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -27,6 +26,10 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.EmailConversation,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
                 Notes = [],
                 Identities =
                 [
@@ -36,16 +39,18 @@ public sealed class ContactManagerTests
                         ContactId = "contact-alice",
                         Type = "EmailAddress",
                         Value = "alice@example.com",
-                        SourceKind = "Derived",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
                         IsPrimary = true,
-                        Confidence = 1.0,
-                        Evidence = "seed",
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
                     },
                 ],
             });
 
         await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
-        var result = await manager.ResolveOrCreateAsync("alice@example.com", "Alice Example");
+        var result = await manager.ResolveOrCreateAsync("alice@example.com", "Alice Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
 
         Assert.NotNull(result);
         Assert.False(result.WasCreated);
@@ -62,7 +67,6 @@ public sealed class ContactManagerTests
             {
                 Id = "contact-alice",
                 ProcessingState = DerivedProcessingStates.Provisional,
-                SourceKind = "Derived",
                 DisplayName = "Dr. Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -71,12 +75,17 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.EmailConversation,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
                 Notes = [],
                 Identities = [],
             });
 
         await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
-        var result = await manager.ResolveOrCreateAsync("alice@newco.example", "Alice Example");
+        var result = await manager.ResolveOrCreateAsync("alice@newco.example", "Alice Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
         var identities = await fixture.LoadContactIdentitiesAsync();
 
         Assert.NotNull(result);
@@ -90,7 +99,8 @@ public sealed class ContactManagerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
 
-        var result = await manager.ResolveOrCreateAsync("bob@example.com", "Bob Example");
+        var result = await manager.ResolveOrCreateAsync("bob@example.com", "Bob Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
         var contacts = await fixture.LoadContactsAsync();
         var identities = await fixture.LoadContactIdentitiesAsync();
 

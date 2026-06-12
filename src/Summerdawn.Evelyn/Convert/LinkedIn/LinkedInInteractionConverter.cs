@@ -25,7 +25,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 
             foreach (var message in conversation.Messages)
             {
-                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, allowCreate: false, cancellationToken);
+                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, DataSourceKind.LinkedInConversation,
+                    DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                 if (senderResolution is not null)
                 {
@@ -41,7 +42,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 {
                     foreach (string recipientUrl in recipientUrls)
                     {
-                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl, allowCreate: false, cancellationToken);
+                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl,
+                            DataSourceKind.LinkedInConversation, DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                         if (recipientResolution is null)
                         {
@@ -57,7 +59,8 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 }
                 else
                 {
-                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, allowCreate: false, cancellationToken);
+                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, DataSourceKind.LinkedInConversation,
+                        DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
 
                     if (recipientResolution is not null)
                     {
@@ -102,6 +105,10 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = conversation.StartedAtUtc,
                     EndedAtUtc = conversation.EndedAtUtc,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.LinkedInConversation,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Built deterministically from a LinkedIn conversation window.",
                     SourceReference = conversation.SourceReference,
                     Participations = resolvedContacts.Values
                         .Select(
@@ -110,9 +117,10 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                SourceMethod = "Deterministic",
-                                Confidence = resolution.Confidence,
-                                Evidence = resolution.Evidence,
+                                SourceMethod = DataSourceMethod.Deterministic,
+                                SourceKind = DataSourceKind.LinkedInConversation,
+                                SourceConfidence = resolution.Confidence,
+                                SourceEvidence = resolution.Evidence,
                             })
                         .ToArray(),
                 });

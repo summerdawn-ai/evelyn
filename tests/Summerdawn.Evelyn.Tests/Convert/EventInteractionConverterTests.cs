@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -44,7 +45,8 @@ public sealed class EventInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (emailAddress is not null && knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
             {

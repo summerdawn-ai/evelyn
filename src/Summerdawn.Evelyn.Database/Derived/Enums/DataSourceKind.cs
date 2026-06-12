@@ -8,6 +8,9 @@ public enum DataSourceKind
     User,
     OutlookContact,
     LinkedInConnection,
+    EmailConversation,
+    CalendarEvent,
+    LinkedInConversation,
     ContactEnrichment,
     InteractionEnrichment,
 }

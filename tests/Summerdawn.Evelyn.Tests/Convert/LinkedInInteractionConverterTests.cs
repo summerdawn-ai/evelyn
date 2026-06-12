@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -16,8 +17,7 @@ public sealed class LinkedInInteractionConverterTests
             new(
                 "conversation-1",
                 1,
-                "LinkedInConversation:ConversationId=conversation-1;"
-                    + "First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
+                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T08:00:00Z",
                 [
@@ -52,7 +52,8 @@ public sealed class LinkedInInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (linkedInProfileUrl is not null && knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
             {

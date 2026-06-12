@@ -6,10 +6,10 @@ CREATE TABLE IF NOT EXISTS ContactAttribute (
     Relation       TEXT,
     ObservedUtc    TEXT,
     Stability      TEXT NOT NULL,
-    SourceKind     TEXT NOT NULL,
     SourceMethod   TEXT NOT NULL,
-    Evidence       TEXT,
-    Confidence     REAL,
+    SourceKind     TEXT NOT NULL,
+    SourceConfidence REAL,
+    SourceEvidence TEXT,
     CreatedUtc     TEXT NOT NULL,
     LastUpdatedUtc TEXT NOT NULL
 );

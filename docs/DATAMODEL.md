@@ -18,6 +18,7 @@ The active storage layout is:
 - Application-owned IDs in `derived.db` and `shared.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
 - Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
 - Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals.
+- Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`; `Interaction` additionally keeps `SourceReference`.
 - Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
 
 ## High-Level Diagram
@@ -120,7 +121,7 @@ Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-man
 
 The following are not foreign keys, but they are still important for documentation:
 
-- `Interaction.SourceReference` is an opaque reference that lets enrichment reload the raw source rows later.
+- `Interaction.SourceKind` and `Interaction.SourceReference` together identify which raw source rows enrichment should reload later.
 - `ContactIdentity` is derived from raw Outlook contacts and raw LinkedIn connections, but the match is made in code.
 - `LinkedInProfile` is a shared cache lookup used during contact enrichment; it is not linked by FK from `derived.db`.
 

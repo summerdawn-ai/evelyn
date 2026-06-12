@@ -65,12 +65,12 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     /// <summary>
     /// Gets or sets the evidence explaining why the attribute exists.
     /// </summary>
-    public string? Evidence { get; set; }
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets or sets the confidence score of the attribute.
     /// </summary>
-    public double? Confidence { get; set; }
+    public double? SourceConfidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.

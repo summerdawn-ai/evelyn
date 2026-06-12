@@ -17,7 +17,6 @@ public sealed class EvelynDbContextAuditTimestampTests
         {
             Id = "contact-1",
             ProcessingState = "Provisional",
-            SourceKind = "Derived",
             DisplayName = "Alice Example",
             GivenName = "Alice",
             FamilyName = "Example",
@@ -26,6 +25,10 @@ public sealed class EvelynDbContextAuditTimestampTests
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.OutlookContact,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
             Notes = [],
             Identities = [],
         };
@@ -81,7 +84,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                 INSERT INTO Contact (
                     Id,
                     ProcessingState,
-                    SourceKind,
                     DisplayName,
                     GivenName,
                     FamilyName,
@@ -90,13 +92,16 @@ public sealed class EvelynDbContextAuditTimestampTests
                     StrengthScore,
                     StrengthLabel,
                     Summary,
+                    SourceMethod,
+                    SourceKind,
+                    SourceConfidence,
+                    SourceEvidence,
                     CreatedUtc,
                     LastUpdatedUtc
                 )
                 VALUES (
                     {0},
                     'Provisional',
-                    'Derived',
                     'Alice Example',
                     'Alice',
                     'Example',
@@ -105,6 +110,10 @@ public sealed class EvelynDbContextAuditTimestampTests
                     NULL,
                     NULL,
                     NULL,
+                    'Deterministic',
+                    'OutlookContact',
+                    1.0,
+                    'seed',
                     {1},
                     {2}
                 );

@@ -23,12 +23,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string ProcessingState { get; set; }
 
     /// <summary>
-    /// Gets or sets the source classification that produced the contact.
-    /// </summary>
-    [Required]
-    public required string SourceKind { get; set; }
-
-    /// <summary>
     /// Gets or sets the preferred display name of the contact.
     /// </summary>
     [Required]
@@ -68,6 +62,28 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the derived summary of the contact.
     /// </summary>
     public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets the method that produced the contact.
+    /// </summary>
+    [Required]
+    public required DataSourceMethod SourceMethod { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source classification that produced the contact.
+    /// </summary>
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the contact provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the contact exists.
+    /// </summary>
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -112,5 +128,5 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(DisplayName) ? SourceKind : DisplayName)} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, ProcessingState={ProcessingState}, Id={Id} }}";
+    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ProcessingState={ProcessingState}, Id={Id} }}";
 }

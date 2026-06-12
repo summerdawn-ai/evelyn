@@ -1,7 +1,6 @@
 CREATE TABLE IF NOT EXISTS Contact (
     Id              TEXT NOT NULL PRIMARY KEY,
     ProcessingState TEXT NOT NULL,
-    SourceKind      TEXT NOT NULL,
     DisplayName     TEXT NOT NULL,
     GivenName       TEXT,
     FamilyName      TEXT,
@@ -10,6 +9,10 @@ CREATE TABLE IF NOT EXISTS Contact (
     StrengthScore   REAL,
     StrengthLabel   TEXT,
     Summary         TEXT,
+    SourceMethod    TEXT NOT NULL,
+    SourceKind      TEXT NOT NULL,
+    SourceConfidence REAL,
+    SourceEvidence  TEXT,
     CreatedUtc      TEXT NOT NULL,
     LastUpdatedUtc  TEXT NOT NULL
 );

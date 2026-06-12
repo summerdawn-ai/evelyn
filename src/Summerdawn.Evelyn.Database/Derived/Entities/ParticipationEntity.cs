@@ -32,17 +32,23 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the method that produced the participation link.
     /// </summary>
     [Required]
-    public required string SourceMethod { get; set; }
+    public required DataSourceMethod SourceMethod { get; set; }
 
     /// <summary>
-    /// Gets or sets the confidence score of the participation link.
+    /// Gets or sets the source classification that produced the participation link.
     /// </summary>
-    public double? Confidence { get; set; }
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
+
+    /// <summary>
+    /// Gets or sets the confidence score of the participation provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
 
     /// <summary>
     /// Gets or sets the evidence explaining why the participation exists.
     /// </summary>
-    public string? Evidence { get; set; }
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -77,5 +83,5 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string ToDisplayString() => $"{ContactId} -> {InteractionId} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
+    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }

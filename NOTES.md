@@ -123,6 +123,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Attribute stability is a first-class concept** — the field name is `Stability`, and the current value set is `Transient`, `Durable`, and `Permanent`.
 - **Notes are a separate prose model, not overloaded attributes** — contacts and interactions should each keep dedicated note tables so user and imported prose remain readable, searchable, and preserved across enrichment reruns.
 - **Imported source dates belong on the contact as attributes, not as pseudo interactions** — Outlook contact creation and LinkedIn connection dates are real contact facts and should replace the current `OutlookContactCreated` and `LinkedInConnectionCreated` scaffolding interactions.
+- **Derived provenance now uses one standardized source bundle across the graph** — provenance-bearing derived rows should consistently use `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, while `Interaction` keeps `SourceReference` as a separate payload and no longer prefixes it with the source kind.
 
 ## API
 

@@ -1,6 +1,6 @@
 # Attributes and Notes
 
-This document defines the agreed attribute and note model for Evelyn's next implementation pass.
+This document defines the agreed attribute and note model for Evelyn's current implementation pass.
 
 ## Overview
 
@@ -40,10 +40,10 @@ The same logical columns apply to both contact and interaction attributes. Only 
 | `Relation` | Meaning of the relationship to the value | Open normalized kebab-case vocabulary |
 | `ObservedUtc` | When the fact was observed or stated | Separate from row-lifetime timestamps |
 | `Stability` | Expected stability of the fact | Fixed app-defined enum serialized as string |
-| `SourceKind` | Source category that produced the attribute | Fixed app-defined enum serialized as string |
 | `SourceMethod` | Production method that produced the attribute | Fixed app-defined enum serialized as string |
-| `Evidence` | Short explanation of why the fact exists | Optional proof hint |
-| `Confidence` | Confidence score | Used for inferred or imported facts where helpful |
+| `SourceKind` | Source category that produced the attribute | Fixed app-defined enum serialized as string |
+| `SourceConfidence` | Confidence score | Used for inferred or imported facts where helpful |
+| `SourceEvidence` | Short explanation of why the fact exists | Optional proof hint |
 | `CreatedUtc` | Row creation timestamp | Evelyn-managed row lifetime |
 | `LastUpdatedUtc` | Row update timestamp | Useful when rows are edited rather than replaced |
 

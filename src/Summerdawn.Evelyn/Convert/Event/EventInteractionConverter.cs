@@ -38,7 +38,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
             var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
 
             var organizerResolution = await contactManager.ResolveOrCreateAsync(
-                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, allowCreate: false,
+                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null, DataSourceKind.CalendarEvent, DataSourceMethod.Deterministic, allowCreate: false,
                 cancellationToken: cancellationToken);
 
             if (organizerResolution is not null)
@@ -53,6 +53,9 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     var attendeeResolution = await contactManager.ResolveOrCreateAsync(
                         attendee.Address,
                         attendee.DisplayName,
+                        null,
+                        DataSourceKind.CalendarEvent,
+                        DataSourceMethod.Deterministic,
                         allowCreate: false,
                         cancellationToken: cancellationToken);
 
@@ -96,7 +99,11 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = calendarEvent.StartAtUtc,
                     EndedAtUtc = calendarEvent.EndAtUtc,
-                    SourceReference = $"CalendarEvent:EventId={calendarEvent.EventId}",
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.CalendarEvent,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Built deterministically from a calendar event.",
+                    SourceReference = $"EventId={calendarEvent.EventId}",
                     Participations = resolvedContacts.Values
                         .Select(
                             resolution => new ParticipationEntity
@@ -104,9 +111,10 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                SourceMethod = "Deterministic",
-                                Confidence = resolution.Confidence,
-                                Evidence = resolution.Evidence,
+                                SourceMethod = DataSourceMethod.Deterministic,
+                                SourceKind = DataSourceKind.CalendarEvent,
+                                SourceConfidence = resolution.Confidence,
+                                SourceEvidence = resolution.Evidence,
                             })
                         .ToArray(),
                 });

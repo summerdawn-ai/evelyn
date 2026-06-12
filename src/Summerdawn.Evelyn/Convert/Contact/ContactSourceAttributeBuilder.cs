@@ -73,10 +73,10 @@ public sealed class ContactSourceAttributeBuilder
             Relation = relation,
             ObservedUtc = DateOnly.ParseExact(dateValue, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             Stability = AttributeStability.Permanent,
-            SourceKind = identity.Identity.Type == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
             SourceMethod = DataSourceMethod.Deterministic,
-            Confidence = 1.0,
-            Evidence = evidence,
+            SourceKind = identity.Identity.Type == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
+            SourceConfidence = 1.0,
+            SourceEvidence = evidence,
         };
     }
 }

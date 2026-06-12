@@ -32,7 +32,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         // The source reference tells us which raw record to reload and which source-specific prompt path to use.
         // If it is malformed, the worker cannot recover enough context to continue.
-        var sourceReference = SourceReferenceParser.TryParse(interaction.SourceReference);
+        var sourceReference = SourceReferenceParser.TryParse(interaction.SourceKind, interaction.SourceReference);
         if (sourceReference is null)
         {
             logger.LogDebug("Skipping interaction {InteractionId} because its source reference could not be parsed.", interaction.Id);
@@ -45,7 +45,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // worth enriching at all. This keeps the expensive agent call and any contact mutations off the path
             // for confidential or irrelevant items.
             var rawContent = await rawContentLoader.LoadAsync(sourceReference, cancellationToken);
-            var filterResult = await filter.FilterAsync(interaction, rawContent, sourceReference.InteractionType, cancellationToken);
+            var filterResult = await filter.FilterAsync(interaction, rawContent, sourceReference.SourceKind.ToString(), cancellationToken);
             var now = DateTimeOffset.UtcNow;
 
             if (filterResult.IsPrivate || filterResult.IsIrrelevant)
@@ -64,7 +64,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                         { IsPrivate: true } => InteractionWorkStatus.FilteredPrivate,
                         _ => InteractionWorkStatus.FilteredIrrelevant,
                     },
-                    sourceReference.InteractionType);
+                    sourceReference.SourceKind.ToString());
             }
 
             // Keep track of everyone we already know about from existing links and directly observed raw
@@ -95,6 +95,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 var deterministicParticipations = await BuildDeterministicParticipationsAsync(
                     interaction.Id,
                     rawParticipants,
+                    interaction.SourceKind,
                     linkedContactIds,
                     contactManager,
                     cancellationToken);
@@ -106,6 +107,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 var suggestedParticipations = await BuildSuggestedParticipationsAsync(
                     interaction.Id,
                     enrichment.SuggestedContacts,
+                    interaction.SourceKind,
                     knownNames,
                     linkedContactIds,
                     contactManager,
@@ -128,19 +130,21 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             }
 
             logger.LogInformation("Processed interaction {Interaction} as Enriched.", interaction.ToDisplayString());
-            return new InteractionWorkResult(InteractionWorkStatus.Enriched, sourceReference.InteractionType);
+            return new InteractionWorkResult(InteractionWorkStatus.Enriched, sourceReference.SourceKind.ToString());
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to enrich interaction {Interaction}", interaction.ToDisplayString());
-            return new InteractionWorkResult(InteractionWorkStatus.Error, sourceReference.InteractionType);
+            return new InteractionWorkResult(InteractionWorkStatus.Error, sourceReference.SourceKind.ToString());
         }
     }
 
     /// <summary>
     /// Resolves directly observable raw participants into deterministic participation rows.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(string interactionId, IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(string interactionId,
+        IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants, DataSourceKind sourceKind, ISet<string> linkedContactIds,
+        IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
@@ -150,6 +154,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 rawParticipant.Address,
                 rawParticipant.Name,
                 rawParticipant.LinkedInProfileUrl,
+                sourceKind,
+                DataSourceMethod.Deterministic,
                 allowCreate: true,
                 cancellationToken);
             if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
@@ -163,9 +169,10 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
-                    SourceMethod = "Deterministic",
-                    Confidence = resolution.Confidence,
-                    Evidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence),
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = sourceKind,
+                    SourceConfidence = resolution.Confidence,
+                    SourceEvidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence),
                 });
         }
 
@@ -175,7 +182,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// <summary>
     /// Turns agent-suggested contacts into participation rows after duplicate suppression.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedContact> suggestedContacts, IReadOnlyList<string> knownNames, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedContact> suggestedContacts,
+        DataSourceKind sourceKind, IReadOnlyList<string> knownNames, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
@@ -186,7 +194,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 continue;
             }
 
-            var resolution = await contactManager.ResolveOrCreateAsync(null, suggestedContact.Name, null, allowCreate: true, cancellationToken);
+            var resolution = await contactManager.ResolveOrCreateAsync(null, suggestedContact.Name, null, sourceKind, DataSourceMethod.Llm, allowCreate: true,
+                cancellationToken);
             if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
             {
                 continue;
@@ -198,9 +207,10 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
-                    SourceMethod = "Llm",
-                    Confidence = resolution.Confidence,
-                    Evidence = ConvertHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
+                    SourceMethod = DataSourceMethod.Llm,
+                    SourceKind = sourceKind,
+                    SourceConfidence = resolution.Confidence,
+                    SourceEvidence = ConvertHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
                 });
         }
 
@@ -291,8 +301,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Stability = AttributeStability.Transient,
                     SourceKind = DataSourceKind.InteractionEnrichment,
                     SourceMethod = DataSourceMethod.Llm,
-                    Evidence = null,
-                    Confidence = 0.9,
+                    SourceEvidence = null,
+                    SourceConfidence = 0.9,
                 },
                 cancellationToken);
         }

@@ -17,7 +17,6 @@ public sealed class ContactPromptBuilderTests
             {
                 Id = "contact-1",
                 ProcessingState = "Provisional",
-                SourceKind = "OutlookContact",
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -26,6 +25,10 @@ public sealed class ContactPromptBuilderTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
                 Notes = [],
                 Identities =
                 [
@@ -35,10 +38,11 @@ public sealed class ContactPromptBuilderTests
                         ContactId = "contact-1",
                         Type = "LinkedInProfileUrl",
                         Value = "https://www.linkedin.com/in/alice-example",
-                        SourceKind = "LinkedInConnection",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.LinkedInConnection,
                         IsPrimary = true,
-                        Confidence = 1.0,
-                        Evidence = "seed",
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
                     },
                 ],
             },

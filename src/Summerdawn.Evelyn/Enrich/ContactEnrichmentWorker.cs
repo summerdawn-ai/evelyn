@@ -138,8 +138,8 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                     Stability = AttributeStability.Durable,
                     SourceKind = DataSourceKind.ContactEnrichment,
                     SourceMethod = DataSourceMethod.Llm,
-                    Evidence = null,
-                    Confidence = 0.9,
+                    SourceEvidence = null,
+                    SourceConfidence = 0.9,
                 },
                 cancellationToken);
         }
@@ -151,7 +151,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Represents the worker outcome for one contact.
     /// </summary>
-    public sealed record ContactWorkResult(ContactWorkStatus Status, string? SourceKind);
+    public sealed record ContactWorkResult(ContactWorkStatus Status, DataSourceKind? SourceKind);
 
     /// <summary>
     /// Specifies the worker outcome for one contact.

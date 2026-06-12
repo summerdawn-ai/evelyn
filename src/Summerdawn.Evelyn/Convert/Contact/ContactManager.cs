@@ -27,7 +27,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
     }
 
     /// <inheritdoc />
-    public async Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+    public async Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+        DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
     {
         await EnsureLoadedAsync(cancellationToken);
         await gate.WaitAsync(cancellationToken);
@@ -35,7 +36,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         try
         {
             // Prefer an existing match, but enrich that contact with a newly discovered identity when the comparer found one.
-            var match = comparer.Match(lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()), emailAddress, displayName, linkedInProfileUrl);
+            var match = comparer.Match(lookupIndex ?? ContactLookupIndex.Create(Array.Empty<ContactEntity>()), emailAddress, displayName, linkedInProfileUrl, sourceKind,
+                sourceMethod);
 
             if (match is not null)
             {
@@ -48,10 +50,11 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         ContactId = contact.Id,
                         Type = match.SuggestedIdentity.Type,
                         Value = match.SuggestedIdentity.Value,
+                        SourceMethod = match.SuggestedIdentity.SourceMethod,
                         SourceKind = match.SuggestedIdentity.SourceKind,
                         IsPrimary = match.SuggestedIdentity.IsPrimary,
-                        Confidence = match.SuggestedIdentity.Confidence,
-                        Evidence = match.SuggestedIdentity.Evidence,
+                        SourceConfidence = match.SuggestedIdentity.SourceConfidence,
+                        SourceEvidence = match.SuggestedIdentity.SourceEvidence,
                     };
 
                     await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
@@ -90,7 +93,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             {
                 Id = Guid.NewGuid().ToString("D"),
                 ProcessingState = DerivedProcessingStates.Provisional,
-                SourceKind = "Derived",
                 DisplayName = createdDisplayName,
                 GivenName = givenName,
                 FamilyName = familyName,
@@ -99,6 +101,10 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                SourceMethod = sourceMethod,
+                SourceKind = sourceKind,
+                SourceConfidence = null,
+                SourceEvidence = null,
                 Notes = [],
                 Identities = [],
             };
@@ -113,10 +119,11 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         ContactId = createdContact.Id,
                         Type = "EmailAddress",
                         Value = ConvertHeuristics.NormalizeWhitespace(emailAddress),
-                        SourceKind = "Derived",
+                        SourceMethod = sourceMethod,
+                        SourceKind = sourceKind,
                         IsPrimary = true,
-                        Confidence = 0.85,
-                        Evidence = $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
+                        SourceConfidence = 0.85,
+                        SourceEvidence = $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
                     });
             }
 
@@ -129,14 +136,19 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         ContactId = createdContact.Id,
                         Type = "LinkedInProfileUrl",
                         Value = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),
-                        SourceKind = "Derived",
+                        SourceMethod = sourceMethod,
+                        SourceKind = sourceKind,
                         IsPrimary = true,
-                        Confidence = 0.9,
-                        Evidence =
+                        SourceConfidence = 0.9,
+                        SourceEvidence =
                             $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
                     });
             }
 
+            createdContact.SourceConfidence = identities.Count > 0 ? identities.Max(identity => identity.SourceConfidence) : 0.55;
+            createdContact.SourceEvidence = sourceMethod == DataSourceMethod.Llm
+                ? $"Created provisional contact from interaction-enrichment suggestion '{createdDisplayName}'."
+                : $"Created provisional contact from unmatched source participant '{createdDisplayName}'.";
             createdContact.Identities = identities;
             await dbContext.Contacts.AddAsync(createdContact, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);

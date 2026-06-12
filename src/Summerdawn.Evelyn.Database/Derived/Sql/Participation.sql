@@ -1,11 +1,12 @@
 CREATE TABLE IF NOT EXISTS Participation (
-    Id            TEXT NOT NULL PRIMARY KEY,
-    InteractionId TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
-    ContactId     TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
-    SourceMethod  TEXT NOT NULL,
-    Confidence    REAL,
-    Evidence      TEXT,
-    CreatedUtc    TEXT NOT NULL,
+    Id               TEXT NOT NULL PRIMARY KEY,
+    InteractionId    TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
+    ContactId        TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    SourceMethod     TEXT NOT NULL,
+    SourceKind       TEXT NOT NULL,
+    SourceConfidence REAL,
+    SourceEvidence   TEXT,
+    CreatedUtc       TEXT NOT NULL,
     LastUpdatedUtc TEXT NOT NULL
 );
 

@@ -52,6 +52,16 @@ public sealed class ContactNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public DateTime? ObservedUtc { get; set; }
 
     /// <summary>
+    /// Gets or sets the confidence score of the note provenance.
+    /// </summary>
+    public double? SourceConfidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the note exists.
+    /// </summary>
+    public string? SourceEvidence { get; set; }
+
+    /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]

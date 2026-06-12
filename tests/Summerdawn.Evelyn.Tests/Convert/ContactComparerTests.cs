@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -23,7 +24,7 @@ public sealed class ContactComparerTests
             ConvertTestData.CreateContact("contact-chris-2", "Chris Example", ("EmailAddress", "chris.two@example.com")),
         ]);
 
-        var result = comparer.Match(index, emailAddress, displayName, linkedInProfileUrl);
+        var result = comparer.Match(index, emailAddress, displayName, linkedInProfileUrl, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
 
         if (expectedContactId is null)
         {
@@ -45,7 +46,7 @@ public sealed class ContactComparerTests
             ConvertTestData.CreateContact("contact-alice", "Dr. Alice Example", ("LinkedInProfileUrl", "https://www.linkedin.com/in/alice-example")),
         ]);
 
-        var result = comparer.Match(index, "alice@newco.example", "Alice Example");
+        var result = comparer.Match(index, "alice@newco.example", "Alice Example", null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
 
         Assert.NotNull(result);
         Assert.Equal("contact-alice", result.ContactId);

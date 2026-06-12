@@ -74,6 +74,8 @@ It also configures all enum properties in the EF model to persist as string valu
 
 Application-owned IDs in the derived and shared databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
 
+Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, and interactions additionally keep `SourceReference` as the source-specific payload needed to reload raw rows.
+
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
 `SqliteManifestRepository` provides the same manifest-driven behavior for the raw SQLite repository.

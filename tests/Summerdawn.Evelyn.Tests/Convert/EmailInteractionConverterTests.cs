@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -15,7 +16,7 @@ public sealed class EmailInteractionConverterTests
             new(
                 "conversation-1",
                 0,
-                "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T09:00:00Z",
+                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T09:00:00Z",
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T09:00:00Z",
                 [
@@ -55,7 +56,7 @@ public sealed class EmailInteractionConverterTests
         [
             new(
                 "conversation-1", 0,
-                "EmailConversation:ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
+                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
                 "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                 [ConvertTestData.CreateMessage("message-1", "conversation-1", "Group intro", "2025-01-01T08:00:00Z")]),
         ];
@@ -90,7 +91,8 @@ public sealed class EmailInteractionConverterTests
         public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
 
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl = null, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
+            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
             if (emailAddress is not null && knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
             {

@@ -16,10 +16,11 @@ internal static class ConvertTestData
                     ContactId = id,
                     Type = identity.Type,
                     Value = identity.Value,
-                    SourceKind = "Derived",
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
                     IsPrimary = index == 0,
-                    Confidence = 1.0,
-                    Evidence = "test identity",
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "test identity",
                 })
             .ToArray();
 
@@ -27,7 +28,6 @@ internal static class ConvertTestData
         {
             Id = id,
             ProcessingState = DerivedProcessingStates.Provisional,
-            SourceKind = "Derived",
             DisplayName = displayName,
             GivenName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
             FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
@@ -38,6 +38,10 @@ internal static class ConvertTestData
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.EmailConversation,
+            SourceConfidence = 1.0,
+            SourceEvidence = "test contact",
             Notes = [],
             Identities = identityEntities,
         };
