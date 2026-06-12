@@ -99,6 +99,12 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public ICollection<InteractionAttributeEntity> Attributes { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the note rows loaded for this interaction.
+    /// </summary>
+    [InverseProperty(nameof(InteractionNoteEntity.Interaction))]
+    public ICollection<InteractionNoteEntity> Notes { get; set; } = [];
+
+    /// <summary>
     /// Returns a concise human-readable label for the interaction.
     /// </summary>
     /// <returns>A log-friendly interaction label that keeps the identifier visible.</returns>

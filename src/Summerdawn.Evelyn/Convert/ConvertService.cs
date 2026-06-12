@@ -36,7 +36,12 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
-        logger.LogInformation("Finished contact conversion with {ContactCount} contacts and {SourceAttributeCount} source date attributes.", convertedContacts.Count, contactSourceAttributes.Count);
+        int sourceNoteCount = convertedContacts.Sum(contact => contact.Contact.Notes.Count);
+        logger.LogInformation(
+            "Finished contact conversion with {ContactCount} contacts, {SourceAttributeCount} source date attributes, and {SourceNoteCount} source notes.",
+            convertedContacts.Count,
+            contactSourceAttributes.Count,
+            sourceNoteCount);
 
         // Persist source date attributes before initializing the interaction converters.
         await dbContext.ContactAttributes.AddRangeAsync(contactSourceAttributes, cancellationToken);
@@ -80,6 +85,7 @@ public sealed class ConvertService(IEvelynRawRepository rawRepository, EvelynDer
             ["outlook_contacts_total"] = snapshot.Contacts.Count,
             ["linkedin_connections_total"] = snapshot.LinkedInConnections.Count,
             ["source_attributes_total"] = contactSourceAttributes.Count,
+            ["source_notes_total"] = sourceNoteCount,
             ["email_conversations_total"] = emailInteractions.Count,
             ["linkedin_conversations_total"] = linkedInInteractions.Count,
             ["calendar_events_total"] = eventInteractions.Count,

@@ -28,7 +28,7 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = null,
+                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -73,7 +73,7 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = null,
+                Notes = [],
                 Identities = [],
             });
 

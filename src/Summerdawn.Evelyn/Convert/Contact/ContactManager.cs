@@ -100,7 +100,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = null,
+                Notes = [],
                 Identities = [],
             };
 

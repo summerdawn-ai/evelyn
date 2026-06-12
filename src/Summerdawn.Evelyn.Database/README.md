@@ -47,9 +47,11 @@ It owns:
 
 - `Contact`
 - `ContactIdentity`
+- `ContactNote`
 - `ContactAttribute`
 - `Interaction`
 - `Participation`
+- `InteractionNote`
 - `InteractionAttribute`
 
 ### Shared Model
@@ -67,6 +69,8 @@ It currently owns:
 It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive UTC `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`.
 
 Those audit properties are modeled as `DateTime` in C#, while SQLite continues to store them in its normal text-compatible date/time representation through EF Core's SQLite mapping.
+
+It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 

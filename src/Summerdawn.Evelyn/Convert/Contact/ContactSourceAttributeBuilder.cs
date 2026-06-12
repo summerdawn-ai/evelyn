@@ -40,18 +40,18 @@ public sealed class ContactSourceAttributeBuilder
 
     private static ContactAttributeEntity? CreateAttribute(ContactEntity contact, ConvertedContactIdentity identity)
     {
-        string type;
+        string relation;
         string evidence;
 
         switch (identity.Identity.Kind)
         {
             case "OutlookContactId":
-                type = "OutlookContactCreatedOn";
+                relation = "outlook-contact-created-on";
                 evidence = "Outlook contact creation date imported from source.";
                 break;
 
             case "LinkedInProfileUrl":
-                type = "LinkedInConnectedOn";
+                relation = "linkedin-connected-on";
                 evidence = "LinkedIn connection date imported from source.";
                 break;
 
@@ -66,11 +66,15 @@ public sealed class ContactSourceAttributeBuilder
 
         return new ContactAttributeEntity
         {
-            Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            Id = Guid.NewGuid().ToString("N"),
             ContactId = contact.Id,
-            Type = type,
+            Type = AttributeType.Date,
             Value = dateValue,
-            SourceMethod = "Deterministic",
+            Relation = relation,
+            ObservedUtc = DateOnly.ParseExact(dateValue, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            Stability = AttributeStability.Permanent,
+            SourceKind = identity.Identity.Kind == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
+            SourceMethod = DataSourceMethod.Deterministic,
             Confidence = 1.0,
             Evidence = evidence,
         };

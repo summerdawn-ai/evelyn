@@ -75,11 +75,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? Summary { get; set; }
 
     /// <summary>
-    /// Gets or sets the user-authored or imported notes for the contact.
-    /// </summary>
-    public string? Notes { get; set; }
-
-    /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]
@@ -102,6 +97,12 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// </summary>
     [InverseProperty(nameof(ContactAttributeEntity.Contact))]
     public ICollection<ContactAttributeEntity> Attributes { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the note rows loaded for this contact.
+    /// </summary>
+    [InverseProperty(nameof(ContactNoteEntity.Contact))]
+    public ICollection<ContactNoteEntity> Notes { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the participation rows loaded for this contact.

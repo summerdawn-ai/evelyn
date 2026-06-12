@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
@@ -18,7 +19,7 @@ public sealed class ContactConverterTests
                 "Example",
                 "Example Ventures",
                 "Founder",
-                null,
+                "Imported note from Outlook.",
                 null,
                 null,
                 null,
@@ -37,5 +38,10 @@ public sealed class ContactConverterTests
         var contact = Assert.Single(result);
         Assert.Equal("Outlook:outlook-1", contact.Contact.Id);
         Assert.Contains(contact.Identities, identity => identity.Identity.Kind == "LinkedInProfileUrl");
+        var note = Assert.Single(contact.Contact.Notes);
+        Assert.Equal(NoteType.ImportedNote, note.Type);
+        Assert.Equal(DataSourceKind.OutlookContact, note.SourceKind);
+        Assert.Equal(DataSourceMethod.Deterministic, note.SourceMethod);
+        Assert.Equal("Imported note from Outlook.", note.Text);
     }
 }

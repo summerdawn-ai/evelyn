@@ -11,7 +11,6 @@ CREATE TABLE IF NOT EXISTS Contact (
     StrengthScore   REAL,
     StrengthLabel   TEXT,
     Summary         TEXT,
-    Notes           TEXT,
     CreatedUtc      TEXT NOT NULL,
     LastUpdatedUtc  TEXT NOT NULL
 );

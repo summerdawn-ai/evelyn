@@ -120,7 +120,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     enrichment.Summary,
                     enrichment.Topics,
                     DerivedProcessingStates.Enriched,
-                    now,
                     cancellationToken);
             }
             finally
@@ -260,7 +259,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// <summary>
     /// Saves one interaction's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, string processingState, DateTimeOffset timestampUtc, CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, string processingState, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -274,7 +273,9 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes
-            .Where(attribute => attribute.InteractionId == interactionId && (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
+            .Where(attribute => attribute.InteractionId == interactionId
+                && attribute.SourceKind == DataSourceKind.InteractionEnrichment
+                && attribute.SourceMethod == DataSourceMethod.Llm)
             .ExecuteDeleteAsync(cancellationToken);
 
         foreach (string topic in topics
@@ -287,27 +288,18 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 {
                     Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
                     InteractionId = interactionId,
-                    Type = "Topic",
+                    Type = AttributeType.Topic,
                     Value = topic,
-                    SourceMethod = "Llm",
-                    Confidence = 0.9,
+                    Relation = "about",
+                    ObservedUtc = interaction.StartedAtUtc is null ? null : DateTime.Parse(interaction.StartedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal),
+                    Stability = AttributeStability.Transient,
+                    SourceKind = DataSourceKind.InteractionEnrichment,
+                    SourceMethod = DataSourceMethod.Llm,
                     Evidence = null,
+                    Confidence = 0.9,
                 },
                 cancellationToken);
         }
-
-        await dbContext.InteractionAttributes.AddAsync(
-            new InteractionAttributeEntity
-            {
-                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-                InteractionId = interactionId,
-                Type = "LlmEnriched",
-                Value = FormatUtc(timestampUtc),
-                SourceMethod = "Llm",
-                Confidence = 1.0,
-                Evidence = null,
-            },
-            cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -358,9 +350,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             { IsIrrelevant: true } => "FilteredIrrelevant",
             _ => "Filtered",
         };
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Represents the worker outcome for one interaction.

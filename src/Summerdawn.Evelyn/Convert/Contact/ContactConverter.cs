@@ -42,7 +42,7 @@ public sealed class ContactConverter
                 PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.CompanyName),
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
                 Category = ConvertHeuristics.InferCategory(displayName, row.JobTitle, row.CompanyName),
-                Notes = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
+                NoteText = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
             };
 
             AddIdentity(contact, "OutlookContactId", row.ContactId, "OutlookContact", true, 1.0, "Immutable Outlook contact id.", sourceObservedUtc);
@@ -177,7 +177,7 @@ public sealed class ContactConverter
 
         public string? Category { get; set; }
 
-        public string? Notes { get; init; }
+        public string? NoteText { get; init; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -219,7 +219,7 @@ public sealed class ContactConverter
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = Notes,
+                Notes = BuildImportedNotes(Id, NoteText),
                 Identities = identities.Select(identity => identity.Identity).ToList(),
             };
 
@@ -228,6 +228,28 @@ public sealed class ContactConverter
                 Contact = contact,
                 Identities = identities,
             };
+        }
+
+        private static List<ContactNoteEntity> BuildImportedNotes(string contactId, string? noteText)
+        {
+            if (string.IsNullOrWhiteSpace(noteText))
+            {
+                return [];
+            }
+
+            return
+            [
+                new ContactNoteEntity
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    ContactId = contactId,
+                    Type = NoteType.ImportedNote,
+                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    Text = noteText.Trim(),
+                    ObservedUtc = null,
+                },
+            ];
         }
     }
 

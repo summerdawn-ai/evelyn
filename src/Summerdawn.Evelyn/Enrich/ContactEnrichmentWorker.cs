@@ -53,7 +53,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             }
 
             // Persist the summary/topics and workflow marker together so reruns stay idempotent.
-            await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, DateTimeOffset.UtcNow, cancellationToken);
+            await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
         }
@@ -109,7 +109,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Saves one contact's enrichment output and replaces the topic/progress attributes as a unit.
     /// </summary>
-    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, DateTimeOffset timestampUtc, CancellationToken cancellationToken)
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -118,7 +118,9 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes
-            .Where(attribute => attribute.ContactId == contact.Id && (attribute.Type == "Topic" || attribute.Type == "LlmEnriched"))
+            .Where(attribute => attribute.ContactId == contact.Id
+                && attribute.SourceKind == DataSourceKind.ContactEnrichment
+                && attribute.SourceMethod == DataSourceMethod.Llm)
             .ExecuteDeleteAsync(cancellationToken);
 
         foreach (string topic in topics
@@ -131,34 +133,22 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 {
                     Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
                     ContactId = contact.Id,
-                    Type = "Topic",
+                    Type = AttributeType.Topic,
                     Value = topic,
-                    SourceMethod = "Llm",
-                    Confidence = 0.9,
+                    Relation = "about",
+                    ObservedUtc = null,
+                    Stability = AttributeStability.Durable,
+                    SourceKind = DataSourceKind.ContactEnrichment,
+                    SourceMethod = DataSourceMethod.Llm,
                     Evidence = null,
+                    Confidence = 0.9,
                 },
                 cancellationToken);
         }
 
-        await dbContext.ContactAttributes.AddAsync(
-            new ContactAttributeEntity
-            {
-                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-                ContactId = contact.Id,
-                Type = "LlmEnriched",
-                Value = FormatUtc(timestampUtc),
-                SourceMethod = "Llm",
-                Confidence = 1.0,
-                Evidence = null,
-            },
-            cancellationToken);
-
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
-
-    private static string FormatUtc(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Represents the worker outcome for one contact.

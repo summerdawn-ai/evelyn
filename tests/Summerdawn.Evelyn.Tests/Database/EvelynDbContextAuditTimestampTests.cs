@@ -27,7 +27,7 @@ public sealed class EvelynDbContextAuditTimestampTests
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
-            Notes = null,
+            Notes = [],
             Identities = [],
         };
 
@@ -92,7 +92,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                     StrengthScore,
                     StrengthLabel,
                     Summary,
-                    Notes,
                     CreatedUtc,
                     LastUpdatedUtc
                 )
@@ -103,7 +102,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                     'Alice Example',
                     'Alice',
                     'Example',
-                    NULL,
                     NULL,
                     NULL,
                     NULL,

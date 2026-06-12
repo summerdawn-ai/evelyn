@@ -39,7 +39,7 @@ internal static class ConvertTestData
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
-            Notes = null,
+            Notes = [],
             Identities = identityEntities,
         };
     }

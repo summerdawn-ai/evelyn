@@ -27,7 +27,7 @@ public sealed class ContactPromptBuilderTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
-                Notes = null,
+                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
