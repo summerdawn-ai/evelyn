@@ -36,22 +36,23 @@ Overall orchestration lives in [`ConvertService`](../src/Summerdawn.Evelyn/Conve
 
 1. Load the raw snapshot that will drive the rest of the pipeline run.
 2. Convert usable Outlook contacts and LinkedIn connections into derived contacts and identities.
-3. Store those contacts directly in the main derived contact tables.
-4. Keep provisional contacts in place; there is no separate draft database.
+3. Derive deterministic contact-source date attributes from those seeded identities:
+   - `OutlookContactCreatedOn`
+   - `LinkedInConnectedOn`
+4. Store those contacts directly in the main derived contact tables.
+5. Store the deterministic source-date attributes directly on the contact rather than creating pseudo interactions.
+6. Keep provisional contacts in place; there is no separate draft database.
 
 Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) coordinates the stage and persists the initial derived graph.
 
 ### Interactions
 
-1. Add synthetic seed interactions for source facts that matter even when there is no message text yet:
-   - `OutlookContactCreated`
-   - `LinkedInConnectionCreated`
-2. Group email messages into conversation windows using deterministic gap rules.
-3. Group LinkedIn inbox messages into conversation windows using the same general approach.
-4. Project calendar events directly into derived interactions.
-5. Persist the resulting interactions into `derived.db`.
+1. Group email messages into conversation windows using deterministic gap rules.
+2. Group LinkedIn inbox messages into conversation windows using the same general approach.
+3. Project calendar events directly into derived interactions.
+4. Persist the resulting interactions into `derived.db`.
 
-Implementation: [`ContactSeedInteractionBuilder`](../src/Summerdawn.Evelyn/Convert/Contact/ContactSeedInteractionBuilder.cs) creates the synthetic contact-created interactions, [`EmailConversationSplitter`](../src/Summerdawn.Evelyn/Convert/Email/EmailConversationSplitter.cs) groups raw email messages into conversation windows, [`EmailInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Email/EmailInteractionConverter.cs) turns those windows into derived email interactions, [`LinkedInConversationSplitter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInConversationSplitter.cs) groups raw LinkedIn messages, [`LinkedInInteractionConverter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInInteractionConverter.cs) turns those windows into derived LinkedIn interactions, and [`EventInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Event/EventInteractionConverter.cs) projects calendar events directly into derived interactions.
+Implementation: [`ContactSourceAttributeBuilder`](../src/Summerdawn.Evelyn/Convert/Contact/ContactSourceAttributeBuilder.cs) creates the deterministic contact source-date attributes, [`EmailConversationSplitter`](../src/Summerdawn.Evelyn/Convert/Email/EmailConversationSplitter.cs) groups raw email messages into conversation windows, [`EmailInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Email/EmailInteractionConverter.cs) turns those windows into derived email interactions, [`LinkedInConversationSplitter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInConversationSplitter.cs) groups raw LinkedIn messages, [`LinkedInInteractionConverter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInInteractionConverter.cs) turns those windows into derived LinkedIn interactions, and [`EventInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Event/EventInteractionConverter.cs) projects calendar events directly into derived interactions.
 
 ### Participations And Provenance
 
@@ -59,9 +60,9 @@ Implementation: [`ContactSeedInteractionBuilder`](../src/Summerdawn.Evelyn/Conve
 2. Store a `SourceReference` on each interaction so later stages can reload the detailed raw context without copying raw payloads into `derived.db`.
 3. Reset and rebuild the derived graph from the latest raw snapshot for each convert run.
 
-Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) resets the derived state for the run and persists the rebuilt contacts, interactions, and participations.
+Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) resets the derived state for the run and persists the rebuilt contacts, contact attributes, interactions, and participations.
 
-**State after this stage:** provisional contacts, collated interactions, and participations exist in `derived.db`, all built deterministically from `raw.db`.
+**State after this stage:** provisional contacts, deterministic contact source-date attributes, collated interactions, and participations exist in `derived.db`, all built deterministically from `raw.db`.
 
 ---
 

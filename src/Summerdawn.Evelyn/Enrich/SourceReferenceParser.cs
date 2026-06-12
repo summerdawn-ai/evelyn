@@ -9,8 +9,6 @@ public static class SourceReferenceParser
     {
         "OutlookContact",
         "LinkedInConnection",
-        "OutlookContactCreated",
-        "LinkedInConnectionCreated",
     };
 
     /// <summary>

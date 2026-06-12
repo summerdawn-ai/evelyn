@@ -1,0 +1,78 @@
+using System.Globalization;
+
+using Summerdawn.Evelyn.Database.Derived.Entities;
+
+namespace Summerdawn.Evelyn.Convert;
+
+/// <summary>
+/// Builds deterministic source date attributes from converted contacts and their source identities.
+/// </summary>
+public sealed class ContactSourceAttributeBuilder
+{
+    /// <summary>
+    /// Builds contact source date attributes for the supplied converted contacts.
+    /// </summary>
+    /// <param name="contacts">The converted contacts.</param>
+    /// <returns>
+    /// The contact attributes that record each contact source date, one per Outlook or LinkedIn identity.
+    /// </returns>
+    public IReadOnlyList<ContactAttributeEntity> Build(IReadOnlyCollection<ConvertedContact> contacts)
+    {
+        var attributes = new List<ContactAttributeEntity>();
+
+        foreach (var contact in contacts.OrderBy(item => item.Contact.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var identity in contact.Identities
+                .Where(identity => identity.Identity.Kind is "OutlookContactId" or "LinkedInProfileUrl")
+                .OrderBy(identity => identity.Identity.Kind, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(identity => identity.Identity.Value, StringComparer.Ordinal))
+            {
+                var attribute = CreateAttribute(contact.Contact, identity);
+                if (attribute is not null)
+                {
+                    attributes.Add(attribute);
+                }
+            }
+        }
+
+        return attributes;
+    }
+
+    private static ContactAttributeEntity? CreateAttribute(ContactEntity contact, ConvertedContactIdentity identity)
+    {
+        string type;
+        string evidence;
+
+        switch (identity.Identity.Kind)
+        {
+            case "OutlookContactId":
+                type = "OutlookContactCreatedOn";
+                evidence = "Outlook contact creation date imported from source.";
+                break;
+
+            case "LinkedInProfileUrl":
+                type = "LinkedInConnectedOn";
+                evidence = "LinkedIn connection date imported from source.";
+                break;
+
+            default:
+                return null;
+        }
+
+        // Extract the date-only portion (YYYY-MM-DD) from the full ISO timestamp.
+        string dateValue = identity.SourceObservedUtc.Length >= 10
+            ? identity.SourceObservedUtc[..10]
+            : identity.SourceObservedUtc;
+
+        return new ContactAttributeEntity
+        {
+            Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            ContactId = contact.Id,
+            Type = type,
+            Value = dateValue,
+            SourceMethod = "Deterministic",
+            Confidence = 1.0,
+            Evidence = evidence,
+        };
+    }
+}
