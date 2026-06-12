@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -302,15 +301,6 @@ internal static class ConvertHeuristics
         }
 
         return (parts[0], string.Join(' ', parts.Skip(1)));
-    }
-
-    /// <summary>
-    /// Computes a short stable identifier fragment for deterministic derived IDs.
-    /// </summary>
-    public static string Sha1Short(string value)
-    {
-        byte[] bytes = SHA1.HashData(Encoding.UTF8.GetBytes(value));
-        return System.Convert.ToHexString(bytes).ToLowerInvariant()[..16];
     }
 
     /// <summary>

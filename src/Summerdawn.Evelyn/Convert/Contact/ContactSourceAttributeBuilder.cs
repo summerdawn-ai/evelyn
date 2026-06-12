@@ -66,7 +66,7 @@ public sealed class ContactSourceAttributeBuilder
 
         return new ContactAttributeEntity
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = Guid.NewGuid().ToString("D"),
             ContactId = contact.Id,
             Type = AttributeType.Date,
             Value = dateValue,

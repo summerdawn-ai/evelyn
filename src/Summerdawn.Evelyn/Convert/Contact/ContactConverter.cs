@@ -33,7 +33,7 @@ public sealed class ContactConverter
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
             var contact = new MutableContact
             {
-                Id = $"Outlook:{row.ContactId}",
+                Id = Guid.NewGuid().ToString("D"),
                 ProcessingState = DerivedProcessingStates.Provisional,
                 SourceKind = "OutlookContact",
                 DisplayName = displayName,
@@ -84,7 +84,7 @@ public sealed class ContactConverter
             {
                 contact = new MutableContact
                 {
-                    Id = $"LinkedIn:{ConvertHeuristics.Sha1Short(row.ProfileUrl)}",
+                    Id = Guid.NewGuid().ToString("D"),
                     ProcessingState = DerivedProcessingStates.Provisional,
                     SourceKind = "LinkedInConnection",
                     DisplayName = fullName,
@@ -145,7 +145,7 @@ public sealed class ContactConverter
 
         contact.Identities[dictKey] = new MutableIdentity
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = Guid.NewGuid().ToString("D"),
             ContactId = contact.Id,
             Kind = kind,
             Value = ConvertHeuristics.NormalizeWhitespace(value),
@@ -241,7 +241,7 @@ public sealed class ContactConverter
             [
                 new ContactNoteEntity
                 {
-                    Id = Guid.NewGuid().ToString("N"),
+                    Id = Guid.NewGuid().ToString("D"),
                     ContactId = contactId,
                     Type = NoteType.ImportedNote,
                     SourceKind = DataSourceKind.OutlookContact,

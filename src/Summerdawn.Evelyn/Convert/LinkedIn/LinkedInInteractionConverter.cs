@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Convert;
@@ -90,7 +88,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 ? sourceTitle
                 : $"Continued LinkedIn conversation: {sourceTitle}";
 
-            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
                 new InteractionEntity
                 {
@@ -110,7 +108,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                         .Select(
                             resolution => new ParticipationEntity
                             {
-                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
                                 LinkKind = "Participant",

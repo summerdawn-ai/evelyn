@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Summerdawn.Evelyn.Database.Derived.Entities;
@@ -83,7 +82,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
             // Persist only events with at least one resolved participant so the collated graph stays person-centered.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
-            string interactionId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+            string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
                 new InteractionEntity
                 {
@@ -103,7 +102,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                         .Select(
                             resolution => new ParticipationEntity
                             {
-                                Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                                Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
                                 LinkKind = "Participant",

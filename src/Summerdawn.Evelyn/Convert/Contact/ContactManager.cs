@@ -44,7 +44,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 {
                     var identity = new ContactIdentityEntity
                     {
-                        Id = Guid.NewGuid().ToString("N"),
+                        Id = Guid.NewGuid().ToString("D"),
                         ContactId = contact.Id,
                         Kind = match.SuggestedIdentity.Kind,
                         Value = match.SuggestedIdentity.Value,
@@ -88,7 +88,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             (string? givenName, string? familyName) = ConvertHeuristics.SplitDisplayName(displayName);
             var createdContact = new ContactEntity
             {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = Guid.NewGuid().ToString("D"),
                 ProcessingState = DerivedProcessingStates.Provisional,
                 SourceKind = "Derived",
                 DisplayName = createdDisplayName,
@@ -110,7 +110,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 identities.Add(
                     new ContactIdentityEntity
                     {
-                        Id = Guid.NewGuid().ToString("N"),
+                        Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
                         Kind = "EmailAddress",
                         Value = ConvertHeuristics.NormalizeWhitespace(emailAddress),
@@ -126,7 +126,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 identities.Add(
                     new ContactIdentityEntity
                     {
-                        Id = Guid.NewGuid().ToString("N"),
+                        Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
                         Kind = "LinkedInProfileUrl",
                         Value = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),

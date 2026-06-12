@@ -72,6 +72,8 @@ Those audit properties are modeled as `DateTime` in C#, while SQLite continues t
 
 It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 
+Application-owned IDs in the derived and shared databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
+
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
 `SqliteManifestRepository` provides the same manifest-driven behavior for the raw SQLite repository.

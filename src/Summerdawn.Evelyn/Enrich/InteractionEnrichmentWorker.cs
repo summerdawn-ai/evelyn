@@ -160,7 +160,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             participations.Add(
                 new ParticipationEntity
                 {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
                     LinkKind = "Participant",
@@ -196,7 +196,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             participations.Add(
                 new ParticipationEntity
                 {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
                     LinkKind = "Participant",
@@ -286,7 +286,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             await dbContext.InteractionAttributes.AddAsync(
                 new InteractionAttributeEntity
                 {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     Type = AttributeType.Topic,
                     Value = topic,

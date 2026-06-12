@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
@@ -131,7 +129,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             await dbContext.ContactAttributes.AddAsync(
                 new ContactAttributeEntity
                 {
-                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    Id = Guid.NewGuid().ToString("D"),
                     ContactId = contact.Id,
                     Type = AttributeType.Topic,
                     Value = topic,
