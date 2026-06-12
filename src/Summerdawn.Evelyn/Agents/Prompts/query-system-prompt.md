@@ -25,13 +25,11 @@ CREATE TABLE Contact (
     FamilyName      TEXT,
     PrimaryCompany  TEXT,
     PrimaryTitle    TEXT,
-    Category        TEXT,
     StrengthScore   REAL,
     StrengthLabel   TEXT,
     Summary         TEXT,
-    Notes           TEXT,
-    CreatedAtUtc    TEXT NOT NULL,
-    UpdatedAtUtc    TEXT NOT NULL
+    CreatedUtc      TEXT NOT NULL,
+    LastUpdatedUtc  TEXT NOT NULL
 );
 ```
 
@@ -42,13 +40,13 @@ Email addresses, LinkedIn URLs, and other identifiers for each contact.
 CREATE TABLE ContactIdentity (
     Id           TEXT NOT NULL PRIMARY KEY,
     ContactId    TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
-    Kind         TEXT NOT NULL,
+    Type         TEXT NOT NULL,
     Value        TEXT NOT NULL,
     SourceKind   TEXT NOT NULL,
     IsPrimary    INTEGER NOT NULL DEFAULT 0,
     Confidence   REAL,
     Evidence     TEXT,
-    CreatedAtUtc TEXT NOT NULL
+    CreatedUtc   TEXT NOT NULL
 );
 ```
 
@@ -57,14 +55,36 @@ Structured facts about contacts (skills, interests, topics discussed, etc.).
 
 ```sql
 CREATE TABLE ContactAttribute (
-    Id           TEXT NOT NULL PRIMARY KEY,
-    ContactId    TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
-    Type         TEXT NOT NULL,
-    Value        TEXT NOT NULL,
-    SourceMethod TEXT,
-    Confidence   REAL,
-    Evidence     TEXT,
-    CreatedAtUtc TEXT NOT NULL
+    Id             TEXT NOT NULL PRIMARY KEY,
+    ContactId      TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    Type           TEXT NOT NULL,
+    Value          TEXT NOT NULL,
+    Relation       TEXT,
+    ObservedUtc    TEXT,
+    Stability      TEXT NOT NULL,
+    SourceKind     TEXT NOT NULL,
+    SourceMethod   TEXT NOT NULL,
+    Evidence       TEXT,
+    Confidence     REAL,
+    CreatedUtc     TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
+);
+```
+
+### ContactNote
+Freeform notes attached to contacts.
+
+```sql
+CREATE TABLE ContactNote (
+    Id             TEXT NOT NULL PRIMARY KEY,
+    ContactId      TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    Type           TEXT NOT NULL,
+    SourceKind     TEXT NOT NULL,
+    SourceMethod   TEXT NOT NULL,
+    Text           TEXT NOT NULL,
+    ObservedUtc    TEXT,
+    CreatedUtc     TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
 );
 ```
 
@@ -83,27 +103,25 @@ CREATE TABLE Interaction (
     IsIrrelevant    INTEGER NOT NULL DEFAULT 0,
     StartedAtUtc    TEXT,
     EndedAtUtc      TEXT,
-    LocationText    TEXT,
     SourceReference TEXT NOT NULL,
-    CreatedAtUtc    TEXT NOT NULL,
-    UpdatedAtUtc    TEXT NOT NULL
+    CreatedUtc      TEXT NOT NULL,
+    LastUpdatedUtc  TEXT NOT NULL
 );
 ```
 
 ### Participation
-Which contacts participated in which interactions, and in what role.
+Which contacts participated in which interactions.
 
 ```sql
 CREATE TABLE Participation (
-    Id            TEXT NOT NULL PRIMARY KEY,
-    InteractionId TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
-    ContactId     TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
-    LinkKind      TEXT NOT NULL,
-    SourceMethod  TEXT NOT NULL,
-    Confidence    REAL,
-    Evidence      TEXT,
-    CreatedAtUtc  TEXT NOT NULL,
-    UpdatedAtUtc  TEXT NOT NULL
+    Id             TEXT NOT NULL PRIMARY KEY,
+    InteractionId  TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
+    ContactId      TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    SourceMethod   TEXT NOT NULL,
+    Confidence     REAL,
+    Evidence       TEXT,
+    CreatedUtc     TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
 );
 ```
 
@@ -112,14 +130,36 @@ Structured tags and attributes extracted for interactions.
 
 ```sql
 CREATE TABLE InteractionAttribute (
-    Id            TEXT NOT NULL PRIMARY KEY,
-    InteractionId TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
-    Type          TEXT NOT NULL,
-    Value         TEXT NOT NULL,
-    SourceMethod  TEXT,
-    Confidence    REAL,
-    Evidence      TEXT,
-    CreatedAtUtc  TEXT NOT NULL
+    Id             TEXT NOT NULL PRIMARY KEY,
+    InteractionId  TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
+    Type           TEXT NOT NULL,
+    Value          TEXT NOT NULL,
+    Relation       TEXT,
+    ObservedUtc    TEXT,
+    Stability      TEXT NOT NULL,
+    SourceKind     TEXT NOT NULL,
+    SourceMethod   TEXT NOT NULL,
+    Evidence       TEXT,
+    Confidence     REAL,
+    CreatedUtc     TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
+);
+```
+
+### InteractionNote
+Freeform notes attached to interactions.
+
+```sql
+CREATE TABLE InteractionNote (
+    Id             TEXT NOT NULL PRIMARY KEY,
+    InteractionId  TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
+    Type           TEXT NOT NULL,
+    SourceKind     TEXT NOT NULL,
+    SourceMethod   TEXT NOT NULL,
+    Text           TEXT NOT NULL,
+    ObservedUtc    TEXT,
+    CreatedUtc     TEXT NOT NULL,
+    LastUpdatedUtc TEXT NOT NULL
 );
 ```
 
@@ -127,6 +167,7 @@ CREATE TABLE InteractionAttribute (
 
 - All timestamps are stored as ISO 8601 UTC strings (e.g. `'2024-03-15T14:30:00Z'`). Use `date()` or `datetime()` for filtering.
 - Join `Contact` → `ContactIdentity` to find contacts by email address or LinkedIn URL.
+- Join `Contact` → `ContactAttribute` or `ContactNote` for extracted facts and notes about a person.
 - Join `Contact` → `Participation` → `Interaction` to find all interactions for a person.
-- Join `Interaction` → `InteractionAttribute` to filter by extracted topics or other interaction tags.
+- Join `Interaction` → `InteractionAttribute` or `InteractionNote` to filter by extracted tags, facts, and notes.
 - `StrengthScore` ranges from 0.0 (no relationship) to 1.0 (very strong). Order by `StrengthScore DESC` to find closest contacts.

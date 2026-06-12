@@ -13,6 +13,13 @@ The active storage layout is:
 - `derived.db` for the queryable relationship graph
 - `shared.db` for reusable cache data
 
+## Conventions
+
+- Application-owned IDs in `derived.db` and `shared.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
+- Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
+- Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals.
+- Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
+
 ## High-Level Diagram
 
 ```mermaid
@@ -31,9 +38,11 @@ flowchart LR
   subgraph DERIVED["derived.db"]
     C["Contact"]
     CI["ContactIdentity"]
+    CN["ContactNote"]
     CAT["ContactAttribute"]
     I["Interaction"]
     P["Participation"]
+    IN["InteractionNote"]
     IA["InteractionAttribute"]
   end
 
@@ -45,9 +54,11 @@ flowchart LR
   CE --> CA
 
   C --> CI
+  C --> CN
   C --> CAT
   C --> P
   I --> P
+  I --> IN
   I --> IA
 
   I -. "SourceReference" .-> EM
@@ -80,9 +91,11 @@ flowchart LR
 |---|---|---|
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
 | [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Email addresses, profile URLs, and other identities |
+| [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
 | [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-to-interaction links with provenance |
+| [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
 | [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
 
 Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
@@ -96,9 +109,11 @@ Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-man
 ## Relationship Notes
 
 - `ContactIdentity.ContactId -> Contact.Id`
+- `ContactNote.ContactId -> Contact.Id`
 - `ContactAttribute.ContactId -> Contact.Id`
 - `Participation.ContactId -> Contact.Id`
 - `Participation.InteractionId -> Interaction.Id`
+- `InteractionNote.InteractionId -> Interaction.Id`
 - `InteractionAttribute.InteractionId -> Interaction.Id`
 - `email_participants.message_id -> email_messages.message_id`
 - `calendar_attendees.event_id -> calendar_events.event_id`

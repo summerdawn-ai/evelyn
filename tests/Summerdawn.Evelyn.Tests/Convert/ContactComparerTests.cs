@@ -50,7 +50,7 @@ public sealed class ContactComparerTests
         Assert.NotNull(result);
         Assert.Equal("contact-alice", result.ContactId);
         Assert.NotNull(result.SuggestedIdentity);
-        Assert.Equal("EmailAddress", result.SuggestedIdentity.Kind);
+        Assert.Equal("EmailAddress", result.SuggestedIdentity.Type);
         Assert.Equal("alice@newco.example", result.SuggestedIdentity.Value);
     }
 }

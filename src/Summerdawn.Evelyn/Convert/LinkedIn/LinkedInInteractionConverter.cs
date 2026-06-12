@@ -102,7 +102,6 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = conversation.StartedAtUtc,
                     EndedAtUtc = conversation.EndedAtUtc,
-                    LocationText = null,
                     SourceReference = conversation.SourceReference,
                     Participations = resolvedContacts.Values
                         .Select(
@@ -111,7 +110,6 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                LinkKind = "Participant",
                                 SourceMethod = "Deterministic",
                                 Confidence = resolution.Confidence,
                                 Evidence = resolution.Evidence,

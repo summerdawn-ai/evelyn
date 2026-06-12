@@ -23,7 +23,6 @@ public sealed class ContactPromptBuilderTests
                 FamilyName = "Example",
                 PrimaryCompany = "Example Corp",
                 PrimaryTitle = "Founder",
-                Category = null,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
@@ -34,7 +33,7 @@ public sealed class ContactPromptBuilderTests
                     {
                         Id = "identity-1",
                         ContactId = "contact-1",
-                        Kind = "LinkedInProfileUrl",
+                        Type = "LinkedInProfileUrl",
                         Value = "https://www.linkedin.com/in/alice-example",
                         SourceKind = "LinkedInConnection",
                         IsPrimary = true,

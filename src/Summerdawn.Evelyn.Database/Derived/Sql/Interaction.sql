@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS Interaction (
     IsIrrelevant    INTEGER NOT NULL DEFAULT 0,
     StartedAtUtc    TEXT,
     EndedAtUtc      TEXT,
-    LocationText    TEXT,
     SourceReference TEXT NOT NULL,
     CreatedUtc      TEXT NOT NULL,
     LastUpdatedUtc  TEXT NOT NULL

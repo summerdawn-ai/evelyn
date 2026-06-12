@@ -55,11 +55,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? PrimaryTitle { get; set; }
 
     /// <summary>
-    /// Gets or sets the derived category of the contact.
-    /// </summary>
-    public string? Category { get; set; }
-
-    /// <summary>
     /// Gets or sets the derived relationship strength score.
     /// </summary>
     public double? StrengthScore { get; set; }

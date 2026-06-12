@@ -26,7 +26,7 @@ public sealed class ContactPromptBuilder
         AppendIfPresent(builder, "Primary title", context.Contact.PrimaryTitle);
 
         string[] emails = context.Contact.Identities
-            .Where(identity => identity.Kind == "EmailAddress")
+            .Where(identity => identity.Type == "EmailAddress")
             .Select(identity => identity.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -36,7 +36,7 @@ public sealed class ContactPromptBuilder
         }
 
         string[] linkedInUrls = context.Contact.Identities
-            .Where(identity => identity.Kind == "LinkedInProfileUrl")
+            .Where(identity => identity.Type == "LinkedInProfileUrl")
             .Select(identity => identity.Value)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();

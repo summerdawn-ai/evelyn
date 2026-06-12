@@ -41,7 +41,6 @@ public sealed class ContactConverter
                 FamilyName = ConvertHeuristics.BestNonEmpty(row.Surname),
                 PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.CompanyName),
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
-                Category = ConvertHeuristics.InferCategory(displayName, row.JobTitle, row.CompanyName),
                 NoteText = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
             };
 
@@ -92,7 +91,6 @@ public sealed class ContactConverter
                     FamilyName = ConvertHeuristics.BestNonEmpty(row.LastName),
                     PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.Position),
-                    Category = ConvertHeuristics.InferCategory(fullName, row.Position, row.Company),
                 };
 
                 convertedContacts[contact.Id] = contact;
@@ -101,8 +99,6 @@ public sealed class ContactConverter
             // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
             contact.PrimaryCompany = ConvertHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConvertHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
-            contact.Category ??= ConvertHeuristics.InferCategory(contact.DisplayName, contact.PrimaryTitle, contact.PrimaryCompany);
-
             string interactionTimestamp = ConvertHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
                 DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
@@ -126,16 +122,16 @@ public sealed class ContactConverter
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(MutableContact contact, string kind, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
+    private static void AddIdentity(MutableContact contact, string type, string value, string sourceKind, bool isPrimary, double confidence, string evidence, string sourceObservedUtc)
     {
-        // Normalize kind/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
-        string? lookupKey = ConvertHeuristics.IdentityLookupKey(kind, value);
+        // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
+        string? lookupKey = ConvertHeuristics.IdentityLookupKey(type, value);
         if (lookupKey is null)
         {
             return;
         }
 
-        string dictKey = $"{kind}:{lookupKey}";
+        string dictKey = $"{type}:{lookupKey}";
         if (contact.Identities.TryGetValue(dictKey, out var existing))
         {
             existing.IsPrimary |= isPrimary;
@@ -147,7 +143,7 @@ public sealed class ContactConverter
         {
             Id = Guid.NewGuid().ToString("D"),
             ContactId = contact.Id,
-            Kind = kind,
+            Type = type,
             Value = ConvertHeuristics.NormalizeWhitespace(value),
             SourceKind = sourceKind,
             IsPrimary = isPrimary,
@@ -175,8 +171,6 @@ public sealed class ContactConverter
 
         public string? PrimaryTitle { get; set; }
 
-        public string? Category { get; set; }
-
         public string? NoteText { get; init; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -194,7 +188,7 @@ public sealed class ContactConverter
                         {
                             Id = identity.Id,
                             ContactId = identity.ContactId,
-                            Kind = identity.Kind,
+                            Type = identity.Type,
                             Value = identity.Value,
                             SourceKind = identity.SourceKind,
                             IsPrimary = identity.IsPrimary,
@@ -215,7 +209,6 @@ public sealed class ContactConverter
                 FamilyName = FamilyName,
                 PrimaryCompany = PrimaryCompany,
                 PrimaryTitle = PrimaryTitle,
-                Category = Category,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
@@ -259,7 +252,7 @@ public sealed class ContactConverter
 
         public required string ContactId { get; init; }
 
-        public required string Kind { get; init; }
+        public required string Type { get; init; }
 
         public required string Value { get; init; }
 

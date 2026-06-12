@@ -96,7 +96,6 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = calendarEvent.StartAtUtc,
                     EndedAtUtc = calendarEvent.EndAtUtc,
-                    LocationText = ConvertHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName),
                     SourceReference = $"CalendarEvent:EventId={calendarEvent.EventId}",
                     Participations = resolvedContacts.Values
                         .Select(
@@ -105,7 +104,6 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
                                 ContactId = resolution.Contact.Id,
-                                LinkKind = "Participant",
                                 SourceMethod = "Deterministic",
                                 Confidence = resolution.Confidence,
                                 Evidence = resolution.Evidence,

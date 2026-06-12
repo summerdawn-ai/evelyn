@@ -64,11 +64,6 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? EndedAtUtc { get; set; }
 
     /// <summary>
-    /// Gets or sets the human-readable location text of the interaction.
-    /// </summary>
-    public string? LocationText { get; set; }
-
-    /// <summary>
     /// Gets or sets the opaque source reference used to reload the raw source later.
     /// </summary>
     [Required]

@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Tests.Convert;
 
 internal static class ConvertTestData
 {
-    public static ContactEntity CreateContact(string id, string displayName, params (string Kind, string Value)[] identities)
+    public static ContactEntity CreateContact(string id, string displayName, params (string Type, string Value)[] identities)
     {
         var identityEntities = identities
             .Select(
@@ -14,7 +14,7 @@ internal static class ConvertTestData
                 {
                     Id = $"{id}-identity-{index + 1}",
                     ContactId = id,
-                    Kind = identity.Kind,
+                    Type = identity.Type,
                     Value = identity.Value,
                     SourceKind = "Derived",
                     IsPrimary = index == 0,
@@ -35,7 +35,6 @@ internal static class ConvertTestData
                 : null,
             PrimaryCompany = null,
             PrimaryTitle = null,
-            Category = null,
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,

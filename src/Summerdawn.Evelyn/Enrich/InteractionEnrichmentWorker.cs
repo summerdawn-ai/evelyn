@@ -163,7 +163,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
-                    LinkKind = "Participant",
                     SourceMethod = "Deterministic",
                     Confidence = resolution.Confidence,
                     Evidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence),
@@ -199,7 +198,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
                     ContactId = resolution.Contact.Id,
-                    LinkKind = "Participant",
                     SourceMethod = "Llm",
                     Confidence = resolution.Confidence,
                     Evidence = ConvertHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
@@ -230,7 +228,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 {
                     participation.InteractionId,
                     participation.ContactId,
-                    participation.LinkKind,
                     participation.SourceMethod,
                 })
                 .ToListAsync(cancellationToken))
@@ -241,7 +238,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             {
                 participation.InteractionId,
                 participation.ContactId,
-                participation.LinkKind,
                 participation.SourceMethod,
             }))
             .ToArray();

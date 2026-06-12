@@ -23,10 +23,10 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required string ContactId { get; set; }
 
     /// <summary>
-    /// Gets or sets the kind of identity, such as email address or profile URL.
+    /// Gets or sets the type of identity, such as email address or profile URL.
     /// </summary>
     [Required]
-    public required string Kind { get; set; }
+    public required string Type { get; set; }
 
     /// <summary>
     /// Gets or sets the identity value.
@@ -72,8 +72,8 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// Returns a concise human-readable label for the contact identity.
     /// </summary>
     /// <returns>A log-friendly contact-identity label that keeps the identifier visible.</returns>
-    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Kind : $"{Kind}: {Value}")} [{Id}]";
+    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Type : $"{Type}: {Value}")} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"ContactIdentity {{ Kind={Kind}, Value={Value}, SourceKind={SourceKind}, ContactId={ContactId}, Id={Id} }}";
+    public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, ContactId={ContactId}, Id={Id} }}";
 }

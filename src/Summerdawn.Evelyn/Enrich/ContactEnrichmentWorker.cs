@@ -98,7 +98,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// </summary>
     private static string? GetIdentityValue(ContactEntity contact, string kind) =>
         contact.Identities
-            .Where(identity => string.Equals(identity.Kind, kind, StringComparison.Ordinal))
+            .Where(identity => string.Equals(identity.Type, kind, StringComparison.Ordinal))
             .OrderByDescending(identity => identity.IsPrimary)
             .ThenBy(identity => identity.CreatedUtc)
             .Select(identity => identity.Value)

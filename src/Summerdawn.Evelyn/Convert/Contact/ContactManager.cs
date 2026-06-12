@@ -46,7 +46,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     {
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = contact.Id,
-                        Kind = match.SuggestedIdentity.Kind,
+                        Type = match.SuggestedIdentity.Type,
                         Value = match.SuggestedIdentity.Value,
                         SourceKind = match.SuggestedIdentity.SourceKind,
                         IsPrimary = match.SuggestedIdentity.IsPrimary,
@@ -96,7 +96,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 FamilyName = familyName,
                 PrimaryCompany = null,
                 PrimaryTitle = null,
-                Category = null,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
@@ -112,7 +111,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     {
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
-                        Kind = "EmailAddress",
+                        Type = "EmailAddress",
                         Value = ConvertHeuristics.NormalizeWhitespace(emailAddress),
                         SourceKind = "Derived",
                         IsPrimary = true,
@@ -128,7 +127,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                     {
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
-                        Kind = "LinkedInProfileUrl",
+                        Type = "LinkedInProfileUrl",
                         Value = ConvertHeuristics.NormalizeWhitespace(linkedInProfileUrl),
                         SourceKind = "Derived",
                         IsPrimary = true,
@@ -195,7 +194,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             foreach (var contact in contacts)
             {
                 contact.Identities = contact.Identities
-                    .OrderBy(identity => identity.Kind)
+                    .OrderBy(identity => identity.Type)
                     .ThenBy(identity => identity.Value)
                     .ThenBy(identity => identity.Id)
                     .ToList();

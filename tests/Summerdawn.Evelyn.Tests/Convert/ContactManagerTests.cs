@@ -24,7 +24,6 @@ public sealed class ContactManagerTests
                 FamilyName = "Example",
                 PrimaryCompany = null,
                 PrimaryTitle = null,
-                Category = null,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
@@ -35,7 +34,7 @@ public sealed class ContactManagerTests
                     {
                         Id = "identity-alice",
                         ContactId = "contact-alice",
-                        Kind = "EmailAddress",
+                        Type = "EmailAddress",
                         Value = "alice@example.com",
                         SourceKind = "Derived",
                         IsPrimary = true,
@@ -69,7 +68,6 @@ public sealed class ContactManagerTests
                 FamilyName = "Example",
                 PrimaryCompany = null,
                 PrimaryTitle = null,
-                Category = null,
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
@@ -144,7 +142,7 @@ public sealed class ContactManagerTests
             return await dbContext.ContactIdentities
                 .AsNoTracking()
                 .OrderBy(identity => identity.ContactId)
-                .ThenBy(identity => identity.Kind)
+                .ThenBy(identity => identity.Type)
                 .ThenBy(identity => identity.Value)
                 .ToListAsync();
         }

@@ -359,30 +359,6 @@ internal static class ConvertHeuristics
         .ToArray();
 
     /// <summary>
-    /// Infers a coarse contact category from name, role, and company hints.
-    /// </summary>
-    public static string? InferCategory(string? displayName, string? title, string? company)
-    {
-        string combined = $"{NormalizeWhitespace(displayName)} {NormalizeWhitespace(title)} {NormalizeWhitespace(company)}";
-        if (Regex.IsMatch(combined, @"\b(ventures?|capital|vc|investor|fund|angel)\b", RegexOptions.IgnoreCase))
-        {
-            return "Investor";
-        }
-
-        if (Regex.IsMatch(combined, @"\b(founder|ceo|cto|co-founder|entrepreneur|startup)\b", RegexOptions.IgnoreCase))
-        {
-            return "Founder";
-        }
-
-        if (Regex.IsMatch(combined, @"\b(doctor|dr\.|professor|research|scientist|phd)\b", RegexOptions.IgnoreCase))
-        {
-            return "Research";
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Removes reply/forward prefixes and normalizes whitespace before subject comparison.
     /// </summary>
     private static string CleanSubject(string? value)

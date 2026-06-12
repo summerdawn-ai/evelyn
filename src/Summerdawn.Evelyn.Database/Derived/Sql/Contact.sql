@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS Contact (
     FamilyName      TEXT,
     PrimaryCompany  TEXT,
     PrimaryTitle    TEXT,
-    Category        TEXT,
     StrengthScore   REAL,
     StrengthLabel   TEXT,
     Summary         TEXT,

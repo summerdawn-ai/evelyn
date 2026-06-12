@@ -23,8 +23,8 @@ public sealed class ContactSourceAttributeBuilder
         foreach (var contact in contacts.OrderBy(item => item.Contact.Id, StringComparer.OrdinalIgnoreCase))
         {
             foreach (var identity in contact.Identities
-                .Where(identity => identity.Identity.Kind is "OutlookContactId" or "LinkedInProfileUrl")
-                .OrderBy(identity => identity.Identity.Kind, StringComparer.OrdinalIgnoreCase)
+                .Where(identity => identity.Identity.Type is "OutlookContactId" or "LinkedInProfileUrl")
+                .OrderBy(identity => identity.Identity.Type, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(identity => identity.Identity.Value, StringComparer.Ordinal))
             {
                 var attribute = CreateAttribute(contact.Contact, identity);
@@ -43,7 +43,7 @@ public sealed class ContactSourceAttributeBuilder
         string relation;
         string evidence;
 
-        switch (identity.Identity.Kind)
+        switch (identity.Identity.Type)
         {
             case "OutlookContactId":
                 relation = "outlook-contact-created-on";
@@ -73,7 +73,7 @@ public sealed class ContactSourceAttributeBuilder
             Relation = relation,
             ObservedUtc = DateOnly.ParseExact(dateValue, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             Stability = AttributeStability.Permanent,
-            SourceKind = identity.Identity.Kind == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
+            SourceKind = identity.Identity.Type == "OutlookContactId" ? DataSourceKind.OutlookContact : DataSourceKind.LinkedInConnection,
             SourceMethod = DataSourceMethod.Deterministic,
             Confidence = 1.0,
             Evidence = evidence,

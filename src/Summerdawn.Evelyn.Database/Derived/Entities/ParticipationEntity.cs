@@ -29,12 +29,6 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string ContactId { get; set; }
 
     /// <summary>
-    /// Gets or sets the kind of link between the interaction and the contact.
-    /// </summary>
-    [Required]
-    public required string LinkKind { get; set; }
-
-    /// <summary>
     /// Gets or sets the method that produced the participation link.
     /// </summary>
     [Required]
@@ -80,8 +74,8 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Returns a concise human-readable label for the participation.
     /// </summary>
     /// <returns>A log-friendly participation label that keeps the identifier visible.</returns>
-    public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(LinkKind) ? $"{ContactId} -> {InteractionId}" : $"{LinkKind} {ContactId} -> {InteractionId}")} [{Id}]";
+    public string ToDisplayString() => $"{ContactId} -> {InteractionId} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Participation {{ LinkKind={LinkKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
+    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }
