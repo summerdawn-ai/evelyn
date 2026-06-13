@@ -95,7 +95,7 @@ Start the API first, then the dashboard.
 
 ## Related Documentation
 
-For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the pipeline itself see [docs/PIPELINE.md](docs/PIPELINE.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md). For the database graph and table catalog see [docs/DATAMODEL.md](docs/DATAMODEL.md). For the working notes-and-attributes design discussion see [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md).
+For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the current pipeline see [docs/PIPELINE.md](docs/PIPELINE.md). For the target pipeline see [docs/NEW-PIPELINE.md](docs/NEW-PIPELINE.md). For temporary architecture notes see [docs/WIP.md](docs/WIP.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md). For the database graph and table catalog see [docs/DATAMODEL.md](docs/DATAMODEL.md). For the working notes-and-attributes design discussion see [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md).
 
 ## Design Decisions
 

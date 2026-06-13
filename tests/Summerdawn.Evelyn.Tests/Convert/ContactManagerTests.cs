@@ -17,7 +17,6 @@ public sealed class ContactManagerTests
             new ContactEntity
             {
                 Id = "contact-alice",
-                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -26,6 +25,9 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                NeedsEnrichment = false,
+                NeedsDeduplication = false,
+                NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.EmailConversation,
                 SourceConfidence = 1.0,
@@ -66,7 +68,6 @@ public sealed class ContactManagerTests
             new ContactEntity
             {
                 Id = "contact-alice",
-                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Dr. Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -75,6 +76,9 @@ public sealed class ContactManagerTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                NeedsEnrichment = false,
+                NeedsDeduplication = false,
+                NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.EmailConversation,
                 SourceConfidence = 1.0,
@@ -94,7 +98,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
-    public async Task ResolveOrCreateAsync_WithNoMatch_CreatesProvisionalContact()
+    public async Task ResolveOrCreateAsync_WithNoMatch_CreatesContactCandidate()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
@@ -106,7 +110,9 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(result);
         Assert.True(result.WasCreated);
-        Assert.Equal(ProcessingState.Provisional, result.Contact.ProcessingState);
+        Assert.True(result.Contact.NeedsDeduplication);
+        Assert.False(result.Contact.NeedsEnrichment);
+        Assert.False(result.Contact.NeedsRollup);
         Assert.Single(contacts);
         Assert.Single(identities);
         Assert.Equal("bob@example.com", identities[0].Value);

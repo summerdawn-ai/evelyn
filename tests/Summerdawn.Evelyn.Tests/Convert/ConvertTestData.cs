@@ -26,7 +26,6 @@ internal static class ConvertTestData
         return new ContactEntity
         {
             Id = id,
-            ProcessingState = ProcessingState.Provisional,
             DisplayName = displayName,
             GivenName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
             FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
@@ -37,6 +36,9 @@ internal static class ConvertTestData
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
+            NeedsEnrichment = false,
+            NeedsDeduplication = false,
+            NeedsRollup = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,
             SourceConfidence = 1.0,

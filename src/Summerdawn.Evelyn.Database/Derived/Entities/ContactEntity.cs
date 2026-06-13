@@ -17,10 +17,10 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the workflow state of the contact within Evelyn's pipeline.
+    /// Gets the user-facing derived state of the contact.
     /// </summary>
-    [Required]
-    public required ProcessingState ProcessingState { get; set; }
+    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
+    public ContactState State { get; private set; }
 
     /// <summary>
     /// Gets or sets the preferred display name of the contact.
@@ -62,6 +62,21 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the derived summary of the contact.
     /// </summary>
     public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the contact currently needs source-backed enrichment.
+    /// </summary>
+    public bool NeedsEnrichment { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the contact currently needs deduplication review.
+    /// </summary>
+    public bool NeedsDeduplication { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the contact currently needs interaction rollup.
+    /// </summary>
+    public bool NeedsRollup { get; set; }
 
     /// <summary>
     /// Gets or sets the method that produced the contact.
@@ -128,5 +143,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(DisplayName) ? SourceKind : DisplayName)} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ProcessingState={ProcessingState}, Id={Id} }}";
+    public override string ToString() =>
+        $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsDeduplication={NeedsDeduplication}, NeedsRollup={NeedsRollup}, Id={Id} }}";
 }

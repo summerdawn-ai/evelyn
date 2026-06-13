@@ -128,7 +128,6 @@ flowchart LR
 
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
-| `ProcessingState` | `TEXT` | Yes | Enum stored as string |
 | `DisplayName` | `TEXT` | Yes | Main contact label |
 | `GivenName` | `TEXT` | No | Structured given name |
 | `FamilyName` | `TEXT` | No | Structured family name |
@@ -137,6 +136,10 @@ flowchart LR
 | `StrengthScore` | `REAL` | No | Derived relationship score |
 | `StrengthLabel` | `TEXT` | No | Derived relationship label |
 | `Summary` | `TEXT` | No | Enriched prose summary |
+| `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
+| `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
+| `NeedsDeduplication` | `INTEGER` | Yes | Boolean worker-eligibility flag |
+| `NeedsRollup` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
@@ -189,7 +192,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
-| `ProcessingState` | `TEXT` | Yes | Enum stored as string |
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Title` | `TEXT` | No | Short interaction label |
 | `Description` | `TEXT` | No | Deterministic description |
@@ -198,6 +200,8 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `IsIrrelevant` | `INTEGER` | Yes | Boolean flag |
 | `StartedAtUtc` | `TEXT` | No | Source start timestamp |
 | `EndedAtUtc` | `TEXT` | No | Source end timestamp |
+| `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
+| `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 | `SourceReference` | `TEXT` | Yes | Raw-source reference payload |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.

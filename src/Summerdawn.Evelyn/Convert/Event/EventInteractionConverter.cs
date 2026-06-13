@@ -90,7 +90,6 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = ProcessingState.Collated,
                     Type = InteractionType.CalendarEvent,
                     Title = calendarEvent.Subject,
                     Description = description,
@@ -99,6 +98,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = calendarEvent.StartAtUtc,
                     EndedAtUtc = calendarEvent.EndAtUtc,
+                    NeedsEnrichment = true,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.CalendarEvent,
                     SourceConfidence = 1.0,

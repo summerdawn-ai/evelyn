@@ -50,11 +50,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
             if (filterResult.IsPrivate || filterResult.IsIrrelevant)
             {
-                // Filtered interactions only update their own flags and processing state, so they can be saved
+                // Filtered interactions only update their own flags and eligibility marker, so they can be saved
                 // immediately without entering the serialized mutation section below.
                 interaction.IsConfidential = filterResult.IsPrivate;
                 interaction.IsIrrelevant = filterResult.IsIrrelevant;
-                interaction.ProcessingState = ProcessingState.Filtered;
+                interaction.NeedsEnrichment = false;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
@@ -121,7 +121,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     interaction.Id,
                     enrichment.Summary,
                     enrichment.Topics,
-                    ProcessingState.Enriched,
+                    linkedContactIds,
                     cancellationToken);
             }
             finally
@@ -263,10 +263,10 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Saves one interaction's enrichment output and replaces the topic/progress attributes as a unit.
+    /// Saves one interaction's enrichment output, updates downstream contact rollup flags, and replaces the topic attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics,
-        ProcessingState processingState, CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, ISet<string> linkedContactIds,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -276,7 +276,15 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         interaction.Summary = summary;
         interaction.IsConfidential = false;
         interaction.IsIrrelevant = false;
-        interaction.ProcessingState = processingState;
+        interaction.NeedsEnrichment = false;
+
+        if (linkedContactIds.Count > 0)
+        {
+            string[] contactIds = linkedContactIds.OrderBy(contactId => contactId, StringComparer.Ordinal).ToArray();
+            await dbContext.Contacts
+                .Where(candidate => contactIds.Contains(candidate.Id))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.NeedsRollup, true), cancellationToken);
+        }
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes

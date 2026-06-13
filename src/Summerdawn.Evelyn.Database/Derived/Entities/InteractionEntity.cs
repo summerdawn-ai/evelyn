@@ -17,10 +17,10 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the workflow state of the interaction within Evelyn's pipeline.
+    /// Gets the user-facing derived state of the interaction.
     /// </summary>
-    [Required]
-    public required ProcessingState ProcessingState { get; set; }
+    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
+    public InteractionState State { get; private set; }
 
     /// <summary>
     /// Gets or sets the interaction type.
@@ -62,6 +62,11 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the UTC timestamp when the interaction ended.
     /// </summary>
     public string? EndedAtUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the interaction currently needs enrichment.
+    /// </summary>
+    public bool NeedsEnrichment { get; set; }
 
     /// <summary>
     /// Gets or sets the method that produced the interaction.
@@ -128,5 +133,6 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Title) ? Type : $"'{Title}'")} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Interaction {{ Type={Type}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, Title={Title}, ProcessingState={ProcessingState}, Id={Id} }}";
+    public override string ToString() =>
+        $"Interaction {{ Type={Type}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, Title={Title}, State={State}, NeedsEnrichment={NeedsEnrichment}, Id={Id} }}";
 }

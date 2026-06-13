@@ -33,7 +33,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var context = await BuildContactContextAsync(contact, rawRepository, cancellationToken);
             if (!HasContactSourceMaterial(context))
             {
-                contact.ProcessingState = ProcessingState.Enriched;
+                contact.NeedsEnrichment = false;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
@@ -43,13 +43,13 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             var result = await contactEnricher.EnrichAsync(context, cancellationToken);
             if (result.Summary is null && result.Topics.Count == 0)
             {
-                contact.ProcessingState = ProcessingState.Enriched;
+                contact.NeedsEnrichment = false;
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Skipped contact {Contact} because enrichment returned no summary or topics.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
-            // Persist the summary/topics and workflow marker together so reruns stay idempotent.
+            // Persist the summary/topics and clear the eligibility marker together so reruns stay idempotent.
             await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
@@ -104,13 +104,13 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     /// <summary>
-    /// Saves one contact's enrichment output and replaces the topic/progress attributes as a unit.
+    /// Saves one contact's enrichment output and replaces the topic attributes as a unit.
     /// </summary>
     private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        contact.ProcessingState = ProcessingState.Enriched;
+        contact.NeedsEnrichment = false;
         contact.Summary = summary;
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
