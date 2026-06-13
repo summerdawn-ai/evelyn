@@ -2,7 +2,7 @@
 
 ## Overview
 
-Core library containing Evelyn's business logic: ingest, convert, enrich, query, agent definitions, clients, and DI registration. Other runnable projects compose this library rather than duplicating workflow logic.
+Core library containing Evelyn's business logic: import, conversion, refinement, orchestration, agent definitions, clients, and DI registration. Other runnable projects compose this library rather than duplicating workflow logic.
 
 ## Architecture
 
@@ -11,11 +11,11 @@ Summerdawn.Evelyn/
 ├── Agents/                # AI agent factory, embedded config, and system prompts
 ├── Clients/               # External/cache-backed client abstractions
 ├── Configuration/         # EvelynOptions and related option types
-├── Convert/               # Stage-two deterministic raw -> derived conversion
+├── Conversion/            # Stage-two deterministic raw -> derived conversion helpers and builders
 ├── DependencyInjection/   # AddEvelynServices and related setup
-├── Enrich/                # Stage-three interaction and contact enrichment
-├── Ingest/                # Raw-data acquisition and import
-└── Query/                 # QueryService and query-agent orchestration
+├── Import/                # Raw-data acquisition types and import helpers
+├── Orchestration/         # Pipeline services and orchestration entry points
+└── Refinement/            # Stage-three interaction and contact refinement workers and builders
 ```
 
 ## Key Namespaces
@@ -28,19 +28,19 @@ The agent layer is infrastructure, not workflow orchestration.
 - Prompts are embedded markdown resources under `Agents\Prompts`.
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper.
 
-### Ingest
+### Import
 
 Owns the raw-data acquisition pipeline.
 
 - downloaders pull Microsoft Graph and LinkedIn data
 - import services normalize that data into `raw.db`
-- the ingest stage stops at raw storage
+- the import stage stops at raw storage
 
-### Convert
+### Conversion
 
 Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 
-`ConvertService` orchestrates the run:
+`ConversionService` orchestrates the run:
 
 - load the raw snapshot
 - convert source contacts
@@ -57,11 +57,11 @@ Key helpers:
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
 - `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
 
-### Enrich
+### Refinement
 
-Owns stage-three enrichment on top of the derived graph.
+Owns stage-three refinement on top of the derived graph.
 
-`EnrichService`:
+`RefinementService`:
 
 - queries enrichable interaction/contact IDs from `derived.db`
 - creates a scope per interaction/contact worker
@@ -73,9 +73,15 @@ Owns stage-three enrichment on top of the derived graph.
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 
-### Query
+### Orchestration
 
-`QueryService` wraps the query agent and runs natural-language questions against the derived database.
+Owns the stage entry points and long-running coordinators.
+
+- `ConversionService` rebuilds the derived graph from the raw snapshot.
+- `RefinementService` runs refinement workers over derived interactions and contacts.
+- `ImportService` imports downloaded export data into `raw.db`.
+- `DownloadService` drives Microsoft Graph and LinkedIn export downloads.
+- `QueryService` wraps the query agent and runs natural-language questions against the derived database.
 
 ## Configuration
 
@@ -84,7 +90,7 @@ All settings live under the `Evelyn` key.
 | Key | Default | Description |
 |---|---|---|
 | `Evelyn:DataDirectory` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` | Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json` |
-| `Evelyn:Enrich:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact enrichment workers while derived-db writes stay serialized |
+| `Evelyn:Refinement:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact refinement workers while derived-db writes stay serialized |
 | `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
 | `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
@@ -99,15 +105,15 @@ All settings live under the `Evelyn` key.
 
 Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
 
-`EvelynOptions` mirrors the full `Evelyn` configuration surface, including `Evelyn:Enrich`.
+`EvelynOptions` mirrors the full `Evelyn` configuration surface, including `Evelyn:Refinement`.
 
 Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
 
-Import, convert, and enrich all resolve `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` through DI. To point Evelyn at a different database set, change that configured data directory instead of passing database paths into the core services.
+Import, conversion, and refinement all resolve `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` through DI. To point Evelyn at a different database set, change that configured data directory instead of passing database paths into the core services.
 
 ## Running
 
-The core ingest commands surfaced by the dev harness are:
+The core pipeline commands surfaced by the dev harness are:
 
 - `download-microsoft`
 - `import-microsoft`
@@ -117,11 +123,12 @@ The core ingest commands surfaced by the dev harness are:
 - `create-db-derived`
 - `create-db-shared`
 - `convert`
-- `enrich`
+- `enrich-interactions`
+- `enrich-contacts`
 - `query`
 
 ## Dependencies
 
 - **Summerdawn.Evelyn.Database** — raw, derived, and shared repository abstractions and implementations
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework
-- **Microsoft.Graph** — Microsoft Graph ingest client
+- **Microsoft.Graph** — Microsoft Graph download client

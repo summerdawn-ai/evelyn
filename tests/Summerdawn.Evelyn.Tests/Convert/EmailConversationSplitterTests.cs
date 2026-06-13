@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Conversion;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 

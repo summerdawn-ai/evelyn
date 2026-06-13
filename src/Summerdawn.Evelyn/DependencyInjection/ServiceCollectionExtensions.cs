@@ -17,13 +17,13 @@ using Polly;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Convert;
+using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
-using Summerdawn.Evelyn.Enrich;
-using Summerdawn.Evelyn.Ingest;
-using Summerdawn.Evelyn.Query;
+using Summerdawn.Evelyn.Import;
+using Summerdawn.Evelyn.Orchestration;
+using Summerdawn.Evelyn.Refinement;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -33,7 +33,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the convert, enrich, ingest, and query services.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the download, import, conversion, refinement, and query services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
@@ -42,9 +42,9 @@ public static class ServiceCollectionExtensions
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
-        services.Configure<EnrichServiceOptions>(enrichOptions =>
+        services.Configure<RefinementServiceOptions>(refinementOptions =>
         {
-            enrichOptions.MaxConcurrentWorkers = options.Enrich.MaxConcurrentWorkers;
+            refinementOptions.MaxConcurrentWorkers = options.Refinement.MaxConcurrentWorkers;
         });
 
         // --- Resolve the three local database files from the configured data directory. ---
@@ -94,14 +94,13 @@ public static class ServiceCollectionExtensions
         });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // --- Register ingest clients, auth, and retry policies. ---
+        // --- Register import/download clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => CreateMicrosoftTokenCredential(options));
         services.AddTransient<GraphAuthenticationHandler>();
-        services.AddTransient<LinkedInRunFactory>();
-        services.AddTransient<LinkedInDownloadService>();
+        services.AddTransient<DownloadService>();
         services.AddTransient<MicrosoftRunFactory>();
-        services.AddTransient<MicrosoftDownloadService>();
-        services.AddTransient<IngestImportService>();
+        services.AddTransient<LinkedInRunFactory>();
+        services.AddTransient<ImportService>();
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDownloader>(client =>
             {
@@ -145,7 +144,7 @@ public static class ServiceCollectionExtensions
                 });
             });
 
-        // --- Register the convert, enrich, and query pipeline services. ---
+        // --- Register the conversion, refinement, and query pipeline services. ---
         services.AddScoped<QueryService>();
         services.AddScoped<ContactComparer>();
         services.AddScoped<IContactManager, ContactManager>();
@@ -156,7 +155,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<LinkedInConversationSplitter>();
         services.AddScoped<LinkedInInteractionConverter>();
         services.AddScoped<EventInteractionConverter>();
-        services.AddScoped<ConvertService>();
+        services.AddScoped<ConversionService>();
         services.AddScoped<InteractionFilter>();
         services.AddScoped<EmailInteractionPromptBuilder>();
         services.AddScoped<LinkedInInteractionPromptBuilder>();
@@ -167,7 +166,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactPromptBuilder>();
         services.AddScoped<ContactEnricher>();
         services.AddScoped<ContactEnrichmentWorker>();
-        services.AddScoped<EnrichService>();
+        services.AddScoped<RefinementService>();
 
         return new EvelynServicesBuilder(services);
     }

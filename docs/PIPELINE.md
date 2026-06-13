@@ -1,160 +1,118 @@
-# Data Pipeline
+# Pipeline
 
-This document describes Evelyn's current local-first pipeline from imported source material to the queryable relationship graph used by the app today. For the stage-three agentic behavior in more detail, see [ENRICHMENT.md](ENRICHMENT.md). For the table-level schema, see [DATAMODEL.md](DATAMODEL.md). For the behavior and intent of attributes and notes, see [ATTRIBUTES.md](ATTRIBUTES.md).
+This document describes the Evelyn pipeline. For the LLM agents, see [AGENTS.md](AGENTS.md).
 
-Sensitive source material stays local. Evelyn's active pipeline is:
+## Overview
 
-- `raw.db` for imported Outlook and LinkedIn source data
-- `derived.db` for contacts, interactions, participations, attributes, and workflow state
-- `shared.db` for reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
+Sensitive source material stays local. The pipeline uses three local SQLite files:
 
-There is no active `clean.db` stage anymore. Convert and enrich write directly into `derived.db`, and query reads that same derived graph.
+- `raw.db` — imported source data from Outlook and LinkedIn; the source of truth for sensitive payloads
+- `derived.db` — contacts, interactions, participations, attributes, and workflow state
+- `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
 
-The active app wiring resolves `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` at startup. Import, convert, and enrich do not take per-run raw-database path overrides.
+The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. What changes from the old model is the runtime. Instead of one strict stage pass, the pipeline is built from orchestrators that schedule scoped workers. That is what makes incremental updates, concurrent work, and controlled replay possible.
 
----
+## Architecture
 
-## Stage 1 - Ingest (Deterministic)
+The pipeline separates orchestration, work execution, and agent reasoning. Orchestrators decide what should run. Workers act on one unit of data and write one coherent result. Agents are only used inside workers when semantic interpretation is needed.
 
-Import raw Outlook and LinkedIn exports into `raw.db`.
+This matters because imports overlap, source records change, and not every rerun should force the whole system through the same path again. The runtime should still have a readable sequence, but execution should be driven by worker eligibility rather than by one shared global stage.
 
-- This stage stores source payloads only.
-- The raw database is the source of truth for sensitive imported material.
-- Re-running ingest is allowed; later stages rebuild from raw data rather than treating earlier derived rows as the source of truth.
+### States and Eligibility
 
-**State after this stage:** raw source data only.
+The target model should use entity-local state and freshness markers, not one shared linear state across the whole graph. A worker should run because a row is eligible for that worker, not because the entire pipeline has advanced to the next step.
 
----
+That also means source references must carry enough information to tell whether a derived row still reflects the current source basis. If the source basis changes, the row becomes eligible again for conversion, refinement, or refresh.
 
-## Stage 2 - Convert (Deterministic)
+### Initial Load and Incremental Update
 
-Build the initial relationship graph in `derived.db` from raw data without any LLM involvement.
+Initial load and incremental update should use the same workers but different orchestration. Initial load is broad and batch-shaped. Incremental update is narrow and only schedules work for changed or newly relevant data.
 
-Overall orchestration lives in [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs).
+Workers therefore need to be idempotent. Replaying the same source basis should not create duplicate rows, duplicate notes, or duplicate attributes.
 
-### Contacts
+For incremental reruns, a worker should usually be allowed to see its current output as prior state. Otherwise a small upstream change will keep rephrasing summaries and churn the user-visible result even when the underlying meaning has not changed. The better default is "keep the current result unless the new evidence materially changes it."
 
-1. Load the raw snapshot that will drive the rest of the pipeline run.
-2. Convert usable Outlook contacts and LinkedIn connections into derived contacts and identities.
-3. Migrate imported Outlook personal notes into `ContactNote` rows.
-4. Derive deterministic contact-source date attributes from those seeded identities as `Date` attributes with relations such as:
-   - `outlook-contact-created-on`
-   - `linkedin-connected-on`
-5. Store those contacts directly in the main derived contact tables.
-6. Store the imported notes and deterministic source-date attributes directly on the contact rather than creating pseudo interactions.
-7. Keep provisional contacts in place; there is no separate draft database.
+## Stages
 
-Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) coordinates the stage and persists the initial derived graph.
+- **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
+- **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
+- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment and contact enrichment are agentic. Contact deduplication is deterministic. Contact rollup is agentic.
+- **Query:** During this stage, the resulting graph is read from `derived.db` and pipeline state is not mutated. Query is agentic.
 
-### Interactions
+## Import Stage
 
-1. Group email messages into conversation windows using deterministic gap rules.
-2. Group LinkedIn inbox messages into conversation windows using the same general approach.
-3. Project calendar events directly into derived interactions.
-4. Persist the resulting interactions into `derived.db`.
+During this stage, source exports are written into `raw.db` and the derived graph is not touched. This stage is deterministic. Import should operate on source batches or files and should be safe to rerun over overlapping windows.
 
-Implementation: [`ContactSourceAttributeBuilder`](../src/Summerdawn.Evelyn/Convert/Contact/ContactSourceAttributeBuilder.cs) creates the deterministic contact source-date attributes, `ContactConverter` carries imported Outlook note text into contact-owned note rows, [`EmailConversationSplitter`](../src/Summerdawn.Evelyn/Convert/Email/EmailConversationSplitter.cs) groups raw email messages into conversation windows, [`EmailInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Email/EmailInteractionConverter.cs) turns those windows into derived email interactions, [`LinkedInConversationSplitter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInConversationSplitter.cs) groups raw LinkedIn messages, [`LinkedInInteractionConverter`](../src/Summerdawn.Evelyn/Convert/LinkedIn/LinkedInInteractionConverter.cs) turns those windows into derived LinkedIn interactions, and [`EventInteractionConverter`](../src/Summerdawn.Evelyn/Convert/Event/EventInteractionConverter.cs) projects calendar events directly into derived interactions.
+## Conversion Stage
 
-### Participations And Provenance
+During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
 
-1. Create `Participation` rows for contacts that are already known from the source material.
-2. Store a `SourceReference` on each interaction so later stages can reload the detailed raw context without copying raw payloads into `derived.db`.
-3. Reset and rebuild the derived graph from the latest raw snapshot for each convert run.
+## Refinement Stage
 
-Implementation: [`ConvertService`](../src/Summerdawn.Evelyn/Convert/ConvertService.cs) resets the derived state for the run and persists the rebuilt contacts, contact notes, contact attributes, interactions, and participations.
-
-**State after this stage:** provisional contacts, imported contact notes, deterministic contact source-date attributes, collated interactions, and participations exist in `derived.db`, all built deterministically from `raw.db`.
-
----
-
-## Stage 3 - Enrich, Filter, and Summarize (Agentic)
-
-Run LLM-backed filtering and enrichment over the derived graph while reloading detailed source context from `raw.db`.
-
-This stage happens in a fixed order:
-
-1. interaction filtering and interaction enrichment
-2. contact enrichment
-
-Interaction enrichment runs first so any new contact-shaped entities discovered there are available to the same stage-three run.
-
-Overall orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs).
-
-### Interaction Filtering
-
-For each collated interaction, Evelyn reloads the matching raw messages or event rows and runs a compact filter pass before doing any full enrichment.
-
-1. Reload the derived interaction plus the relevant raw source material inside an interaction worker scope.
-2. Build a compact filter prompt from that loaded context.
-3. Run the **Privacy filter** to decide whether the interaction is private and should remain local but hidden from the user-facing graph.
-4. Run the **Importance filter** for email and LinkedIn conversation interactions to decide whether the interaction is relevant enough to keep in the main graph.
-5. Run the **Event importance filter** for calendar events to distinguish meaningful social or professional events from low-signal reminders, logistics, or personal task items.
-6. If an interaction is filtered out, persist that decision in place in `derived.db` and keep the raw source data local for traceability.
-
-Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), filter execution lives in [`InteractionFilter`](../src/Summerdawn.Evelyn/Enrich/InteractionFilter.cs), and the filter agents are defined by [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs) and configured in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
+During this stage, derived entities are updated in place. Refinement is not a single pass — it is a set of independent workers that each act on one eligible work item and write one coherent result. The workers are described below.
 
 ### Interaction Enrichment
 
-For each interaction that survives filtering, Evelyn performs the richer stage-three enrichment pass.
+Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update.
 
-1. Reload the detailed raw context from `raw.db` using the stored `SourceReference`.
-2. Recover directly observable participants from the raw source material and attach them deterministically where possible.
-3. Build the full enrichment prompt from the interaction plus its reloaded source context.
-4. Extract and return:
-    - a privacy-safe **summary**
-    - reusable **topic tags**
-    - **participant candidates** for likely real people mentioned in the interaction
-5. Persist the summary, topic attributes, and any new participations back into `derived.db`.
-6. LLM-owned interaction attributes are replaced as a scoped set using the richer attribute shape (`Type`, `Relation`, `ObservedUtc`, `Stability`, `SourceKind`, `SourceMethod`).
-
-These links are still stored as first-class `Participation` rows, with provenance kept on the participation itself.
-
-Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction is routed through [`InteractionPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/InteractionPromptBuilder.cs), and agent execution lives in [`InteractionEnricher`](../src/Summerdawn.Evelyn/Enrich/InteractionEnricher.cs).
+- **Worker:** `InteractionEnrichmentWorker`
+- **Scope:** one derived interaction
+- **Criteria / Eligibility:** currently scheduled for interactions with `NeedsEnrichment = true` and an enrichable interaction type; malformed source references are skipped inside the worker
+- **Input:** `interactionId`
+- **Loaded Context:** the tracked interaction aggregate, existing participations and linked contacts, the parsed source reference, raw source content for that source reference, and raw participant candidates extracted from that content
+- **Work:** reload raw context, filter for privacy and relevance, invoke the interaction-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participants and agent-suggested contacts, add missing participations, replace generated interaction topic attributes, and write the interaction summary plus final processing state
+- **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved contacts needed for those participations
+- **Post-Condition:** the interaction ends in `Filtered` when it is filtered for privacy or irrelevance; otherwise it ends in `Enriched`
 
 ### Contact Enrichment
 
-After the interaction pass, Evelyn enriches contacts.
+Contact enrichment acts on one contact from contact-local source material such as Outlook contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
 
-1. Load the current derived contact together with any matching raw Outlook contact, matching raw LinkedIn connection, and cached public LinkedIn profile data.
-2. Build one prompt from that combined evidence.
-3. Extract a contact **summary** and reusable **topic tags**.
-4. Write those results back into `derived.db`.
-5. LLM-owned contact attributes are replaced as a scoped set using the same richer attribute shape.
+Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only suggested contacts that do not yet have source-backed profile material to enrich.
 
-Public LinkedIn profiles are loaded through the profile client and currently come from the persistent cache in `shared.db` in the default app wiring.
+This split probably wants a matching data-model boundary. The stable source-backed summary and the interaction-derived summary should be separate fields or separately owned outputs, then composed at read time into the full user-facing contact summary. That lets source-profile enrichment rerun without constantly rewriting relationship-history text, and lets interaction rollup rerun without thrashing the stable profile description.
 
-Implementation: orchestration lives in [`EnrichService`](../src/Summerdawn.Evelyn/Enrich/EnrichService.cs), prompt construction lives in [`ContactPromptBuilder`](../src/Summerdawn.Evelyn/Enrich/Contact/ContactPromptBuilder.cs), and agent execution lives in [`ContactEnricher`](../src/Summerdawn.Evelyn/Enrich/Contact/ContactEnricher.cs).
+- **Worker:** `ContactEnrichmentWorker`
+- **Scope:** one derived contact with source-backed profile material
+- **Criteria / Eligibility:** the contact has source-backed material that can support contact-local enrichment and its source-profile result is missing or stale; interaction-only suggested contacts are out of scope for this worker
+- **Input:** `contactId`
+- **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, cached or live public LinkedIn profile data, imported contact notes, and optionally the current source-backed summary and attributes when rerunning incrementally
+- **Work:** review source-backed contact material only, decide whether the current source-profile summary still holds, and write the stable contact profile result without depending on interaction history
+- **Output:** source-backed contact summary, source-backed notes when needed, and source-backed contact-owned attributes
+- **Post-Condition:** the contact has a current source-profile enrichment result and does not need this worker again until its source-backed material changes
 
-### Execution Model
+### Contact Deduplication
 
-- The current implementation is worker-based and runs interactions and contacts in parallel with a bounded degree of concurrency.
-- Each work item gets its own DI scope and reloads only the raw source rows it needs.
+Contact deduplication decides whether multiple derived contacts should be merged, redirected, or kept separate. It owns identity resolution and merge semantics, not semantic summarization, and should stay separate from both contact enrichment and contact rollup. This worker is deterministic — it does not use an LLM.
 
-**State after this stage:** `derived.db` contains filtered and enriched interactions plus enriched contacts; raw source material still lives only in `raw.db`, and cached public-profile payloads live in `shared.db`.
+Global scheduling can still overlap with other workers, but for any specific contact lineage the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before deduplication would force later merge logic to reconcile competing summaries, notes, and attributes that should really have been written once to the canonical contact.
 
----
+- **Worker:** `ContactDeduplicationWorker` (proposed)
+- **Scope:** one candidate contact evaluated against possible existing matches
+- **Criteria / Eligibility:** the contact is newly created or has new identity evidence that could change whether it should stand alone, merge into another contact, or become the canonical contact for a group
+- **Input:** `contactId`
+- **Loaded Context:** the candidate contact, its identities and source-backed evidence, linked participations, and a bounded set of possible matching contacts with their identifying evidence
+- **Work:** determine whether the candidate should remain separate, merge into an existing contact, or become the canonical contact; then redirect or preserve linked state according to explicit merge rules
+- **Output:** canonical contact assignment, redirected links and identities where needed, and merge state that downstream workers can trust
+- **Post-Condition:** downstream work sees one canonical contact owner for the surviving graph state, even when several provisional contacts were considered during matching
 
-## Stage 4 - Query (Deterministic)
+### Contact Rollup
 
-Query the derived relationship graph directly.
+Contact rollup is the interaction-derived contact worker. It runs after interaction enrichment has produced interaction-local summaries, notes, attributes, and participations, and after deduplication has established which contact should own the result. It updates the evolving relationship view of one canonical contact from the enriched interaction history.
 
-1. Execute SQL-backed queries directly against `derived.db`.
-2. Keep query isolated from `raw.db` so sensitive source payloads are not part of the normal query surface.
-3. Read from the same derived graph that convert and enrich update in place.
+This is where interaction propagation belongs. A contact can accumulate durable facts, recent-topic signals, relationship cues, and user-facing summary text from the interactions linked to that contact. That result should stay separate from source-profile enrichment so the system can preserve a stable "who this person is" summary alongside a dynamic "what your relationship with them currently looks like" summary.
 
-Implementation: [`QueryService`](../src/Summerdawn.Evelyn/Query/QueryService.cs), [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs), and [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json).
+Incremental reruns matter here. The worker should be able to see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
 
-**State after this stage:** the current local relationship graph is ready for natural-language and SQL-backed query.
+- **Worker:** `ContactRollupWorker` (proposed)
+- **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
+- **Criteria / Eligibility:** the contact has newly enriched, updated, deduplicated, or otherwise newly relevant interaction evidence that could change its interaction-derived contact view
+- **Input:** `contactId`
+- **Loaded Context:** the canonical contact, its source-backed enrichment result, its current interaction-derived summary and attributes, linked enriched interactions, relevant contact and interaction notes, and the current rollup result when rerunning incrementally
+- **Work:** review interaction evidence for that contact, decide how the interaction-derived contact view should change, update the dynamic relationship summary, and write contact-owned notes and attributes whose provenance is interaction-derived
+- **Output:** interaction-derived contact summary, interaction-derived contact notes, and interaction-derived contact-owned attributes
+- **Post-Condition:** the contact has a current rollup over its enriched interaction history and does not need this worker again until relevant interaction evidence changes
 
----
+## Query Stage
 
-## Planned Later Stage - Cleanup / Finalization
-
-A dedicated cleanup/finalization stage is still planned but is not implemented yet.
-
-That later stage is expected to:
-
-- reconcile provisional contacts against the full graph
-- redirect or remove temporary scaffolding contacts when appropriate
-- tighten the boundary between in-progress workflow rows and explicitly query-ready rows
-- recalculate durable contact rollups after the full interaction history is available
+During this stage, the resulting graph is read from `derived.db`. Query consumes the graph and is not part of the mutation pipeline.

@@ -60,6 +60,9 @@ This file is append-only. Existing entries are historical records and later chan
 - **`EnrichService` is once again the canonical stage-three orchestrator name** — the temporary `ParallelEnrichService` split was removed after validation, and the worker-based parallel implementation now lives directly under the historical `EnrichService` type name.
 - **Raw database selection is composition-root only** — import, convert, and enrich now always use the DI-configured raw repository resolved from `Evelyn:DataDirectory`; switching database sets happens by changing configuration, not by passing raw database paths into service methods.
 - **Live LinkedIn profile lookups are gated only by Apify credentials** — `CachingLinkedInProfileClient` is always the outer client, and the live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured; there is no separate provider selector in the current config shape.
+- **The active pipeline vocabulary is Import, Conversion, Refinement, and Query** — those remain the four stage names even when individual stage internals later split into more specialized activities or workers.
+- **Stage orchestration and stage work are separate responsibilities** — stage entry-point services live under `Summerdawn.Evelyn.Orchestration`, while deterministic/agentic workers, builders, and helpers stay in the capability namespaces that own the actual work.
+- **Refinement is a stage, not one indivisible action** — user-facing entry points can trigger interaction and contact refinement independently, even though both belong to the same stage-three refinement area.
 
 ### AI Agent Layer Design
 
@@ -142,3 +145,5 @@ This file is append-only. Existing entries are historical records and later chan
 - **Create commands are create-only, not migrate commands** — `create-db-raw`, `create-db-derived`, and `create-db-shared` fail if the target file already exists.
 - **The harness calls services directly, not the API** — it validates core behavior in-process without needing an HTTP host.
 - **Ingest orchestration belongs in core, not in the dev harness** — downloader/importer wrappers, resume logic, and client wiring live in `Summerdawn.Evelyn.Ingest` and related core services.
+- **Pipeline namespaces now separate capability from orchestration** — import-side types live under `Summerdawn.Evelyn.Import`, convert-side helpers under `Summerdawn.Evelyn.Conversion`, refine-side workers/builders under `Summerdawn.Evelyn.Refinement`, and stage entry-point services under `Summerdawn.Evelyn.Orchestration`.
+- **The dev harness should expose concrete stage activities, not historical umbrella verbs** — stage-three commands are `enrich-interactions` and `enrich-contacts` rather than one catch-all `enrich` command, because refinement work is intentionally triggerable in smaller units.

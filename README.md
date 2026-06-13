@@ -1,31 +1,32 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, converts it into a derived relationship graph, enriches that graph with LLM-based summaries and tags, and exposes the result through natural-language query.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine in `raw.db`; the derived graph lives in `derived.db`; reusable cache data such as public LinkedIn profiles lives in `shared.db`.
 
 ## Overview
 
-The active pipeline uses three local SQLite databases:
-
-| File | Purpose |
-|---|---|
-| `raw.db` | Imported Outlook and LinkedIn source material |
-| `derived.db` | Contacts, interactions, participations, and attributes used by convert, enrich, and query |
-| `shared.db` | Reusable cache data, currently public LinkedIn profile payloads |
-
-## Features
+### Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
-- **Deterministic convert stage** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement
-- **Agentic enrichment stage** — interactions and contacts are enriched in place with privacy-aware summaries, reusable topic tags, and suggested contacts through bounded parallel workers
+- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement
+- **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, reusable topic tags, and suggested contacts through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine in `raw.db`
 - **Shared cache boundary** — reusable public-profile cache entries live in `shared.db` rather than in the raw import database or the main graph tables
 
-`clean.db` is obsolete legacy state and is not part of the active pipeline anymore.
+### Documentation
+
+- [docs/PIPELINE.md](docs/PIPELINE.md) — pipeline stages, worker model, and execution design
+- [docs/AGENTS.md](docs/AGENTS.md) — LLM agent definitions, inputs, and outputs
+- [docs/DATAMODEL.md](docs/DATAMODEL.md) — database graph and table catalog
+- [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md) — attributes and notes design
+- [docs/VISION.md](docs/VISION.md) — product goals and direction
+- [docs/USECASES.md](docs/USECASES.md) — end-user scenarios
+- [docs/WIP.md](docs/WIP.md) — temporary working architecture notes
+- [NOTES.md](NOTES.md) — durable design decisions and architecture log
 
 ## Repository Structure
 
 - `src`
-  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, convert, enrich, query, ingest, and DI registration
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, import, conversion, refinement, query, and DI registration
   - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, and shared databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core query host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat UI
@@ -52,12 +53,10 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Raw ingest database |
-| `derived.db` | Active relationship graph used by convert, enrich, and query |
+| `raw.db` | Raw import database |
+| `derived.db` | Active relationship graph used by conversion, refinement, and query |
 | `shared.db` | Shared cache database |
 | `appsettings.json` | Local configuration overrides |
-
-### Configuration and API Keys
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
@@ -92,11 +91,3 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
 Start the API first, then the dashboard.
-
-## Related Documentation
-
-For background on goals and product direction see [docs/VISION.md](docs/VISION.md). For end-user scenarios see [docs/USECASES.md](docs/USECASES.md). For the current pipeline see [docs/PIPELINE.md](docs/PIPELINE.md). For the target pipeline see [docs/NEW-PIPELINE.md](docs/NEW-PIPELINE.md). For temporary architecture notes see [docs/WIP.md](docs/WIP.md). For the LLM stage in more detail see [docs/ENRICHMENT.md](docs/ENRICHMENT.md). For the database graph and table catalog see [docs/DATAMODEL.md](docs/DATAMODEL.md). For the working notes-and-attributes design discussion see [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md).
-
-## Design Decisions
-
-Important design decisions and durable architecture notes live in [`NOTES.md`](NOTES.md).
