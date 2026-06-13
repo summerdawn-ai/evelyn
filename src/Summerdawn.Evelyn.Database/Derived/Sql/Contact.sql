@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS Contact (
     Summary         TEXT,
     State           TEXT GENERATED ALWAYS AS (
         CASE
-            WHEN NeedsDeduplication = 1 THEN 'Provisional'
+            WHEN NeedsDeduplication = 1 THEN 'Candidate'
             WHEN NeedsEnrichment = 1 THEN 'Draft'
             WHEN NeedsRollup = 1 THEN 'Enriched'
             ELSE 'RolledUp'

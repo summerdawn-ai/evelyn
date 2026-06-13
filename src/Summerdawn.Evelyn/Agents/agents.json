@@ -8,10 +8,17 @@
       "Tools": [ "execute_sql" ]
     },
     {
-      "Key": "interaction-enrichment",
-      "Description": "Summarises interaction history and extracts reusable topic tags",
+      "Key": "conversation-enrichment",
+      "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "Prompts/interaction-enrichment-system-prompt.md",
+      "SystemPromptFile": "Prompts/conversation-enrichment-system-prompt.md",
+      "Tools": []
+    },
+    {
+      "Key": "event-enrichment",
+      "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "Prompts/event-enrichment-system-prompt.md",
       "Tools": []
     },
     {
@@ -22,10 +29,10 @@
       "Tools": []
     },
     {
-      "Key": "email-importance-filter",
+      "Key": "conversation-importance-filter",
       "Description": "Classifies email and message threads as important or not",
       "Model": "openai/gpt-4.1-mini",
-      "SystemPromptFile": "Prompts/email-importance-filter-system-prompt.md",
+      "SystemPromptFile": "Prompts/conversation-importance-filter-system-prompt.md",
       "Tools": []
     },
     {

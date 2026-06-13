@@ -103,17 +103,20 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     await AddParticipationsAsync(deterministicParticipations, cancellationToken);
                 }
 
-                var suggestedParticipations = await BuildSuggestedParticipationsAsync(
-                    interaction.Id,
-                    enrichment.SuggestedContacts,
-                    interaction.SourceKind,
-                    knownNames,
-                    linkedContactIds,
-                    contactManager,
-                    cancellationToken);
-                if (suggestedParticipations.Count > 0)
+                if (SupportsSuggestedParticipations(interaction.Type))
                 {
-                    await AddParticipationsAsync(suggestedParticipations, cancellationToken);
+                    var suggestedParticipations = await BuildSuggestedParticipationsAsync(
+                        interaction.Id,
+                        enrichment.SuggestedContacts,
+                        interaction.SourceKind,
+                        knownNames,
+                        linkedContactIds,
+                        contactManager,
+                        cancellationToken);
+                    if (suggestedParticipations.Count > 0)
+                    {
+                        await AddParticipationsAsync(suggestedParticipations, cancellationToken);
+                    }
                 }
 
                 await SaveInteractionEnrichmentAsync(
@@ -188,6 +191,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         foreach (var suggestedContact in suggestedContacts)
         {
+            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedContact.Name))
+            {
+                continue;
+            }
+
             if (NameOverlaps(suggestedContact.Name, knownNames))
             {
                 continue;
@@ -332,7 +340,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Checks whether a suggested name overlaps an already known participant by normalized full, first, or last name.
+    /// Checks whether a suggested name overlaps an already known participant by normalized full name, or by first/last token when one side is single-part.
     /// </summary>
     private static bool NameOverlaps(string? suggestedName, IReadOnlyList<string> knownNames)
     {
@@ -341,20 +349,41 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             return false;
         }
 
-        var suggestedKeys = ConversionHeuristics.NameKeys(suggestedName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (string knownName in knownNames)
         {
-            foreach (string key in ConversionHeuristics.NameKeys(knownName))
+            string suggestedNormalized = ConversionHeuristics.NormalizeName(suggestedName);
+            string knownNormalized = ConversionHeuristics.NormalizeName(knownName);
+            if (suggestedNormalized.Length == 0 || knownNormalized.Length == 0)
             {
-                if (suggestedKeys.Contains(key))
-                {
-                    return true;
-                }
+                continue;
+            }
+
+            if (string.Equals(suggestedNormalized, knownNormalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string[] suggestedTokens = suggestedNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string[] knownTokens = knownNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (suggestedTokens.Length == 1 && knownTokens.Contains(suggestedTokens[0], StringComparer.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (knownTokens.Length == 1 && suggestedTokens.Contains(knownTokens[0], StringComparer.OrdinalIgnoreCase))
+            {
+                return true;
             }
         }
 
         return false;
     }
+
+    /// <summary>
+    /// Determines whether an interaction type is allowed to add agent-suggested participations.
+    /// </summary>
+    private static bool SupportsSuggestedParticipations(InteractionType interactionType) =>
+        interactionType == InteractionType.CalendarEvent;
 
     private static string DescribeFilteredOutcome(InteractionFilterResult filterResult) =>
         filterResult switch
@@ -406,4 +435,3 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         Error,
     }
 }
-

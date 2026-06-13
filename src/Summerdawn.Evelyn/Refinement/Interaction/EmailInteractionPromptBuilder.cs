@@ -79,6 +79,12 @@ public sealed class EmailInteractionPromptBuilder
         string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
         string?[] promptNames = linkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
+        string[] fullParticipantNames = linkedContactNames
+            .Concat(rawParticipants.Select(participant => participant.Name))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         string[] displayParticipants = linkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -96,6 +102,11 @@ public sealed class EmailInteractionPromptBuilder
             {
                 builder.AppendLine($"Primary counterpart: {displayParticipants[0]}");
             }
+        }
+
+        if (fullParticipantNames.Length > 0)
+        {
+            builder.AppendLine($"Participant full names: {string.Join(", ", fullParticipantNames)}");
         }
 
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
@@ -147,4 +158,3 @@ public sealed class EmailInteractionPromptBuilder
         return builder.ToString().TrimEnd();
     }
 }
-

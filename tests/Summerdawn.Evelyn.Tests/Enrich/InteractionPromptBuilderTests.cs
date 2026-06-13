@@ -37,6 +37,42 @@ public sealed class InteractionPromptBuilderTests
     }
 
     [Fact]
+    public void BuildEnrichmentPrompt_EmailConversation_IncludesFullNameReference()
+    {
+        var interaction = CreateInteraction();
+
+        var rawContent = CreateEmailRawContent();
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.Contains("Participant full names: Alice Example, Bob Example", prompt);
+    }
+
+    [Fact]
+    public void BuildEnrichmentPrompt_EmailConversation_DoesNotMentionSuggestedContacts()
+    {
+        var interaction = CreateInteraction();
+
+        var rawContent = CreateEmailRawContent();
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.DoesNotContain("Suggested contacts:", prompt);
+    }
+
+    [Fact]
+    public void BuildEnrichmentPrompt_CalendarEvent_InstructsSuggestedContactsToExcludeExistingAttendees()
+    {
+        var interaction = CreateCalendarInteraction();
+
+        var rawContent = CreateCalendarRawContent();
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.Contains("Suggested contacts: Suggest only additional people who are not already listed", prompt);
+    }
+
+    [Fact]
     public void ExtractRawParticipants_CalendarEvent_ReturnsAttendees()
     {
         var rawContent = CreateCalendarRawContent();
@@ -124,5 +160,25 @@ public sealed class InteractionPromptBuilderTests
                     new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
                     new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
                 ]));
-}
 
+    private static InteractionEntity CreateCalendarInteraction() =>
+        new()
+        {
+            Id = "interaction-2",
+            Type = InteractionType.CalendarEvent,
+            Title = "Coffee with Alice",
+            Description = "Calendar event 'Coffee with Alice'",
+            Summary = null,
+            IsConfidential = false,
+            IsIrrelevant = false,
+            StartedAtUtc = "2025-01-02T10:00:00Z",
+            EndedAtUtc = "2025-01-02T11:00:00Z",
+            NeedsEnrichment = true,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.CalendarEvent,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
+            SourceReference = "EventId=event-1",
+            Participations = [],
+        };
+}
