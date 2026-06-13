@@ -150,6 +150,22 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    public async Task ResolveOrCreateAsync_WithQuotedDisplayName_StripsWrappingQuotes()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("christian@example.com", "'Christian Gloor'", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal("Christian Gloor", result.Contact.DisplayName);
+        Assert.Equal("Christian", result.Contact.GivenName);
+        Assert.Equal("Gloor", result.Contact.FamilyName);
+    }
+
+    [Fact]
     public async Task ResolveOrCreateAsync_WithMultiCommaLocationLikeDisplayName_LeavesNamesEmpty()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
