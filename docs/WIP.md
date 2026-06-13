@@ -1,6 +1,6 @@
 # WIP
 
-This document holds the working architecture notes behind [`NEW-PIPELINE.md`](NEW-PIPELINE.md). It is temporary and should later be reduced into durable notes or deleted.
+This document holds working architecture notes behind [`PIPELINE.md`](PIPELINE.md). It is temporary and should later be reduced into durable notes or deleted.
 
 ## Terminology
 
@@ -8,7 +8,7 @@ The terms should stay distinct. An orchestrator decides what work to schedule. A
 
 ## Document Status
 
-The main target-state documents are now [`NEW-PIPELINE.md`](NEW-PIPELINE.md) and [`AGENTS.md`](AGENTS.md). The older [`PIPELINE.md`](PIPELINE.md) and [`ENRICHMENT.md`](ENRICHMENT.md) are still useful as current or historical implementation references, but they should be treated as increasingly obsolete for the future architecture direction.
+The main target-state documents are now [`PIPELINE.md`](PIPELINE.md) and [`AGENTS.md`](AGENTS.md).
 
 ## Why The Stage Model Breaks Down
 
