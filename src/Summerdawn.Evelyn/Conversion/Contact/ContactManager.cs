@@ -84,13 +84,15 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return null;
             }
 
-            // Create a contact candidate only when there is enough display evidence to represent a person.
-            string? createdDisplayName = ConversionHeuristics.BestNonEmpty(displayName, emailAddress, linkedInProfileUrl);
-            if (createdDisplayName is null)
+            // Stage-three provisional contacts keep only the raw human display name. Email-only or URL-only
+            // participants still become contacts, but their display name stays empty until dedup can resolve them.
+            string? sourceLabel = ConversionHeuristics.BestNonEmpty(displayName, emailAddress, linkedInProfileUrl);
+            if (sourceLabel is null)
             {
                 return null;
             }
 
+            string createdDisplayName = ConversionHeuristics.NormalizeDedupDisplayName(displayName);
             (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(displayName);
             var createdContact = new ContactEntity
             {
@@ -128,7 +130,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         SourceKind = sourceKind,
                         IsPrimary = true,
                         SourceConfidence = 0.85,
-                        SourceEvidence = $"Seeded email identity from unmatched source participant '{createdDisplayName}'.",
+                        SourceEvidence = $"Seeded email identity from unmatched source participant '{sourceLabel}'.",
                     });
             }
 
@@ -145,15 +147,14 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         SourceKind = sourceKind,
                         IsPrimary = true,
                         SourceConfidence = 0.9,
-                        SourceEvidence =
-                            $"Seeded LinkedIn identity from unmatched source participant '{createdDisplayName}'.",
+                        SourceEvidence = $"Seeded LinkedIn identity from unmatched source participant '{sourceLabel}'.",
                     });
             }
 
             createdContact.SourceConfidence = identities.Count > 0 ? identities.Max(identity => identity.SourceConfidence) : 0.55;
             createdContact.SourceEvidence = sourceMethod == DataSourceMethod.Llm
-                ? $"Created contact candidate from interaction-enrichment suggestion '{createdDisplayName}'."
-                : $"Created contact candidate from unmatched source participant '{createdDisplayName}'.";
+                ? $"Created contact candidate from interaction-enrichment suggestion '{sourceLabel}'."
+                : $"Created contact candidate from unmatched source participant '{sourceLabel}'.";
             createdContact.Identities = identities;
             await dbContext.Contacts.AddAsync(createdContact, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -166,7 +167,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             return new ContactResolutionResult(
                 createdContact,
                 0.55,
-                $"Created contact candidate from unmatched source participant '{createdDisplayName}'.",
+                $"Created contact candidate from unmatched source participant '{sourceLabel}'.",
                 true);
         }
         finally
@@ -228,4 +229,3 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         }
     }
 }
-

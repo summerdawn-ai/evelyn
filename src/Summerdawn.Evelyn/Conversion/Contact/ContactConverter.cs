@@ -63,17 +63,17 @@ public sealed class ContactConverter
         // Fold LinkedIn connections into that seed graph when a name maps to exactly one existing contact.
         foreach (var row in linkedInConnections)
         {
-            string? fullName = ConversionHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}");
+            string? fullName = ConversionHeuristics.CleanLinkedInDisplayName(
+                ConversionHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}"));
             if (fullName is null)
             {
                 continue;
             }
 
+            (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(fullName);
             var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (
-                string key in ConversionHeuristics.NameKeys(fullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}")
-            )
+            foreach (string key in ConversionHeuristics.NameKeys(fullName))
             {
                 if (index.NameIndex.TryGetValue(key, out var matches))
                 {
@@ -96,8 +96,8 @@ public sealed class ContactConverter
                     SourceConfidence = 1.0,
                     SourceEvidence = "Imported from LinkedIn connection.",
                     DisplayName = fullName,
-                    GivenName = ConversionHeuristics.BestNonEmpty(row.FirstName),
-                    FamilyName = ConversionHeuristics.BestNonEmpty(row.LastName),
+                    GivenName = givenName,
+                    FamilyName = familyName,
                     PrimaryCompany = ConversionHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.Position),
                     NeedsEnrichment = true,
@@ -299,4 +299,3 @@ public sealed class ContactConverter
         public required string SourceObservedUtc { get; init; }
     }
 }
-

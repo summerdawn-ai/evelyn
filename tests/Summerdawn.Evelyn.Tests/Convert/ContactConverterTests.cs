@@ -44,5 +44,30 @@ public sealed class ContactConverterTests
         Assert.Equal(DataSourceMethod.Deterministic, note.SourceMethod);
         Assert.Equal("Imported note from Outlook.", note.Text);
     }
-}
 
+    [Fact]
+    public void Convert_WithLinkedInCredentials_StripsPostNominalSuffixes()
+    {
+        var converter = new ContactConverter();
+
+        LinkedInConnectionRecord[] linkedInConnections =
+        [
+            new(
+                "https://www.linkedin.com/in/ella-dehghani",
+                "Ella",
+                "Dehghani, Dr. Sc.",
+                "Ella Dehghani, Dr. Sc.",
+                "EllaVates",
+                "Helvetia Preventive Initiative",
+                "2025-01-10",
+                null),
+        ];
+
+        var result = converter.Convert([], linkedInConnections);
+
+        var contact = Assert.Single(result).Contact;
+        Assert.Equal("Ella Dehghani", contact.DisplayName);
+        Assert.Equal("Ella", contact.GivenName);
+        Assert.Equal("Dehghani", contact.FamilyName);
+    }
+}

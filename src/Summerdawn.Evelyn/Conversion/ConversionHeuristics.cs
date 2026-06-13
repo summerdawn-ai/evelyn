@@ -72,6 +72,21 @@ internal static class ConversionHeuristics
         "newsletter",
     ];
 
+    private static readonly HashSet<string> PostNominalSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ba",
+        "bsc",
+        "cfa",
+        "drsc",
+        "ica",
+        "ma",
+        "mba",
+        "md",
+        "mrics",
+        "msc",
+        "phd",
+    };
+
     /// <summary>
     /// Collapses repeated whitespace and trims the result for stable text comparisons.
     /// </summary>
@@ -84,6 +99,28 @@ internal static class ConversionHeuristics
     /// </summary>
     public static string NormalizeText(string? value) =>
         NormalizeName(value).Replace('\'', ' ');
+
+    /// <summary>
+    /// Determines whether the supplied text looks like an email address rather than a person name.
+    /// </summary>
+    public static bool LooksLikeEmailAddress(string? value)
+    {
+        string normalized = NormalizeWhitespace(value);
+        return normalized.Length > 0 &&
+            normalized.Contains('@', StringComparison.Ordinal) &&
+            !normalized.Contains(' ', StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Determines whether the supplied text looks like a URL rather than a person name.
+    /// </summary>
+    public static bool LooksLikeUrl(string? value)
+    {
+        string normalized = NormalizeWhitespace(value);
+        return normalized.Length > 0 &&
+            Uri.TryCreate(normalized, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
 
     /// <summary>
     /// Normalizes a human name by removing accents, titles, punctuation noise, and inconsistent whitespace.
@@ -107,6 +144,87 @@ internal static class ConversionHeuristics
             .ToArray();
 
         return string.Join(" ", tokens);
+    }
+
+    /// <summary>
+    /// Determines whether the supplied display text looks like a human name rather than an email address or URL.
+    /// </summary>
+    public static bool LooksLikeHumanDisplayName(string? value)
+    {
+        string normalized = NormalizeWhitespace(value);
+        if (normalized.Length == 0 || LooksLikeEmailAddress(normalized) || LooksLikeUrl(normalized))
+        {
+            return false;
+        }
+
+        string normalizedName = NormalizeName(normalized);
+        return normalizedName.Length > 0 && Regex.IsMatch(normalizedName, "[a-z]");
+    }
+
+    /// <summary>
+    /// Determines whether the supplied display text looks like a multi-part human name suitable for deterministic matching.
+    /// </summary>
+    public static bool LooksLikeFullName(string? value) =>
+        LooksLikeHumanDisplayName(value) && NormalizeName(value).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2;
+
+    /// <summary>
+    /// Chooses the stored display name for a provisional dedup-needed contact created from stage-three evidence.
+    /// </summary>
+    public static string NormalizeDedupDisplayName(string? displayName) =>
+        LooksLikeHumanDisplayName(displayName) ? NormalizeWhitespace(displayName) : string.Empty;
+
+    /// <summary>
+    /// Removes common trailing credentials from LinkedIn-export display names while preserving real surname commas.
+    /// </summary>
+    public static string? CleanLinkedInDisplayName(string? value)
+    {
+        string normalized = NormalizeWhitespace(value);
+        if (normalized.Length == 0)
+        {
+            return null;
+        }
+
+        normalized = NormalizeWhitespace(Regex.Replace(normalized, @"\([^)]*\)", " "));
+        string[] segments = normalized
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return null;
+        }
+
+        var keptSegments = new List<string> { segments[0] };
+        foreach (string segment in segments.Skip(1))
+        {
+            if (IsPostNominalSuffix(segment))
+            {
+                continue;
+            }
+
+            keptSegments.Add(segment);
+        }
+
+        string cleaned = NormalizeWhitespace(string.Join(", ", keptSegments).Trim(',', ' '));
+        return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    /// <summary>
+    /// Determines whether the supplied LLM-suggested contact name is too weak to create a durable contact candidate.
+    /// </summary>
+    public static bool LooksLikeWeakSuggestedContactName(string? value)
+    {
+        string normalized = NormalizeWhitespace(value);
+        if (!LooksLikeHumanDisplayName(normalized))
+        {
+            return true;
+        }
+
+        string normalizedName = NormalizeName(normalized);
+        if (normalizedName.Length <= 1)
+        {
+            return true;
+        }
+
+        return Regex.IsMatch(normalized, @"^[A-Z]{1,3}\d*$");
     }
 
     /// <summary>
@@ -291,8 +409,19 @@ internal static class ConversionHeuristics
     public static (string? GivenName, string? FamilyName) SplitDisplayName(string? displayName)
     {
         string normalized = NormalizeWhitespace(displayName);
-        if (normalized.Length == 0)
+        if (!LooksLikeHumanDisplayName(normalized))
         {
+            return (null, null);
+        }
+
+        if (normalized.Contains(',', StringComparison.Ordinal))
+        {
+            string[] commaParts = normalized.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (commaParts.Length == 2 && commaParts[0].Length > 0 && commaParts[1].Length > 0)
+            {
+                return (commaParts[1], commaParts[0]);
+            }
+
             return (null, null);
         }
 
@@ -402,5 +531,10 @@ internal static class ConversionHeuristics
 
         return builder.ToString().Normalize(NormalizationForm.FormC);
     }
-}
 
+    /// <summary>
+    /// Determines whether a comma-delimited trailing segment is a credential rather than part of the actual family name.
+    /// </summary>
+    private static bool IsPostNominalSuffix(string value) =>
+        PostNominalSuffixes.Contains(Regex.Replace(StripAccents(value).ToLowerInvariant(), "[^a-z0-9]", string.Empty));
+}
