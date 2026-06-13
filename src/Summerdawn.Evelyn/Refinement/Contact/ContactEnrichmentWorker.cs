@@ -109,8 +109,9 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        contact.NeedsEnrichment = false;
         contact.Summary = summary;
+        contact.NeedsEnrichment = false;
+        contact.NeedsRollup = true;
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes

@@ -45,7 +45,7 @@ public sealed class ContactConverter
                 PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.JobTitle),
                 NoteText = ConversionHeuristics.BestNonEmpty(row.PersonalNotes),
                 NeedsEnrichment = true,
-                NeedsDeduplication = true,
+                NeedsDeduplication = false,
                 NeedsRollup = false,
             };
 
@@ -101,7 +101,7 @@ public sealed class ContactConverter
                     PrimaryCompany = ConversionHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.Position),
                     NeedsEnrichment = true,
-                    NeedsDeduplication = true,
+                    NeedsDeduplication = false,
                     NeedsRollup = false,
                 };
 
