@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents an attribute attached to a derived interaction.
@@ -88,7 +88,7 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     /// Gets or sets the interaction that owns this attribute.
     /// </summary>
     [ForeignKey(nameof(InteractionId))]
-    [InverseProperty(nameof(Entities.InteractionEntity.Attributes))]
+    [InverseProperty(nameof(InteractionEntity.Attributes))]
     public InteractionEntity Interaction { get; set; } = null!;
 
     /// <summary>
@@ -100,3 +100,5 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     /// <inheritdoc />
     public override string ToString() => $"InteractionAttribute {{ Type={Type}, Relation={Relation}, Value={Value}, InteractionId={InteractionId}, Id={Id} }}";
 }
+
+

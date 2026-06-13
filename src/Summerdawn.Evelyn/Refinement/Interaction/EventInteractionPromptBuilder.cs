@@ -1,7 +1,7 @@
 using System.Text;
 
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -133,7 +133,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
-            string[] attendees = rawContent.Attendees
+            string[] attendees = (calendarEvent.Attendees ?? [])
                 .Select(attendee => InteractionPromptHelper.PreferredDisplayName(attendee.DisplayName, displayNameMap))
                 .Where(name => name.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -153,3 +153,4 @@ public sealed class EventInteractionPromptBuilder
         return builder.ToString().TrimEnd();
     }
 }
+

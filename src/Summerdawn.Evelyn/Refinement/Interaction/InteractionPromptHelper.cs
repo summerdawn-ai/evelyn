@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -67,14 +67,14 @@ internal static class InteractionPromptHelper
     /// Chooses a bounded set of email messages so prompts keep the opening and
     /// closing context without exploding in size.
     /// </summary>
-    internal static IReadOnlyList<RawEmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<RawEmailMessageRecord> messages)
+    internal static IReadOnlyList<EmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<EmailMessageRecord> messages)
     {
         if (messages.Count <= MaxEmailMessages * 2)
         {
             return messages;
         }
 
-        var selected = new List<RawEmailMessageRecord>(MaxEmailMessages * 2);
+        var selected = new List<EmailMessageRecord>(MaxEmailMessages * 2);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var message in messages.Take(MaxEmailMessages).Concat(messages.TakeLast(MaxEmailMessages)))
@@ -91,14 +91,14 @@ internal static class InteractionPromptHelper
     /// <summary>
     /// Chooses a bounded set of LinkedIn messages so prompts preserve early and late context.
     /// </summary>
-    internal static IReadOnlyList<RawLinkedInMessageRecord> SelectLinkedInMessagesForPrompt(IReadOnlyList<RawLinkedInMessageRecord> messages)
+    internal static IReadOnlyList<LinkedInMessageRecord> SelectLinkedInMessagesForPrompt(IReadOnlyList<LinkedInMessageRecord> messages)
     {
         if (messages.Count <= MaxLinkedInMessages * 2)
         {
             return messages;
         }
 
-        var selected = new List<RawLinkedInMessageRecord>(MaxLinkedInMessages * 2);
+        var selected = new List<LinkedInMessageRecord>(MaxLinkedInMessages * 2);
         var seen = new HashSet<long>();
         foreach (var message in messages.Take(MaxLinkedInMessages).Concat(messages.TakeLast(MaxLinkedInMessages)))
         {
@@ -291,3 +291,4 @@ internal static class InteractionPromptHelper
             ? string.Empty
             : string.Join(" ", value.Replace(",", " ", StringComparison.Ordinal).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 }
+

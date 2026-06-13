@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents a first-class interaction-contact link with provenance.
@@ -66,14 +66,14 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the linked interaction.
     /// </summary>
     [ForeignKey(nameof(InteractionId))]
-    [InverseProperty(nameof(Entities.InteractionEntity.Participations))]
+    [InverseProperty(nameof(InteractionEntity.Participations))]
     public InteractionEntity Interaction { get; set; } = null!;
 
     /// <summary>
     /// Gets or sets the linked contact.
     /// </summary>
     [ForeignKey(nameof(ContactId))]
-    [InverseProperty(nameof(Entities.ContactEntity.Participations))]
+    [InverseProperty(nameof(ContactEntity.Participations))]
     public ContactEntity Contact { get; set; } = null!;
 
     /// <summary>
@@ -85,3 +85,5 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <inheritdoc />
     public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }
+
+

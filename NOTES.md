@@ -127,6 +127,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Notes are a separate prose model, not overloaded attributes** — contacts and interactions should each keep dedicated note tables so user and imported prose remain readable, searchable, and preserved across enrichment reruns.
 - **Imported source dates belong on the contact as attributes, not as pseudo interactions** — Outlook contact creation and LinkedIn connection dates are real contact facts and should replace the current `OutlookContactCreated` and `LinkedInConnectionCreated` scaffolding interactions.
 - **Derived provenance now uses one standardized source bundle across the graph** — provenance-bearing derived rows should consistently use `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, while `Interaction` keeps `SourceReference` as a separate payload and no longer prefixes it with the source kind.
+- **Raw email and calendar participant collections now live on the parent rows as JSON** — the earlier normalized helper tables were based on an expected query surface that we do not actually use, so `EmailMessage.ParticipantsJson` and `CalendarEvent.AttendeesJson` now keep those source-owned child collections embedded with the parent record instead.
 
 ## API
 

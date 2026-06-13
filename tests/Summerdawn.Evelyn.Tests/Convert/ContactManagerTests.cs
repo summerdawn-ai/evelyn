@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -186,3 +185,4 @@ public sealed class ContactManagerTests
         }
     }
 }
+

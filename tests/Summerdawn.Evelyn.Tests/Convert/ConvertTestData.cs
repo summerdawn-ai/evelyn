@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
@@ -48,18 +48,21 @@ internal static class ConvertTestData
         };
     }
 
-    public static RawEmailMessageRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null) =>
-        new(messageId, conversationId, subject, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, createdAtUtc);
+    public static EmailMessageRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null,
+        params EmailMessageRecord.Participant[] participants) =>
+        new(messageId, conversationId, subject, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, createdAtUtc, participants);
 
-    public static RawEmailParticipantRecord CreateParticipant(string messageId, string role, string? displayName, string? address, int ordinal) =>
-        new(messageId, role, displayName, address, ordinal);
+    public static EmailMessageRecord.Participant CreateParticipant(string role, string? displayName, string? address, int ordinal) =>
+        new(role, displayName, address, ordinal);
 
-    public static RawLinkedInMessageRecord CreateLinkedInMessage(long id, string conversationId, string sentAtUtc, string? subject, string? fromName, string? toName, string? senderProfileUrl = null, string? recipientProfileUrlsJson = null) =>
+    public static LinkedInMessageRecord CreateLinkedInMessage(long id, string conversationId, string sentAtUtc, string? subject, string? fromName, string? toName, string? senderProfileUrl = null, string? recipientProfileUrlsJson = null) =>
         new(id, conversationId, sentAtUtc, subject, subject, null, fromName, toName, senderProfileUrl, recipientProfileUrlsJson, null);
 
-    public static RawCalendarEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc) =>
-        new(eventId, subject, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, startAtUtc, endAtUtc);
+    public static CalendarEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc,
+        params CalendarEventRecord.Attendee[] attendees) =>
+        new(eventId, subject, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, startAtUtc, endAtUtc, attendees);
 
-    public static RawCalendarAttendeeRecord CreateAttendee(string eventId, string? displayName, string? address, int ordinal) =>
-        new(eventId, "Required", displayName, address, null, null, ordinal);
+    public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
+        new("Required", displayName, address, null, null, ordinal);
 }
+

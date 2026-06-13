@@ -1,6 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
-using Summerdawn.Evelyn.Database.Raw;
-
+using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -12,17 +10,10 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
     /// Converts email conversation windows into interactions by resolving participants, dropping noisy windows, and emitting deterministic participations.
     /// </summary>
     /// <param name="conversations">The split conversation windows to convert.</param>
-    /// <param name="participants">The raw email participant rows.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitEmailConversation> conversations, IReadOnlyCollection<RawEmailParticipantRecord> participants, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitEmailConversation> conversations, CancellationToken cancellationToken = default)
     {
-        // Pre-index participants by message so each conversation window can resolve people without repeated scans.
-        var participantsByMessage = participants
-            .GroupBy(participant => participant.MessageId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawEmailParticipantRecord>)group.OrderBy(participant => participant.Ordinal).ToArray(),
-                StringComparer.Ordinal);
-
         var results = new List<InteractionEntity>();
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
@@ -35,12 +26,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
 
             foreach (var message in conversation.Messages)
             {
-                if (!participantsByMessage.TryGetValue(message.MessageId, out var messageParticipants))
-                {
-                    continue;
-                }
-
-                foreach (var participant in messageParticipants)
+                foreach (var participant in message.Participants.OrderBy(participant => participant.Ordinal))
                 {
                     if (ConversionHeuristics.IsSelf(participant.Address, participant.DisplayName))
                     {
@@ -156,3 +142,4 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
         }
     }
 }
+

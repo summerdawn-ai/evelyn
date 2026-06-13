@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -407,3 +406,4 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         Error,
     }
 }
+

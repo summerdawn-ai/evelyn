@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the normalized kind of derived interaction stored in the graph.
@@ -20,3 +20,4 @@ public enum InteractionType
     /// </summary>
     CalendarEvent,
 }
+

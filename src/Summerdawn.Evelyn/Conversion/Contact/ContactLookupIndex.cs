@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -121,3 +121,4 @@ public sealed class ContactLookupIndex
         return new ContactLookupIndex(contactsById, identityIndex, readOnlyNameIndex, fullNameIndex, firstNameIndex);
     }
 }
+

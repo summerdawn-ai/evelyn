@@ -22,7 +22,9 @@ Evelyn currently uses three local SQLite databases:
 
 ```text
 Summerdawn.Evelyn.Database/
-├── Raw/      # raw records, manifest-driven repository, and source SQL files
+├── Raw/
+│   ├── Records/  # raw record types and snapshot shapes
+│   └── Sql/      # manifest-driven raw schema SQL
 ├── Derived/  # EF Core derived entities, DbContext, and source SQL files
 └── Shared/   # EF Core shared-cache entities, DbContext, and source SQL files
 ```
@@ -38,6 +40,8 @@ It owns:
 - raw import storage
 - targeted raw lookup methods used by convert and enrich
 - `LoadRawEnrichmentSnapshotAsync` as the stage-two snapshot loader
+
+Email-message participants and calendar-event attendees are stored on their parent raw rows as `ParticipantsJson` and `AttendeesJson` payloads rather than as separate raw child tables.
 
 ### Derived Model
 
@@ -88,8 +92,8 @@ The database project itself does not own user-facing configuration. The host pro
 
 ### Raw Tables
 
-1. Add a `.sql` file under `Raw\sql\`.
-2. Add or update the matching raw record type under `Raw\`.
+1. Add a `.sql` file under `Raw\Sql\`.
+2. Add or update the matching raw record type under `Raw\Records\`.
 3. Update `Raw\schema.json` and `Raw\migrations.json` as needed.
 
 ### Derived Tables

@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -141,3 +141,4 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
     }
 
 }
+

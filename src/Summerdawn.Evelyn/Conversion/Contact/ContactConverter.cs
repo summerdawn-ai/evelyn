@@ -1,6 +1,6 @@
 using System.Globalization;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -16,7 +16,7 @@ public sealed class ContactConverter
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
     /// <returns>The converted contacts together with their seeded identities.</returns>
-    public IReadOnlyList<ConvertedContact> Convert(IReadOnlyCollection<RawContactRecord> contacts, IReadOnlyCollection<RawLinkedInConnectionRecord> linkedInConnections)
+    public IReadOnlyList<ConvertedContact> Convert(IReadOnlyCollection<ContactRecord> contacts, IReadOnlyCollection<LinkedInConnectionRecord> linkedInConnections)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
@@ -299,3 +299,4 @@ public sealed class ContactConverter
         public required string SourceObservedUtc { get; init; }
     }
 }
+

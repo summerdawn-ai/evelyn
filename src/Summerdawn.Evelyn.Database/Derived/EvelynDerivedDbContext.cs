@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
-
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
@@ -91,3 +89,5 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
                 stored: true);
     }
 }
+
+

@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the category of a contact or interaction note.
@@ -25,3 +25,4 @@ public enum NoteType
     /// </summary>
     ProfileExcerpt,
 }
+

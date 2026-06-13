@@ -28,14 +28,12 @@ Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-man
 ```mermaid
 flowchart LR
   subgraph RAW["raw.db"]
-    IR["import_runs"]
-    RC["contacts"]
-    EM["email_messages"]
-    EP["email_participants"]
-    CE["calendar_events"]
-    CA["calendar_attendees"]
-    LC["linkedin_connections"]
-    LM["linkedin_messages"]
+    IR["ImportRun"]
+    RC["Contact"]
+    EM["EmailMessage"]
+    CE["CalendarEvent"]
+    LC["LinkedInConnection"]
+    LM["LinkedInMessage"]
   end
 
   subgraph DERIVED["derived.db"]
@@ -52,9 +50,6 @@ flowchart LR
   subgraph SHARED["shared.db"]
     LP["LinkedInProfile"]
   end
-
-  EM --> EP
-  CE --> CA
 
   C --> CI
   C --> CN
@@ -86,14 +81,12 @@ flowchart LR
 
 | Table | Record | Purpose |
 | --- | --- | --- |
-| [`import_runs`](../src/Summerdawn.Evelyn.Database/Raw/sql/import_runs.sql) | [`RawEnrichmentSnapshot`](../src/Summerdawn.Evelyn.Database/Raw/RawEnrichmentSnapshot.cs) | Import run metadata |
-| [`contacts`](../src/Summerdawn.Evelyn.Database/Raw/sql/contacts.sql) | [`RawContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawContactRecord.cs) | Raw Outlook contacts |
-| [`email_messages`](../src/Summerdawn.Evelyn.Database/Raw/sql/email_messages.sql) | [`RawEmailMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawEmailMessageRecord.cs) | Raw email messages |
-| [`email_participants`](../src/Summerdawn.Evelyn.Database/Raw/sql/email_participants.sql) | [`RawEmailParticipantRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawEmailParticipantRecord.cs) | Email recipients and other participants |
-| [`calendar_events`](../src/Summerdawn.Evelyn.Database/Raw/sql/calendar_events.sql) | [`RawCalendarEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawCalendarEventRecord.cs) | Raw calendar events |
-| [`calendar_attendees`](../src/Summerdawn.Evelyn.Database/Raw/sql/calendar_attendees.sql) | [`RawCalendarAttendeeRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawCalendarAttendeeRecord.cs) | Calendar event attendees |
-| [`linkedin_connections`](../src/Summerdawn.Evelyn.Database/Raw/sql/linkedin_connections.sql) | [`RawLinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawLinkedInConnectionRecord.cs) | Raw LinkedIn connections |
-| [`linkedin_messages`](../src/Summerdawn.Evelyn.Database/Raw/sql/linkedin_messages.sql) | [`RawLinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/RawLinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
+| [`ImportRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/ImportRun.sql) | [`EnrichmentSnapshot`](../src/Summerdawn.Evelyn.Database/Raw/Records/EnrichmentSnapshot.cs) | Import run metadata |
+| [`Contact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Contact.sql) | [`ContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/ContactRecord.cs) | Raw Outlook contacts |
+| [`EmailMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/EmailMessage.sql) | [`EmailMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/EmailMessageRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
+| [`CalendarEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/CalendarEvent.sql) | [`CalendarEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/CalendarEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
+| [`LinkedInConnection`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInConnection.sql) | [`LinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInConnectionRecord.cs) | Raw LinkedIn connections |
+| [`LinkedInMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInMessage.sql) | [`LinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
 
 ## Derived Database
 

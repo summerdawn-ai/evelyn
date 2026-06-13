@@ -30,40 +30,30 @@ public interface IEvelynRawRepository
     /// </summary>
     /// <param name="cancellationToken">Cancels snapshot loading.</param>
     /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
-    public Task<RawEnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default);
+    public Task<EnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw email messages for one conversation window.
     /// </summary>
-    public Task<IReadOnlyList<RawEmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Loads the raw email participant rows for the specified message identifiers.
-    /// </summary>
-    public Task<IReadOnlyList<RawEmailParticipantRecord>> LoadEmailParticipantsAsync(IReadOnlyCollection<string> messageIds, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw LinkedIn messages for one conversation window.
     /// </summary>
-    public Task<IReadOnlyList<RawLinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw calendar event for the specified identifier.
     /// </summary>
-    public Task<RawCalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Loads the raw calendar attendees for the specified event identifier.
-    /// </summary>
-    public Task<IReadOnlyList<RawCalendarAttendeeRecord>> LoadCalendarAttendeesAsync(string eventId, CancellationToken cancellationToken = default);
+    public Task<CalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw Outlook contact for the specified identifier.
     /// </summary>
-    public Task<RawContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default);
+    public Task<ContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw LinkedIn connection row for the specified profile URL.
     /// </summary>
-    public Task<RawLinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default);
+    public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default);
 }

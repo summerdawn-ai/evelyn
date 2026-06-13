@@ -18,7 +18,7 @@
   <ItemGroup>
     <EmbeddedResource Include="**\schema.json" />
     <EmbeddedResource Include="**\migrations.json" />
-    <EmbeddedResource Include="**\sql\**\*.sql" />
+    <EmbeddedResource Include="**\Sql\**\*.sql" />
   </ItemGroup>
 
 </Project>

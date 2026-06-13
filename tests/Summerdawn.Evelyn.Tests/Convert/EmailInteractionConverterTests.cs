@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -20,19 +20,29 @@ public sealed class EmailInteractionConverterTests
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T09:00:00Z",
                 [
-                    ConvertTestData.CreateMessage("message-1", "conversation-1", "Re: Coffee next week", "2025-01-01T08:00:00Z"),
-                    ConvertTestData.CreateMessage("message-2", "conversation-1", "Coffee next week", "2025-01-02T09:00:00Z"),
+                    ConvertTestData.CreateMessage(
+                        "message-1",
+                        "conversation-1",
+                        "Re: Coffee next week",
+                        "2025-01-01T08:00:00Z",
+                        participants:
+                        [
+                            ConvertTestData.CreateParticipant("to", "Alice Example", "alice@example.com", 1),
+                            ConvertTestData.CreateParticipant("from", "Bjorn Jarisch", "maverick@elemental.ch", 0),
+                        ]),
+                    ConvertTestData.CreateMessage(
+                        "message-2",
+                        "conversation-1",
+                        "Coffee next week",
+                        "2025-01-02T09:00:00Z",
+                        participants:
+                        [
+                            ConvertTestData.CreateParticipant("to", "Bob Example", "bob@example.com", 1),
+                        ]),
                 ]),
         ];
 
-        var participants = new[]
-        {
-            ConvertTestData.CreateParticipant("message-1", "to", "Alice Example", "alice@example.com", 1),
-            ConvertTestData.CreateParticipant("message-2", "to", "Bob Example", "bob@example.com", 1),
-            ConvertTestData.CreateParticipant("message-1", "from", "Bjorn Jarisch", "maverick@elemental.ch", 0),
-        };
-
-        var result = await converter.ConvertAsync(conversations, participants);
+        var result = await converter.ConvertAsync(conversations);
 
         var interaction = Assert.Single(result);
         Assert.Equal(InteractionType.EmailConversation, interaction.Type);
@@ -58,20 +68,25 @@ public sealed class EmailInteractionConverterTests
                 "conversation-1", 0,
                 "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
                 "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
-                [ConvertTestData.CreateMessage("message-1", "conversation-1", "Group intro", "2025-01-01T08:00:00Z")]),
+                [
+                    ConvertTestData.CreateMessage(
+                        "message-1",
+                        "conversation-1",
+                        "Group intro",
+                        "2025-01-01T08:00:00Z",
+                        participants:
+                        [
+                            ConvertTestData.CreateParticipant("to", "One Example", "one@example.com", 1),
+                            ConvertTestData.CreateParticipant("to", "Two Example", "two@example.com", 2),
+                            ConvertTestData.CreateParticipant("to", "Three Example", "three@example.com", 3),
+                            ConvertTestData.CreateParticipant("to", "Four Example", "four@example.com", 4),
+                            ConvertTestData.CreateParticipant("to", "Five Example", "five@example.com", 5),
+                            ConvertTestData.CreateParticipant("to", "Six Example", "six@example.com", 6),
+                        ]),
+                ]),
         ];
 
-        var participants = new[]
-        {
-            ConvertTestData.CreateParticipant("message-1", "to", "One Example", "one@example.com", 1),
-            ConvertTestData.CreateParticipant("message-1", "to", "Two Example", "two@example.com", 2),
-            ConvertTestData.CreateParticipant("message-1", "to", "Three Example", "three@example.com", 3),
-            ConvertTestData.CreateParticipant("message-1", "to", "Four Example", "four@example.com", 4),
-            ConvertTestData.CreateParticipant("message-1", "to", "Five Example", "five@example.com", 5),
-            ConvertTestData.CreateParticipant("message-1", "to", "Six Example", "six@example.com", 6),
-        };
-
-        var result = await converter.ConvertAsync(conversations, participants);
+        var result = await converter.ConvertAsync(conversations);
 
         Assert.Empty(result);
     }
@@ -103,3 +118,4 @@ public sealed class EmailInteractionConverterTests
         }
     }
 }
+

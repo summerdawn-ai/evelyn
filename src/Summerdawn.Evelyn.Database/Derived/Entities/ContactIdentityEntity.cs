@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents a derived contact identity row.
@@ -71,7 +71,7 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// Gets or sets the contact that owns this identity.
     /// </summary>
     [ForeignKey(nameof(ContactId))]
-    [InverseProperty(nameof(Entities.ContactEntity.Identities))]
+    [InverseProperty(nameof(ContactEntity.Identities))]
     public ContactEntity Contact { get; set; } = null!;
 
     /// <summary>
@@ -83,3 +83,5 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// <inheritdoc />
     public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, Id={Id} }}";
 }
+
+

@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// Represents the raw LinkedIn messages loaded for one LinkedIn interaction.
 /// </summary>
 /// <param name="Messages">The raw LinkedIn messages in the interaction window.</param>
-public sealed record LinkedInInteractionRawContent(IReadOnlyList<RawLinkedInMessageRecord> Messages)
+public sealed record LinkedInInteractionRawContent(IReadOnlyList<LinkedInMessageRecord> Messages)
     : InteractionRawContent
 {
     /// <inheritdoc />

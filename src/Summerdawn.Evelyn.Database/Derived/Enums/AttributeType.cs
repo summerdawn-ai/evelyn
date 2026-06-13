@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the broad semantic family of an attribute.
@@ -35,3 +35,4 @@ public enum AttributeType
     /// </summary>
     Date,
 }
+

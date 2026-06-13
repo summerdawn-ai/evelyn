@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Tests.Database;
 
@@ -152,3 +151,4 @@ public sealed class EvelynDbContextAuditTimestampTests
         }
     }
 }
+

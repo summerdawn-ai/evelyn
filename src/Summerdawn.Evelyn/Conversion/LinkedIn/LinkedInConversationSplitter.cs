@@ -14,7 +14,7 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
     /// </summary>
     /// <param name="messages">The raw LinkedIn messages to split.</param>
     /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
-    public IReadOnlyList<SplitLinkedInConversation> Split(IReadOnlyCollection<RawLinkedInMessageRecord> messages)
+    public IReadOnlyList<SplitLinkedInConversation> Split(IReadOnlyCollection<LinkedInMessageRecord> messages)
     {
         var results = new List<SplitLinkedInConversation>();
 
@@ -24,8 +24,8 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
                 .OrderBy(message => message.SentAtUtc, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var windows = new List<List<RawLinkedInMessageRecord>>();
-            var currentWindow = new List<RawLinkedInMessageRecord>();
+            var windows = new List<List<LinkedInMessageRecord>>();
+            var currentWindow = new List<LinkedInMessageRecord>();
             DateTimeOffset? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
@@ -53,7 +53,7 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
 
             for (int index = 0; index < windows.Count; index++)
             {
-                IReadOnlyList<RawLinkedInMessageRecord> window = windows[index];
+                IReadOnlyList<LinkedInMessageRecord> window = windows[index];
                 string startedAtUtc = window[0].SentAtUtc;
                 string endedAtUtc = window[^1].SentAtUtc;
 

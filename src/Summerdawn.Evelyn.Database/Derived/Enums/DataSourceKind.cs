@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the source category that produced a derived note or attribute.
@@ -45,3 +45,4 @@ public enum DataSourceKind
     /// </summary>
     InteractionEnrichment,
 }
+

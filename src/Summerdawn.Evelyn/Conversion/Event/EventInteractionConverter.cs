@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -14,17 +14,10 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
     /// Converts calendar events into interactions by resolving organizer and attendee contacts first, then falling back to subject heuristics when needed.
     /// </summary>
     /// <param name="events">The calendar events to convert.</param>
-    /// <param name="attendees">The calendar attendees to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<RawCalendarEventRecord> events, IReadOnlyCollection<RawCalendarAttendeeRecord> attendees, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<CalendarEventRecord> events, CancellationToken cancellationToken = default)
     {
-        // Group attendees once so each event can resolve its participant list without repeated filtering.
-        var attendeesByEvent = attendees
-            .GroupBy(attendee => attendee.EventId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<RawCalendarAttendeeRecord>)group.OrderBy(attendee => attendee.Ordinal).ToArray(),
-                StringComparer.Ordinal);
-
         var results = new List<InteractionEntity>();
 
         foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase))
@@ -46,26 +39,23 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 resolvedContacts[organizerResolution.Contact.Id] = organizerResolution;
             }
 
-            if (attendeesByEvent.TryGetValue(calendarEvent.EventId, out var eventAttendees))
+            foreach (var attendee in calendarEvent.Attendees.OrderBy(attendee => attendee.Ordinal))
             {
-                foreach (var attendee in eventAttendees)
+                var attendeeResolution = await contactManager.ResolveOrCreateAsync(
+                    attendee.Address,
+                    attendee.DisplayName,
+                    null,
+                    DataSourceKind.CalendarEvent,
+                    DataSourceMethod.Deterministic,
+                    allowCreate: false,
+                    cancellationToken: cancellationToken);
+
+                if (attendeeResolution is null)
                 {
-                    var attendeeResolution = await contactManager.ResolveOrCreateAsync(
-                        attendee.Address,
-                        attendee.DisplayName,
-                        null,
-                        DataSourceKind.CalendarEvent,
-                        DataSourceMethod.Deterministic,
-                        allowCreate: false,
-                        cancellationToken: cancellationToken);
-
-                    if (attendeeResolution is null)
-                    {
-                        continue;
-                    }
-
-                    UpsertBestResolution(resolvedContacts, attendeeResolution);
+                    continue;
                 }
+
+                UpsertBestResolution(resolvedContacts, attendeeResolution);
             }
 
             if (resolvedContacts.Count == 0)
@@ -215,3 +205,4 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
         }
     }
 }
+

@@ -60,7 +60,7 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 - **Criteria / Eligibility:** currently scheduled for interactions with `NeedsEnrichment = true` and an enrichable interaction type; malformed source references are skipped inside the worker
 - **Input:** `interactionId`
 - **Loaded Context:** the tracked interaction aggregate, existing participations and linked contacts, the parsed source reference, raw source content for that source reference, and raw participant candidates extracted from that content
-- **Work:** reload raw context, filter for privacy and relevance, invoke the interaction-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participants and agent-suggested contacts, add missing participations, replace generated interaction topic attributes, and write the interaction summary plus final processing state
+- **Work:** reload raw context, filter for privacy and relevance, invoke the interaction-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participant data and agent-suggested contacts, add missing participations, replace generated interaction topic attributes, and write the interaction summary plus final processing state
 - **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved contacts needed for those participations
 - **Post-Condition:** the interaction ends in `Filtered` when it is filtered for privacy or irrelevance; otherwise it ends in `Enriched`
 

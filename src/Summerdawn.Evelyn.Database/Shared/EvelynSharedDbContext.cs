@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Shared.Entities;
-
 namespace Summerdawn.Evelyn.Database.Shared;
 
 /// <summary>
@@ -25,3 +23,5 @@ public sealed class EvelynSharedDbContext(DbContextOptions<EvelynSharedDbContext
         base.OnModelCreating(modelBuilder);
     }
 }
+
+

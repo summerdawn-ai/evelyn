@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the normalized kind of contact identity stored on a contact.
@@ -20,3 +20,4 @@ public enum ContactIdentityType
     /// </summary>
     LinkedInProfileUrl,
 }
+

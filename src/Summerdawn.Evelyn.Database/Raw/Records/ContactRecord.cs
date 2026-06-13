@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Database.Raw;
 
 /// <summary>
-/// Represents one raw Outlook contact row loaded from the import database.
+/// Represents one Outlook contact row loaded from the raw database.
 /// </summary>
 /// <param name="ContactId">The source contact identifier.</param>
 /// <param name="DisplayName">The source display name.</param>
@@ -17,4 +17,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="CategoriesJson">The raw category JSON payload.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
-public sealed record RawContactRecord(string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle, string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson, string? EmailAddressesJson, string? CategoriesJson, string? CreatedAtUtc, string? LastModifiedAtUtc);
+public sealed record ContactRecord(string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle, string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson, string? EmailAddressesJson, string? CategoriesJson, string? CreatedAtUtc, string? LastModifiedAtUtc);

@@ -1,13 +1,11 @@
 [
-  "sql/pragmas.sql",
-  "sql/import_runs.sql",
-  "sql/email_messages.sql",
-  "sql/email_participants.sql",
-  "sql/calendar_events.sql",
-  "sql/calendar_attendees.sql",
-  "sql/contacts.sql",
-  "sql/linkedin_connections.sql",
-  "sql/linkedin_messages.sql",
-  "sql/fts_email_search.sql",
-  "sql/fts_calendar_search.sql"
+  "Sql/Pragmas.sql",
+  "Sql/ImportRun.sql",
+  "Sql/EmailMessage.sql",
+  "Sql/CalendarEvent.sql",
+  "Sql/Contact.sql",
+  "Sql/LinkedInConnection.sql",
+  "Sql/LinkedInMessage.sql",
+  "Sql/FtsEmailSearch.sql",
+  "Sql/FtsCalendarSearch.sql"
 ]

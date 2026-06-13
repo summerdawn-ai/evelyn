@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the production method that created a derived note or attribute.
@@ -20,3 +20,4 @@ public enum DataSourceMethod
     /// </summary>
     Llm,
 }
+

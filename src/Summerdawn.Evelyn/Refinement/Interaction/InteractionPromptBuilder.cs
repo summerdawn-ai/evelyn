@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -50,3 +50,4 @@ public sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder email
             ? value
             : throw new InvalidOperationException($"No interaction input builder is registered for type '{interactionType}'.");
 }
+

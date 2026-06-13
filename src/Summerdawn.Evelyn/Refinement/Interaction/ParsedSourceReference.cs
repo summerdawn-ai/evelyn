@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -11,3 +11,4 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <param name="Last">The optional last timestamp boundary encoded in the source reference.</param>
 /// <param name="EventId">The source event identifier for calendar events.</param>
 public sealed record ParsedSourceReference(DataSourceKind SourceKind, string? ConversationId, string? First, string? Last, string? EventId);
+

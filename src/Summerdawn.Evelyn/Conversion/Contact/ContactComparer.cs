@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -74,3 +74,4 @@ public sealed class ContactComparer
         return null;
     }
 }
+

@@ -153,17 +153,17 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
-            INSERT OR REPLACE INTO email_messages (
-                message_id, conversation_id, internet_message_id, subject,
-                body_preview, body_content_type, body_content,
-                from_name, from_address, sender_name, sender_address, sent_at_utc, received_at_utc, created_at_utc,
-                last_modified_at_utc, parent_folder_id, has_attachments, is_read, web_link, source_run_folder, raw_json
+            INSERT OR REPLACE INTO EmailMessage (
+                MessageId, ConversationId, InternetMessageId, Subject,
+                BodyPreview, BodyContentType, BodyContent,
+                FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, CreatedAtUtc,
+                LastModifiedAtUtc, ParentFolderId, HasAttachments, IsRead, WebLink, ParticipantsJson, SourceRunFolder, RawJson
             )VALUES (
                 $message_id, $conversation_id, $internet_message_id,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $from_name, $from_address, $sender_name, $sender_address,
                 $sent_at_utc, $received_at_utc, $created_at_utc, $last_modified_at_utc,
-                $parent_folder_id, $has_attachments, $is_read, $web_link,
+                $parent_folder_id, $has_attachments, $is_read, $web_link, $participants_json,
                 $source_run_folder, $raw_json
             )
             """;
@@ -171,18 +171,11 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             "$subject", "$body_preview", "$body_content_type", "$body_content",
             "$from_name", "$from_address", "$sender_name", "$sender_address",
             "$sent_at_utc", "$received_at_utc", "$created_at_utc", "$last_modified_at_utc",
-            "$parent_folder_id", "$has_attachments", "$is_read", "$web_link",
+            "$parent_folder_id", "$has_attachments", "$is_read", "$web_link", "$participants_json",
             "$source_run_folder", "$raw_json");
 
-        using var partCmd = conn.CreateCommand();
-        partCmd.CommandText = """
-            INSERT INTO email_participants (message_id, role, display_name, address, ordinal)
-            VALUES ($message_id, $role, $display_name, $address, $ordinal)
-            """;
-        AddParams(partCmd, "$message_id", "$role", "$display_name", "$address", "$ordinal");
-
         int count = 0;
-        // Upsert the message first, then rebuild its participant rows from the same payload page.
+        // Upsert the message with its embedded participant JSON from the same payload page.
         foreach (var msg in values.EnumerateArray())
         {
             string? messageId = msg.Str("id");
@@ -221,56 +214,15 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$has_attachments", Bool(msg, "hasAttachments"),
                 "$is_read", Bool(msg, "isRead"),
                 "$web_link", msg.Str("webLink"),
+                "$participants_json", CreateEmailParticipantsJson(msg),
                 "$source_run_folder", runFolder,
                 "$raw_json", msg.GetRawText());
             await msgCmd.ExecuteNonQueryAsync(ct);
-
-            // Participants (CASCADE on REPLACE already removed previous rows)
-            partCmd.Parameters["$message_id"].Value = messageId;
-            await InsertSingleParticipantAsync(partCmd, "from", msg, "from", 0, ct);
-            await InsertSingleParticipantAsync(partCmd, "sender", msg, "sender", 0, ct);
-            await InsertRecipientArrayAsync(partCmd, "to", msg, "toRecipients", ct);
-            await InsertRecipientArrayAsync(partCmd, "cc", msg, "ccRecipients", ct);
-            await InsertRecipientArrayAsync(partCmd, "bcc", msg, "bccRecipients", ct);
 
             count++;
         }
 
         return count;
-    }
-
-    private static async Task InsertSingleParticipantAsync(SqliteCommand cmd, string role, JsonElement msg, string prop, int ordinal, CancellationToken ct)
-    {
-        GetEmailAddress(msg, prop, out string? name, out string? addr);
-        if (name is null && addr is null)
-        {
-            return;
-        }
-
-        cmd.Parameters["$role"].Value = role;
-        cmd.Parameters["$display_name"].Value = (object?)name ?? DBNull.Value;
-        cmd.Parameters["$address"].Value = (object?)addr ?? DBNull.Value;
-        cmd.Parameters["$ordinal"].Value = ordinal;
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
-    private static async Task InsertRecipientArrayAsync(SqliteCommand cmd, string role, JsonElement msg, string arrayProp, CancellationToken ct)
-    {
-        if (!msg.TryGetProperty(arrayProp, out var arr))
-        {
-            return;
-        }
-
-        int ordinal = 0;
-        foreach (var item in arr.EnumerateArray())
-        {
-            GetEmailAddressFromItem(item, out string? name, out string? addr);
-            cmd.Parameters["$role"].Value = role;
-            cmd.Parameters["$display_name"].Value = (object?)name ?? DBNull.Value;
-            cmd.Parameters["$address"].Value = (object?)addr ?? DBNull.Value;
-            cmd.Parameters["$ordinal"].Value = ordinal++;
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
     }
 
     // ─── Calendar ──────────────────────────────────────────────────────────────
@@ -284,18 +236,18 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
-            INSERT OR REPLACE INTO calendar_events (
-                event_id, ical_uid, series_master_id, type, subject, body_preview, body_content_type, body_content,
-                organizer_name, organizer_address, start_at_utc, end_at_utc, start_timezone, end_timezone, is_all_day,
-                is_cancelled, show_as, location_display_name, web_link, categories_json, change_key, created_at_utc,
-                last_modified_at_utc, source_run_folder, raw_json) VALUES (
+            INSERT OR REPLACE INTO CalendarEvent (
+                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent,
+                OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
+                IsCancelled, ShowAs, LocationDisplayName, WebLink, CategoriesJson, ChangeKey, CreatedAtUtc,
+                LastModifiedAtUtc, AttendeesJson, SourceRunFolder, RawJson) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
                 $subject, $body_preview, $body_content_type, $body_content,
                 $organizer_name, $organizer_address,
                 $start_at_utc, $end_at_utc, $start_timezone, $end_timezone,
                 $is_all_day, $is_cancelled, $show_as,
                 $location_display_name, $web_link, $categories_json,
-                $change_key, $created_at_utc, $last_modified_at_utc,
+                $change_key, $created_at_utc, $last_modified_at_utc, $attendees_json,
                 $source_run_folder, $raw_json
             )
             """;
@@ -306,15 +258,8 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             "$start_at_utc", "$end_at_utc", "$start_timezone", "$end_timezone",
             "$is_all_day", "$is_cancelled", "$show_as",
             "$location_display_name", "$web_link", "$categories_json",
-            "$change_key", "$created_at_utc", "$last_modified_at_utc",
+            "$change_key", "$created_at_utc", "$last_modified_at_utc", "$attendees_json",
             "$source_run_folder", "$raw_json");
-
-        using var attCmd = conn.CreateCommand();
-        attCmd.CommandText = """
-            INSERT INTO calendar_attendees (event_id, role, display_name, address, response_status, response_time_utc, ordinal)
-            VALUES ($event_id, $role, $display_name, $address, $response_status, $response_time_utc, $ordinal)
-            """;
-        AddParams(attCmd, "$event_id", "$role", "$display_name", "$address", "$response_status", "$response_time_utc", "$ordinal");
 
         int count = 0;
         foreach (var ev in values.EnumerateArray())
@@ -380,34 +325,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$change_key", ev.Str("changeKey"),
                 "$created_at_utc", ev.Str("createdDateTime"),
                 "$last_modified_at_utc", ev.Str("lastModifiedDateTime"),
+                "$attendees_json", CreateCalendarAttendeesJson(ev),
                 "$source_run_folder", runFolder,
                 "$raw_json", ev.GetRawText());
             await evCmd.ExecuteNonQueryAsync(ct);
-
-            // Attendees (CASCADE on REPLACE already removed previous rows)
-            attCmd.Parameters["$event_id"].Value = eventId;
-            if (ev.TryGetProperty("attendees", out var attendees))
-            {
-                int ordinal = 0;
-                foreach (var att in attendees.EnumerateArray())
-                {
-                    GetEmailAddressFromItem(att, out string? attName, out string? attAddr);
-                    string? response = null, responseTime = null;
-                    if (att.TryGetProperty("status", out var status))
-                    {
-                        response = status.Str("response");
-                        responseTime = status.Str("time");
-                    }
-
-                    attCmd.Parameters["$role"].Value = (object?)att.Str("type") ?? DBNull.Value;
-                    attCmd.Parameters["$display_name"].Value = (object?)attName ?? DBNull.Value;
-                    attCmd.Parameters["$address"].Value = (object?)attAddr ?? DBNull.Value;
-                    attCmd.Parameters["$response_status"].Value = (object?)response ?? DBNull.Value;
-                    attCmd.Parameters["$response_time_utc"].Value = (object?)responseTime ?? DBNull.Value;
-                    attCmd.Parameters["$ordinal"].Value = ordinal++;
-                    await attCmd.ExecuteNonQueryAsync(ct);
-                }
-            }
 
             count++;
         }
@@ -426,10 +347,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR REPLACE INTO contacts (
-                contact_id, display_name, given_name, surname, company_name, job_title, personal_notes, mobile_phone,
-                business_phones_json, home_phones_json, email_addresses_json, categories_json, parent_folder_id,
-                created_at_utc, last_modified_at_utc, source_run_folder, raw_json) VALUES (
+            INSERT OR REPLACE INTO Contact (
+                ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
+                BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ParentFolderId,
+                CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
@@ -483,7 +404,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     private static async Task ReplaceContactsAsync(SqliteConnection conn, CancellationToken ct)
     {
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM contacts;";
+        cmd.CommandText = "DELETE FROM Contact;";
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -498,9 +419,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR REPLACE INTO linkedin_connections (
-                profile_url, first_name, last_name, full_name, company, position, connected_on, email_address,
-                source_run_folder, raw_json) VALUES (
+            INSERT OR REPLACE INTO LinkedInConnection (
+                ProfileUrl, FirstName, LastName, FullName, Company, Position, ConnectedOn, EmailAddress,
+                SourceRunFolder, RawJson) VALUES (
                 $profile_url, $first_name, $last_name, $full_name,
                 $company, $position, $connected_on, $email_address,
                 $source_run_folder, $raw_json
@@ -564,9 +485,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR IGNORE INTO linkedin_messages (
-                conversation_id, sent_at_utc, subject, conversation_title, folder, from_name, to_name,
-                sender_profile_url, recipient_profile_urls_json, attachments_json, content, source_run_folder, raw_json
+            INSERT OR IGNORE INTO LinkedInMessage (
+                ConversationId, SentAtUtc, Subject, ConversationTitle, Folder, FromName, ToName,
+                SenderProfileUrl, RecipientProfileUrlsJson, AttachmentsJson, Content, SourceRunFolder, RawJson
             )VALUES (
                 $conversation_id, $sent_at_utc, $subject, $conversation_title, $folder,
                 $from_name, $to_name, $sender_profile_url,
@@ -633,9 +554,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     private static async Task RebuildFtsAsync(SqliteConnection conn, CancellationToken ct)
     {
-        await ExecAsync(conn, "INSERT INTO fts_email_search(fts_email_search) VALUES('rebuild');", ct);
+        await ExecAsync(conn, "INSERT INTO FtsEmailSearch(FtsEmailSearch) VALUES('rebuild');", ct);
         Console.Write("  email_search ... done. ");
-        await ExecAsync(conn, "INSERT INTO fts_calendar_search(fts_calendar_search) VALUES('rebuild');", ct);
+        await ExecAsync(conn, "INSERT INTO FtsCalendarSearch(FtsCalendarSearch) VALUES('rebuild');", ct);
         Console.WriteLine("calendar_search ... done.");
     }
 
@@ -643,11 +564,11 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     {
         Console.WriteLine("Row counts:");
         foreach (string? table in new[] {
-            "email_messages", "email_participants",
-            "calendar_events", "calendar_attendees",
-            "contacts",
-            "linkedin_connections", "linkedin_messages",
-            "import_runs" })
+            "EmailMessage",
+            "CalendarEvent",
+            "Contact",
+            "LinkedInConnection", "LinkedInMessage",
+            "ImportRun" })
         {
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $"SELECT COUNT(*) FROM {table}";
@@ -661,7 +582,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR REPLACE INTO import_runs (run_id, source_system, resource_type, run_folder, status)
+            INSERT OR REPLACE INTO ImportRun (RunId, SourceSystem, ResourceType, RunFolder, Status)
             VALUES ($run_id, $source_system, $resource_type, $run_folder, 'completed')
             """;
         cmd.Parameters.AddWithValue("$run_id", runId);
@@ -782,5 +703,65 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         string[] parts = raw.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return "[" + string.Join(",", parts.Select(p => JsonSerializer.Serialize(p))) + "]";
+    }
+
+    private static string CreateEmailParticipantsJson(JsonElement message)
+    {
+        var participants = new List<EmailMessageRecord.Participant>();
+        AddSingleEmailParticipant(participants, "From", message, "from", 0);
+        AddSingleEmailParticipant(participants, "Sender", message, "sender", 0);
+        AddEmailRecipientArray(participants, "To", message, "toRecipients");
+        AddEmailRecipientArray(participants, "Cc", message, "ccRecipients");
+        AddEmailRecipientArray(participants, "Bcc", message, "bccRecipients");
+        return JsonSerializer.Serialize(participants);
+    }
+
+    private static void AddSingleEmailParticipant(List<EmailMessageRecord.Participant> participants, string role, JsonElement message, string propertyName, int ordinal)
+    {
+        GetEmailAddress(message, propertyName, out string? name, out string? address);
+        if (name is null && address is null)
+        {
+            return;
+        }
+
+        participants.Add(new EmailMessageRecord.Participant(role, name, address, ordinal));
+    }
+
+    private static void AddEmailRecipientArray(List<EmailMessageRecord.Participant> participants, string role, JsonElement message, string arrayPropertyName)
+    {
+        if (!message.TryGetProperty(arrayPropertyName, out var array))
+        {
+            return;
+        }
+
+        int ordinal = 0;
+        foreach (var item in array.EnumerateArray())
+        {
+            GetEmailAddressFromItem(item, out string? name, out string? address);
+            participants.Add(new EmailMessageRecord.Participant(role, name, address, ordinal++));
+        }
+    }
+
+    private static string CreateCalendarAttendeesJson(JsonElement calendarEvent)
+    {
+        var attendees = new List<CalendarEventRecord.Attendee>();
+        if (calendarEvent.TryGetProperty("attendees", out var array))
+        {
+            int ordinal = 0;
+            foreach (var attendee in array.EnumerateArray())
+            {
+                GetEmailAddressFromItem(attendee, out string? name, out string? address);
+                string? response = null, responseTime = null;
+                if (attendee.TryGetProperty("status", out var status))
+                {
+                    response = status.Str("response");
+                    responseTime = status.Str("time");
+                }
+
+                attendees.Add(new CalendarEventRecord.Attendee(attendee.Str("type"), name, address, response, responseTime, ordinal++));
+            }
+        }
+
+        return JsonSerializer.Serialize(attendees);
     }
 }

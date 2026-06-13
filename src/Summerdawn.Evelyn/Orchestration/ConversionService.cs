@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Orchestration;
@@ -52,7 +51,7 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         // Convert each source stream separately before merging the collated interactions into one write batch.
         var emailConversations = emailConversationSplitter.Split(snapshot.EmailMessages);
         logger.LogInformation("Starting email conversation conversion for {ConversationCount} conversations.", emailConversations.Count);
-        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversations, snapshot.EmailParticipants, cancellationToken);
+        var emailInteractions = await emailInteractionConverter.ConvertAsync(emailConversations, cancellationToken);
         logger.LogInformation("Finished email conversation conversion with {InteractionCount} interactions.", emailInteractions.Count);
 
         var linkedInConversations = linkedInConversationSplitter.Split(snapshot.LinkedInMessages);
@@ -61,7 +60,7 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         logger.LogInformation("Finished LinkedIn conversation conversion with {InteractionCount} interactions.", linkedInInteractions.Count);
 
         logger.LogInformation("Starting calendar event conversion for {EventCount} events.", snapshot.CalendarEvents.Count);
-        var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, snapshot.CalendarAttendees, cancellationToken);
+        var eventInteractions = await eventInteractionConverter.ConvertAsync(snapshot.CalendarEvents, cancellationToken);
         logger.LogInformation("Finished calendar event conversion with {InteractionCount} interactions.", eventInteractions.Count);
 
         InteractionEntity[] allInteractions =
@@ -168,3 +167,4 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         dbContext.ChangeTracker.Clear();
     }
 }
+

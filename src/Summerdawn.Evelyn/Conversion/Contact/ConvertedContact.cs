@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -17,3 +17,4 @@ public sealed class ConvertedContact
     /// </summary>
     public required IReadOnlyList<ConvertedContactIdentity> Identities { get; init; }
 }
+

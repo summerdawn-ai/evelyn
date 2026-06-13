@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -13,15 +13,17 @@ public sealed class EventInteractionConverterTests
 
         var events = new[]
         {
-            ConvertTestData.CreateEvent("event-1", "Lunch with Bob", "Alice Example", "alice@example.com", "2025-02-01T12:00:00Z", "2025-02-01T13:00:00Z"),
+            ConvertTestData.CreateEvent(
+                "event-1",
+                "Lunch with Bob",
+                "Alice Example",
+                "alice@example.com",
+                "2025-02-01T12:00:00Z",
+                "2025-02-01T13:00:00Z",
+                ConvertTestData.CreateAttendee("Bob Example", "bob@example.com", 0)),
         };
 
-        var attendees = new[]
-        {
-            ConvertTestData.CreateAttendee("event-1", "Bob Example", "bob@example.com", 0),
-        };
-
-        var result = await converter.ConvertAsync(events, attendees);
+        var result = await converter.ConvertAsync(events);
 
         var interaction = Assert.Single(result);
         Assert.Equal(InteractionType.CalendarEvent, interaction.Type);
@@ -57,3 +59,4 @@ public sealed class EventInteractionConverterTests
         }
     }
 }
+
