@@ -1,6 +1,5 @@
 CREATE TABLE IF NOT EXISTS Interaction (
     Id               TEXT NOT NULL PRIMARY KEY,
-    ProcessingState  TEXT NOT NULL,
     Type             TEXT NOT NULL,
     Title            TEXT,
     Description      TEXT,
@@ -9,6 +8,13 @@ CREATE TABLE IF NOT EXISTS Interaction (
     IsIrrelevant     INTEGER NOT NULL DEFAULT 0,
     StartedAtUtc     TEXT,
     EndedAtUtc       TEXT,
+    State            TEXT GENERATED ALWAYS AS (
+        CASE
+            WHEN NeedsEnrichment = 1 THEN 'Draft'
+            ELSE 'Enriched'
+        END
+    ) STORED,
+    NeedsEnrichment  INTEGER NOT NULL DEFAULT 0,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,
@@ -21,8 +27,8 @@ CREATE TABLE IF NOT EXISTS Interaction (
 CREATE UNIQUE INDEX IF NOT EXISTS UX_Interaction_SourceKind_SourceReference
     ON Interaction(SourceKind, SourceReference);
 
-CREATE INDEX IF NOT EXISTS IX_Interaction_ProcessingState
-    ON Interaction(ProcessingState);
+CREATE INDEX IF NOT EXISTS IX_Interaction_NeedsEnrichment
+    ON Interaction(NeedsEnrichment);
 
 CREATE INDEX IF NOT EXISTS IX_Interaction_Type
     ON Interaction(Type);

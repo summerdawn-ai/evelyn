@@ -18,7 +18,6 @@ One row per known person in the user's network.
 ```sql
 CREATE TABLE Contact (
     Id               TEXT NOT NULL PRIMARY KEY,
-    ProcessingState  TEXT NOT NULL,
     DisplayName      TEXT NOT NULL,
     GivenName        TEXT,
     FamilyName       TEXT,
@@ -27,6 +26,10 @@ CREATE TABLE Contact (
     StrengthScore    REAL,
     StrengthLabel    TEXT,
     Summary          TEXT,
+    State            TEXT,
+    NeedsEnrichment  INTEGER NOT NULL,
+    NeedsDeduplication INTEGER NOT NULL,
+    NeedsRollup      INTEGER NOT NULL,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,
@@ -100,7 +103,6 @@ Email conversations, LinkedIn conversations, and calendar events involving the u
 ```sql
 CREATE TABLE Interaction (
     Id               TEXT NOT NULL PRIMARY KEY,
-    ProcessingState  TEXT NOT NULL,
     Type             TEXT NOT NULL,
     Title            TEXT,
     Description      TEXT,
@@ -109,6 +111,8 @@ CREATE TABLE Interaction (
     IsIrrelevant     INTEGER NOT NULL DEFAULT 0,
     StartedAtUtc     TEXT,
     EndedAtUtc       TEXT,
+    State            TEXT,
+    NeedsEnrichment  INTEGER NOT NULL,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,

@@ -16,7 +16,6 @@ public sealed class ContactPromptBuilderTests
             new ContactEntity
             {
                 Id = "contact-1",
-                ProcessingState = ProcessingState.Provisional,
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
@@ -25,6 +24,9 @@ public sealed class ContactPromptBuilderTests
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                NeedsEnrichment = true,
+                NeedsDeduplication = false,
+                NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,

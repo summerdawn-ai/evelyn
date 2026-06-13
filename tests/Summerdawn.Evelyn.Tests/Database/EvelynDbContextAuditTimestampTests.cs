@@ -16,7 +16,6 @@ public sealed class EvelynDbContextAuditTimestampTests
         var contact = new ContactEntity
         {
             Id = "contact-1",
-            ProcessingState = ProcessingState.Provisional,
             DisplayName = "Alice Example",
             GivenName = "Alice",
             FamilyName = "Example",
@@ -25,6 +24,9 @@ public sealed class EvelynDbContextAuditTimestampTests
             StrengthScore = null,
             StrengthLabel = null,
             Summary = null,
+            NeedsEnrichment = true,
+            NeedsDeduplication = false,
+            NeedsRollup = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,
@@ -83,7 +85,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                 """
                 INSERT INTO Contact (
                     Id,
-                    ProcessingState,
                     DisplayName,
                     GivenName,
                     FamilyName,
@@ -92,6 +93,9 @@ public sealed class EvelynDbContextAuditTimestampTests
                     StrengthScore,
                     StrengthLabel,
                     Summary,
+                    NeedsEnrichment,
+                    NeedsDeduplication,
+                    NeedsRollup,
                     SourceMethod,
                     SourceKind,
                     SourceConfidence,
@@ -101,7 +105,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                 )
                 VALUES (
                     {0},
-                    'Provisional',
                     'Alice Example',
                     'Alice',
                     'Example',
@@ -110,6 +113,9 @@ public sealed class EvelynDbContextAuditTimestampTests
                     NULL,
                     NULL,
                     NULL,
+                    1,
+                    0,
+                    0,
                     'Deterministic',
                     'OutlookContact',
                     1.0,

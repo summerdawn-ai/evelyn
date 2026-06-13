@@ -59,7 +59,11 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
                     await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
                     await dbContext.SaveChangesAsync(cancellationToken);
+                    await dbContext.Contacts
+                        .Where(candidate => candidate.Id == contact.Id)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.NeedsDeduplication, true), cancellationToken);
                     dbContext.ChangeTracker.Clear();
+                    contact.NeedsDeduplication = true;
                     contact.Identities = contact.Identities.Concat([identity]).ToList();
                     contactsById[contact.Id] = contact;
                     lookupIndex = ContactLookupIndex.Create(contactsById.Values);
@@ -81,7 +85,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 return null;
             }
 
-            // Create a provisional contact only when there is enough display evidence to represent a person.
+            // Create a contact candidate only when there is enough display evidence to represent a person.
             string? createdDisplayName = ConvertHeuristics.BestNonEmpty(displayName, emailAddress, linkedInProfileUrl);
             if (createdDisplayName is null)
             {
@@ -92,7 +96,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             var createdContact = new ContactEntity
             {
                 Id = Guid.NewGuid().ToString("D"),
-                ProcessingState = ProcessingState.Provisional,
                 DisplayName = createdDisplayName,
                 GivenName = givenName,
                 FamilyName = familyName,
@@ -101,6 +104,9 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                NeedsEnrichment = false,
+                NeedsDeduplication = true,
+                NeedsRollup = false,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
                 SourceConfidence = null,
@@ -147,8 +153,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
             createdContact.SourceConfidence = identities.Count > 0 ? identities.Max(identity => identity.SourceConfidence) : 0.55;
             createdContact.SourceEvidence = sourceMethod == DataSourceMethod.Llm
-                ? $"Created provisional contact from interaction-enrichment suggestion '{createdDisplayName}'."
-                : $"Created provisional contact from unmatched source participant '{createdDisplayName}'.";
+                ? $"Created contact candidate from interaction-enrichment suggestion '{createdDisplayName}'."
+                : $"Created contact candidate from unmatched source participant '{createdDisplayName}'.";
             createdContact.Identities = identities;
             await dbContext.Contacts.AddAsync(createdContact, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -161,7 +167,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
             return new ContactResolutionResult(
                 createdContact,
                 0.55,
-                $"Created provisional contact from unmatched source participant '{createdDisplayName}'.",
+                $"Created contact candidate from unmatched source participant '{createdDisplayName}'.",
                 true);
         }
         finally

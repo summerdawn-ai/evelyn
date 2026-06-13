@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Enrich;
 
@@ -56,7 +55,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
     public void Dispose() => interactionMutationGate.Dispose();
 
     /// <summary>
-    /// Runs the interaction-filtering and enrichment pass over all collated interactions.
+    /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
     /// </summary>
     private async Task<InteractionStageStats> EnrichInteractionsAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
@@ -64,7 +63,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
         var interactionIds = await dbContext.Interactions
             .AsNoTracking()
             .Where(interaction =>
-                interaction.ProcessingState == ProcessingState.Collated &&
+                interaction.NeedsEnrichment &&
                 SourceReferenceParser.EnrichableInteractionTypes.Contains(interaction.Type))
             .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
             .ThenBy(interaction => interaction.CreatedUtc)
@@ -139,7 +138,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
         // Contact enrichment starts only after interaction enrichment so any newly created contacts are visible here.
         var contactIds = await dbContext.Contacts
             .AsNoTracking()
-            .Where(contact => contact.ProcessingState == ProcessingState.Provisional)
+            .Where(contact => contact.NeedsEnrichment)
             .OrderBy(contact => contact.Id)
             .Select(contact => new
             {
@@ -200,7 +199,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
     private Task<int> CountRemainingInteractionsAsync(CancellationToken cancellationToken) =>
         dbContext.Interactions.CountAsync(
             interaction =>
-                interaction.ProcessingState == ProcessingState.Collated &&
+                interaction.NeedsEnrichment &&
                 SourceReferenceParser.EnrichableInteractionTypes.Contains(interaction.Type),
             cancellationToken);
 
@@ -208,7 +207,7 @@ public sealed class EnrichService(EvelynDerivedDbContext dbContext, IContactMana
     /// Counts the contacts that still remain in the stage-three queue.
     /// </summary>
     private Task<int> CountRemainingContactsAsync(CancellationToken cancellationToken) =>
-        dbContext.Contacts.CountAsync(contact => contact.ProcessingState == ProcessingState.Provisional, cancellationToken);
+        dbContext.Contacts.CountAsync(contact => contact.NeedsEnrichment, cancellationToken);
 
     /// <summary>
     /// Increments an integer counter in the per-run statistics map.

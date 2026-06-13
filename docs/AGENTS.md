@@ -1,0 +1,177 @@
+# Agents
+
+This document describes the LLM agents in Evelyn. An agent is the LLM-facing reasoning component — it is not responsible for loading data or writing results; that is the caller's job.
+
+Agent definitions (key, model, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Keys are defined as constants in [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs).
+
+## Privacy Filter
+
+**Key:** `privacy-filter`  
+**System prompt:** [`Prompts/privacy-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/privacy-filter-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Determines whether an interaction touches clearly sensitive personal territory — medical, legal, financial, family conflict — that should be hidden from the relationship graph entirely. Runs before any importance check. When uncertain, the agent defaults to not private.
+
+**Input:** a compact prompt including:
+
+- interaction type
+- date range
+- title and deterministic description when available
+- participant names and participant count
+- a summarized subject/title
+- a short preview of the underlying source material
+
+**Output:**
+
+```json
+{ "is_private": false, "reason": "Professional meeting with no sensitive content." }
+```
+
+## Email Importance Filter
+
+**Key:** `email-importance-filter`  
+**System prompt:** [`Prompts/email-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/email-importance-filter-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Filters out automated noise — order confirmations, newsletters, system alerts, subscription emails — while keeping all real human communication. Applied to email conversations and LinkedIn conversations. When uncertain, the agent defaults to important.
+
+> LinkedIn conversations currently reuse this agent. A dedicated LinkedIn filter may be introduced later.
+
+**Input:** a compact prompt including:
+
+- interaction type
+- date range
+- title and deterministic description when available
+- participant names and participant count
+- a summarized subject/title
+- a short preview of the underlying source material
+
+**Output:**
+
+```json
+{ "is_important": true, "reason": "Direct message exchange between two people." }
+```
+
+## Event Importance Filter
+
+**Key:** `event-importance-filter`  
+**System prompt:** [`Prompts/event-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-importance-filter-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Removes personal tasks, reminders, and solo blockers while keeping social and professional occasions — including named events that might identify when the user first met someone. When uncertain, the agent defaults to important.
+
+**Input:** a compact prompt including:
+
+- interaction type
+- date range
+- title and deterministic description when available
+- participant names and participant count
+- a summarized subject/title
+- a short preview of the underlying source material
+
+**Output:**
+
+```json
+{ "is_important": false, "reason": "Recurring out-of-office blocker with no attendees." }
+```
+
+## Interaction Enrichment
+
+**Key:** `interaction-enrichment`  
+**System prompt:** [`Prompts/interaction-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/interaction-enrichment-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of suggested contacts — real people mentioned in the content who are likely part of the user's network.
+
+**Privacy and naming rules:**
+
+- First names only in summaries. Surnames are used only to disambiguate two people sharing a first name within the same interaction.
+- No email addresses, phone numbers, URLs, order numbers, or other technical identifiers in summaries or topics.
+- Sensitive personal, legal, financial, health, or family matters produce a deliberately vague summary such as "Discussed a personal matter." and only a broad tag like "personal".
+- No invented detail.
+
+**Input:** a prompt built from shared fields plus source-specific evidence.
+
+Shared fields:
+
+- interaction type
+- participant display names
+- primary counterpart when there is a single clear other person
+- date range
+- existing deterministic description
+- first-name preference instruction
+- direction metadata when it can be inferred
+
+Source-specific evidence:
+
+| Interaction Type | Evidence Included |
+|---|---|
+| Email conversation | Bounded head-and-tail message selection, subject summary, sender display names, per-message previews capped at 255 characters |
+| LinkedIn conversation | Bounded head-and-tail message selection, conversation title or subject, sender display names, per-message content capped at 300 characters |
+| Calendar event | Organizer, inferred user role, location, attendees, title, and a trimmed notes/body preview |
+
+Message selection is bounded to preserve opening and closing context without sending entire threads. Email keeps up to 10 messages from the start and 10 from the end. LinkedIn keeps up to 8 from the start and 8 from the end.
+
+**Participation updates:**
+
+The `suggested_contacts` output feeds back into the participation graph in two ways:
+
+1. Deterministic participations are recovered directly from raw participants and attendees.
+2. Suggested participations are inferred from the `suggested_contacts` list.
+
+Both are persisted as `Participation` rows so provenance stays explicit on the link itself.
+
+**Output:**
+
+```json
+{
+  "summary": "Email exchange with Ada about the Q3 product roadmap.",
+  "topics": ["product roadmap", "planning"],
+  "suggested_contacts": [
+    { "name": "Marcus", "evidence": "Mentioned as reviewer in thread" }
+  ]
+}
+```
+
+The `suggested_contacts` are persisted as suggested `Participation` rows in the participation graph.
+
+## Contact Enrichment
+
+**Key:** `contact-enrichment`  
+**System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Produces a concise factual summary of a contact and a list of reusable topic labels, grounded strictly in the supplied source material. The agent must not invent facts, employers, or history that are not clearly supported by the input. If there is too little evidence, it returns `null` for summary and an empty topics array.
+
+**Input:** a prompt built from up to four labeled source sections, so the agent can distinguish imported source data from already-derived contact fields:
+
+1. The current derived contact and its identities
+2. The matching raw Outlook contact, when available
+3. The matching raw LinkedIn connection, when available
+4. The cached public LinkedIn profile, when available
+
+Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.db` through a cache-backed client, so contact enrichment works with already-cached profile data and does not require a live third-party connection.
+
+**Output:**
+
+```json
+{
+  "summary": "Engineering leader with a background in distributed systems and open-source infrastructure.",
+  "topics": ["distributed systems", "open source", "engineering leadership"]
+}
+```
+
+## Query
+
+**Key:** `query`  
+**System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`  
+**Tools:** `execute_sql`
+
+The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally.
+
+**Input:** a natural-language question from the user.
+
+**Output:** free-text assistant response, for example:
+
+> You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.

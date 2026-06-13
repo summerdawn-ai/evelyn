@@ -96,7 +96,6 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 new InteractionEntity
                 {
                     Id = interactionId,
-                    ProcessingState = ProcessingState.Collated,
                     Type = InteractionType.LinkedInConversation,
                     Title = derivedTitle,
                     Description = description,
@@ -105,6 +104,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                     IsIrrelevant = false,
                     StartedAtUtc = conversation.StartedAtUtc,
                     EndedAtUtc = conversation.EndedAtUtc,
+                    NeedsEnrichment = true,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConversation,
                     SourceConfidence = 1.0,

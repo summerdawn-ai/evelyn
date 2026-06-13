@@ -34,7 +34,6 @@ public sealed class ContactConverter
             var contact = new MutableContact
             {
                 Id = Guid.NewGuid().ToString("D"),
-                ProcessingState = ProcessingState.Provisional,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
@@ -45,6 +44,9 @@ public sealed class ContactConverter
                 PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.CompanyName),
                 PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.JobTitle),
                 NoteText = ConvertHeuristics.BestNonEmpty(row.PersonalNotes),
+                NeedsEnrichment = true,
+                NeedsDeduplication = true,
+                NeedsRollup = false,
             };
 
             AddIdentity(contact, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, true, 1.0,
@@ -89,7 +91,6 @@ public sealed class ContactConverter
                 contact = new MutableContact
                 {
                     Id = Guid.NewGuid().ToString("D"),
-                    ProcessingState = ProcessingState.Provisional,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConnection,
                     SourceConfidence = 1.0,
@@ -99,6 +100,9 @@ public sealed class ContactConverter
                     FamilyName = ConvertHeuristics.BestNonEmpty(row.LastName),
                     PrimaryCompany = ConvertHeuristics.BestNonEmpty(row.Company),
                     PrimaryTitle = ConvertHeuristics.BestNonEmpty(row.Position),
+                    NeedsEnrichment = true,
+                    NeedsDeduplication = true,
+                    NeedsRollup = false,
                 };
 
                 convertedContacts[contact.Id] = contact;
@@ -167,8 +171,6 @@ public sealed class ContactConverter
     {
         public required string Id { get; init; }
 
-        public required ProcessingState ProcessingState { get; init; }
-
         public required DataSourceMethod SourceMethod { get; init; }
 
         public required DataSourceKind SourceKind { get; init; }
@@ -178,6 +180,12 @@ public sealed class ContactConverter
         public required string? SourceEvidence { get; init; }
 
         public required string DisplayName { get; set; }
+
+        public required bool NeedsEnrichment { get; init; }
+
+        public required bool NeedsDeduplication { get; init; }
+
+        public required bool NeedsRollup { get; init; }
 
         public string? GivenName { get; init; }
 
@@ -219,7 +227,6 @@ public sealed class ContactConverter
             var contact = new ContactEntity
             {
                 Id = Id,
-                ProcessingState = ProcessingState,
                 DisplayName = DisplayName,
                 GivenName = GivenName,
                 FamilyName = FamilyName,
@@ -228,6 +235,9 @@ public sealed class ContactConverter
                 StrengthScore = null,
                 StrengthLabel = null,
                 Summary = null,
+                NeedsEnrichment = NeedsEnrichment,
+                NeedsDeduplication = NeedsDeduplication,
+                NeedsRollup = NeedsRollup,
                 SourceMethod = SourceMethod,
                 SourceKind = SourceKind,
                 SourceConfidence = SourceConfidence,

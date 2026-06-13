@@ -60,7 +60,7 @@ flowchart TD
 
 ### Execution Order
 
-`EnrichService` selects interactions with `ProcessingState = Collated` whose `Type` is actually enrichable (`EmailConversation`, `LinkedInConversation`, `CalendarEvent`) and runs them through `InteractionEnrichmentWorker`.
+`EnrichService` selects interactions with `NeedsEnrichment = true` whose `Type` is actually enrichable (`EmailConversation`, `LinkedInConversation`, `CalendarEvent`) and runs them through `InteractionEnrichmentWorker`.
 
 For each interaction the worker:
 
@@ -87,7 +87,7 @@ The filter step is intentionally compact. It includes only the pieces needed to 
 - a summarized subject/title
 - a short preview of the underlying source material
 
-If the filter says an interaction is private or irrelevant, the interaction is updated in place and marked `Filtered`.
+If the filter says an interaction is private or irrelevant, the interaction is updated in place, its confidentiality or irrelevance flags are set, and its enrichment need is cleared.
 
 ### Full Enrichment Prompt
 
@@ -154,11 +154,12 @@ For surviving interactions, enrichment persists:
 - `Interaction.Summary`
 - topic attributes
 - new participations
-- `ProcessingState = Enriched`
+- `NeedsEnrichment = false`
+- `NeedsRollup = true` on linked contacts
 
 ## Contact Enrichment
 
-After the interaction pass, `EnrichService` runs a separate contact-enrichment pass over contacts with `ProcessingState = Provisional`.
+After the interaction pass, `EnrichService` runs a separate contact-enrichment pass over contacts with `NeedsEnrichment = true`.
 
 ### Input Bundle
 
@@ -180,7 +181,7 @@ The contact-enrichment agent returns JSON with:
 
 These results are written back to the contact and its attribute rows in `derived.db`.
 
-Contacts with no useful source material, or with empty agent output, are still advanced to `ProcessingState = Enriched` so the queue reflects completed review.
+Contacts with no useful source material, or with empty agent output, still clear `NeedsEnrichment` so the queue reflects completed review.
 
 ### LinkedIn Public Profile Cache
 

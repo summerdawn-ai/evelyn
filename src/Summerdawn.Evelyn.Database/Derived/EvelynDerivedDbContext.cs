@@ -58,5 +58,36 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        ConfigureComputedStates(modelBuilder);
+    }
+
+    /// <summary>
+    /// Configures the user-facing state columns as computed values derived from worker-eligibility flags.
+    /// </summary>
+    private static void ConfigureComputedStates(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ContactEntity>()
+            .Property(candidate => candidate.State)
+            .HasComputedColumnSql(
+                """
+                CASE
+                    WHEN NeedsDeduplication = 1 THEN 'Provisional'
+                    WHEN NeedsEnrichment = 1 THEN 'Draft'
+                    WHEN NeedsRollup = 1 THEN 'Enriched'
+                    ELSE 'RolledUp'
+                END
+                """,
+                stored: true);
+
+        modelBuilder.Entity<InteractionEntity>()
+            .Property(candidate => candidate.State)
+            .HasComputedColumnSql(
+                """
+                CASE
+                    WHEN NeedsEnrichment = 1 THEN 'Draft'
+                    ELSE 'Enriched'
+                END
+                """,
+                stored: true);
     }
 }
