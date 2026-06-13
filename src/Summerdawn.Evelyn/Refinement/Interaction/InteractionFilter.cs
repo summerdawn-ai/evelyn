@@ -13,7 +13,7 @@ namespace Summerdawn.Evelyn.Refinement;
 public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
-    private readonly Lazy<Task<AIAgent>> emailImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EmailImportanceFilter, services));
+    private readonly Lazy<Task<AIAgent>> conversationImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationImportanceFilter, services));
     private readonly Lazy<Task<AIAgent>> eventImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventImportanceFilter, services));
     private bool disposed;
 
@@ -38,11 +38,11 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
             return new InteractionFilterResult(true, false, privacyPayload.Reason);
         }
 
-        // Reuse the email importance filter for LinkedIn conversations until there is a LinkedIn-specific model.
+        // Reuse the conversation importance filter for both email and LinkedIn conversations.
         string? importanceKey = interactionType switch
         {
-            InteractionType.EmailConversation => AgentKeys.EmailImportanceFilter,
-            InteractionType.LinkedInConversation => AgentKeys.EmailImportanceFilter,
+            InteractionType.EmailConversation => AgentKeys.ConversationImportanceFilter,
+            InteractionType.LinkedInConversation => AgentKeys.ConversationImportanceFilter,
             InteractionType.CalendarEvent => AgentKeys.EventImportanceFilter,
             _ => null,
         };
@@ -55,7 +55,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
         // Default malformed importance payloads to "important" so parsing issues do not hide interactions.
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
-            : await emailImportanceAgentLazy.Value;
+            : await conversationImportanceAgentLazy.Value;
         var importanceSession = await importanceAgent.CreateSessionAsync(cancellationToken);
         string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, importanceSession, options: null, cancellationToken)).Text ?? string.Empty;
         var importancePayload = TryParseImportancePayload(importanceResponse);
@@ -84,7 +84,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
 
         disposed = true;
         DisposeAgent(privacyAgentLazy);
-        DisposeAgent(emailImportanceAgentLazy);
+        DisposeAgent(conversationImportanceAgentLazy);
         DisposeAgent(eventImportanceAgentLazy);
     }
 
@@ -170,4 +170,3 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
 
     private sealed record FilterImportancePayload(bool IsImportant, string? Reason);
 }
-

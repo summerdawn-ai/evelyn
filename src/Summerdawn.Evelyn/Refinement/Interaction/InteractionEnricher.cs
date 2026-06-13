@@ -12,7 +12,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// </summary>
 public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnricher> logger) : IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.InteractionEnrichment, services));
+    private readonly Lazy<Task<AIAgent>> conversationAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationEnrichment, services));
+    private readonly Lazy<Task<AIAgent>> eventAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventEnrichment, services));
     private bool disposed;
 
     /// <summary>
@@ -21,15 +22,15 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
     public async Task<InteractionEnricherResult> EnrichAsync(InteractionEntity interaction, InteractionRawContent rawContent, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(interaction, rawContent);
-        return await RunAsync(enrichmentPrompt, cancellationToken);
+        return await RunAsync(interaction.Type, enrichmentPrompt, cancellationToken);
     }
 
     /// <summary>
     /// Runs the interaction enrichment agent against a pre-built prompt.
     /// </summary>
-    public async Task<InteractionEnricherResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
+    public async Task<InteractionEnricherResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
-        var agent = await agentLazy.Value;
+        var agent = await GetAgentAsync(interactionType);
         var session = await agent.CreateSessionAsync(cancellationToken);
         string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
         var payload = TryParsePayload(response);
@@ -53,10 +54,8 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
         }
 
         disposed = true;
-        if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
-        {
-            (agentLazy.Value.Result as IDisposable)?.Dispose();
-        }
+        DisposeAgent(conversationAgentLazy);
+        DisposeAgent(eventAgentLazy);
     }
 
     /// <summary>
@@ -138,5 +137,23 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
             return null;
         }
     }
-}
 
+    /// <summary>
+    /// Resolves the source-appropriate enrichment agent for an interaction type.
+    /// </summary>
+    private Task<AIAgent> GetAgentAsync(InteractionType interactionType) =>
+        interactionType == InteractionType.CalendarEvent
+            ? eventAgentLazy.Value
+            : conversationAgentLazy.Value;
+
+    /// <summary>
+    /// Disposes a lazily created agent only when construction completed successfully.
+    /// </summary>
+    private static void DisposeAgent(Lazy<Task<AIAgent>> agentLazy)
+    {
+        if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
+        {
+            (agentLazy.Value.Result as IDisposable)?.Dispose();
+        }
+    }
+}

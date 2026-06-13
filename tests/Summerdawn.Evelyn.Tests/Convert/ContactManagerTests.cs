@@ -112,9 +112,94 @@ public sealed class ContactManagerTests
         Assert.True(result.Contact.NeedsDeduplication);
         Assert.False(result.Contact.NeedsEnrichment);
         Assert.False(result.Contact.NeedsRollup);
+        Assert.Equal("Bob Example", result.Contact.DisplayName);
         Assert.Single(contacts);
         Assert.Single(identities);
         Assert.Equal("bob@example.com", identities[0].Value);
+    }
+
+    [Fact]
+    public async Task ResolveOrCreateAsync_WithEmailOnlyParticipant_CreatesEmptyDisplayName()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("bob@example.com", null, null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal(string.Empty, result.Contact.DisplayName);
+        Assert.Null(result.Contact.GivenName);
+        Assert.Null(result.Contact.FamilyName);
+    }
+
+    [Fact]
+    public async Task ResolveOrCreateAsync_WithCommaSeparatedDisplayName_SplitsIntoGivenAndFamilyName()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("alice@example.com", "Example, Alice", null, DataSourceKind.CalendarEvent,
+            DataSourceMethod.Deterministic);
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal("Example, Alice", result.Contact.DisplayName);
+        Assert.Equal("Alice", result.Contact.GivenName);
+        Assert.Equal("Example", result.Contact.FamilyName);
+    }
+
+    [Fact]
+    public async Task ResolveOrCreateAsync_WithMultiCommaLocationLikeDisplayName_LeavesNamesEmpty()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("venue@example.com", "Zürich, Second Floor, Ambassador House", null, DataSourceKind.CalendarEvent,
+            DataSourceMethod.Deterministic);
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal("Zürich, Second Floor, Ambassador House", result.Contact.DisplayName);
+        Assert.Null(result.Contact.GivenName);
+        Assert.Null(result.Contact.FamilyName);
+    }
+
+    [Fact]
+    public async Task ResolveOrCreateAsync_WithExistingFirstNameOnlyContact_CreatesAnotherCandidate()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-christoph-1",
+                DisplayName = "Christoph",
+                GivenName = "Christoph",
+                FamilyName = null,
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                NeedsEnrichment = false,
+                NeedsDeduplication = false,
+                NeedsRollup = false,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.EmailConversation,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Notes = [],
+                Identities = [],
+            });
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var result = await manager.ResolveOrCreateAsync(null, "Christoph", null, DataSourceKind.CalendarEvent, DataSourceMethod.Llm);
+        var contacts = await fixture.LoadContactsAsync();
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal(2, contacts.Count);
     }
 
     private sealed class DerivedDatabaseFixture : IAsyncDisposable
@@ -185,4 +270,3 @@ public sealed class ContactManagerTests
         }
     }
 }
-

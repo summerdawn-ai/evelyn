@@ -48,6 +48,11 @@ public sealed class ContactComparer
             return null;
         }
 
+        if (!ConversionHeuristics.LooksLikeFullName(displayName))
+        {
+            return null;
+        }
+
         foreach (string key in ConversionHeuristics.NameKeys(displayName))
         {
             if (!index.NameIndex.TryGetValue(key, out var candidateIds) || candidateIds.Count != 1)
@@ -74,4 +79,3 @@ public sealed class ContactComparer
         return null;
     }
 }
-

@@ -54,5 +54,18 @@ public sealed class ContactComparerTests
         Assert.Equal(ContactIdentityType.EmailAddress, result.SuggestedIdentity.Type);
         Assert.Equal("alice@newco.example", result.SuggestedIdentity.Value);
     }
-}
 
+    [Fact]
+    public void Match_WithFirstNameOnly_DoesNotNameMatch()
+    {
+        var comparer = new ContactComparer();
+        var index = ContactLookupIndex.Create(
+        [
+            ConvertTestData.CreateContact("contact-christoph", "Christoph"),
+        ]);
+
+        var result = comparer.Match(index, null, "Christoph", null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+
+        Assert.Null(result);
+    }
+}

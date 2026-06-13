@@ -81,6 +81,12 @@ public sealed class EventInteractionPromptBuilder
         string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
         string?[] promptNames = linkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
+        string[] fullParticipantNames = linkedContactNames
+            .Concat(rawParticipants.Select(participant => participant.Name))
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
         string[] displayParticipants = linkedContactNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -100,6 +106,11 @@ public sealed class EventInteractionPromptBuilder
             }
         }
 
+        if (fullParticipantNames.Length > 0)
+        {
+            builder.AppendLine($"Participant full names: {string.Join(", ", fullParticipantNames)}");
+        }
+
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
         if (!string.IsNullOrWhiteSpace(interaction.Description))
         {
@@ -107,6 +118,8 @@ public sealed class EventInteractionPromptBuilder
         }
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
+        builder.AppendLine(
+            "Suggested contacts: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.");
 
         if (calendarEvent is not null)
         {
@@ -153,4 +166,3 @@ public sealed class EventInteractionPromptBuilder
         return builder.ToString().TrimEnd();
     }
 }
-

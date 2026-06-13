@@ -13,7 +13,7 @@ public enum ContactState
     /// <summary>
     /// Indicates that the contact still needs canonical deduplication.
     /// </summary>
-    Provisional,
+    Candidate,
 
     /// <summary>
     /// Indicates that the contact has a source-backed profile result but still needs interaction rollup.
@@ -25,4 +25,3 @@ public enum ContactState
     /// </summary>
     RolledUp,
 }
-

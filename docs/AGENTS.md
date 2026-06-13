@@ -27,10 +27,10 @@ Determines whether an interaction touches clearly sensitive personal territory �
 { "is_private": false, "reason": "Professional meeting with no sensitive content." }
 ```
 
-## Email Importance Filter
+## Conversation Importance Filter
 
-**Key:** `email-importance-filter`  
-**System prompt:** [`Prompts/email-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/email-importance-filter-system-prompt.md)  
+**Key:** `conversation-importance-filter`  
+**System prompt:** [`Prompts/conversation-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-importance-filter-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
 Filters out automated noise — order confirmations, newsletters, system alerts, subscription emails — while keeping all real human communication. Applied to email conversations and LinkedIn conversations. When uncertain, the agent defaults to important.
@@ -75,13 +75,13 @@ Removes personal tasks, reminders, and solo blockers while keeping social and pr
 { "is_important": false, "reason": "Recurring out-of-office blocker with no attendees." }
 ```
 
-## Interaction Enrichment
+## Conversation Enrichment
 
-**Key:** `interaction-enrichment`  
-**System prompt:** [`Prompts/interaction-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/interaction-enrichment-system-prompt.md)  
+**Key:** `conversation-enrichment`  
+**System prompt:** [`Prompts/conversation-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-enrichment-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
-Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of suggested contacts — real people mentioned in the content who are likely part of the user's network.
+Produces a recognizable, privacy-safe summary and a list of reusable topic tags for email and LinkedIn conversations. It does not introduce additional suggested participants.
 
 **Privacy and naming rules:**
 
@@ -108,16 +108,34 @@ Source-specific evidence:
 |---|---|
 | Email conversation | Bounded head-and-tail message selection, subject summary, sender display names, per-message previews capped at 255 characters |
 | LinkedIn conversation | Bounded head-and-tail message selection, conversation title or subject, sender display names, per-message content capped at 300 characters |
-| Calendar event | Organizer, inferred user role, location, attendees, title, and a trimmed notes/body preview |
 
 Message selection is bounded to preserve opening and closing context without sending entire threads. Email keeps up to 10 messages from the start and 10 from the end. LinkedIn keeps up to 8 from the start and 8 from the end.
+
+**Output:**
+
+```json
+{
+  "summary": "Email exchange with Ada about the Q3 product roadmap.",
+  "topics": ["product roadmap", "planning"]
+}
+```
+
+## Event Enrichment
+
+**Key:** `event-enrichment`  
+**System prompt:** [`Prompts/event-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-enrichment-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of additional suggested contacts — real people mentioned in the content who are not already listed as participants or attendees.
+
+**Input:** organizer, inferred user role, participants, participant full names, attendees, title, location, and a trimmed notes/body preview.
 
 **Participation updates:**
 
 The `suggested_contacts` output feeds back into the participation graph in two ways:
 
 1. Deterministic participations are recovered directly from raw participant and attendee data reloaded from the source rows.
-2. Suggested participations are inferred from the `suggested_contacts` list.
+2. Suggested participations are inferred from the `suggested_contacts` list for calendar events only.
 
 Both are persisted as `Participation` rows so provenance stays explicit on the link itself.
 
@@ -125,15 +143,15 @@ Both are persisted as `Participation` rows so provenance stays explicit on the l
 
 ```json
 {
-  "summary": "Email exchange with Ada about the Q3 product roadmap.",
+  "summary": "Dinner with Ada and Marcus about the Q3 product roadmap.",
   "topics": ["product roadmap", "planning"],
   "suggested_contacts": [
-    { "name": "Marcus", "evidence": "Mentioned as reviewer in thread" }
+    { "name": "Marcus", "evidence": "Mentioned in event notes" }
   ]
 }
 ```
 
-The `suggested_contacts` are persisted as suggested `Participation` rows in the participation graph.
+The `suggested_contacts` are persisted as suggested `Participation` rows in the participation graph for calendar events.
 
 ## Contact Enrichment
 

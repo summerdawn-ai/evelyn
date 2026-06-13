@@ -11,9 +11,14 @@ public static class AgentKeys
     public const string Query = "query";
 
     /// <summary>
-    /// Identifies the interaction-enrichment agent that summarizes clean interactions and extracts reusable topics.
+    /// Identifies the conversation-enrichment agent that summarizes clean conversations and extracts reusable topics.
     /// </summary>
-    public const string InteractionEnrichment = "interaction-enrichment";
+    public const string ConversationEnrichment = "conversation-enrichment";
+
+    /// <summary>
+    /// Identifies the event-enrichment agent that summarizes calendar events, extracts reusable topics, and suggests additional attendees.
+    /// </summary>
+    public const string EventEnrichment = "event-enrichment";
 
     /// <summary>
     /// Identifies the privacy-filter agent that classifies interactions as private or not.
@@ -21,9 +26,9 @@ public static class AgentKeys
     public const string PrivacyFilter = "privacy-filter";
 
     /// <summary>
-    /// Identifies the email-importance-filter agent that classifies conversations as important or not.
+    /// Identifies the conversation-importance-filter agent that classifies conversations as important or not.
     /// </summary>
-    public const string EmailImportanceFilter = "email-importance-filter";
+    public const string ConversationImportanceFilter = "conversation-importance-filter";
 
     /// <summary>
     /// Identifies the event-importance-filter agent that classifies events as important or not.

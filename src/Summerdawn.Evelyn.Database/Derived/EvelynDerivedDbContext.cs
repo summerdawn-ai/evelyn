@@ -69,7 +69,7 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
             .HasComputedColumnSql(
                 """
                 CASE
-                    WHEN NeedsDeduplication = 1 THEN 'Provisional'
+                    WHEN NeedsDeduplication = 1 THEN 'Candidate'
                     WHEN NeedsEnrichment = 1 THEN 'Draft'
                     WHEN NeedsRollup = 1 THEN 'Enriched'
                     ELSE 'RolledUp'
@@ -89,5 +89,4 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
                 stored: true);
     }
 }
-
 
