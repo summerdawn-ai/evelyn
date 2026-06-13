@@ -12,7 +12,7 @@ public sealed class ContactSourceAttributeBuilderTests
         var converter = new ContactConverter();
         var builder = new ContactSourceAttributeBuilder();
 
-        RawContactRecord[] contacts =
+        ContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -28,7 +28,7 @@ public sealed class ContactSourceAttributeBuilderTests
                 "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
-        RawLinkedInConnectionRecord[] linkedInConnections =
+        LinkedInConnectionRecord[] linkedInConnections =
         [
             new(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Ventures",

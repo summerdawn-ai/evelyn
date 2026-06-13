@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Database.Raw;
 
 /// <summary>
-/// Represents one raw LinkedIn connection row loaded from the import database.
+/// Represents one LinkedIn connection row loaded from the raw database.
 /// </summary>
 /// <param name="ProfileUrl">The public profile URL.</param>
 /// <param name="FirstName">The source first name.</param>
@@ -11,4 +11,4 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="Position">The source position title.</param>
 /// <param name="ConnectedOn">The source connection date text.</param>
 /// <param name="EmailAddress">The optional source email address.</param>
-public sealed record RawLinkedInConnectionRecord(string ProfileUrl, string? FirstName, string? LastName, string? FullName, string? Company, string? Position, string? ConnectedOn, string? EmailAddress);
+public sealed record LinkedInConnectionRecord(string ProfileUrl, string? FirstName, string? LastName, string? FullName, string? Company, string? Position, string? ConnectedOn, string? EmailAddress);

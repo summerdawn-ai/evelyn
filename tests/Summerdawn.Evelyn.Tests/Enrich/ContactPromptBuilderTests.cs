@@ -48,7 +48,7 @@ public sealed class ContactPromptBuilderTests
                     },
                 ],
             },
-            new RawContactRecord(
+            new ContactRecord(
                 "outlook-1", "Alice Example", "Alice", "Example", "Example Corp", "Founder",
                 "Met through the local AI meetup. Interested in applied ML tooling.",
                 null,
@@ -58,7 +58,7 @@ public sealed class ContactPromptBuilderTests
                 null,
                 null,
                 null),
-            new RawLinkedInConnectionRecord(
+            new LinkedInConnectionRecord(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp",
                 "Founder", "2024-03-04", null),
             new LinkedInProfile(

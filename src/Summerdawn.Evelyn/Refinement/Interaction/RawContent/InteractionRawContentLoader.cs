@@ -25,10 +25,7 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
         string conversationId = sourceReference.ConversationId
             ?? throw new InvalidOperationException("Email interaction source references must include a conversation identifier.");
         var messages = await rawRepository.LoadEmailMessagesAsync(conversationId, sourceReference.First, sourceReference.Last, cancellationToken);
-        var participants = messages.Count == 0
-            ? Array.Empty<RawEmailParticipantRecord>()
-            : await rawRepository.LoadEmailParticipantsAsync(messages.Select(message => message.MessageId).ToArray(), cancellationToken);
-        return new EmailInteractionRawContent(messages, participants);
+        return new EmailInteractionRawContent(messages);
     }
 
     private async Task<LinkedInInteractionRawContent> LoadLinkedInAsync(ParsedSourceReference sourceReference, CancellationToken cancellationToken)
@@ -44,7 +41,6 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
         string eventId = sourceReference.EventId
             ?? throw new InvalidOperationException("Calendar interaction source references must include an event identifier.");
         var calendarEvent = await rawRepository.LoadCalendarEventAsync(eventId, cancellationToken);
-        var attendees = await rawRepository.LoadCalendarAttendeesAsync(eventId, cancellationToken);
-        return new CalendarInteractionRawContent(calendarEvent, attendees);
+        return new CalendarInteractionRawContent(calendarEvent);
     }
 }

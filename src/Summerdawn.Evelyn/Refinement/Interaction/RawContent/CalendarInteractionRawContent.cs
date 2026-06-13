@@ -3,11 +3,10 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Represents the raw calendar event and attendees loaded for one calendar interaction.
+/// Represents the raw calendar event loaded for one calendar interaction.
 /// </summary>
 /// <param name="CalendarEvent">The raw calendar event row, when one exists.</param>
-/// <param name="Attendees">The raw attendee rows for the event.</param>
-public sealed record CalendarInteractionRawContent(RawCalendarEventRecord? CalendarEvent, IReadOnlyList<RawCalendarAttendeeRecord> Attendees) : InteractionRawContent
+public sealed record CalendarInteractionRawContent(CalendarEventRecord? CalendarEvent) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates
@@ -22,7 +21,7 @@ public sealed record CalendarInteractionRawContent(RawCalendarEventRecord? Calen
                 AddParticipant(participants, seen, CalendarEvent.OrganizerAddress, CalendarEvent.OrganizerName, null);
             }
 
-            foreach (var attendee in Attendees)
+            foreach (var attendee in CalendarEvent?.Attendees ?? [])
             {
                 AddParticipant(participants, seen, attendee.Address, attendee.DisplayName, null);
             }

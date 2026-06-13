@@ -10,7 +10,7 @@ public sealed class ContactConverterTests
     public void Convert_WithMatchingLinkedInConnection_MergesIntoExistingOutlookContact()
     {
         var converter = new ContactConverter();
-        RawContactRecord[] contacts =
+        ContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -26,7 +26,7 @@ public sealed class ContactConverterTests
                 "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
-        RawLinkedInConnectionRecord[] linkedInConnections =
+        LinkedInConnectionRecord[] linkedInConnections =
         [
             new(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Ventures",

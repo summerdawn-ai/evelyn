@@ -133,7 +133,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
-            string[] attendees = rawContent.Attendees
+            string[] attendees = (calendarEvent.Attendees ?? [])
                 .Select(attendee => InteractionPromptHelper.PreferredDisplayName(attendee.DisplayName, displayNameMap))
                 .Where(name => name.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)

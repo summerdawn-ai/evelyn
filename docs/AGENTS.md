@@ -116,7 +116,7 @@ Message selection is bounded to preserve opening and closing context without sen
 
 The `suggested_contacts` output feeds back into the participation graph in two ways:
 
-1. Deterministic participations are recovered directly from raw participants and attendees.
+1. Deterministic participations are recovered directly from raw participant and attendee data reloaded from the source rows.
 2. Suggested participations are inferred from the `suggested_contacts` list.
 
 Both are persisted as `Participation` rows so provenance stays explicit on the link itself.
