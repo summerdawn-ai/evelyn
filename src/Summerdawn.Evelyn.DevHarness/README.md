@@ -41,10 +41,15 @@ evelyn-dev create-db-shared --arguments "C:\Data\shared.db"
 
 evelyn-dev convert
 
-# enrich
+# enrich-interactions
 # always uses the configured raw.db / derived.db / shared.db under Evelyn:DataDirectory
 
-evelyn-dev enrich
+evelyn-dev enrich-interactions
+
+# enrich-contacts
+# always uses the configured raw.db / derived.db / shared.db under Evelyn:DataDirectory
+
+evelyn-dev enrich-contacts
 
 # download-linkedin
 
@@ -77,8 +82,8 @@ Resources:
 
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
-- `convert`, `enrich`, and `query` run directly against the core services rather than calling the HTTP API.
-- `import-linkedin`, `import-microsoft`, `convert`, and `enrich` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
+- `convert`, `enrich-interactions`, `enrich-contacts`, and `query` run directly against the core services rather than calling the HTTP API.
+- `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, and `enrich-contacts` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
 - `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.
 
@@ -86,5 +91,5 @@ Resources:
 
 - Keep `Program.cs` limited to command registration, configuration loading, and service setup.
 - Keep `CommandHandler` as a thin adapter from raw argument positions to typed core service calls.
-- Put ingest orchestration, run creation/resume logic, and HTTP client wiring in `Summerdawn.Evelyn`, not in the harness.
+- Put import/download orchestration, run creation/resume logic, and HTTP client wiring in `Summerdawn.Evelyn`, not in the harness.
 - Prefer extending core services over growing command-specific logic in the dev harness.

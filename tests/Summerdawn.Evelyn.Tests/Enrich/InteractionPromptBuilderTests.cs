@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Enrich;
+using Summerdawn.Evelyn.Refinement;
 
 namespace Summerdawn.Evelyn.Tests.Enrich;
 

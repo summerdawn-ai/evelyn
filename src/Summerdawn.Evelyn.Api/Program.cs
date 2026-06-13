@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
-using Summerdawn.Evelyn.Query;
+using Summerdawn.Evelyn.Orchestration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,7 +28,7 @@ var app = builder.Build();
 
 app.UseCors();
 
-app.MapPost("/api/query", async ( QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
+app.MapPost("/api/query", async (QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {

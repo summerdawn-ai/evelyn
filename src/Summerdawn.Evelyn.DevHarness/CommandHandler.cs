@@ -7,13 +7,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Convert;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
-using Summerdawn.Evelyn.Enrich;
-using Summerdawn.Evelyn.Ingest;
-using Summerdawn.Evelyn.Query;
+using Summerdawn.Evelyn.Import;
+using Summerdawn.Evelyn.Orchestration;
 
 namespace Summerdawn.Evelyn.DevHarness;
 
@@ -78,7 +76,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<ConvertService>().RunAsync(cancellationToken);
+        var result = await services.GetRequiredService<ConversionService>().ConvertAsync(cancellationToken);
 
         Console.WriteLine($"contacts_total={result.ContactCount}");
         Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
@@ -90,17 +88,33 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three enrichment on derived interactions and contacts.
+    /// Runs stage-three interaction refinement on derived interactions.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task EnrichInteractionsAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var result = await services.GetRequiredService<EnrichService>().RunAsync(cancellationToken);
+        var result = await services.GetRequiredService<RefinementService>().EnrichInteractionsAsync(cancellationToken);
 
         Console.WriteLine($"processed={result.Processed}");
         Console.WriteLine($"filtered_private={result.FilteredPrivate}");
         Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs stage-three contact refinement on derived contacts.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().EnrichContactsAsync(cancellationToken);
+
         Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
         Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
         Console.WriteLine($"errors={result.Errors}");
@@ -142,12 +156,12 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task DownloadLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var service = services.GetRequiredService<LinkedInDownloadService>();
+        var service = services.GetRequiredService<DownloadService>();
         string? continueFrom = GetOptionalTypedArgument<string>(arguments, 2);
 
         return continueFrom is not null
-            ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            ? service.ResumeLinkedInAsync(continueFrom, cancellationToken)
+            : service.DownloadLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 cancellationToken);
     }
@@ -159,12 +173,12 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var service = services.GetRequiredService<MicrosoftDownloadService>();
+        var service = services.GetRequiredService<DownloadService>();
         string? continueFrom = GetOptionalTypedArgument<string>(arguments, 6);
 
         return continueFrom is not null
-            ? service.ContinueAsync(continueFrom, cancellationToken)
-            : service.DownloadAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            ? service.ResumeMicrosoftAsync(continueFrom, cancellationToken)
+            : service.DownloadMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
                 GetOptionalTypedArgument<string>(arguments, 1),
                 GetOptionalTypedArgument<string>(arguments, 2),
                 GetOptionalTypedArgument<string>(arguments, 3),
@@ -179,7 +193,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+        services.GetRequiredService<ImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
     /// <summary>
     /// Imports Microsoft export data into the Evelyn database.
@@ -187,7 +201,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<IngestImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+        services.GetRequiredService<ImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
 
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {

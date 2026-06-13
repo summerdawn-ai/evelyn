@@ -26,11 +26,11 @@ Import should act on batches or files. Conversion should act on one source-scope
 
 This feels like the right boundary because each worker then owns one coherent write and can be retried independently. It also keeps concurrent execution reasonable because workers mostly write to different rows.
 
-We also want to be able to trigger each individual stage, and possibly each individual worker, from the dev harness. That pushes the code toward smaller orchestration surfaces instead of one broad enrichment entry point. In practice it means the current `EnrichService` shape should split into separate orchestration entry points such as interaction enrichment and contact enrichment, each of which can then expose narrower worker execution beneath it.
+We also want to be able to trigger each individual stage, and possibly each individual worker, from the dev harness. That pushes the code toward smaller orchestration surfaces instead of one broad enrichment entry point. In practice it means the current `RefinementService` shape should split into separate orchestration entry points such as interaction enrichment and contact enrichment, each of which can then expose narrower worker execution beneath it.
 
 ## Namespace Shape
 
-The core code should not be grouped primarily by stage. It makes more sense to group by runtime role: agents, workers, orchestration, clients, and similar boundaries. A service such as `EnrichService`, or a later `InteractionEnrichmentService`, is orchestration. `InteractionEnrichmentWorker` and the contact-facing workers belong under workers. That structure matches the architecture more honestly than a stage-based namespace split.
+The core code should not be grouped primarily by stage. It makes more sense to group by runtime role: agents, workers, orchestration, clients, and similar boundaries. A service such as `RefinementService`, or a later `InteractionEnrichmentService`, is orchestration. `InteractionEnrichmentWorker` and the contact-facing workers belong under workers. That structure matches the architecture more honestly than a stage-based namespace split.
 
 ## Contact Enrichment Versus Contact Rollup
 

@@ -40,8 +40,11 @@ public static class Program
                 "convert", "Run stage-two conversion from the raw database into the derived database.",
                 static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken)),
             CreateCommand(
-                "enrich", "Run stage-three enrichment on derived interactions and contacts.",
-                static (handler, arguments, cancellationToken) => handler.EnrichAsync(arguments, cancellationToken)),
+                "enrich-interactions", "Run stage-three interaction refinement on derived interactions.",
+                static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
+            CreateCommand(
+                "enrich-contacts", "Run stage-three contact refinement on derived contacts.",
+                static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken)),
             CreateCommand(
                 "load-linkedin-profile",
                 "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.",

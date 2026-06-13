@@ -26,7 +26,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 ## Repository Structure
 
 - `src`
-  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, convert, enrich, query, ingest, and DI registration
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, import, conversion, refinement, query, and DI registration
   - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, and shared databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core query host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat UI
@@ -53,8 +53,8 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Raw ingest database |
-| `derived.db` | Active relationship graph used by convert, enrich, and query |
+| `raw.db` | Raw import database |
+| `derived.db` | Active relationship graph used by conversion, refinement, and query |
 | `shared.db` | Shared cache database |
 | `appsettings.json` | Local configuration overrides |
 
