@@ -170,8 +170,11 @@ internal static class ConversionHeuristics
     /// <summary>
     /// Chooses the stored display name for a provisional dedup-needed contact created from stage-three evidence.
     /// </summary>
-    public static string NormalizeDedupDisplayName(string? displayName) =>
-        LooksLikeHumanDisplayName(displayName) ? NormalizeWhitespace(displayName) : string.Empty;
+    public static string NormalizeDedupDisplayName(string? displayName)
+    {
+        string? candidate = TrimWrappingQuotes(displayName);
+        return LooksLikeHumanDisplayName(candidate) ? NormalizeWhitespace(candidate) : string.Empty;
+    }
 
     /// <summary>
     /// Removes common trailing credentials from LinkedIn-export display names while preserving real surname commas.
@@ -408,7 +411,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static (string? GivenName, string? FamilyName) SplitDisplayName(string? displayName)
     {
-        string normalized = NormalizeWhitespace(displayName);
+        string normalized = NormalizeWhitespace(TrimWrappingQuotes(displayName));
         if (!LooksLikeHumanDisplayName(normalized))
         {
             return (null, null);
@@ -537,4 +540,21 @@ internal static class ConversionHeuristics
     /// </summary>
     private static bool IsPostNominalSuffix(string value) =>
         PostNominalSuffixes.Contains(Regex.Replace(StripAccents(value).ToLowerInvariant(), "[^a-z0-9]", string.Empty));
+
+    /// <summary>
+    /// Removes wrapping single or double quotes from a display name when the quotes are part of the source formatting.
+    /// </summary>
+    private static string? TrimWrappingQuotes(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        string trimmed = value.Trim();
+        return trimmed.Length >= 2 &&
+            ((trimmed[0] == '\'' && trimmed[^1] == '\'') || (trimmed[0] == '"' && trimmed[^1] == '"'))
+            ? trimmed[1..^1].Trim()
+            : trimmed;
+    }
 }
