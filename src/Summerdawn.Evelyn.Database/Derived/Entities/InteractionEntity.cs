@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents a derived interaction row and its related graph edges.
@@ -136,3 +136,4 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public override string ToString() =>
         $"Interaction {{ Type={Type}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, Title={Title}, State={State}, NeedsEnrichment={NeedsEnrichment}, Id={Id} }}";
 }
+

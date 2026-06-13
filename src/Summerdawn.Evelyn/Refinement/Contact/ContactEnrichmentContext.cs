@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -12,3 +12,4 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <param name="RawLinkedInConnection">The matching raw LinkedIn connection, when one exists.</param>
 /// <param name="LinkedInProfile">The cached or fetched public LinkedIn profile, when one exists.</param>
 public sealed record ContactEnrichmentContext(ContactEntity Contact, ContactRecord? RawOutlookContact, LinkedInConnectionRecord? RawLinkedInConnection, LinkedInProfile? LinkedInProfile);
+

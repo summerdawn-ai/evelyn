@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
@@ -80,3 +80,4 @@ public sealed class ContactPromptBuilderTests
         Assert.Contains("Building AI tooling for software teams.", prompt);
     }
 }
+

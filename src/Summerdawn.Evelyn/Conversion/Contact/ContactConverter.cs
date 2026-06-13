@@ -1,6 +1,6 @@
 using System.Globalization;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -299,3 +299,4 @@ public sealed class ContactConverter
         public required string SourceObservedUtc { get; init; }
     }
 }
+

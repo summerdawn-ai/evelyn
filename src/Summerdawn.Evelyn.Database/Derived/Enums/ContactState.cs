@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the user-facing derived state shown for a contact row.
@@ -25,3 +25,4 @@ public enum ContactState
     /// </summary>
     RolledUp,
 }
+

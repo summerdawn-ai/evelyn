@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -170,3 +170,4 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
 
     private sealed record FilterImportancePayload(bool IsImportant, string? Reason);
 }
+

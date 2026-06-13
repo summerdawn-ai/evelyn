@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -173,3 +172,4 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         Error,
     }
 }
+

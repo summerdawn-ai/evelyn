@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -403,3 +403,4 @@ internal static class ConversionHeuristics
         return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 }
+

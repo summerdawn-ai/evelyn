@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
@@ -45,3 +45,4 @@ public sealed class ContactConverterTests
         Assert.Equal("Imported note from Outlook.", note.Text);
     }
 }
+

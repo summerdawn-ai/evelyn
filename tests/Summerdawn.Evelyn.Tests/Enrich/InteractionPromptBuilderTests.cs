@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
@@ -125,3 +125,4 @@ public sealed class InteractionPromptBuilderTests
                     new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
                 ]));
 }
+

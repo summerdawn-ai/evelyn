@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Shared;
 
-using SharedLinkedInProfileEntity = Summerdawn.Evelyn.Database.Shared.Entities.LinkedInProfileEntity;
+using SharedLinkedInProfileEntity = Summerdawn.Evelyn.Database.Shared.LinkedInProfileEntity;
 
 namespace Summerdawn.Evelyn.Clients;
 
@@ -123,3 +123,4 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
         }
     }
 }
+

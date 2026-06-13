@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Shared.Entities;
+namespace Summerdawn.Evelyn.Database.Shared;
 
 /// <summary>
 /// Represents one cached public LinkedIn profile payload stored in the shared database.
@@ -49,3 +49,4 @@ public sealed class LinkedInProfileEntity
     /// <inheritdoc />
     public override string ToString() => $"LinkedInProfile {{ LinkedInProfileUrl={LinkedInProfileUrl}, SourceKind={SourceKind}, Id={Id} }}";
 }
+

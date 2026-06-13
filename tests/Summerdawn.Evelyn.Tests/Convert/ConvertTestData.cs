@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
@@ -65,3 +65,4 @@ internal static class ConvertTestData
     public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
         new("Required", displayName, address, null, null, ordinal);
 }
+

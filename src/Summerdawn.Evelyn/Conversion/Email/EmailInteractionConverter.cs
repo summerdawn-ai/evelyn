@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -142,3 +142,4 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
         }
     }
 }
+

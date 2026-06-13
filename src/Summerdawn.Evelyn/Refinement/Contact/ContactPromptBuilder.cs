@@ -2,7 +2,7 @@ using System.Text;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -157,3 +157,4 @@ public sealed class ContactPromptBuilder
         return string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
     }
 }
+

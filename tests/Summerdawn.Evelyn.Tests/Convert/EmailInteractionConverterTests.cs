@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Convert;
 
@@ -118,3 +118,4 @@ public sealed class EmailInteractionConverterTests
         }
     }
 }
+

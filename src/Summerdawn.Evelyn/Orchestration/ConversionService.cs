@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Orchestration;
@@ -168,3 +167,4 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         dbContext.ChangeTracker.Clear();
     }
 }
+

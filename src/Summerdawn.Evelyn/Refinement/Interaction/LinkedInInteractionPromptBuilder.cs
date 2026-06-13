@@ -1,7 +1,7 @@
 using System.Text;
 
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -145,3 +145,4 @@ public sealed class LinkedInInteractionPromptBuilder
         return builder.ToString().TrimEnd();
     }
 }
+

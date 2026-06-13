@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents a derived contact row and its related graph edges.
@@ -146,3 +146,4 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public override string ToString() =>
         $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsDeduplication={NeedsDeduplication}, NeedsRollup={NeedsRollup}, Id={Id} }}";
 }
+

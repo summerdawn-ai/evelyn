@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Represents a note attached to a derived interaction.
@@ -89,3 +89,4 @@ public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <inheritdoc />
     public override string ToString() => $"InteractionNote {{ Type={Type}, InteractionId={InteractionId}, Id={Id} }}";
 }
+

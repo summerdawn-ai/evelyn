@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -48,3 +48,4 @@ public static class SourceReferenceParser
         };
     }
 }
+

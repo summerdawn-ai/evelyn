@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -205,3 +205,4 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
         }
     }
 }
+

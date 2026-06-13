@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Derived.Entities;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -229,3 +228,4 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         }
     }
 }
+

@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived.Entities;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -44,3 +44,4 @@ public sealed class InteractionRawContentLoader(IEvelynRawRepository rawReposito
         return new CalendarInteractionRawContent(calendarEvent);
     }
 }
+

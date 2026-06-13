@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived.Entities;
+namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
 /// Specifies the expected stability of an attribute fact.
@@ -20,3 +20,4 @@ public enum AttributeStability
     /// </summary>
     Permanent,
 }
+
