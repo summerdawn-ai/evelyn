@@ -126,6 +126,42 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
+    /// Runs stage-three contact deduplication on all deduplication candidates.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task DeduplicateContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().DeduplicateContactsAsync(cancellationToken);
+
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs stage-three contact deduplication for one chosen contact identifier.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task DeduplicateContactAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().DeduplicateContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>

@@ -39,4 +39,9 @@ public static class AgentKeys
     /// Identifies the contact-enrichment agent that summarizes contacts and extracts reusable topic tags.
     /// </summary>
     public const string ContactEnrichment = "contact-enrichment";
+
+    /// <summary>
+    /// Identifies the contact-deduplication agent that decides whether a contact should merge, delete, or promote.
+    /// </summary>
+    public const string ContactDeduplication = "contact-deduplication";
 }
