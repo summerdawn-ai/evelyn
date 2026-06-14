@@ -76,6 +76,12 @@ Example: fetch one public LinkedIn profile through the cache-backed client and p
 dotnet run --project src/Summerdawn.Evelyn.DevHarness -- load-linkedin-profile --arguments "https://www.linkedin.com/in/joshuaashton"
 ```
 
+Run any configured agent by key against a prompt:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- run-agent --arguments query "Who did I email last week?"
+```
+
 See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
 
 ### Running the API

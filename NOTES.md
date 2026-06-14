@@ -143,6 +143,7 @@ This file is append-only. Existing entries are historical records and later chan
 ## Dev Harness
 
 - **The dev harness is intentionally a thin internal surface** — commands stay string-array based, live in `Program.cs` / `CommandHandler`, and adapt directly to core services.
+- **`run-agent` is a thin agent test hook** — the harness resolves a configured agent by key, creates a fresh session, and prints the model response text without adding a new agent abstraction in the harness.
 - **Create commands are create-only, not migrate commands** — `create-db-raw`, `create-db-derived`, and `create-db-shared` fail if the target file already exists.
 - **The harness calls services directly, not the API** — it validates core behavior in-process without needing an HTTP host.
 - **Ingest orchestration belongs in core, not in the dev harness** — downloader/importer wrappers, resume logic, and client wiring live in `Summerdawn.Evelyn.Ingest` and related core services.

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
@@ -135,6 +136,31 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         string response = await services.GetRequiredService<QueryService>().AskAsync(arguments[0]);
         Console.WriteLine(response);
+    }
+
+    /// <summary>
+    /// Runs a configured agent by key with the supplied prompt and prints the response text.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task RunAgentAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        string agentKey = GetTypedArgument<string>(arguments, 0);
+        string prompt = arguments.Length > 1 ? string.Join(" ", arguments.Skip(1)) : throw new IndexOutOfRangeException("Missing required prompt argument.");
+
+        var agentFactory = services.GetRequiredService<IAIAgentFactory>();
+        var agent = await agentFactory.CreateAsync(agentKey, services, cancellationToken);
+
+        try
+        {
+            var session = await agent.CreateSessionAsync(cancellationToken);
+            var response = await agent.RunAsync(prompt, session, options: null, cancellationToken);
+            Console.WriteLine(response.Text ?? string.Empty);
+        }
+        finally
+        {
+            (agent as IDisposable)?.Dispose();
+        }
     }
 
     /// <summary>
