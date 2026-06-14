@@ -20,6 +20,11 @@ Minimal CLI validation surface for Evelyn's internal services.
 
 evelyn-dev query --arguments "Who did I email last week?"
 
+# run-agent
+# first argument is the agent key, remaining arguments form the prompt
+
+evelyn-dev run-agent --arguments query "Who did I email last week?"
+
 # create-db-raw
 # optional first argument overrides the target path
 
@@ -83,6 +88,7 @@ Resources:
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
 - `convert`, `enrich-interactions`, `enrich-contacts`, and `query` run directly against the core services rather than calling the HTTP API.
+- `run-agent` resolves any configured agent by key, creates a fresh session, and prints the model response text for the supplied prompt.
 - `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, and `enrich-contacts` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
 - `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.

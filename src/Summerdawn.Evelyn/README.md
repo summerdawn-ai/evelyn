@@ -125,6 +125,7 @@ The core pipeline commands surfaced by the dev harness are:
 - `convert`
 - `enrich-interactions`
 - `enrich-contacts`
+- `run-agent`
 - `query`
 
 ## Dependencies

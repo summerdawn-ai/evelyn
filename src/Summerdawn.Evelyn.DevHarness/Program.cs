@@ -26,6 +26,9 @@ public static class Program
             CreateCommand(
                 "query", "Send a query to the Evelyn agent and print the response.",
                 static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
+            CreateCommand(
+                "run-agent", "Run any configured agent by key against a prompt and print the response.",
+                static (handler, arguments, cancellationToken) => handler.RunAgentAsync(arguments, cancellationToken)),
             CreateCommand( "create-db-raw", "Create the raw Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) =>
                     handler.CreateRawDbAsync(arguments, cancellationToken)),
             CreateCommand(
