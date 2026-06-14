@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Conversion;
 
-namespace Summerdawn.Evelyn.Tests.Convert;
+namespace Summerdawn.Evelyn.Tests.Conversion;
 
 public sealed class EmailConversationSplitterTests
 {

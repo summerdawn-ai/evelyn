@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Enrich;
+namespace Summerdawn.Evelyn.Tests.Refinement;
 
 public sealed class ContactPromptBuilderTests
 {
@@ -80,4 +80,3 @@ public sealed class ContactPromptBuilderTests
         Assert.Contains("Building AI tooling for software teams.", prompt);
     }
 }
-

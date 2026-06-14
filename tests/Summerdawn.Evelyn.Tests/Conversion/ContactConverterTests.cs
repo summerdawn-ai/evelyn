@@ -2,7 +2,7 @@ using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Tests.Convert;
+namespace Summerdawn.Evelyn.Tests.Conversion;
 
 public sealed class ContactConverterTests
 {

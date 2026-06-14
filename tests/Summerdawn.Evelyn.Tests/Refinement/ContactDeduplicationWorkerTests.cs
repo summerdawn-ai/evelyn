@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Enrich;
+namespace Summerdawn.Evelyn.Tests.Refinement;
 
 public sealed class ContactDeduplicationWorkerTests
 {

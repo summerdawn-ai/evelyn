@@ -2,7 +2,7 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Enrich;
+namespace Summerdawn.Evelyn.Tests.Refinement;
 
 public sealed class InteractionPromptBuilderTests
 {
