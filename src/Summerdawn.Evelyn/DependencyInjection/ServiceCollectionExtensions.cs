@@ -62,9 +62,13 @@ public static class ServiceCollectionExtensions
         string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
 
         // --- Register database access and cache-backed profile lookup. ---
-        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(derivedDatabasePath)));
+        services.AddDbContext<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(derivedDatabasePath),
+                sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
-        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder.UseSqlite(BuildSqliteConnectionString(sharedDatabasePath)));
+        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
+                sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
