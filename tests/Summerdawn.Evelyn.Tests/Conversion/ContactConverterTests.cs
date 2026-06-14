@@ -37,12 +37,37 @@ public sealed class ContactConverterTests
 
         var contact = Assert.Single(result);
         Assert.True(Guid.TryParse(contact.Contact.Id, out _));
+        Assert.True(contact.Contact.NeedsEnrichment);
+        Assert.False(contact.Contact.NeedsDeduplication);
+        Assert.False(contact.Contact.NeedsRollup);
         Assert.Contains(contact.Identities, identity => identity.Identity.Type == ContactIdentityType.LinkedInProfileUrl);
         var note = Assert.Single(contact.Contact.Notes);
         Assert.Equal(NoteType.ImportedNote, note.Type);
         Assert.Equal(DataSourceKind.OutlookContact, note.SourceKind);
         Assert.Equal(DataSourceMethod.Deterministic, note.SourceMethod);
         Assert.Equal("Imported note from Outlook.", note.Text);
+    }
+
+    [Fact]
+    public void Convert_WithLinkedInOnlyContact_CreatesImportedContactNeedingEnrichmentButNotDeduplication()
+    {
+        var converter = new ContactConverter();
+
+        var result = converter.Convert([], [new RawLinkedInConnectionRecord(
+            "https://www.linkedin.com/in/bob-example",
+            "Bob",
+            "Example",
+            "Bob Example",
+            "Example Ventures",
+            "Founder",
+            "2025-01-10",
+            null)]);
+
+        var contact = Assert.Single(result);
+        Assert.Equal(DataSourceKind.LinkedInConnection, contact.Contact.SourceKind);
+        Assert.True(contact.Contact.NeedsEnrichment);
+        Assert.False(contact.Contact.NeedsDeduplication);
+        Assert.False(contact.Contact.NeedsRollup);
     }
 
     [Fact]
