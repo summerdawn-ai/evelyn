@@ -130,9 +130,14 @@ public static class Program
     {
         var builder = Host.CreateApplicationBuilder();
 
+        builder.Configuration.AddJsonResource<AssemblyMarker>("appsettings.json", position: 0);
+        if (verbose)
+        {
+            builder.Configuration.AddJsonResource<AssemblyMarker>("appsettings.Verbose.json", position: 1);
+        }
+
         builder.Configuration
-            .AddJsonResource<AssemblyMarker>("appsettings.json", position: 0)
-            .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 1)
+            .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: verbose ? 2 : 1)
             .AddJsonFiles(settingsFiles);
 
         builder.Logging.AddConsole(options =>
@@ -140,11 +145,6 @@ public static class Program
             options.LogToStandardErrorThreshold = LogLevel.Trace;
         });
         builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
-
-        if (verbose)
-        {
-            builder.Logging.SetMinimumLevel(LogLevel.Trace);
-        }
 
         builder.Services.AddEvelynServices(builder.Configuration);
         builder.Services.AddTransient<CommandHandler>();
