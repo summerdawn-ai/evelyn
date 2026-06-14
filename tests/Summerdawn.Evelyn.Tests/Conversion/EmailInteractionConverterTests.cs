@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests.Convert;
+namespace Summerdawn.Evelyn.Tests.Conversion;
 
 public sealed class EmailInteractionConverterTests
 {
@@ -118,4 +118,3 @@ public sealed class EmailInteractionConverterTests
         }
     }
 }
-

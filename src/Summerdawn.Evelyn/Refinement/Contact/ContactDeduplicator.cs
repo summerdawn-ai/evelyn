@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Calls the contact-deduplication agent and parses the structured result.
 /// </summary>
-public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvider services, ContactDeduplicationPromptBuilder promptBuilder, ILogger<ContactDeduplicator> logger)
+public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactDeduplicator> logger)
     : IContactDeduplicator, IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactDeduplication, services));
@@ -18,7 +18,7 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
     /// <inheritdoc />
     public async Task<ContactDeduplicationDecision> DeduplicateAsync(ContactDeduplicationContext context, CancellationToken cancellationToken = default)
     {
-        string prompt = promptBuilder.BuildPrompt(context);
+        string prompt = promptBuilder.BuildDeduplicationPrompt(context);
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);
         string response = (await agent.RunAsync(prompt, session, options: null, cancellationToken)).Text ?? string.Empty;

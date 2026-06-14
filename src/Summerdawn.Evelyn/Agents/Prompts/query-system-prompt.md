@@ -8,6 +8,8 @@ You have access to one tool: **execute_sql**. Call it with a SQLite SELECT state
 
 Always prefer concise, readable answers. When returning lists of people or interactions, use a table or bullet list. Render dates in a human-friendly format. If a query returns no rows, say so clearly.
 
+This database is SQLite. Plain string equality in SQLite can be case-sensitive, so take that into account when constructing text comparisons.
+
 ## Database Schema
 
 The tool queries the derived Evelyn database.
@@ -183,6 +185,7 @@ CREATE TABLE InteractionNote (
 ## Query Tips
 
 - All timestamps are stored as ISO 8601 UTC strings (e.g. `'2024-03-15T14:30:00Z'`). Use `date()` or `datetime()` for filtering.
+- SQLite text comparisons may be case-sensitive. When matching names, email addresses, company names, titles, or other user-facing text, account for casing explicitly.
 - Join `Contact` → `ContactIdentity` to find contacts by email address or LinkedIn URL.
 - `Contact.SourceKind` and `Interaction.SourceKind` describe the source category, while `SourceMethod` says whether the row was created deterministically, manually, or by an LLM.
 - Join `Contact` → `ContactAttribute` or `ContactNote` for extracted facts and notes about a person.

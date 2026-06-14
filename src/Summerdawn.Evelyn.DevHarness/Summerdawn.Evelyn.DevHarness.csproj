@@ -30,7 +30,9 @@
   <ItemGroup>
     <!-- Embed appsettings.json as a resource so it ships inside the executable -->
     <Content Remove="appsettings.json" />
+    <Content Remove="appsettings.Verbose.json" />
     <EmbeddedResource Include="appsettings.json" />
+    <EmbeddedResource Include="appsettings.Verbose.json" />
     <Content Update="appsettings.*.json" CopyToOutputDirectory="PreserveNewest" Pack="false" CopyToPublishDirectory="Never" />
   </ItemGroup>
 

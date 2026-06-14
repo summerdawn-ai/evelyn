@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests.Convert;
+namespace Summerdawn.Evelyn.Tests.Conversion;
 
 public sealed class ContactManagerTests
 {
@@ -116,6 +116,21 @@ public sealed class ContactManagerTests
         Assert.Single(contacts);
         Assert.Single(identities);
         Assert.Equal("bob@example.com", identities[0].Value);
+    }
+
+    [Fact]
+    public async Task ResolveOrCreateAsync_WithUppercaseEmail_StoresLowercaseIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("Bob.Example@Example.COM", "Bob Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+        var identity = Assert.Single(await fixture.LoadContactIdentitiesAsync());
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal("bob.example@example.com", identity.Value);
     }
 
     [Fact]

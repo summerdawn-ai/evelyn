@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Enrich;
+namespace Summerdawn.Evelyn.Tests.Refinement;
 
 public sealed class ContactDeduplicationWorkerTests
 {
@@ -91,6 +91,97 @@ public sealed class ContactDeduplicationWorkerTests
     }
 
     [Fact]
+    public async Task RunAsync_WithPromoteDecisionAndUniqueLikelyFullNameMatch_MergesInstead()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateContact("candidate-1", "Guillaume Amouroux", needsDeduplication: true, givenName: "Guillaume", familyName: "Amouroux", identities:
+            [
+                CreateIdentity("identity-candidate-email", "candidate-1", ContactIdentityType.EmailAddress, "guillaume-amouroux.esc@em-lyon.com"),
+            ]),
+            CreateContact("target-1", "AMOUROUX Guillaume MarkSolComExfSwi", needsDeduplication: false),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Shared apartment expenses"),
+            CreateParticipation("participation-1", "candidate-1", "interaction-1"));
+        await using var dbContext = fixture.CreateDbContext();
+        var worker = new ContactDeduplicationWorker(
+            dbContext,
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Guillaume Amouroux", "Guillaume", "Amouroux", "Looks distinct.")),
+            NullLogger<ContactDeduplicationWorker>.Instance);
+
+        var result = await worker.RunAsync("candidate-1");
+        var contacts = await fixture.LoadContactsAsync();
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Merged, result.Status);
+        Assert.Equal("target-1", Assert.Single(contacts).Id);
+        Assert.All(identities, identity => Assert.Equal("target-1", identity.ContactId));
+    }
+
+    [Fact]
+    public async Task RunAsync_WithPromoteDecisionAndRenamedEmailMatch_MergesInstead()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateContact("candidate-1", "Una Zwahlen", needsDeduplication: true, givenName: "Una", familyName: "Zwahlen", identities:
+            [
+                CreateIdentity("identity-candidate-email", "candidate-1", ContactIdentityType.EmailAddress, "una.zwahlen@mensa.ch"),
+            ]),
+            CreateContact("target-1", "Una Cvijic", needsDeduplication: false, givenName: "Una", familyName: "Cvijic", identities:
+            [
+                CreateIdentity("identity-target-email", "target-1", ContactIdentityType.EmailAddress, "una.zwahlen-cvijic@ubs.com"),
+            ]),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Shared meal planning"),
+            CreateParticipation("participation-1", "candidate-1", "interaction-1"));
+        await using var dbContext = fixture.CreateDbContext();
+        var worker = new ContactDeduplicationWorker(
+            dbContext,
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Una Zwahlen", "Una", "Zwahlen", "Looks distinct.")),
+            NullLogger<ContactDeduplicationWorker>.Instance);
+
+        var result = await worker.RunAsync("candidate-1");
+        var contacts = await fixture.LoadContactsAsync();
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Merged, result.Status);
+        Assert.Equal("target-1", Assert.Single(contacts).Id);
+        Assert.Equal(2, identities.Count);
+        Assert.All(identities, identity => Assert.Equal("target-1", identity.ContactId));
+    }
+
+    [Fact]
+    public async Task RunAsync_WithDeleteDecisionAndCombinedNameEmailEvidence_PromotesPrimaryPerson()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateContact("candidate-1", "Patrick & Claudia Harnischmacher", needsDeduplication: true, givenName: "Patrick", familyName: "& Claudia Harnischmacher",
+                identities:
+                [
+                    CreateIdentity("identity-patrick-email", "candidate-1", ContactIdentityType.EmailAddress, "pharnischmacher@mdlz.com"),
+                    CreateIdentity("identity-claudia-email", "candidate-1", ContactIdentityType.EmailAddress, "charnischmacher@mdlz.com"),
+                ]),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Kitchen discussion"),
+            CreateParticipation("participation-1", "candidate-1", "interaction-1"));
+        await using var dbContext = fixture.CreateDbContext();
+        var worker = new ContactDeduplicationWorker(
+            dbContext,
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, null, null, null, "Looks like a group label.")),
+            NullLogger<ContactDeduplicationWorker>.Instance);
+
+        var result = await worker.RunAsync("candidate-1");
+        var contact = await fixture.LoadContactAsync("candidate-1");
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted, result.Status);
+        Assert.NotNull(contact);
+        Assert.Equal("Patrick Harnischmacher", contact.DisplayName);
+        Assert.Equal("Patrick", contact.GivenName);
+        Assert.Equal("Harnischmacher", contact.FamilyName);
+        Assert.False(contact.NeedsDeduplication);
+        var identity = Assert.Single(identities);
+        Assert.Equal("pharnischmacher@mdlz.com", identity.Value);
+    }
+
+    [Fact]
     public async Task RunAsync_WithMergeDecision_ReparentsGraphAndDeletesCandidate()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -150,14 +241,14 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.All(notes, note => Assert.Equal("target-1", note.ContactId));
     }
 
-    private static ContactEntity CreateContact(string id, string displayName, bool needsDeduplication, IReadOnlyList<ContactIdentityEntity>? identities = null,
-        IReadOnlyList<ContactAttributeEntity>? attributes = null, IReadOnlyList<ContactNoteEntity>? notes = null) =>
+    private static ContactEntity CreateContact(string id, string displayName, bool needsDeduplication, string? givenName = null, string? familyName = null,
+        IReadOnlyList<ContactIdentityEntity>? identities = null, IReadOnlyList<ContactAttributeEntity>? attributes = null, IReadOnlyList<ContactNoteEntity>? notes = null) =>
         new()
         {
             Id = id,
             DisplayName = displayName,
-            GivenName = null,
-            FamilyName = null,
+            GivenName = givenName,
+            FamilyName = familyName,
             PrimaryCompany = null,
             PrimaryTitle = null,
             StrengthScore = null,

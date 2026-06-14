@@ -2,7 +2,7 @@ using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Tests.Convert;
+namespace Summerdawn.Evelyn.Tests.Conversion;
 
 public sealed class ContactConverterTests
 {
@@ -69,5 +69,32 @@ public sealed class ContactConverterTests
         Assert.Equal("Ella Dehghani", contact.DisplayName);
         Assert.Equal("Ella", contact.GivenName);
         Assert.Equal("Dehghani", contact.FamilyName);
+    }
+
+    [Fact]
+    public void Convert_WithUppercaseEmailIdentity_StoresLowercaseEmail()
+    {
+        var converter = new ContactConverter();
+        ContactRecord[] contacts =
+        [
+            new(
+                "outlook-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "[\"Alice.Example@Example.COM\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+        ];
+
+        var result = converter.Convert(contacts, []);
+
+        var contact = Assert.Single(result);
+        var identity = Assert.Single(contact.Identities, identity => identity.Identity.Type == ContactIdentityType.EmailAddress);
+        Assert.Equal("alice.example@example.com", identity.Identity.Value);
     }
 }

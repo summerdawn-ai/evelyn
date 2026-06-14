@@ -89,6 +89,18 @@ public sealed class ContactPromptBuilder
     }
 
     /// <summary>
+    /// Builds the full prompt for one contact-deduplication agent call.
+    /// </summary>
+    public string BuildDeduplicationPrompt(ContactDeduplicationContext context)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("Candidate contact");
+        AppendDeduplicationContact(builder, context.Candidate, context.CandidateInteractions);
+
+        return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
     /// Appends the structured public-profile fields that matter for prompt construction.
     /// </summary>
     private static void AppendProfile(StringBuilder builder, LinkedInProfile profile)
@@ -117,6 +129,51 @@ public sealed class ContactPromptBuilder
             builder.AppendLine($"- {role}{companySuffix}{(dateRange is null ? string.Empty : $" ({dateRange})")}");
             AppendIfPresent(builder, "  Description", NormalizeMultiline(position.Description));
             AppendIfPresent(builder, "  Location", position.Location);
+        }
+    }
+
+    /// <summary>
+    /// Appends the prompt section for one deduplication contact and its visible interaction evidence.
+    /// </summary>
+    private static void AppendDeduplicationContact(StringBuilder builder, ContactEntity contact, IReadOnlyList<InteractionEntity> interactions)
+    {
+        builder.AppendLine($"Id: {contact.Id}");
+        AppendIfPresent(builder, "Display name", contact.DisplayName);
+        AppendIfPresent(builder, "Given name", contact.GivenName);
+        AppendIfPresent(builder, "Family name", contact.FamilyName);
+        AppendIfPresent(builder, "Primary company", contact.PrimaryCompany);
+        AppendIfPresent(builder, "Primary title", contact.PrimaryTitle);
+        builder.AppendLine($"Source: {contact.SourceKind} via {contact.SourceMethod}");
+        AppendIfPresent(builder, "Source evidence", contact.SourceEvidence);
+
+        string[] identities = contact.Identities
+            .OrderBy(identity => identity.Type)
+            .ThenByDescending(identity => identity.IsPrimary)
+            .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(identity => $"{identity.Type}: {identity.Value}{(identity.IsPrimary ? " (primary)" : string.Empty)}")
+            .ToArray();
+        builder.AppendLine(identities.Length == 0
+            ? "Identities: none"
+            : $"Identities: {string.Join(" | ", identities)}");
+
+        if (interactions.Count == 0)
+        {
+            builder.AppendLine("Visible interactions: none");
+            return;
+        }
+
+        builder.AppendLine($"Visible interactions: {interactions.Count}");
+        foreach (var interaction in interactions
+            .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
+            .Take(6))
+        {
+            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? interaction.Type.ToString();
+            string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
+            builder.AppendLine(
+                timeframe is null
+                    ? $"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}"
+                    : $"- {interaction.Type} ({timeframe}): {ConversionHeuristics.NormalizeWhitespace(label)}");
         }
     }
 
@@ -157,4 +214,3 @@ public sealed class ContactPromptBuilder
         return string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
     }
 }
-
