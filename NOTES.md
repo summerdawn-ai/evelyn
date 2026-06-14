@@ -63,6 +63,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **The active pipeline vocabulary is Import, Conversion, Refinement, and Query** — those remain the four stage names even when individual stage internals later split into more specialized activities or workers.
 - **Stage orchestration and stage work are separate responsibilities** — stage entry-point services live under `Summerdawn.Evelyn.Orchestration`, while deterministic/agentic workers, builders, and helpers stay in the capability namespaces that own the actual work.
 - **Refinement is a stage, not one indivisible action** — user-facing entry points can trigger interaction and contact refinement independently, even though both belong to the same stage-three refinement area.
+- **Contact deduplication now combines deterministic guardrails with an agent decision** — contacts with any unenriched interactions stay queued, contacts with no visible interactions are deleted outright, and surviving candidates are sent to a deduplication agent that decides merge, promote, or delete before rollup.
 
 ### AI Agent Layer Design
 

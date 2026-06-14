@@ -36,7 +36,7 @@ For incremental reruns, a worker should usually be allowed to see its current ou
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
-- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment and contact enrichment are agentic. Contact deduplication is deterministic. Contact rollup is agentic.
+- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and safe deletions.
 - **Query:** During this stage, the resulting graph is read from `derived.db` and pipeline state is not mutated. Query is agentic.
 
 ## Import Stage
@@ -83,18 +83,18 @@ This split probably wants a matching data-model boundary. The stable source-back
 
 ### Contact Deduplication
 
-Contact deduplication decides whether multiple derived contacts should be merged, redirected, or kept separate. It owns identity resolution and merge semantics, not semantic summarization, and should stay separate from both contact enrichment and contact rollup. This worker is deterministic — it does not use an LLM.
+Contact deduplication decides whether multiple derived contacts should be merged, redirected, deleted, or kept separate. It owns identity resolution and merge semantics, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup.
 
 Global scheduling can still overlap with other workers, but for any specific contact lineage the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before deduplication would force later merge logic to reconcile competing summaries, notes, and attributes that should really have been written once to the canonical contact.
 
-- **Worker:** `ContactDeduplicationWorker` (proposed)
+- **Worker:** `ContactDeduplicationWorker`
 - **Scope:** one candidate contact evaluated against possible existing matches
-- **Criteria / Eligibility:** the contact is newly created or has new identity evidence that could change whether it should stand alone, merge into another contact, or become the canonical contact for a group
+- **Criteria / Eligibility:** the contact has `NeedsDeduplication = true`; candidates with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
 - **Input:** `contactId`
-- **Loaded Context:** the candidate contact, its identities and source-backed evidence, linked participations, and a bounded set of possible matching contacts with their identifying evidence
-- **Work:** determine whether the candidate should remain separate, merge into an existing contact, or become the canonical contact; then redirect or preserve linked state according to explicit merge rules
-- **Output:** canonical contact assignment, redirected links and identities where needed, and merge state that downstream workers can trust
-- **Post-Condition:** downstream work sees one canonical contact owner for the surviving graph state, even when several provisional contacts were considered during matching
+- **Loaded Context:** the candidate contact, its identities, notes, attributes, visible enriched interactions, and a bounded set of possible matching contacts with their identifying evidence and visible interaction context
+- **Work:** delete candidates that have no interactions or only filtered interactions; otherwise ask the deduplication agent whether to merge, promote, or delete; then redirect or preserve linked state according to explicit merge rules
+- **Output:** canonical contact assignment, redirected links and identities where needed, cleaned-up orphaned candidates, and merge state that downstream workers can trust
+- **Post-Condition:** downstream work sees one surviving contact owner for the current graph state, while contacts that still depend on unenriched interaction evidence remain queued for a later dedup pass
 
 ### Contact Rollup
 

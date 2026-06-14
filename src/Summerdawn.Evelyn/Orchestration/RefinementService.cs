@@ -76,6 +76,80 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         return result;
     }
 
+    /// <summary>
+    /// Runs the contact-deduplication pass over all contacts that currently need it.
+    /// </summary>
+    public async Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default)
+    {
+        int startingContactCount = await CountRemainingDeduplicationContactsAsync(cancellationToken);
+        logger.LogInformation("Starting contact deduplication for {ContactCount} contacts.", startingContactCount);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var dedupStats = await ExecuteContactDeduplicationAsync(stats, cancellationToken);
+        int remainingContactCount = await CountRemainingDeduplicationContactsAsync(cancellationToken);
+
+        var result = new RefinementResult(0, 0, 0, dedupStats.Processed, dedupStats.Skipped, dedupStats.Errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+
+        logger.LogInformation(
+            "Finished contact deduplication with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
+            result.ContactsProcessed,
+            result.ContactsSkipped,
+            result.Errors,
+            remainingContactCount);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Runs contact deduplication for one chosen contact id and follows merge targets until that lineage settles.
+    /// </summary>
+    public async Task<RefinementResult> DeduplicateContactAsync(string contactId, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting contact deduplication for contact {ContactId}.", contactId);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        string? currentContactId = contactId;
+
+        while (!string.IsNullOrWhiteSpace(currentContactId))
+        {
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
+            var result = await worker.RunAsync(currentContactId, cancellationToken);
+            switch (result.Status)
+            {
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Promoted");
+                    currentContactId = null;
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Merged:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Merged");
+                    currentContactId = result.NextContactId;
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Deleted");
+                    currentContactId = null;
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped:
+                    skipped++;
+                    IncrementStat(stats, "Dedup:Skipped");
+                    currentContactId = null;
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Error:
+                    errors++;
+                    currentContactId = null;
+                    break;
+            }
+        }
+
+        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <inheritdoc />
     public void Dispose() => interactionMutationGate.Dispose();
 
@@ -213,6 +287,66 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
+    /// Runs the contact-deduplication pass one contact at a time because contact merges mutate shared graph ownership.
+    /// </summary>
+    private async Task<ContactStageStats> ExecuteContactDeduplicationAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
+    {
+        string[] contactIds = await dbContext.Contacts
+            .AsNoTracking()
+            .Where(contact => contact.NeedsDeduplication)
+            .OrderBy(contact => contact.Id)
+            .Select(contact => contact.Id)
+            .ToArrayAsync(cancellationToken);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        var queuedContactIds = new Queue<string>(contactIds);
+        var seenContactIds = new HashSet<string>(contactIds, StringComparer.Ordinal);
+
+        while (queuedContactIds.Count > 0)
+        {
+            string contactId = queuedContactIds.Dequeue();
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
+            var result = await worker.RunAsync(contactId, cancellationToken);
+            switch (result.Status)
+            {
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Promoted");
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Merged:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Merged");
+                    if (!string.IsNullOrWhiteSpace(result.NextContactId) && seenContactIds.Add(result.NextContactId))
+                    {
+                        queuedContactIds.Enqueue(result.NextContactId);
+                    }
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted:
+                    processed++;
+                    IncrementStat(stats, "Dedup:Deleted");
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped:
+                    skipped++;
+                    IncrementStat(stats, "Dedup:Skipped");
+                    break;
+                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Error:
+                    errors++;
+                    break;
+            }
+        }
+
+        logger.LogInformation(
+            "Finished contact deduplication worker pass with {Processed} processed contacts, {Skipped} skipped contacts, and {Errors} errors.",
+            processed,
+            skipped,
+            errors);
+
+        return new ContactStageStats(processed, skipped, errors);
+    }
+
+    /// <summary>
     /// Counts the interactions that still remain in the stage-three queue.
     /// </summary>
     private Task<int> CountRemainingInteractionsAsync(CancellationToken cancellationToken) =>
@@ -227,6 +361,12 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private Task<int> CountRemainingContactsAsync(CancellationToken cancellationToken) =>
         dbContext.Contacts.CountAsync(contact => contact.NeedsEnrichment, cancellationToken);
+
+    /// <summary>
+    /// Counts the contacts that still remain in the deduplication queue.
+    /// </summary>
+    private Task<int> CountRemainingDeduplicationContactsAsync(CancellationToken cancellationToken) =>
+        dbContext.Contacts.CountAsync(contact => contact.NeedsDeduplication, cancellationToken);
 
     /// <summary>
     /// Increments an integer counter in the per-run statistics map.

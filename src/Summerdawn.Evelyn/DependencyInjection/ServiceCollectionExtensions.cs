@@ -165,7 +165,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InteractionEnricher>();
         services.AddScoped<ContactPromptBuilder>();
         services.AddScoped<ContactEnricher>();
+        services.AddScoped<ContactDeduplicationPromptBuilder>();
+        services.AddScoped<IContactDeduplicator, ContactDeduplicator>();
         services.AddScoped<ContactEnrichmentWorker>();
+        services.AddScoped<ContactDeduplicationWorker>();
         services.AddScoped<RefinementService>();
 
         return new EvelynServicesBuilder(services);
