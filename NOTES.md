@@ -66,6 +66,8 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact deduplication now combines deterministic guardrails with an agent decision** — contacts with any unenriched interactions stay queued, contacts with no visible interactions are deleted outright, and surviving candidates are sent to a deduplication agent that decides merge, promote, or delete before rollup.
 - **Contact deduplication candidate discovery now stays agent-driven** — the deduplication agent can query a constrained derived-db schema through `execute_sql` instead of receiving a deterministic bounded match set from worker heuristics.
 - **Dedup guardrails currently prioritize observability over hard budgets** — `execute_sql` calls are debug-logged per statement, while SQL-call and time budgets remain a future option if live runs show they are needed.
+- **Contact deduplication now rechecks risky promote decisions before finalizing them** — when the agent promotes a full-name candidate, the worker still merges instead if there is exactly one likely existing match in noisy/reordered name text or in renamed-person email evidence.
+- **Combined multi-person contact labels can now collapse to one primary person** — when a candidate like `Patrick & Claudia Harnischmacher` has email evidence that clearly supports one named person, the worker promotes that canonical single-person contact and drops conflicting email identities from the other person.
 
 ### AI Agent Layer Design
 
@@ -114,6 +116,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **EF Core now stamps row-lifetime timestamps centrally** — derived entities opt into `CreatedUtc` / `LastUpdatedUtc` handling through marker interfaces, and `EvelynDbContextBase.SaveChanges` applies the timestamps so callers no longer assign them manually.
 - **Entity audit timestamps are UTC `DateTime` values in code** — SQLite still stores the underlying values through its text-compatible date/time mapping, but EF normalizes reads and writes to UTC `DateTime` so ordering and comparisons stay in the CLR type system.
 - **Agent-authored SQLite queries must account for case-sensitive text comparisons** — we are staying with SQLite's default text-comparison behavior for now rather than introducing custom collations, so query-oriented agents should be told explicitly that case sensitivity can affect name and identity matches.
+- **Newly written email identities are normalized to lowercase** — email matching is logically case-insensitive, so converted and newly created contact email values should be stored lowercased rather than relying on later query normalization alone.
 
 ### External Boundaries and Enrichment Writes
 

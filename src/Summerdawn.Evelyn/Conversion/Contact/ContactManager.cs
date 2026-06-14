@@ -125,7 +125,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         Id = Guid.NewGuid().ToString("D"),
                         ContactId = createdContact.Id,
                         Type = ContactIdentityType.EmailAddress,
-                        Value = ConversionHeuristics.NormalizeWhitespace(emailAddress),
+                        Value = ConversionHeuristics.NormalizeWhitespace(emailAddress).ToLowerInvariant(),
                         SourceMethod = sourceMethod,
                         SourceKind = sourceKind,
                         IsPrimary = true,

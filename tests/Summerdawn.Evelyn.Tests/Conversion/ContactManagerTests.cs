@@ -119,6 +119,21 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    public async Task ResolveOrCreateAsync_WithUppercaseEmail_StoresLowercaseIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var result = await manager.ResolveOrCreateAsync("Bob.Example@Example.COM", "Bob Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+        var identity = Assert.Single(await fixture.LoadContactIdentitiesAsync());
+
+        Assert.NotNull(result);
+        Assert.True(result.WasCreated);
+        Assert.Equal("bob.example@example.com", identity.Value);
+    }
+
+    [Fact]
     public async Task ResolveOrCreateAsync_WithEmailOnlyParticipant_CreatesEmptyDisplayName()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();

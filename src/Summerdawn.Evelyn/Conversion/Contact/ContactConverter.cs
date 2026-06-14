@@ -157,7 +157,9 @@ public sealed class ContactConverter
             Id = Guid.NewGuid().ToString("D"),
             ContactId = contact.Id,
             Type = type,
-            Value = ConversionHeuristics.NormalizeWhitespace(value),
+            Value = type == ContactIdentityType.EmailAddress
+                ? ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant()
+                : ConversionHeuristics.NormalizeWhitespace(value),
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
             IsPrimary = isPrimary,
