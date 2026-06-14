@@ -44,7 +44,7 @@ The most promising shape is to split the contact summary itself into two owned o
 
 Contact deduplication should be its own actor. Folding it into convert or either contact-facing enrichment worker would make those stages harder to reason about, especially once there are multiple possible source records for the same person and once contact enrichment and contact rollup start to write richer summaries and attributes.
 
-The open design question is not whether deduplication deserves its own actor; it does. The open question is when it should run and what evidence it is allowed to use.
+The current implementation direction is to let deterministic guardrails decide when not to run and when to hard-delete, then let an agent decide merge versus promote versus delete for the surviving candidate set. The key guardrails are: skip any candidate that still has unenriched interactions, delete candidates with no interactions or only filtered interactions, and only send a bounded match set plus visible interaction evidence to the agent.
 
 ## Initial Load
 

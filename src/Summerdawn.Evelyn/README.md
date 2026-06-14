@@ -70,6 +70,7 @@ Owns stage-three refinement on top of the derived graph.
 - filters and enriches collated interactions
 - adds deterministic and suggested participations
 - enriches contacts from raw Outlook notes, raw LinkedIn connection data, and optional shared-cache profile data
+- deduplicates contact candidates by skipping unresolved interaction evidence, deleting throwaway candidates, and using an agent-backed merge/promote/delete decision for surviving candidates
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 
@@ -126,6 +127,8 @@ The core pipeline commands surfaced by the dev harness are:
 - `enrich-interactions`
 - `enrich-contacts`
 - `run-agent`
+- `deduplicate-contacts`
+- `deduplicate-contact`
 - `query`
 
 ## Dependencies
