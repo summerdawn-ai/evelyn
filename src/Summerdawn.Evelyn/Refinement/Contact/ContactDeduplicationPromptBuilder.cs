@@ -63,29 +63,6 @@ public sealed class ContactDeduplicationPromptBuilder
             ? "Identities: none"
             : $"Identities: {string.Join(" | ", identities)}");
 
-        string[] attributes = contact.Attributes
-            .OrderBy(attribute => attribute.Type)
-            .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(attribute => $"{attribute.Type}: {attribute.Value}")
-            .Take(8)
-            .ToArray();
-        if (attributes.Length > 0)
-        {
-            builder.AppendLine($"Attributes: {string.Join(" | ", attributes)}");
-        }
-
-        string[] notes = contact.Notes
-            .OrderByDescending(note => note.ObservedUtc)
-            .ThenBy(note => note.Type)
-            .Select(note => ConversionHeuristics.NormalizeWhitespace(note.Text))
-            .Where(note => note.Length > 0)
-            .Take(3)
-            .ToArray();
-        if (notes.Length > 0)
-        {
-            builder.AppendLine($"Notes: {string.Join(" || ", notes)}");
-        }
-
         if (interactions.Count == 0)
         {
             builder.AppendLine("Visible interactions: none");
