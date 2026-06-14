@@ -88,11 +88,11 @@ Contact deduplication decides whether multiple derived contacts should be merged
 Global scheduling can still overlap with other workers, but for any specific contact lineage the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before deduplication would force later merge logic to reconcile competing summaries, notes, and attributes that should really have been written once to the canonical contact.
 
 - **Worker:** `ContactDeduplicationWorker`
-- **Scope:** one candidate contact evaluated against possible existing matches
+- **Scope:** one candidate contact; the agent can investigate possible matches through SQL tool calls
 - **Criteria / Eligibility:** the contact has `NeedsDeduplication = true`; candidates with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
 - **Input:** `contactId`
-- **Loaded Context:** the candidate contact, its identities, notes, attributes, visible enriched interactions, and a bounded set of possible matching contacts with their identifying evidence and visible interaction context
-- **Work:** delete candidates that have no interactions or only filtered interactions; otherwise ask the deduplication agent whether to merge, promote, or delete; then redirect or preserve linked state according to explicit merge rules
+- **Loaded Context:** the candidate contact, its identities, and visible enriched interactions, plus a constrained schema surface for SQL investigation
+- **Work:** delete candidates that have no interactions or only filtered interactions; otherwise ask the deduplication agent whether to merge, promote, or delete, with the agent discovering potential matches via `execute_sql`; then redirect or preserve linked state according to explicit merge rules
 - **Output:** canonical contact assignment, redirected links and identities where needed, cleaned-up orphaned candidates, and merge state that downstream workers can trust
 - **Post-Condition:** downstream work sees one surviving contact owner for the current graph state, while contacts that still depend on unenriched interaction evidence remain queued for a later dedup pass
 

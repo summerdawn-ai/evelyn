@@ -54,7 +54,7 @@
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-deduplication-system-prompt.md",
-      "Tools": []
+      "Tools": [ "execute_sql" ]
     }
   ]
 }

@@ -37,9 +37,11 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
             ["execute_sql"] = sp =>
             {
                 var dbContext = sp.GetRequiredService<EvelynDerivedDbContext>();
+                var logger = sp.GetRequiredService<ILogger<AIAgentFactory>>();
 
                 async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
                 {
+                    logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
                     var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
                     return JsonSerializer.Serialize(rows, RowSerializerOptions);
                 }

@@ -23,6 +23,8 @@ Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `So
 
 Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
 
+SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
+
 ## High-Level Diagram
 
 ```mermaid

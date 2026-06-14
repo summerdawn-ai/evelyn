@@ -45,12 +45,11 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
                 return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
             }
 
-            var possibleMatches = await LoadPossibleMatchesAsync(contact, cancellationToken);
-            var decision = await deduplicator.DeduplicateAsync(BuildContext(contact, possibleMatches), cancellationToken);
+            var decision = await deduplicator.DeduplicateAsync(BuildContext(contact), cancellationToken);
 
             return decision.Action switch
             {
-                ContactDeduplicationAction.Merge => await MergeAsync(contact, possibleMatches, decision, cancellationToken),
+                ContactDeduplicationAction.Merge => await MergeAsync(contact, decision, cancellationToken),
                 ContactDeduplicationAction.Promote => await PromoteAsync(contact, decision, cancellationToken),
                 ContactDeduplicationAction.Delete => await DeleteAsync(contact, decision, cancellationToken),
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
@@ -64,59 +63,9 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     }
 
     /// <summary>
-    /// Loads the bounded set of possible existing matches for one contact candidate.
+    /// Builds the agent context from the candidate and its visible interaction evidence.
     /// </summary>
-    private async Task<List<ContactEntity>> LoadPossibleMatchesAsync(ContactEntity candidate, CancellationToken cancellationToken)
-    {
-        var allContacts = await dbContext.Contacts
-            .AsNoTracking()
-            .Include(contact => contact.Identities)
-            .Include(contact => contact.Attributes)
-            .Include(contact => contact.Notes)
-            .Include(contact => contact.Participations)
-            .ThenInclude(participation => participation.Interaction)
-            .Where(contact => contact.Id != candidate.Id)
-            .OrderBy(contact => contact.Id)
-            .ToListAsync(cancellationToken);
-        var lookup = ContactLookupIndex.Create(allContacts);
-        var candidateIds = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var identity in candidate.Identities)
-        {
-            string? lookupKey = ConversionHeuristics.IdentityLookupKey(identity.Type, identity.Value);
-            if (lookupKey is not null && lookup.IdentityIndex.TryGetValue((identity.Type, lookupKey), out string? contactId))
-            {
-                candidateIds.Add(contactId);
-            }
-        }
-
-        foreach (string key in ConversionHeuristics.NameKeys(candidate.DisplayName, $"{candidate.GivenName ?? string.Empty} {candidate.FamilyName ?? string.Empty}"))
-        {
-            if (lookup.NameIndex.TryGetValue(key, out var matches))
-            {
-                candidateIds.UnionWith(matches);
-            }
-        }
-
-        foreach (var contact in allContacts)
-        {
-            if (SharesFamilyNameAndFirstInitial(candidate, contact))
-            {
-                candidateIds.Add(contact.Id);
-            }
-        }
-
-        return allContacts
-            .Where(contact => candidateIds.Contains(contact.Id))
-            .OrderBy(contact => contact.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(contact => contact.Id, StringComparer.Ordinal)
-            .ToList();
-    }
-
-    /// <summary>
-    /// Builds the agent context from the candidate and its possible matches.
-    /// </summary>
-    private static ContactDeduplicationContext BuildContext(ContactEntity candidate, IReadOnlyList<ContactEntity> possibleMatches)
+    private static ContactDeduplicationContext BuildContext(ContactEntity candidate)
     {
         var candidateInteractions = candidate.Participations
             .Select(participation => participation.Interaction)
@@ -124,33 +73,22 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             .DistinctBy(interaction => interaction.Id)
             .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
             .ToArray();
-        var matchInteractions = possibleMatches.ToDictionary(
-            contact => contact.Id,
-            contact => (IReadOnlyList<InteractionEntity>)contact.Participations
-                .Select(participation => participation.Interaction)
-                .Where(IsVisibleInteraction)
-                .DistinctBy(interaction => interaction.Id)
-                .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
-                .ToArray(),
-            StringComparer.Ordinal);
-
-        return new ContactDeduplicationContext(candidate, candidateInteractions, possibleMatches, matchInteractions);
+        return new ContactDeduplicationContext(candidate, candidateInteractions);
     }
 
     /// <summary>
     /// Merges the candidate contact into the chosen target and schedules the target for follow-up review.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> MergeAsync(ContactEntity candidate, IReadOnlyList<ContactEntity> possibleMatches, ContactDeduplicationDecision decision,
-        CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> MergeAsync(ContactEntity candidate, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
     {
         if (decision.TargetContactId is null)
         {
             throw new InvalidOperationException($"Contact '{candidate.Id}' cannot merge without a target contact id.");
         }
-
-        var targetSnapshot = possibleMatches.SingleOrDefault(contact => contact.Id == decision.TargetContactId)
-            ?? throw new InvalidOperationException(
-                $"Contact '{candidate.Id}' received an invalid merge target '{decision.TargetContactId}'.");
+        if (string.Equals(candidate.Id, decision.TargetContactId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Contact '{candidate.Id}' cannot merge into itself.");
+        }
 
         var target = await dbContext.Contacts
             .Include(contact => contact.Identities)
@@ -158,7 +96,9 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             .Include(contact => contact.Notes)
             .Include(contact => contact.Participations)
             .ThenInclude(participation => participation.Interaction)
-            .SingleAsync(contact => contact.Id == decision.TargetContactId, cancellationToken);
+            .SingleOrDefaultAsync(contact => contact.Id == decision.TargetContactId, cancellationToken)
+            ?? throw new InvalidOperationException(
+                $"Contact '{candidate.Id}' received an invalid merge target '{decision.TargetContactId}'.");
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -175,7 +115,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Merged contact {Candidate} into {Target}. Reason: {Reason}", candidate.ToDisplayString(), targetSnapshot.ToDisplayString(), decision.Reason);
+        logger.LogInformation("Merged contact {Candidate} into {Target}. Reason: {Reason}", candidate.ToDisplayString(), target.ToDisplayString(), decision.Reason);
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Merged, target.Id);
     }
 
@@ -380,40 +320,6 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     /// </summary>
     private static string BuildParticipationKey(string interactionId, DataSourceMethod sourceMethod) =>
         $"{interactionId}|{sourceMethod}";
-
-    /// <summary>
-    /// Determines whether two contacts share a family name and compatible first initial, which is common for provisional interaction-derived candidates.
-    /// </summary>
-    private static bool SharesFamilyNameAndFirstInitial(ContactEntity left, ContactEntity right)
-    {
-        var (leftGivenName, leftFamilyName) = GetNameParts(left);
-        var (rightGivenName, rightFamilyName) = GetNameParts(right);
-        if (leftGivenName is null || leftFamilyName is null || rightGivenName is null || rightFamilyName is null)
-        {
-            return false;
-        }
-
-        return string.Equals(leftFamilyName, rightFamilyName, StringComparison.OrdinalIgnoreCase) &&
-            leftGivenName[0] == rightGivenName[0];
-    }
-
-    /// <summary>
-    /// Extracts normalized given/family name parts either from explicit fields or from the display name.
-    /// </summary>
-    private static (string? GivenName, string? FamilyName) GetNameParts(ContactEntity contact)
-    {
-        string? givenName = ConversionHeuristics.BestNonEmpty(contact.GivenName);
-        string? familyName = ConversionHeuristics.BestNonEmpty(contact.FamilyName);
-        if (!string.IsNullOrWhiteSpace(givenName) && !string.IsNullOrWhiteSpace(familyName))
-        {
-            return (ConversionHeuristics.NormalizeName(givenName), ConversionHeuristics.NormalizeName(familyName));
-        }
-
-        var split = ConversionHeuristics.SplitDisplayName(contact.DisplayName);
-        string normalizedGivenName = ConversionHeuristics.NormalizeName(split.GivenName);
-        string normalizedFamilyName = ConversionHeuristics.NormalizeName(split.FamilyName);
-        return normalizedGivenName.Length == 0 || normalizedFamilyName.Length == 0 ? (null, null) : (normalizedGivenName, normalizedFamilyName);
-    }
 
     /// <summary>
     /// Represents the worker outcome for one contact-deduplication review.

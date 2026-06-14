@@ -64,6 +64,8 @@ This file is append-only. Existing entries are historical records and later chan
 - **Stage orchestration and stage work are separate responsibilities** — stage entry-point services live under `Summerdawn.Evelyn.Orchestration`, while deterministic/agentic workers, builders, and helpers stay in the capability namespaces that own the actual work.
 - **Refinement is a stage, not one indivisible action** — user-facing entry points can trigger interaction and contact refinement independently, even though both belong to the same stage-three refinement area.
 - **Contact deduplication now combines deterministic guardrails with an agent decision** — contacts with any unenriched interactions stay queued, contacts with no visible interactions are deleted outright, and surviving candidates are sent to a deduplication agent that decides merge, promote, or delete before rollup.
+- **Contact deduplication candidate discovery now stays agent-driven** — the deduplication agent can query a constrained derived-db schema through `execute_sql` instead of receiving a deterministic bounded match set from worker heuristics.
+- **Dedup guardrails currently prioritize observability over hard budgets** — `execute_sql` calls are debug-logged per statement, while SQL-call and time budgets remain a future option if live runs show they are needed.
 
 ### AI Agent Layer Design
 
@@ -111,6 +113,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **EF Core entity audit timestamps describe database row lifetime, not source-system timestamps** — entity properties and SQLite columns are named `CreatedUtc` / `LastUpdatedUtc` and should be stamped from current UTC time when Evelyn creates or mutates rows.
 - **EF Core now stamps row-lifetime timestamps centrally** — derived entities opt into `CreatedUtc` / `LastUpdatedUtc` handling through marker interfaces, and `EvelynDbContextBase.SaveChanges` applies the timestamps so callers no longer assign them manually.
 - **Entity audit timestamps are UTC `DateTime` values in code** — SQLite still stores the underlying values through its text-compatible date/time mapping, but EF normalizes reads and writes to UTC `DateTime` so ordering and comparisons stay in the CLR type system.
+- **Agent-authored SQLite queries must account for case-sensitive text comparisons** — we are staying with SQLite's default text-comparison behavior for now rather than introducing custom collations, so query-oriented agents should be told explicitly that case sensitivity can affect name and identity matches.
 
 ### External Boundaries and Enrichment Writes
 

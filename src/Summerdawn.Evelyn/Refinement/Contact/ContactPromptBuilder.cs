@@ -96,23 +96,6 @@ public sealed class ContactPromptBuilder
         var builder = new StringBuilder();
         builder.AppendLine("Candidate contact");
         AppendDeduplicationContact(builder, context.Candidate, context.CandidateInteractions);
-        builder.AppendLine();
-        builder.AppendLine("Possible matches");
-
-        if (context.PossibleMatches.Count == 0)
-        {
-            builder.AppendLine("None.");
-        }
-        else
-        {
-            foreach (var match in context.PossibleMatches.OrderBy(candidate => candidate.Id, StringComparer.Ordinal))
-            {
-                builder.AppendLine();
-                builder.AppendLine($"Match option: {match.Id}");
-                context.MatchInteractions.TryGetValue(match.Id, out var interactions);
-                AppendDeduplicationContact(builder, match, interactions ?? []);
-            }
-        }
 
         return builder.ToString().TrimEnd();
     }
@@ -186,7 +169,11 @@ public sealed class ContactPromptBuilder
             .Take(6))
         {
             string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? interaction.Type.ToString();
-            builder.AppendLine($"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}");
+            string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
+            builder.AppendLine(
+                timeframe is null
+                    ? $"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}"
+                    : $"- {interaction.Type} ({timeframe}): {ConversionHeuristics.NormalizeWhitespace(label)}");
         }
     }
 
