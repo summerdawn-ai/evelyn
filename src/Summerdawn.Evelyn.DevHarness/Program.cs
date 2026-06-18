@@ -46,8 +46,14 @@ public static class Program
                 "enrich-interactions", "Run stage-three interaction refinement on derived interactions.",
                 static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
             CreateCommand(
+                "enrich-interaction", "Run stage-three interaction refinement for one derived interaction id.",
+                static (handler, arguments, cancellationToken) => handler.EnrichInteractionAsync(arguments, cancellationToken)),
+            CreateCommand(
                 "enrich-contacts", "Run stage-three contact refinement on derived contacts.",
                 static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken)),
+            CreateCommand(
+                "enrich-contact", "Run stage-three contact refinement for one derived contact id.",
+                static (handler, arguments, cancellationToken) => handler.EnrichContactAsync(arguments, cancellationToken)),
             CreateCommand(
                 "deduplicate-contacts", "Run stage-three contact deduplication on unresolved derived identities.",
                 static (handler, arguments, cancellationToken) => handler.DeduplicateContactsAsync(arguments, cancellationToken)),

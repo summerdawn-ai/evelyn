@@ -124,7 +124,9 @@ The core pipeline commands surfaced by the dev harness are:
 - `create-db-shared`
 - `convert`
 - `enrich-interactions`
+- `enrich-interaction`
 - `enrich-contacts`
+- `enrich-contact`
 - `run-agent`
 - `deduplicate-contacts`
 - `deduplicate-contact`

@@ -47,6 +47,46 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
+    /// Runs the interaction-filtering and enrichment pass for one chosen interaction id.
+    /// </summary>
+    public async Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int processed = 0;
+        int filteredPrivate = 0;
+        int filteredIrrelevant = 0;
+        int errors = 0;
+
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var worker = CreateInteractionWorker(scope.ServiceProvider, contactManager);
+        var result = await worker.RunAsync(interactionId, interactionMutationGate, cancellationToken);
+        switch (result.Status)
+        {
+            case InteractionEnrichmentWorker.InteractionWorkStatus.Enriched:
+                processed++;
+                IncrementStat(stats, result.InteractionType?.ToString() ?? "Unknown");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredPrivate:
+                processed++;
+                filteredPrivate++;
+                IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredIrrelevant:
+                processed++;
+                filteredIrrelevant++;
+                IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
+                errors++;
+                break;
+        }
+
+        return new RefinementResult(processed, filteredPrivate, filteredIrrelevant, 0, 0, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Runs the contact-enrichment pass over all contacts that currently need it.
     /// </summary>
     public async Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default)
@@ -72,6 +112,40 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             remainingContactCount);
 
         return result;
+    }
+
+    /// <summary>
+    /// Runs the contact-enrichment pass for one chosen contact id.
+    /// </summary>
+    public async Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var worker = scope.ServiceProvider.GetRequiredService<ContactEnrichmentWorker>();
+        var result = await worker.RunAsync(contactId, cancellationToken);
+        switch (result.Status)
+        {
+            case ContactEnrichmentWorker.ContactWorkStatus.Enriched:
+                processed++;
+                IncrementStat(stats, "Contact");
+                IncrementStat(stats, $"Contact:{result.SourceKind}");
+                break;
+            case ContactEnrichmentWorker.ContactWorkStatus.Skipped:
+                skipped++;
+                IncrementStat(stats, "Contact:Skipped");
+                break;
+            case ContactEnrichmentWorker.ContactWorkStatus.Error:
+                errors++;
+                break;
+        }
+
+        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>

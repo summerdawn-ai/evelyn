@@ -108,6 +108,25 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
+    /// Runs stage-three interaction refinement for one chosen derived interaction identifier.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichInteractionAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().EnrichInteractionAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+
+        Console.WriteLine($"processed={result.Processed}");
+        Console.WriteLine($"filtered_private={result.FilteredPrivate}");
+        Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
     /// Runs stage-three contact refinement on derived contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -115,6 +134,24 @@ internal sealed class CommandHandler(IServiceProvider services)
     public async Task EnrichContactsAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().EnrichContactsAsync(cancellationToken);
+
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs stage-three contact refinement for one chosen derived contact identifier.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichContactAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().EnrichContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
 
         Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
         Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
