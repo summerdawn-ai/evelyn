@@ -42,7 +42,6 @@ public sealed class ContactManagerTests
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.EmailConversation,
-                        IsPrimary = true,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },

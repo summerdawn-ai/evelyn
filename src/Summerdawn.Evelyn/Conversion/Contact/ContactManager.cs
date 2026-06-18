@@ -51,7 +51,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         Value = match.SuggestedIdentity.Value,
                         SourceMethod = match.SuggestedIdentity.SourceMethod,
                         SourceKind = match.SuggestedIdentity.SourceKind,
-                        IsPrimary = match.SuggestedIdentity.IsPrimary,
                         SourceConfidence = match.SuggestedIdentity.SourceConfidence,
                         SourceEvidence = match.SuggestedIdentity.SourceEvidence,
                     };
@@ -128,7 +127,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         Value = ConversionHeuristics.NormalizeWhitespace(emailAddress).ToLowerInvariant(),
                         SourceMethod = sourceMethod,
                         SourceKind = sourceKind,
-                        IsPrimary = true,
                         SourceConfidence = 0.85,
                         SourceEvidence = $"Seeded email identity from unmatched source participant '{sourceLabel}'.",
                     });
@@ -145,7 +143,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                         Value = ConversionHeuristics.NormalizeWhitespace(linkedInProfileUrl),
                         SourceMethod = sourceMethod,
                         SourceKind = sourceKind,
-                        IsPrimary = true,
                         SourceConfidence = 0.9,
                         SourceEvidence = $"Seeded LinkedIn identity from unmatched source participant '{sourceLabel}'.",
                     });

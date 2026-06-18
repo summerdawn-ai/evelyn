@@ -18,23 +18,6 @@ public sealed class ContactDeduplicationPromptBuilder
         var builder = new StringBuilder();
         builder.AppendLine("Candidate contact");
         AppendContact(builder, context.Candidate, context.CandidateInteractions);
-        builder.AppendLine();
-        builder.AppendLine("Possible matches");
-
-        if (context.PossibleMatches.Count == 0)
-        {
-            builder.AppendLine("None.");
-        }
-        else
-        {
-            foreach (var match in context.PossibleMatches.OrderBy(candidate => candidate.Id, StringComparer.Ordinal))
-            {
-                builder.AppendLine();
-                builder.AppendLine($"Match option: {match.Id}");
-                context.MatchInteractions.TryGetValue(match.Id, out var interactions);
-                AppendContact(builder, match, interactions ?? []);
-            }
-        }
 
         return builder.ToString().TrimEnd();
     }
@@ -55,9 +38,8 @@ public sealed class ContactDeduplicationPromptBuilder
 
         string[] identities = contact.Identities
             .OrderBy(identity => identity.Type)
-            .ThenByDescending(identity => identity.IsPrimary)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(identity => $"{identity.Type}: {identity.Value}{(identity.IsPrimary ? " (primary)" : string.Empty)}")
+            .Select(identity => $"{identity.Type}: {identity.Value}")
             .ToArray();
         builder.AppendLine(identities.Length == 0
             ? "Identities: none"

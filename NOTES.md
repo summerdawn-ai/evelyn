@@ -100,6 +100,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact rollups are derived data** — fields such as relationship strength, category, and summary should be recalculated when the linked interaction history changes.
 - **Avoid one overloaded state field for everything** — use `ProcessingState` for workflow progression and independent flags for independent concerns such as confidentiality or irrelevance.
 - **Application-owned IDs use canonical dashed GUID strings** — SQLite stores those IDs in normal `TEXT` columns, but derived/shared primary and foreign keys should serialize as dashed GUID text rather than source-shaped or dashless identifiers.
+- **There is no contact-scoped primary identity flag** — if the product needs a preference order for display or enrichment, that should come from a global ordering of `ContactIdentityType` values instead of a per-contact `IsPrimary` column. The enum order is the canonical preference order for now.
 
 ### Implementation Choices
 

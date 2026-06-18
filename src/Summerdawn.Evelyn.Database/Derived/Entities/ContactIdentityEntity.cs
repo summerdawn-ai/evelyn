@@ -47,11 +47,6 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required DataSourceKind SourceKind { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether this is the primary identity of its kind.
-    /// </summary>
-    public bool IsPrimary { get; set; }
-
-    /// <summary>
     /// Gets or sets the confidence score of the identity provenance.
     /// </summary>
     public double? SourceConfidence { get; set; }

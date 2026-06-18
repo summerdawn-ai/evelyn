@@ -275,7 +275,6 @@ public sealed class ContactDeduplicationWorkerTests
             Value = value,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,
-            IsPrimary = true,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };

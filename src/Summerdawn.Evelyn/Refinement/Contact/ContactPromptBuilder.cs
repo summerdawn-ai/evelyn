@@ -148,9 +148,8 @@ public sealed class ContactPromptBuilder
 
         string[] identities = contact.Identities
             .OrderBy(identity => identity.Type)
-            .ThenByDescending(identity => identity.IsPrimary)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(identity => $"{identity.Type}: {identity.Value}{(identity.IsPrimary ? " (primary)" : string.Empty)}")
+            .Select(identity => $"{identity.Type}: {identity.Value}")
             .ToArray();
         builder.AppendLine(identities.Length == 0
             ? "Identities: none"
