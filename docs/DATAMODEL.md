@@ -147,6 +147,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `ContactId` | `TEXT` | Yes | FK to `Contact(Id)` |
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Value` | `TEXT` | Yes | Normalized identity payload |
+| `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, and `CreatedUtc`.
 

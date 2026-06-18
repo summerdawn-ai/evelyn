@@ -35,6 +35,11 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required string Value { get; set; }
 
     /// <summary>
+    /// Gets or sets when this identity was created in the source system (not row lifetime).
+    /// </summary>
+    public string? SourceCreatedUtc { get; set; }
+
+    /// <summary>
     /// Gets or sets the method that produced the identity.
     /// </summary>
     [Required]

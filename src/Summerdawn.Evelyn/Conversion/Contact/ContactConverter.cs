@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -15,8 +13,8 @@ public sealed class ContactConverter
     /// </summary>
     /// <param name="contacts">The raw Outlook contacts.</param>
     /// <param name="linkedInConnections">The raw LinkedIn connections.</param>
-    /// <returns>The converted contacts together with their seeded identities.</returns>
-    public IReadOnlyList<ConvertedContact> Convert(IReadOnlyCollection<ContactRecord> contacts, IReadOnlyCollection<LinkedInConnectionRecord> linkedInConnections)
+    /// <returns>The converted contact entities together with their seeded identities and notes.</returns>
+    public IReadOnlyList<ContactEntity> Convert(IReadOnlyCollection<ContactRecord> contacts, IReadOnlyCollection<LinkedInConnectionRecord> linkedInConnections)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
@@ -29,8 +27,6 @@ public sealed class ContactConverter
                 continue;
             }
 
-            string sourceObservedUtc = ConversionHeuristics.BestNonEmpty(row.CreatedAtUtc, row.LastModifiedAtUtc) ??
-                DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
             var contact = new MutableContact
             {
                 Id = Guid.NewGuid().ToString("D"),
@@ -50,11 +46,11 @@ public sealed class ContactConverter
             };
 
             AddIdentity(contact, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 1.0,
-                "Immutable Outlook contact id.", sourceObservedUtc);
+                "Immutable Outlook contact id.", row.CreatedAtUtc);
             foreach (string address in ConversionHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
             {
                 AddIdentity(contact, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 0.95,
-                    "Email address from Outlook contact.", sourceObservedUtc);
+                    "Email address from Outlook contact.");
             }
 
             convertedContacts[contact.Id] = contact;
@@ -71,7 +67,7 @@ public sealed class ContactConverter
             }
 
             (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(fullName);
-            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
+            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToContactEntity()));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string key in ConversionHeuristics.NameKeys(fullName))
             {
@@ -111,23 +107,22 @@ public sealed class ContactConverter
             // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
             contact.PrimaryCompany = ConversionHeuristics.BestNonEmpty(contact.PrimaryCompany, row.Company);
             contact.PrimaryTitle = ConversionHeuristics.BestNonEmpty(contact.PrimaryTitle, row.Position);
-            string interactionTimestamp = ConversionHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn) ??
-                DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            string? linkedInSourceCreated = ConversionHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn);
 
             AddIdentity(
                 contact, ContactIdentityType.LinkedInProfileUrl, row.ProfileUrl, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, 1.0,
-                "LinkedIn profile URL from connections export.", interactionTimestamp);
+                "LinkedIn profile URL from connections export.", linkedInSourceCreated);
             if (!string.IsNullOrWhiteSpace(row.EmailAddress))
             {
                 AddIdentity(
                     contact, ContactIdentityType.EmailAddress, row.EmailAddress!, DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic, 0.75,
-                    "Email address from LinkedIn connections export.", interactionTimestamp);
+                    "Email address from LinkedIn connections export.");
             }
         }
 
         return convertedContacts.Values
-            .Select(contact => contact.ToConvertedContact())
-            .OrderBy(contact => contact.Contact.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(contact => contact.ToContactEntity())
+            .OrderBy(contact => contact.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
@@ -135,7 +130,7 @@ public sealed class ContactConverter
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
     private static void AddIdentity(MutableContact contact, ContactIdentityType type, string value, DataSourceKind sourceKind, DataSourceMethod sourceMethod,
-        double confidence, string evidence, string sourceObservedUtc)
+        double confidence, string evidence, string? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
         string? lookupKey = ConversionHeuristics.IdentityLookupKey(type, value);
@@ -159,11 +154,11 @@ public sealed class ContactConverter
             Value = type == ContactIdentityType.EmailAddress
                 ? ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant()
                 : ConversionHeuristics.NormalizeWhitespace(value),
+            SourceCreatedUtc = sourceCreatedUtc,
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
             SourceConfidence = confidence,
             SourceEvidence = evidence,
-            SourceObservedUtc = sourceObservedUtc,
         };
     }
 
@@ -202,28 +197,24 @@ public sealed class ContactConverter
         /// <summary>
         /// Materializes the mutable contact aggregate into the converted entity graph shape.
         /// </summary>
-        public ConvertedContact ToConvertedContact()
+        public ContactEntity ToContactEntity()
         {
             var identities = Identities.Values
-                .Select(
-                    identity => new ConvertedContactIdentity
-                    {
-                        Identity = new ContactIdentityEntity
-                        {
-                            Id = identity.Id,
-                            ContactId = identity.ContactId,
-                            Type = identity.Type,
-                            Value = identity.Value,
-                            SourceMethod = identity.SourceMethod,
-                            SourceKind = identity.SourceKind,
-                            SourceConfidence = identity.SourceConfidence,
-                            SourceEvidence = identity.SourceEvidence,
-                        },
-                        SourceObservedUtc = identity.SourceObservedUtc,
-                    })
+                .Select(identity => new ContactIdentityEntity
+                {
+                    Id = identity.Id,
+                    ContactId = identity.ContactId,
+                    Type = identity.Type,
+                    Value = identity.Value,
+                    SourceCreatedUtc = identity.SourceCreatedUtc,
+                    SourceMethod = identity.SourceMethod,
+                    SourceKind = identity.SourceKind,
+                    SourceConfidence = identity.SourceConfidence,
+                    SourceEvidence = identity.SourceEvidence,
+                })
                 .ToList();
 
-            var contact = new ContactEntity
+            return new ContactEntity
             {
                 Id = Id,
                 DisplayName = DisplayName,
@@ -242,12 +233,6 @@ public sealed class ContactConverter
                 SourceConfidence = SourceConfidence,
                 SourceEvidence = SourceEvidence,
                 Notes = BuildImportedNotes(Id, NoteText),
-                Identities = identities.Select(identity => identity.Identity).ToList(),
-            };
-
-            return new ConvertedContact
-            {
-                Contact = contact,
                 Identities = identities,
             };
         }
@@ -285,6 +270,8 @@ public sealed class ContactConverter
 
         public required string Value { get; init; }
 
+        public string? SourceCreatedUtc { get; init; }
+
         public required DataSourceMethod SourceMethod { get; init; }
 
         public required DataSourceKind SourceKind { get; init; }
@@ -292,7 +279,5 @@ public sealed class ContactConverter
         public required double SourceConfidence { get; set; }
 
         public required string SourceEvidence { get; init; }
-
-        public required string SourceObservedUtc { get; init; }
     }
 }

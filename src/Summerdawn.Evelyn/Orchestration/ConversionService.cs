@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, ContactSourceAttributeBuilder contactSourceAttributeBuilder, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConversionService> logger)
+public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Rebuilds the derived graph from the current raw snapshot by converting contacts first and interactions afterwards.
@@ -31,22 +31,15 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
 
         // Seed contacts first because all later interaction converters depend on contact resolution being initialized.
         var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
-        var contactSourceAttributes = contactSourceAttributeBuilder.Build(convertedContacts);
-        await dbContext.Contacts.AddRangeAsync(convertedContacts.Select(contact => contact.Contact), cancellationToken);
+        await dbContext.Contacts.AddRangeAsync(convertedContacts, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
-        int sourceNoteCount = convertedContacts.Sum(contact => contact.Contact.Notes.Count);
+        int sourceNoteCount = convertedContacts.Sum(contact => contact.Notes.Count);
         logger.LogInformation(
-            "Finished contact conversion with {ContactCount} contacts, {SourceAttributeCount} source date attributes, and {SourceNoteCount} source notes.",
+            "Finished contact conversion with {ContactCount} contacts and {SourceNoteCount} source notes.",
             convertedContacts.Count,
-            contactSourceAttributes.Count,
             sourceNoteCount);
-
-        // Persist source date attributes before initializing the interaction converters.
-        await dbContext.ContactAttributes.AddRangeAsync(contactSourceAttributes, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
-        dbContext.ChangeTracker.Clear();
 
         // Convert each source stream separately before merging the collated interactions into one write batch.
         var emailConversations = emailConversationSplitter.Split(snapshot.EmailMessages);
@@ -84,7 +77,6 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
             ["seed_contacts_total"] = convertedContacts.Count,
             ["outlook_contacts_total"] = snapshot.Contacts.Count,
             ["linkedin_connections_total"] = snapshot.LinkedInConnections.Count,
-            ["source_attributes_total"] = contactSourceAttributes.Count,
             ["source_notes_total"] = sourceNoteCount,
             ["email_conversations_total"] = emailInteractions.Count,
             ["linkedin_conversations_total"] = linkedInInteractions.Count,
@@ -167,4 +159,3 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         dbContext.ChangeTracker.Clear();
     }
 }
-
