@@ -109,15 +109,6 @@ public sealed class EmailInteractionConverterTests
                 },
                 StringComparer.OrdinalIgnoreCase);
 
-        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(Array.Empty<ContactEntity>()));
-
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
-            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
-            => Task.FromResult<ContactResolutionResult?>(null);
-
         public Task<ContactIdentityEntity?> GetOrCreateInteractionParticipantIdentityAsync(string? participantValue, string? displayName, DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
         {
             if (participantValue is not null && knownContactsByEmail.TryGetValue(participantValue, out var identity))

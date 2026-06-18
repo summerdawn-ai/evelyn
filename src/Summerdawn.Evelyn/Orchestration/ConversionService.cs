@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConversionService> logger)
+public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Rebuilds the derived graph from the current raw snapshot by converting contacts first and interactions afterwards.
@@ -36,7 +36,6 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         await dbContext.ContactIdentities.AddRangeAsync(linkedInIdentities, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
-        await contactManager.InitializeAsync(cancellationToken);
         int sourceNoteCount = convertedContacts.Sum(contact => contact.Notes.Count);
         logger.LogInformation(
             "Finished contact conversion with {ContactCount} contacts and {SourceNoteCount} source notes.",

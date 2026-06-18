@@ -29,7 +29,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             startingInteractionCount,
             MaxConcurrentWorkers);
 
-        await contactManager.InitializeAsync(cancellationToken);
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var interactionStats = await ExecuteInteractionRefinementAsync(stats, cancellationToken);
         int remainingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);

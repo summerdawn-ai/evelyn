@@ -120,6 +120,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Entity audit timestamps are UTC `DateTime` values in code** — SQLite still stores the underlying values through its text-compatible date/time mapping, but EF normalizes reads and writes to UTC `DateTime` so ordering and comparisons stay in the CLR type system.
 - **Agent-authored SQLite queries must account for case-sensitive text comparisons** — we are staying with SQLite's default text-comparison behavior for now rather than introducing custom collations, so query-oriented agents should be told explicitly that case sensitivity can affect name and identity matches.
 - **Newly written email identities are normalized to lowercase** — email matching is logically case-insensitive, so converted and newly created contact email values should be stored lowercased rather than relying on later query normalization alone.
+- **`ContactManager` no longer owns a cross-run contact cache or comparer-based resolver** — interaction participant and mention identity creation now uses direct database lookups keyed by the raw identity fact, and the old provisional-contact resolver path has been removed.
 
 ### External Boundaries and Enrichment Writes
 
