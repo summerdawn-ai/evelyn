@@ -57,7 +57,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     }
 
     /// <summary>
-    /// Builds the agent context from the unresolved identity and its visible interaction evidence.
+    /// Builds the agent context from the unresolved identity and its visible enriched interaction evidence.
     /// </summary>
     private static ContactDeduplicationContext BuildContext(ContactIdentityEntity candidateIdentity)
     {
@@ -108,10 +108,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         identity.ContactId = target.Id;
         identity.Contact = target;
         target.NeedsEnrichment = true;
-        if (identity.Participations.Select(participation => participation.Interaction).Any(IsVisibleInteraction))
-        {
-            target.NeedsRollup = true;
-        }
+        target.NeedsRollup = true;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -148,7 +145,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = true,
-            NeedsRollup = identity.Participations.Select(participation => participation.Interaction).Any(IsVisibleInteraction),
+            NeedsRollup = true,
             SourceMethod = identity.SourceMethod,
             SourceKind = identity.SourceKind,
             SourceConfidence = identity.SourceConfidence,

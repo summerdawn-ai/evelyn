@@ -60,7 +60,7 @@ public sealed class ContactDeduplicationWorkerTests
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Alice Example", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
             CreateContact("contact-1", "Alice Example"),
-            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup."),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup.", isIrrelevant: true),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
@@ -87,7 +87,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Charles Bennett", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
-            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Dinner with Charles."),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Dinner with Charles.", isIrrelevant: true),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(

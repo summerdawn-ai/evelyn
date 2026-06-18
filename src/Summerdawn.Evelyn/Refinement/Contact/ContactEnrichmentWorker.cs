@@ -16,7 +16,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// </summary>
     public async Task<ContactWorkResult> RunAsync(string contactId, CancellationToken cancellationToken = default)
     {
-        // Load the tracked contact with identities because enrichment may update summary and generated attributes.
+        // Load the tracked contact with identities because enrichment resolves source-backed material from those attached identities.
         var contact = await dbContext.Contacts
             .Include(candidate => candidate.Identities)
             .SingleOrDefaultAsync(candidate => candidate.Id == contactId, cancellationToken);
@@ -48,7 +48,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
-            // Persist the summary/topics and clear the eligibility marker together so reruns stay idempotent.
+            // Persist the summary/topics and clear only the source-backed enrichment flag so rollup stays independently scheduled.
             await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
@@ -110,7 +110,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
 
         contact.Summary = summary;
         contact.NeedsEnrichment = false;
-        contact.NeedsRollup = true;
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.ContactAttributes

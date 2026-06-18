@@ -74,12 +74,12 @@ This split probably wants a matching data-model boundary. The stable source-back
 
 - **Worker:** `ContactEnrichmentWorker`
 - **Scope:** one derived contact with source-backed profile material
-- **Criteria / Eligibility:** the contact has source-backed material that can support contact-local enrichment and its source-profile result is missing or stale; unresolved interaction-only identities are out of scope for this worker
+- **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, cached or live public LinkedIn profile data, imported contact notes, and optionally the current source-backed summary and attributes when rerunning incrementally
-- **Work:** review source-backed contact material only, decide whether the current source-profile summary still holds, and write the stable contact profile result without depending on interaction history
-- **Output:** source-backed contact summary, source-backed notes when needed, and source-backed contact-owned attributes
-- **Post-Condition:** the contact has a current source-profile enrichment result and does not need this worker again until its source-backed material changes
+- **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `OutlookContactId` and `LinkedInProfileUrl`
+- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment agent for a stable profile summary plus topic list when that source material exists, and replace generated contact topic attributes; this worker does not decide interaction-rollup eligibility
+- **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
+- **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.NeedsRollup` is unchanged by this worker
 
 ### Contact Deduplication
 
@@ -89,12 +89,12 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 - **Worker:** `ContactDeduplicationWorker`
 - **Scope:** one unresolved identity; the agent can investigate possible matches through SQL tool calls
-- **Criteria / Eligibility:** the identity has `ContactId IS NULL`; identities with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
+- **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
 - **Work:** ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
-- **Output:** canonical contact assignment for the identity, cleaned-up orphaned unresolved identities, and downstream enrichment/rollup flags that later workers can trust
-- **Post-Condition:** downstream work sees one contact owner for the current graph state, while identities that still depend on unenriched interaction evidence remain queued for a later dedup pass
+- **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.NeedsRollup` flags on any surviving owning contact
+- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets both `Contact.NeedsEnrichment = 1` and `Contact.NeedsRollup = 1`; promote creates a new contact with both `NeedsEnrichment = 1` and `NeedsRollup = 1`; delete removes the unresolved identity row
 
 ### Contact Rollup
 
@@ -104,14 +104,14 @@ This is where interaction propagation belongs. A contact can accumulate durable 
 
 Incremental reruns matter here. The worker should be able to see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
 
-- **Worker:** `ContactRollupWorker` (proposed)
+- **Worker:** `ContactRollupWorker` (not yet implemented)
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
-- **Criteria / Eligibility:** the contact has newly enriched, updated, deduplicated, or otherwise newly relevant interaction evidence that could change its interaction-derived contact view
+- **Criteria / Eligibility:** the persisted eligibility flag is `Contact.NeedsRollup = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the canonical contact, its source-backed enrichment result, its current interaction-derived summary and attributes, linked enriched interactions, relevant contact and interaction notes, and the current rollup result when rerunning incrementally
-- **Work:** review interaction evidence for that contact, decide how the interaction-derived contact view should change, update the dynamic relationship summary, and write contact-owned notes and attributes whose provenance is interaction-derived
-- **Output:** interaction-derived contact summary, interaction-derived contact notes, and interaction-derived contact-owned attributes
-- **Post-Condition:** the contact has a current rollup over its enriched interaction history and does not need this worker again until relevant interaction evidence changes
+- **Loaded Context:** not implemented yet; the current model only persists the `NeedsRollup` flag and the contact/interaction graph it will eventually read
+- **Work:** not implemented yet; today other workers only schedule this future work by setting `Contact.NeedsRollup`, and the eventual worker can decide to skip when the loaded interaction evidence is not usable
+- **Output:** not implemented yet
+- **Post-Condition:** once implemented, the worker should clear `Contact.NeedsRollup` after writing the current interaction-derived contact view; today the flag simply records pending rollup work
 
 ## Query Stage
 

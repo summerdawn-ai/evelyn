@@ -40,7 +40,7 @@ public sealed class ContactConverter
                 PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.JobTitle),
                 NoteText = ConversionHeuristics.BestNonEmpty(row.PersonalNotes),
                 NeedsEnrichment = true,
-                NeedsRollup = false,
+                NeedsRollup = true,
             };
 
             AddIdentity(contact, displayName, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 1.0,
