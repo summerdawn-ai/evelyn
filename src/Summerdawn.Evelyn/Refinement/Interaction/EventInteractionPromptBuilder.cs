@@ -1,6 +1,5 @@
 using System.Text;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
@@ -119,7 +118,7 @@ public sealed class EventInteractionPromptBuilder
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
         builder.AppendLine(
-            "Suggested contacts: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.");
+            "Suggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.");
 
         if (calendarEvent is not null)
         {

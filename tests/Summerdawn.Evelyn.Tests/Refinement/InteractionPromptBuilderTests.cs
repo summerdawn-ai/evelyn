@@ -14,7 +14,6 @@ public sealed class InteractionPromptBuilderTests
     public void BuildFilterPrompt_EmailConversation_IncludesSubjectAndParticipants()
     {
         var interaction = CreateInteraction();
-
         var rawContent = CreateEmailRawContent();
 
         string prompt = builder.BuildFilterPrompt(interaction, rawContent);
@@ -27,7 +26,6 @@ public sealed class InteractionPromptBuilderTests
     public void BuildEnrichmentPrompt_EmailConversation_IncludesMessageContent()
     {
         var interaction = CreateInteraction();
-
         var rawContent = CreateEmailRawContent();
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
@@ -40,7 +38,6 @@ public sealed class InteractionPromptBuilderTests
     public void BuildEnrichmentPrompt_EmailConversation_IncludesFullNameReference()
     {
         var interaction = CreateInteraction();
-
         var rawContent = CreateEmailRawContent();
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
@@ -52,7 +49,6 @@ public sealed class InteractionPromptBuilderTests
     public void BuildEnrichmentPrompt_EmailConversation_DoesNotMentionSuggestedContacts()
     {
         var interaction = CreateInteraction();
-
         var rawContent = CreateEmailRawContent();
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
@@ -61,15 +57,18 @@ public sealed class InteractionPromptBuilderTests
     }
 
     [Fact]
-    public void BuildEnrichmentPrompt_CalendarEvent_InstructsSuggestedContactsToExcludeExistingAttendees()
+    public void BuildEnrichmentPrompt_CalendarEvent_InstructsSuggestedMentionsToExcludeExistingAttendees()
     {
         var interaction = CreateCalendarInteraction();
-
         var rawContent = CreateCalendarRawContent();
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Suggested contacts: Suggest only additional people who are not already listed", prompt);
+        Assert.Contains("Suggested mentions:", prompt);
+        Assert.Contains("additional people", prompt);
+        Assert.Contains("not already listed", prompt);
+        Assert.Contains("participant full names", prompt);
+        Assert.Contains("attendees", prompt);
     }
 
     [Fact]
@@ -128,18 +127,27 @@ public sealed class InteractionPromptBuilderTests
                 {
                     Id = "participation-1",
                     InteractionId = "interaction-1",
-                    ContactId = "contact-alice",
+                    ContactIdentityId = "identity-alice-participant",
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.EmailConversation,
-                    Contact = new ContactEntity
+                    ContactIdentity = new ContactIdentityEntity
                     {
-                        Id = "contact-alice",
-                        NeedsEnrichment = false,
-                        NeedsDeduplication = false,
-                        NeedsRollup = false,
-                        SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        Id = "identity-alice-participant",
+                        ContactId = "contact-alice",
                         DisplayName = "Alice Example",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = "alice@example.com",
+                        Contact = new ContactEntity
+                        {
+                            Id = "contact-alice",
+                            NeedsEnrichment = false,
+                            LastRollupUtc = null,
+                            SourceMethod = DataSourceMethod.Deterministic,
+                            SourceKind = DataSourceKind.OutlookContact,
+                            DisplayName = "Alice Example",
+                        },
                     },
                 },
             ],

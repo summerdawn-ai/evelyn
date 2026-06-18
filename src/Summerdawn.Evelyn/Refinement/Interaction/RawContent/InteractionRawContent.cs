@@ -1,5 +1,3 @@
-using Summerdawn.Evelyn.Conversion;
-
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>

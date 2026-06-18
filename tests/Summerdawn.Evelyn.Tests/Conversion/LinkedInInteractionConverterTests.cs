@@ -37,30 +37,36 @@ public sealed class LinkedInInteractionConverterTests
 
     private sealed class StubContactManager(params (string ProfileUrl, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
-        private readonly Dictionary<string, ContactResolutionResult> knownContactsByProfileUrl = knownContacts
+        private readonly Dictionary<string, ContactIdentityEntity> knownContactsByProfileUrl = knownContacts
             .ToDictionary(
                 tuple => tuple.ProfileUrl,
-                tuple => new ContactResolutionResult(
-                    ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.LinkedInProfileUrl, tuple.ProfileUrl)),
-                    1.0,
-                    $"Matched LinkedIn profile URL {tuple.ProfileUrl}.",
-                    false),
+                tuple => new ContactIdentityEntity
+                {
+                    Id = $"identity-{tuple.ContactId}",
+                    ContactId = tuple.ContactId,
+                    DisplayName = tuple.DisplayName,
+                    Type = ContactIdentityType.InteractionParticipant,
+                    Value = tuple.ProfileUrl,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.LinkedInConversation,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = $"Matched LinkedIn profile URL {tuple.ProfileUrl}.",
+                },
                 StringComparer.OrdinalIgnoreCase);
 
-        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
-
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
-            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactIdentityEntity?> GetOrCreateInteractionParticipantIdentityAsync(string? participantValue, string? displayName, DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
         {
-            if (linkedInProfileUrl is not null && knownContactsByProfileUrl.TryGetValue(linkedInProfileUrl, out var resolution))
+            if (participantValue is not null && knownContactsByProfileUrl.TryGetValue(participantValue, out var identity))
             {
-                return Task.FromResult<ContactResolutionResult?>(resolution);
+                return Task.FromResult<ContactIdentityEntity?>(identity);
             }
 
-            return Task.FromResult<ContactResolutionResult?>(null);
+            return Task.FromResult<ContactIdentityEntity?>(null);
+        }
+
+        public Task<ContactIdentityEntity?> GetOrCreateInteractionMentionIdentityAsync(string interactionId, string? displayName, string? evidence, DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
+        {
+            throw new NotImplementedException();
         }
     }
 }

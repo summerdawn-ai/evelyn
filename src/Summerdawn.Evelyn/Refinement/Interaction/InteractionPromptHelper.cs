@@ -18,8 +18,9 @@ internal static class InteractionPromptHelper
     /// </summary>
     internal static string[] GetLinkedContactNames(InteractionEntity interaction) =>
         interaction.Participations
-            .Select(participation => participation.Contact.DisplayName)
+            .Select(participation => participation.ContactIdentity.Contact?.DisplayName)
             .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -28,8 +29,9 @@ internal static class InteractionPromptHelper
     /// </summary>
     internal static string[] GetLinkedContactIds(InteractionEntity interaction) =>
         interaction.Participations
-            .Select(participation => participation.ContactId)
+            .Select(participation => participation.ContactIdentity.ContactId)
             .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
@@ -291,4 +293,3 @@ internal static class InteractionPromptHelper
             ? string.Empty
             : string.Join(" ", value.Replace(",", " ", StringComparison.Ordinal).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 }
-

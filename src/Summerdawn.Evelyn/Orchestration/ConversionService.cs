@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, IContactManager contactManager, ILogger<ConversionService> logger)
+public sealed class ConversionService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConverter contactConverter, EmailConversationSplitter emailConversationSplitter, EmailInteractionConverter emailInteractionConverter, LinkedInConversationSplitter linkedInConversationSplitter, LinkedInInteractionConverter linkedInInteractionConverter, EventInteractionConverter eventInteractionConverter, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Rebuilds the derived graph from the current raw snapshot by converting contacts first and interactions afterwards.
@@ -29,12 +29,13 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         await dbContext.MigrateAsync(cancellationToken);
         await ResetDerivedAsync(cancellationToken);
 
-        // Seed contacts first because all later interaction converters depend on contact resolution being initialized.
-        var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
+        // Seed Outlook-backed contacts first and persist standalone LinkedIn identities alongside them.
+        var convertedContacts = contactConverter.ConvertContacts(snapshot.Contacts);
+        var linkedInIdentities = contactConverter.ConvertLinkedInIdentities(snapshot.LinkedInConnections);
         await dbContext.Contacts.AddRangeAsync(convertedContacts, cancellationToken);
+        await dbContext.ContactIdentities.AddRangeAsync(linkedInIdentities, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
-        await contactManager.InitializeAsync(cancellationToken);
         int sourceNoteCount = convertedContacts.Sum(contact => contact.Notes.Count);
         logger.LogInformation(
             "Finished contact conversion with {ContactCount} contacts and {SourceNoteCount} source notes.",
@@ -117,26 +118,26 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
     }
 
     /// <summary>
-    /// Verifies that every participation row points at a contact graph already staged for persistence.
+    /// Verifies that every participation row points at a persisted contact identity.
     /// </summary>
     private async Task EnsureParticipationContactsExistAsync(IReadOnlyCollection<InteractionEntity> interactions, CancellationToken cancellationToken)
     {
-        var existingContactIds = (await dbContext.Contacts.AsNoTracking().Select(contact => contact.Id).ToListAsync(cancellationToken))
+        var existingContactIdentityIds = (await dbContext.ContactIdentities.AsNoTracking().Select(identity => identity.Id).ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
 
-        string[] missingContactIds = interactions
-            .SelectMany(interaction => interaction.Participations.Select(participation => participation.ContactId))
+        string[] missingContactIdentityIds = interactions
+            .SelectMany(interaction => interaction.Participations.Select(participation => participation.ContactIdentityId))
             .Distinct(StringComparer.Ordinal)
-            .Where(contactId => !existingContactIds.Contains(contactId))
-            .OrderBy(contactId => contactId, StringComparer.Ordinal)
+            .Where(contactIdentityId => !existingContactIdentityIds.Contains(contactIdentityId))
+            .OrderBy(contactIdentityId => contactIdentityId, StringComparer.Ordinal)
             .ToArray();
 
-        if (missingContactIds.Length > 0)
+        if (missingContactIdentityIds.Length > 0)
         {
-            string missingSample = string.Join(", ", missingContactIds.Take(10));
+            string missingSample = string.Join(", ", missingContactIdentityIds.Take(10));
             throw new InvalidOperationException(
-                $"Cannot persist interactions because {missingContactIds.Length} participation "
-                + "contact ids are missing from the derived database. "
+                $"Cannot persist interactions because {missingContactIdentityIds.Length} participation "
+                + "contact identity ids are missing from the derived database. "
                 + $"Sample: {missingSample}");
         }
     }

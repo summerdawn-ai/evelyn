@@ -1,232 +1,184 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Deduplicates one contact candidate by skipping unresolved interaction evidence, deleting throwaway candidates, or applying an agent-backed merge/promote/delete decision.
+/// Deduplicates one unresolved identity by skipping unstable interaction evidence and then applying an agent-backed attach/promote/delete decision.
 /// </summary>
 public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext, IContactDeduplicator deduplicator, ILogger<ContactDeduplicationWorker> logger)
 {
     /// <summary>
     /// Loads, reviews, and mutates one contact-deduplication work item.
     /// </summary>
-    public async Task<ContactDeduplicationWorkResult> RunAsync(string contactId, CancellationToken cancellationToken = default)
+    public async Task<ContactDeduplicationWorkResult> RunAsync(string identityId, CancellationToken cancellationToken = default)
     {
-        var contact = await dbContext.Contacts
-            .Include(candidate => candidate.Identities)
-            .Include(candidate => candidate.Attributes)
-            .Include(candidate => candidate.Notes)
+        var identity = await dbContext.ContactIdentities
             .Include(candidate => candidate.Participations)
             .ThenInclude(participation => participation.Interaction)
-            .SingleOrDefaultAsync(candidate => candidate.Id == contactId, cancellationToken);
-        if (contact is null)
+            .SingleOrDefaultAsync(candidate => candidate.Id == identityId, cancellationToken);
+        if (identity is null)
         {
-            logger.LogDebug("Contact {ContactId} no longer exists for deduplication.", contactId);
+            logger.LogDebug("Identity {IdentityId} no longer exists for deduplication.", identityId);
             return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Skipped, null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(identity.ContactId))
+        {
+            logger.LogDebug("Identity {Identity} is already attached to contact {ContactId}.", identity.ToDisplayString(), identity.ContactId);
+            return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Skipped, identity.ContactId);
         }
 
         try
         {
-            // Skip anything that still depends on interaction enrichment so dedup only sees stable evidence.
-            if (contact.Participations.Any(participation => participation.Interaction.NeedsEnrichment))
+            if (identity.Participations.Any(participation => participation.Interaction.NeedsEnrichment))
             {
-                logger.LogInformation("Skipped contact {Contact} because one or more interactions still need enrichment.", contact.ToDisplayString());
-                return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Skipped, contact.Id);
+                logger.LogInformation("Skipped identity {Identity} because one or more interactions still need enrichment.", identity.ToDisplayString());
+                return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Skipped, null);
             }
 
-            // Contacts with no visible interaction evidence are just provisional scaffolding and can be removed.
-            if (contact.Participations.Count == 0 || contact.Participations.All(participation => participation.Interaction.IsConfidential || participation.Interaction.IsIrrelevant))
-            {
-                await DeleteCandidateAsync(contact, cancellationToken);
-                logger.LogInformation("Deleted contact {Contact} because it had no visible interactions.", contact.ToDisplayString());
-                return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
-            }
-
-            var decision = await deduplicator.DeduplicateAsync(BuildContext(contact), cancellationToken);
-            if (decision.Action == ContactDeduplicationAction.Delete &&
-                TryCreateSinglePersonPromotionDecision(contact, out var combinedNamePromotion))
-            {
-                logger.LogInformation(
-                    "Overriding delete for contact {Contact} because the combined-name evidence supports promoting one primary person.",
-                    contact.ToDisplayString());
-                decision = combinedNamePromotion;
-            }
-
+            var context = BuildContext(identity);
+            var decision = await deduplicator.DeduplicateAsync(context, cancellationToken);
+            EnsureDeleteIsAllowed(identity, decision);
             return decision.Action switch
             {
-                ContactDeduplicationAction.Merge => await MergeAsync(contact, decision, cancellationToken),
-                ContactDeduplicationAction.Promote => await PromoteAsync(contact, decision, cancellationToken),
-                ContactDeduplicationAction.Delete => await DeleteAsync(contact, decision, cancellationToken),
+                ContactDeduplicationAction.Attach => await AttachAsync(identity, decision, cancellationToken),
+                ContactDeduplicationAction.Promote => await PromoteAsync(identity, decision, cancellationToken),
+                ContactDeduplicationAction.Delete => await DeleteAsync(identity, decision, cancellationToken),
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
             };
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to deduplicate contact {Contact}", contact.ToDisplayString());
-            return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Error, contact.Id);
+            logger.LogError(ex, "Failed to deduplicate identity {Identity}", identity.ToDisplayString());
+            return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Error, null);
         }
     }
 
     /// <summary>
-    /// Builds the agent context from the candidate and its visible interaction evidence.
+    /// Builds the agent context from the unresolved identity and its visible enriched interaction evidence.
     /// </summary>
-    private static ContactDeduplicationContext BuildContext(ContactEntity candidate)
+    private static ContactDeduplicationContext BuildContext(ContactIdentityEntity candidateIdentity)
     {
-        var candidateInteractions = candidate.Participations
+        var candidateInteractions = candidateIdentity.Participations
             .Select(participation => participation.Interaction)
             .Where(IsVisibleInteraction)
             .DistinctBy(interaction => interaction.Id)
             .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
             .ToArray();
-        return new ContactDeduplicationContext(candidate, candidateInteractions);
+        return new ContactDeduplicationContext(candidateIdentity, candidateInteractions);
     }
 
     /// <summary>
-    /// Merges the candidate contact into the chosen target and schedules the target for follow-up review.
+    /// Rejects protected delete decisions so the work item fails and can be revisited later.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> MergeAsync(ContactEntity candidate, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
+    private void EnsureDeleteIsAllowed(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
+    {
+        if (decision.Action != ContactDeduplicationAction.Delete || identity.Type != ContactIdentityType.LinkedInProfileUrl)
+        {
+            return;
+        }
+
+        logger.LogError(
+            "Agent returned delete for protected LinkedIn identity {Identity}. Reason: {Reason}",
+            identity.ToDisplayString(),
+            decision.Reason);
+
+        throw new InvalidOperationException($"LinkedIn identity '{identity.Id}' cannot be deleted by contact deduplication.");
+    }
+
+    /// <summary>
+    /// Attaches the unresolved identity to the chosen target contact and schedules the target for follow-up enrichment and rollup.
+    /// </summary>
+    private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
     {
         if (decision.TargetContactId is null)
         {
-            throw new InvalidOperationException($"Contact '{candidate.Id}' cannot merge without a target contact id.");
-        }
-        if (string.Equals(candidate.Id, decision.TargetContactId, StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException($"Contact '{candidate.Id}' cannot merge into itself.");
+            throw new InvalidOperationException($"Identity '{identity.Id}' cannot attach without a target contact id.");
         }
 
         var target = await dbContext.Contacts
-            .Include(contact => contact.Identities)
-            .Include(contact => contact.Attributes)
-            .Include(contact => contact.Notes)
-            .Include(contact => contact.Participations)
-            .ThenInclude(participation => participation.Interaction)
             .SingleOrDefaultAsync(contact => contact.Id == decision.TargetContactId, cancellationToken)
-            ?? throw new InvalidOperationException(
-                $"Contact '{candidate.Id}' received an invalid merge target '{decision.TargetContactId}'.");
+            ?? throw new InvalidOperationException($"Identity '{identity.Id}' received an invalid attach target '{decision.TargetContactId}'.");
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         ApplyCanonicalNames(target, decision);
-        MergeIdentities(candidate, target);
-        MergeNotes(candidate, target);
-        MergeAttributes(candidate, target);
-        MergeParticipations(candidate, target);
+        identity.ContactId = target.Id;
+        identity.Contact = target;
+        target.NeedsEnrichment = true;
 
-        target.NeedsDeduplication = true;
-        target.NeedsRollup = true;
-
-        dbContext.Contacts.Remove(candidate);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Merged contact {Candidate} into {Target}. Reason: {Reason}", candidate.ToDisplayString(), target.ToDisplayString(), decision.Reason);
-        return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Merged, target.Id);
+        logger.LogInformation("Attached identity {Identity} to {Target}. Reason: {Reason}", identity.ToDisplayString(), target.ToDisplayString(), decision.Reason);
+        return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Attached, target.Id);
     }
 
     /// <summary>
-    /// Promotes the candidate contact to a canonical surviving contact.
+    /// Promotes the unresolved identity into a new canonical contact.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactEntity contact, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
     {
-        var likelyExistingMatch = await FindUniqueLikelyPromoteMatchAsync(contact, cancellationToken);
-        if (likelyExistingMatch is not null)
+        string displayName = decision.DisplayName
+            ?? ConversionHeuristics.NormalizeDedupDisplayName(identity.DisplayName)
+            ?? ConversionHeuristics.BestNonEmpty(identity.DisplayName, identity.Value)
+            ?? identity.Type.ToString();
+        string? givenName = decision.GivenName;
+        string? familyName = decision.FamilyName;
+        if (givenName is null && familyName is null)
         {
-            logger.LogInformation(
-                "Overriding promote for contact {Contact} because a unique likely existing match {Target} was found.",
-                contact.ToDisplayString(),
-                likelyExistingMatch.DisplayName ?? likelyExistingMatch.Id);
-            return await MergeAsync(
-                contact,
-                new ContactDeduplicationDecision(
-                    ContactDeduplicationAction.Merge,
-                    likelyExistingMatch.Id,
-                    likelyExistingMatch.DisplayName,
-                    likelyExistingMatch.GivenName,
-                    likelyExistingMatch.FamilyName,
-                    "Unique likely existing full-name match found during promote validation."),
-                cancellationToken);
+            (givenName, familyName) = ConversionHeuristics.SplitDisplayName(identity.DisplayName);
         }
+
+        var contact = new ContactEntity
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            DisplayName = displayName,
+            GivenName = givenName,
+            FamilyName = familyName,
+            PrimaryCompany = null,
+            PrimaryTitle = null,
+            StrengthScore = null,
+            StrengthLabel = null,
+            Summary = null,
+            NeedsEnrichment = true,
+            SourceMethod = identity.SourceMethod,
+            SourceKind = identity.SourceKind,
+            SourceConfidence = identity.SourceConfidence,
+            SourceEvidence = $"Promoted from unresolved {identity.Type} identity.",
+        };
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        bool wasCombinedName = contact.DisplayName.Contains('&', StringComparison.Ordinal) || (contact.FamilyName?.Contains('&', StringComparison.Ordinal) ?? false);
 
-        ApplyCanonicalNames(contact, decision);
-        if (wasCombinedName && !string.IsNullOrWhiteSpace(contact.GivenName) && !string.IsNullOrWhiteSpace(contact.FamilyName))
-        {
-            PruneConflictingCombinedNameEmailIdentities(contact);
-        }
-
-        contact.NeedsDeduplication = false;
-        if (contact.Participations.Select(participation => participation.Interaction).Any(IsVisibleInteraction))
-        {
-            contact.NeedsRollup = true;
-        }
-
+        await dbContext.Contacts.AddAsync(contact, cancellationToken);
+        identity.ContactId = contact.Id;
+        identity.Contact = contact;
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Promoted contact {Contact}. Reason: {Reason}", contact.ToDisplayString(), decision.Reason);
+        logger.LogInformation("Promoted identity {Identity} into contact {Contact}. Reason: {Reason}", identity.ToDisplayString(), contact.ToDisplayString(), decision.Reason);
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Promoted, contact.Id);
     }
 
     /// <summary>
-    /// Finds one unique existing contact that strongly looks like the same full-name person when the agent chose promotion.
+    /// Deletes the unresolved identity after an explicit agent decision.
     /// </summary>
-    private async Task<LikelyPromoteMatch?> FindUniqueLikelyPromoteMatchAsync(ContactEntity contact, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(contact.GivenName) || string.IsNullOrWhiteSpace(contact.FamilyName))
-        {
-            return null;
-        }
-
-        string[] requiredTokens = TokenizeFullName(contact.GivenName, contact.FamilyName);
-        if (requiredTokens.Length < 2)
-        {
-            return null;
-        }
-
-        var matches = await dbContext.Contacts
-            .AsNoTracking()
-            .Include(other => other.Identities)
-            .Where(other => other.Id != contact.Id)
-            .ToListAsync(cancellationToken);
-
-        var likelyMatches = matches
-            .Where(other => ContainsAllNameTokens(other, requiredTokens))
-            .ToArray();
-        if (likelyMatches.Length == 1)
-        {
-            return ToLikelyPromoteMatch(likelyMatches[0]);
-        }
-
-        var renamedEmailMatches = matches
-            .Where(other => HasLikelyRenamedEmailMatch(contact, other))
-            .ToArray();
-
-        return renamedEmailMatches.Length == 1 ? ToLikelyPromoteMatch(renamedEmailMatches[0]) : null;
-    }
-
-    /// <summary>
-    /// Deletes the candidate contact after an explicit agent decision.
-    /// </summary>
-    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactEntity contact, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
-    {
-        await DeleteCandidateAsync(contact, cancellationToken);
-        logger.LogInformation("Deleted contact {Contact}. Reason: {Reason}", contact.ToDisplayString(), decision.Reason);
+        await DeleteIdentityAsync(identity, cancellationToken);
+        logger.LogInformation("Deleted identity {Identity}. Reason: {Reason}", identity.ToDisplayString(), decision.Reason);
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
     }
 
     /// <summary>
-    /// Deletes the candidate contact in one transaction.
+    /// Deletes the unresolved identity in one transaction.
     /// </summary>
-    private async Task DeleteCandidateAsync(ContactEntity contact, CancellationToken cancellationToken)
+    private async Task DeleteIdentityAsync(ContactIdentityEntity identity, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        dbContext.Contacts.Remove(contact);
+        dbContext.ContactIdentities.Remove(identity);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -253,314 +205,15 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     }
 
     /// <summary>
-    /// Reparents unique identities and collapses duplicates onto the target contact.
-    /// </summary>
-    private void MergeIdentities(ContactEntity source, ContactEntity target)
-    {
-        var targetByKey = target.Identities
-            .Select(identity => new
-            {
-                Identity = identity,
-                Key = BuildIdentityKey(identity),
-            })
-            .Where(item => item.Key is not null)
-            .ToDictionary(item => item.Key!, item => item.Identity, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var identity in source.Identities.ToArray())
-        {
-            string? key = BuildIdentityKey(identity);
-            if (key is not null && targetByKey.TryGetValue(key, out var existing))
-            {
-                existing.SourceConfidence = Math.Max(existing.SourceConfidence ?? 0, identity.SourceConfidence ?? 0);
-                dbContext.ContactIdentities.Remove(identity);
-                continue;
-            }
-
-            identity.ContactId = target.Id;
-            identity.Contact = target;
-            if (key is not null)
-            {
-                targetByKey[key] = identity;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Reparents unique notes and drops exact duplicates already owned by the target.
-    /// </summary>
-    private void MergeNotes(ContactEntity source, ContactEntity target)
-    {
-        var existingKeys = target.Notes
-            .Select(BuildNoteKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var note in source.Notes.ToArray())
-        {
-            string key = BuildNoteKey(note);
-            if (existingKeys.Contains(key))
-            {
-                dbContext.ContactNotes.Remove(note);
-                continue;
-            }
-
-            note.ContactId = target.Id;
-            note.Contact = target;
-            existingKeys.Add(key);
-        }
-    }
-
-    /// <summary>
-    /// Reparents unique attributes and drops exact duplicates already owned by the target.
-    /// </summary>
-    private void MergeAttributes(ContactEntity source, ContactEntity target)
-    {
-        var existingKeys = target.Attributes
-            .Select(BuildAttributeKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var attribute in source.Attributes.ToArray())
-        {
-            string key = BuildAttributeKey(attribute);
-            if (existingKeys.Contains(key))
-            {
-                dbContext.ContactAttributes.Remove(attribute);
-                continue;
-            }
-
-            attribute.ContactId = target.Id;
-            attribute.Contact = target;
-            existingKeys.Add(key);
-        }
-    }
-
-    /// <summary>
-    /// Reparents unique interaction links and drops duplicates that would point to the same interaction on the target.
-    /// </summary>
-    private void MergeParticipations(ContactEntity source, ContactEntity target)
-    {
-        var existingKeys = target.Participations
-            .Select(participation => BuildParticipationKey(participation.InteractionId, participation.SourceMethod))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var participation in source.Participations.ToArray())
-        {
-            string key = BuildParticipationKey(participation.InteractionId, participation.SourceMethod);
-            if (existingKeys.Contains(key))
-            {
-                dbContext.Participations.Remove(participation);
-                continue;
-            }
-
-            participation.ContactId = target.Id;
-            participation.Contact = target;
-            existingKeys.Add(key);
-        }
-    }
-
-    /// <summary>
     /// Determines whether an interaction is visible enough to count toward surviving contact evidence.
     /// </summary>
     private static bool IsVisibleInteraction(InteractionEntity interaction) =>
         !interaction.NeedsEnrichment && !interaction.IsConfidential && !interaction.IsIrrelevant;
 
     /// <summary>
-    /// Determines whether one candidate contact text contains every required full-name token.
-    /// </summary>
-    private static bool ContainsAllNameTokens(ContactEntity candidate, string[] requiredTokens)
-    {
-        string combined = string.Join(
-            ' ',
-            new[]
-            {
-                candidate.DisplayName,
-                candidate.GivenName,
-                candidate.FamilyName,
-            }.Where(value => !string.IsNullOrWhiteSpace(value)));
-
-        return requiredTokens.All(token => combined.Contains(token, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
-    /// Determines whether another contact likely represents the same renamed person based on shared given name and email surname traces.
-    /// </summary>
-    private static bool HasLikelyRenamedEmailMatch(ContactEntity candidate, ContactEntity other)
-    {
-        if (string.IsNullOrWhiteSpace(candidate.GivenName) || string.IsNullOrWhiteSpace(candidate.FamilyName) || string.IsNullOrWhiteSpace(other.GivenName) ||
-            !string.Equals(candidate.GivenName, other.GivenName, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        string[] candidateFamilyTokens = TokenizeNamePart(candidate.FamilyName)
-            .Where(token => token.Length >= 4)
-            .ToArray();
-        if (candidateFamilyTokens.Length == 0 || !candidate.Identities.Any(identity => identity.Type == ContactIdentityType.EmailAddress))
-        {
-            return false;
-        }
-
-        string[] otherEmailLocalParts = other.Identities
-            .Where(identity => identity.Type == ContactIdentityType.EmailAddress)
-            .Select(identity => ExtractEmailLocalPart(identity.Value))
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .ToArray()!;
-        if (otherEmailLocalParts.Length == 0)
-        {
-            return false;
-        }
-
-        return candidateFamilyTokens.Any(token => otherEmailLocalParts.Any(localPart => localPart.Contains(token, StringComparison.OrdinalIgnoreCase)));
-    }
-
-    /// <summary>
-    /// Splits the candidate full name into normalized tokens for likely-match validation.
-    /// </summary>
-    private static string[] TokenizeFullName(string givenName, string familyName) =>
-        string.Join(" ", givenName, familyName)
-            .Split([' ', '\t', '\r', '\n', '-', ',', '.', '/', '\\', '&', '(', ')'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(token => token.Length >= 2)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-    /// <summary>
-    /// Splits one name fragment into normalized tokens.
-    /// </summary>
-    private static string[] TokenizeNamePart(string value) =>
-        value.Split([' ', '\t', '\r', '\n', '-', ',', '.', '/', '\\', '&', '(', ')'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-    /// <summary>
-    /// Attempts to salvage one primary person from a combined multi-person candidate when the email identities support that reading.
-    /// </summary>
-    private static bool TryCreateSinglePersonPromotionDecision(ContactEntity contact, out ContactDeduplicationDecision decision)
-    {
-        decision = default!;
-        if (string.IsNullOrWhiteSpace(contact.GivenName) ||
-            string.IsNullOrWhiteSpace(contact.FamilyName) ||
-            (!contact.DisplayName.Contains('&', StringComparison.Ordinal) && !contact.FamilyName.Contains('&', StringComparison.Ordinal)))
-        {
-            return false;
-        }
-
-        string[] familyTokens = TokenizeNamePart(contact.FamilyName);
-        string? surname = familyTokens.LastOrDefault(token => token.Length >= 3);
-        if (string.IsNullOrWhiteSpace(surname))
-        {
-            return false;
-        }
-
-        char givenInitial = char.ToLowerInvariant(contact.GivenName[0]);
-        bool hasMatchingEmail = contact.Identities
-            .Where(identity => identity.Type == ContactIdentityType.EmailAddress)
-            .Select(identity => ExtractEmailLocalPart(identity.Value))
-            .Any(localPart =>
-                !string.IsNullOrWhiteSpace(localPart) &&
-                char.ToLowerInvariant(localPart[0]) == givenInitial &&
-                localPart.Contains(surname, StringComparison.OrdinalIgnoreCase));
-        if (!hasMatchingEmail)
-        {
-            return false;
-        }
-
-        string displayName = $"{contact.GivenName.Trim()} {surname}";
-        decision = new ContactDeduplicationDecision(
-            ContactDeduplicationAction.Promote,
-            null,
-            displayName,
-            contact.GivenName.Trim(),
-            surname,
-            "Combined multi-person label reduced to the primary identifiable person using matching email identity evidence.");
-        return true;
-    }
-
-    /// <summary>
-    /// Removes email identities that do not fit the salvaged primary person from a combined-name contact.
-    /// </summary>
-    private void PruneConflictingCombinedNameEmailIdentities(ContactEntity contact)
-    {
-        string familyName = contact.FamilyName ?? string.Empty;
-        char givenInitial = char.ToLowerInvariant(contact.GivenName![0]);
-        var emailIdentities = contact.Identities
-            .Where(identity => identity.Type == ContactIdentityType.EmailAddress)
-            .ToArray();
-        if (emailIdentities.Length <= 1)
-        {
-            return;
-        }
-
-        var matchingEmails = emailIdentities
-            .Where(identity =>
-            {
-                string localPart = ExtractEmailLocalPart(identity.Value);
-                return !string.IsNullOrWhiteSpace(localPart) &&
-                    char.ToLowerInvariant(localPart[0]) == givenInitial &&
-                    localPart.Contains(familyName, StringComparison.OrdinalIgnoreCase);
-            })
-            .ToArray();
-        if (matchingEmails.Length == 0)
-        {
-            return;
-        }
-
-        foreach (var identity in emailIdentities.Except(matchingEmails))
-        {
-            dbContext.ContactIdentities.Remove(identity);
-            contact.Identities.Remove(identity);
-        }
-    }
-
-    /// <summary>
-    /// Extracts the local-part portion of one email address.
-    /// </summary>
-    private static string ExtractEmailLocalPart(string emailAddress)
-    {
-        int atIndex = emailAddress.IndexOf('@');
-        return atIndex <= 0 ? string.Empty : emailAddress[..atIndex];
-    }
-
-    /// <summary>
-    /// Maps one contact entity into the compact likely-match record used by promote validation.
-    /// </summary>
-    private static LikelyPromoteMatch ToLikelyPromoteMatch(ContactEntity contact) =>
-        new(contact.Id, contact.DisplayName, contact.GivenName, contact.FamilyName);
-
-    /// <summary>
-    /// Builds the normalized deduplication key for one identity.
-    /// </summary>
-    private static string? BuildIdentityKey(ContactIdentityEntity identity)
-    {
-        string? lookupKey = ConversionHeuristics.IdentityLookupKey(identity.Type, identity.Value);
-        return lookupKey is null ? null : $"{identity.Type}:{lookupKey}";
-    }
-
-    /// <summary>
-    /// Builds the duplicate-suppression key for one note.
-    /// </summary>
-    private static string BuildNoteKey(ContactNoteEntity note) =>
-        $"{note.Type}|{note.SourceKind}|{note.SourceMethod}|{note.ObservedUtc:O}|{ConversionHeuristics.NormalizeWhitespace(note.Text)}";
-
-    /// <summary>
-    /// Builds the duplicate-suppression key for one attribute.
-    /// </summary>
-    private static string BuildAttributeKey(ContactAttributeEntity attribute) =>
-        $"{attribute.Type}|{attribute.SourceKind}|{attribute.SourceMethod}|{attribute.Stability}|{attribute.ObservedUtc:O}|{attribute.Relation}|{attribute.Value}";
-
-    /// <summary>
-    /// Builds the duplicate-suppression key for one participation.
-    /// </summary>
-    private static string BuildParticipationKey(string interactionId, DataSourceMethod sourceMethod) =>
-        $"{interactionId}|{sourceMethod}";
-
-    /// <summary>
-    /// Represents a candidate full-name match found during promote validation.
-    /// </summary>
-    private sealed record LikelyPromoteMatch(string Id, string? DisplayName, string? GivenName, string? FamilyName);
-
-    /// <summary>
     /// Represents the worker outcome for one contact-deduplication review.
     /// </summary>
-    public sealed record ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus Status, string? NextContactId);
+    public sealed record ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus Status, string? ContactId);
 
     /// <summary>
     /// Specifies the worker outcome for one contact-deduplication review.
@@ -568,22 +221,22 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     public enum ContactDeduplicationWorkStatus
     {
         /// <summary>
-        /// Indicates that the contact was promoted to a canonical surviving contact.
+        /// Indicates that the identity was attached to an existing contact.
+        /// </summary>
+        Attached,
+
+        /// <summary>
+        /// Indicates that the identity was promoted into its own canonical contact.
         /// </summary>
         Promoted,
 
         /// <summary>
-        /// Indicates that the contact was merged into another contact.
-        /// </summary>
-        Merged,
-
-        /// <summary>
-        /// Indicates that the contact was deleted.
+        /// Indicates that the identity was deleted.
         /// </summary>
         Deleted,
 
         /// <summary>
-        /// Indicates that the contact could not yet be reviewed.
+        /// Indicates that the identity could not yet be reviewed.
         /// </summary>
         Skipped,
 

@@ -11,8 +11,12 @@ public enum InteractionState
     Draft,
 
     /// <summary>
+    /// Indicates that the interaction was filtered for privacy or irrelevance.
+    /// </summary>
+    Filtered,
+
+    /// <summary>
     /// Indicates that the interaction has completed the currently modeled enrichment work.
     /// </summary>
     Enriched,
 }
-

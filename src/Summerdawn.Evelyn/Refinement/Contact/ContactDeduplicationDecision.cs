@@ -4,7 +4,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// Represents the structured contact-deduplication decision returned by the agent.
 /// </summary>
 /// <param name="Action">The chosen deduplication action.</param>
-/// <param name="TargetContactId">The target contact identifier for merges, or <see langword="null"/> otherwise.</param>
+/// <param name="TargetContactId">The target contact identifier for attachments, or <see langword="null"/> otherwise.</param>
 /// <param name="DisplayName">The suggested surviving display name.</param>
 /// <param name="GivenName">The suggested surviving given name.</param>
 /// <param name="FamilyName">The suggested surviving family name.</param>

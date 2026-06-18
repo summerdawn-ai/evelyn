@@ -30,8 +30,7 @@ CREATE TABLE Contact (
     Summary          TEXT,
     State            TEXT,
     NeedsEnrichment  INTEGER NOT NULL,
-    NeedsDeduplication INTEGER NOT NULL,
-    NeedsRollup      INTEGER NOT NULL,
+    LastRollupUtc    TEXT,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,
@@ -47,9 +46,11 @@ Email addresses, LinkedIn URLs, and other identifiers for each contact.
 ```sql
 CREATE TABLE ContactIdentity (
     Id               TEXT NOT NULL PRIMARY KEY,
-    ContactId        TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    ContactId        TEXT REFERENCES Contact(Id) ON DELETE CASCADE,
+    DisplayName      TEXT,
     Type             TEXT NOT NULL,
-    Value            TEXT NOT NULL,
+    Value            TEXT,
+    SourceCreatedUtc TEXT,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,

@@ -1,18 +1,30 @@
 CREATE TABLE IF NOT EXISTS ContactIdentity (
     Id               TEXT NOT NULL PRIMARY KEY,
-    ContactId        TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
+    ContactId        TEXT REFERENCES Contact(Id) ON DELETE CASCADE,
+    DisplayName      TEXT,
     Type             TEXT NOT NULL,
-    Value            TEXT NOT NULL,
+    Value            TEXT,
     SourceCreatedUtc TEXT,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,
     SourceEvidence   TEXT,
-    CreatedUtc       TEXT NOT NULL
+    CreatedUtc       TEXT NOT NULL,
+    CHECK (
+        Type NOT IN ('OutlookContactId', 'LinkedInProfileUrl', 'EmailAddress')
+        OR Value IS NOT NULL
+    )
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_Type_Value
-    ON ContactIdentity(Type, Value);
+DROP INDEX IF EXISTS UX_ContactIdentity_Type_Value_DisplayName;
+
+CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_DurableValue
+    ON ContactIdentity(Type, Value)
+    WHERE Type IN ('OutlookContactId', 'LinkedInProfileUrl', 'EmailAddress');
+
+CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_ParticipantValue_DisplayName
+    ON ContactIdentity(Type, Value, DisplayName)
+    WHERE Type = 'InteractionParticipant' AND Value IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS IX_ContactIdentity_ContactId
     ON ContactIdentity(ContactId);

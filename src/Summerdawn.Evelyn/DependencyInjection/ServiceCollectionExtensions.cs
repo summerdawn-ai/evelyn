@@ -150,7 +150,6 @@ public static class ServiceCollectionExtensions
 
         // --- Register the conversion, refinement, and query pipeline services. ---
         services.AddScoped<QueryService>();
-        services.AddScoped<ContactComparer>();
         services.AddScoped<IContactManager, ContactManager>();
         services.AddScoped<ContactConverter>();
         services.AddScoped<EmailConversationSplitter>();

@@ -20,17 +20,21 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
             // Gather the strongest resolved contacts across sender and recipient roles before building the interaction.
-            var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
+            var resolvedParticipantIdentities = new Dictionary<string, ContactIdentityEntity>(StringComparer.OrdinalIgnoreCase);
             var externalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var message in conversation.Messages)
             {
-                var senderResolution = await contactManager.ResolveOrCreateAsync(null, message.FromName, message.SenderProfileUrl, DataSourceKind.LinkedInConversation,
-                    DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
+                var senderIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
+                    message.SenderProfileUrl,
+                    message.FromName,
+                    DataSourceKind.LinkedInConversation,
+                    DataSourceMethod.Deterministic,
+                    cancellationToken);
 
-                if (senderResolution is not null)
+                if (senderIdentity is not null)
                 {
-                    UpsertBestResolution(resolvedContacts, senderResolution);
+                    resolvedParticipantIdentities[senderIdentity.Id] = senderIdentity;
                     if (!string.IsNullOrWhiteSpace(message.FromName))
                     {
                         externalNames.Add(message.FromName);
@@ -42,15 +46,19 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 {
                     foreach (string recipientUrl in recipientUrls)
                     {
-                        var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, recipientUrl,
-                            DataSourceKind.LinkedInConversation, DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
+                        var recipientIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
+                            recipientUrl,
+                            message.ToName,
+                            DataSourceKind.LinkedInConversation,
+                            DataSourceMethod.Deterministic,
+                            cancellationToken);
 
-                        if (recipientResolution is null)
+                        if (recipientIdentity is null)
                         {
                             continue;
                         }
 
-                        UpsertBestResolution(resolvedContacts, recipientResolution);
+                        resolvedParticipantIdentities[recipientIdentity.Id] = recipientIdentity;
                         if (!string.IsNullOrWhiteSpace(message.ToName))
                         {
                             externalNames.Add(message.ToName);
@@ -59,12 +67,16 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 }
                 else
                 {
-                    var recipientResolution = await contactManager.ResolveOrCreateAsync(null, message.ToName, null, DataSourceKind.LinkedInConversation,
-                        DataSourceMethod.Deterministic, allowCreate: false, cancellationToken);
+                    var recipientIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
+                        null,
+                        message.ToName,
+                        DataSourceKind.LinkedInConversation,
+                        DataSourceMethod.Deterministic,
+                        cancellationToken);
 
-                    if (recipientResolution is not null)
+                    if (recipientIdentity is not null)
                     {
-                        UpsertBestResolution(resolvedContacts, recipientResolution);
+                        resolvedParticipantIdentities[recipientIdentity.Id] = recipientIdentity;
                         if (!string.IsNullOrWhiteSpace(message.ToName))
                         {
                             externalNames.Add(message.ToName);
@@ -73,7 +85,7 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                 }
             }
 
-            if (resolvedContacts.Count == 0)
+            if (resolvedParticipantIdentities.Count == 0)
             {
                 continue;
             }
@@ -110,17 +122,17 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
                     SourceConfidence = 1.0,
                     SourceEvidence = "Built deterministically from a LinkedIn conversation window.",
                     SourceReference = conversation.SourceReference,
-                    Participations = resolvedContacts.Values
+                    Participations = resolvedParticipantIdentities.Values
                         .Select(
-                            resolution => new ParticipationEntity
+                            identity => new ParticipationEntity
                             {
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
-                                ContactId = resolution.Contact.Id,
+                                ContactIdentityId = identity.Id,
                                 SourceMethod = DataSourceMethod.Deterministic,
                                 SourceKind = DataSourceKind.LinkedInConversation,
-                                SourceConfidence = resolution.Confidence,
-                                SourceEvidence = resolution.Evidence,
+                                SourceConfidence = 1.0,
+                                SourceEvidence = identity.SourceEvidence,
                             })
                         .ToArray(),
                 });
@@ -128,17 +140,4 @@ public sealed class LinkedInInteractionConverter(IContactManager contactManager)
 
         return results;
     }
-
-    /// <summary>
-    /// Keeps the strongest resolved contact match when several LinkedIn rows point at the same contact.
-    /// </summary>
-    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
-    {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
-        {
-            resolvedContacts[candidate.Contact.Id] = candidate;
-        }
-    }
-
 }
-

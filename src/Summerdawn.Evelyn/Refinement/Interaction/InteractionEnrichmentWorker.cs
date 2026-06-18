@@ -2,7 +2,6 @@ using System.Globalization;
 
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -18,10 +17,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     public async Task<InteractionWorkResult> RunAsync(string interactionId, SemaphoreSlim mutationGate, CancellationToken cancellationToken = default)
     {
         // Load the tracked interaction aggregate up front because the worker mutates the interaction itself,
-        // and the existing participations are also needed later to suppress duplicate contact links.
+        // and the existing participations are also needed later to suppress duplicate contact and identity links.
         var interaction = await dbContext.Interactions
             .Include(candidate => candidate.Participations)
-            .ThenInclude(participation => participation.Contact)
+            .ThenInclude(participation => participation.ContactIdentity)
+            .ThenInclude(identity => identity.Contact)
             .SingleOrDefaultAsync(candidate => candidate.Id == interactionId, cancellationToken);
         if (interaction is null)
         {
@@ -57,12 +57,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
-                    filterResult switch
-                    {
-                        { IsPrivate: true, IsIrrelevant: true } => InteractionWorkStatus.FilteredPrivateAndIrrelevant,
-                        { IsPrivate: true } => InteractionWorkStatus.FilteredPrivate,
-                        _ => InteractionWorkStatus.FilteredIrrelevant,
-                    },
+                    filterResult.IsPrivate ? InteractionWorkStatus.FilteredPrivate : InteractionWorkStatus.FilteredIrrelevant,
                     interaction.Type);
             }
 
@@ -71,7 +66,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // duplicate participations for the same person under slightly different names.
             var rawParticipants = rawContent.ParticipantCandidates;
             string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
-            var linkedContactIds = new HashSet<string>(InteractionPromptHelper.GetLinkedContactIds(interaction), StringComparer.Ordinal);
             string[] knownNames =
             [
                 .. linkedContactNames,
@@ -85,32 +79,20 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
             var enrichment = await interactionEnricher.EnrichAsync(interaction, rawContent, cancellationToken);
 
-            // Contact resolution and the final writes are serialized because they mutate shared contact state
-            // and interaction links. Inside the gate, this worker turns raw participants and agent suggestions
-            // into participations, then commits the interaction summary/topics as one coherent update.
+            // Mention creation and the final writes are serialized because they mutate shared graph state.
+            // Inside the gate, this worker turns agent suggestions into participations, then commits the
+            // interaction summary/topics as one coherent update.
             await mutationGate.WaitAsync(cancellationToken);
             try
             {
-                var deterministicParticipations = await BuildDeterministicParticipationsAsync(
-                    interaction.Id,
-                    rawParticipants,
-                    interaction.SourceKind,
-                    linkedContactIds,
-                    contactManager,
-                    cancellationToken);
-                if (deterministicParticipations.Count > 0)
-                {
-                    await AddParticipationsAsync(deterministicParticipations, cancellationToken);
-                }
-
                 if (SupportsSuggestedParticipations(interaction.Type))
                 {
                     var suggestedParticipations = await BuildSuggestedParticipationsAsync(
                         interaction.Id,
-                        enrichment.SuggestedContacts,
+                        enrichment.SuggestedMentions,
                         interaction.SourceKind,
                         knownNames,
-                        linkedContactIds,
+                        interaction.Participations.Select(participation => participation.ContactIdentityId).ToHashSet(StringComparer.Ordinal),
                         contactManager,
                         cancellationToken);
                     if (suggestedParticipations.Count > 0)
@@ -119,12 +101,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     }
                 }
 
-                await SaveInteractionEnrichmentAsync(
-                    interaction.Id,
-                    enrichment.Summary,
-                    enrichment.Topics,
-                    linkedContactIds,
-                    cancellationToken);
+                await SaveInteractionEnrichmentAsync(interaction.Id, enrichment.Summary, enrichment.Topics, cancellationToken);
             }
             finally
             {
@@ -142,25 +119,33 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Resolves directly observable raw participants into deterministic participation rows.
+    /// Turns agent-suggested mentions into participation rows after duplicate suppression.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(string interactionId,
-        IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants, DataSourceKind sourceKind, ISet<string> linkedContactIds,
-        IContactManager contactManager, CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedInteractionMention> suggestedMentions,
+        DataSourceKind sourceKind, IReadOnlyList<string> knownNames, ISet<string> linkedIdentityIds, IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
-        foreach (var rawParticipant in rawParticipants)
+        foreach (var suggestedMention in suggestedMentions)
         {
-            var resolution = await contactManager.ResolveOrCreateAsync(
-                rawParticipant.Address,
-                rawParticipant.Name,
-                rawParticipant.LinkedInProfileUrl,
+            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
+            {
+                continue;
+            }
+
+            if (NameOverlaps(suggestedMention.DisplayName, knownNames))
+            {
+                continue;
+            }
+
+            var identity = await contactManager.GetOrCreateInteractionMentionIdentityAsync(
+                interactionId,
+                suggestedMention.DisplayName,
+                suggestedMention.Evidence,
                 sourceKind,
-                DataSourceMethod.Deterministic,
-                allowCreate: true,
+                DataSourceMethod.Llm,
                 cancellationToken);
-            if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
+            if (identity is null || !linkedIdentityIds.Add(identity.Id))
             {
                 continue;
             }
@@ -170,54 +155,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 {
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
-                    ContactId = resolution.Contact.Id,
-                    SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = sourceKind,
-                    SourceConfidence = resolution.Confidence,
-                    SourceEvidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence),
-                });
-        }
-
-        return participations;
-    }
-
-    /// <summary>
-    /// Turns agent-suggested contacts into participation rows after duplicate suppression.
-    /// </summary>
-    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedContact> suggestedContacts,
-        DataSourceKind sourceKind, IReadOnlyList<string> knownNames, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
-    {
-        var participations = new List<ParticipationEntity>();
-
-        foreach (var suggestedContact in suggestedContacts)
-        {
-            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedContact.Name))
-            {
-                continue;
-            }
-
-            if (NameOverlaps(suggestedContact.Name, knownNames))
-            {
-                continue;
-            }
-
-            var resolution = await contactManager.ResolveOrCreateAsync(null, suggestedContact.Name, null, sourceKind, DataSourceMethod.Llm, allowCreate: true,
-                cancellationToken);
-            if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
-            {
-                continue;
-            }
-
-            participations.Add(
-                new ParticipationEntity
-                {
-                    Id = Guid.NewGuid().ToString("D"),
-                    InteractionId = interactionId,
-                    ContactId = resolution.Contact.Id,
+                    ContactIdentityId = identity.Id,
                     SourceMethod = DataSourceMethod.Llm,
                     SourceKind = sourceKind,
-                    SourceConfidence = resolution.Confidence,
-                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
+                    SourceConfidence = identity.SourceConfidence,
+                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedMention.Evidence, $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'."),
                 });
         }
 
@@ -235,16 +177,16 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         }
 
         string[] interactionIds = participations.Select(participation => participation.InteractionId).Distinct(StringComparer.Ordinal).ToArray();
-        string[] contactIds = participations.Select(participation => participation.ContactId).Distinct(StringComparer.Ordinal).ToArray();
+        string[] contactIdentityIds = participations.Select(participation => participation.ContactIdentityId).Distinct(StringComparer.Ordinal).ToArray();
 
         // Match the repository's duplicate rules before inserting so reruns stay idempotent.
         var existingKeys = (await dbContext.Participations
                 .AsNoTracking()
-                .Where(participation => interactionIds.Contains(participation.InteractionId) && contactIds.Contains(participation.ContactId))
+                .Where(participation => interactionIds.Contains(participation.InteractionId) && contactIdentityIds.Contains(participation.ContactIdentityId))
                 .Select(participation => new
                 {
                     participation.InteractionId,
-                    participation.ContactId,
+                    participation.ContactIdentityId,
                     participation.SourceMethod,
                 })
                 .ToListAsync(cancellationToken))
@@ -254,7 +196,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             .Where(participation => !existingKeys.Contains(new
             {
                 participation.InteractionId,
-                participation.ContactId,
+                participation.ContactIdentityId,
                 participation.SourceMethod,
             }))
             .ToArray();
@@ -270,10 +212,9 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Saves one interaction's enrichment output, updates downstream contact rollup flags, and replaces the topic attributes as a unit.
+    /// Saves one interaction's enrichment output and replaces the topic attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, ISet<string> linkedContactIds,
-        CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -284,14 +225,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         interaction.IsConfidential = false;
         interaction.IsIrrelevant = false;
         interaction.NeedsEnrichment = false;
-
-        if (linkedContactIds.Count > 0)
-        {
-            string[] contactIds = linkedContactIds.OrderBy(contactId => contactId, StringComparer.Ordinal).ToArray();
-            await dbContext.Contacts
-                .Where(candidate => contactIds.Contains(candidate.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.NeedsRollup, true), cancellationToken);
-        }
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes
@@ -326,17 +259,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
-    }
-
-    /// <summary>
-    /// Appends the raw participant hint to the contact-resolution evidence when one is available.
-    /// </summary>
-    private static string BuildDeterministicEvidence((string? Address, string? Name, string? LinkedInProfileUrl) participant, string resolutionEvidence)
-    {
-        string? participantHint = ConversionHeuristics.BestNonEmpty(participant.Name, participant.Address, participant.LinkedInProfileUrl);
-        return participantHint is null
-            ? resolutionEvidence
-            : $"{resolutionEvidence} Source participant: {participantHint}.";
     }
 
     /// <summary>
@@ -380,7 +302,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Determines whether an interaction type is allowed to add agent-suggested participations.
+    /// Determines whether an interaction type is allowed to add agent-suggested mention participations.
     /// </summary>
     private static bool SupportsSuggestedParticipations(InteractionType interactionType) =>
         interactionType == InteractionType.CalendarEvent;
@@ -388,7 +310,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     private static string DescribeFilteredOutcome(InteractionFilterResult filterResult) =>
         filterResult switch
         {
-            { IsPrivate: true, IsIrrelevant: true } => "FilteredPrivateAndIrrelevant",
             { IsPrivate: true } => "FilteredPrivate",
             { IsIrrelevant: true } => "FilteredIrrelevant",
             _ => "Filtered",
@@ -423,11 +344,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         /// Indicates that the interaction was filtered because it was irrelevant.
         /// </summary>
         FilteredIrrelevant,
-
-        /// <summary>
-        /// Indicates that the interaction was filtered for both privacy and irrelevance.
-        /// </summary>
-        FilteredPrivateAndIrrelevant,
 
         /// <summary>
         /// Indicates that the interaction work item failed.

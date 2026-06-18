@@ -33,29 +33,36 @@ public sealed class EventInteractionConverterTests
 
     private sealed class StubContactManager(params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
-        private readonly Dictionary<string, ContactResolutionResult> knownContactsByEmail = knownContacts
+        private readonly Dictionary<string, ContactIdentityEntity> knownContactsByEmail = knownContacts
             .ToDictionary(
                 tuple => tuple.EmailAddress,
-                tuple => new ContactResolutionResult(ConvertTestData.CreateContact(tuple.ContactId, tuple.DisplayName, (ContactIdentityType.EmailAddress, tuple.EmailAddress)),
-                    0.95,
-                    $"Matched email address {tuple.EmailAddress}.",
-                    false),
+                tuple => new ContactIdentityEntity
+                {
+                    Id = $"identity-{tuple.ContactId}",
+                    ContactId = tuple.ContactId,
+                    DisplayName = tuple.DisplayName,
+                    Type = ContactIdentityType.InteractionParticipant,
+                    Value = tuple.EmailAddress,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.CalendarEvent,
+                    SourceConfidence = 0.95,
+                    SourceEvidence = $"Matched email address {tuple.EmailAddress}.",
+                },
                 StringComparer.OrdinalIgnoreCase);
 
-        public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
-
-        public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
-            DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
+        public Task<ContactIdentityEntity?> GetOrCreateInteractionParticipantIdentityAsync(string? participantValue, string? displayName, DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
         {
-            if (emailAddress is not null && knownContactsByEmail.TryGetValue(emailAddress, out var resolution))
+            if (participantValue is not null && knownContactsByEmail.TryGetValue(participantValue, out var identity))
             {
-                return Task.FromResult<ContactResolutionResult?>(resolution);
+                return Task.FromResult<ContactIdentityEntity?>(identity);
             }
 
-            return Task.FromResult<ContactResolutionResult?>(null);
+            return Task.FromResult<ContactIdentityEntity?>(null);
+        }
+
+        public Task<ContactIdentityEntity?> GetOrCreateInteractionMentionIdentityAsync(string interactionId, string? displayName, string? evidence, DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
+        {
+            throw new NotImplementedException();
         }
     }
 }

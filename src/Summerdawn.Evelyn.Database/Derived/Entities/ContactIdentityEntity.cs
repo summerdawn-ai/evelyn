@@ -4,8 +4,20 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
-/// Represents a derived contact identity row.
+/// Represents a contact identity — a specific, concrete way to identify a person in source data.
 /// </summary>
+/// <remarks>
+/// A single contact can have multiple identities of different types (for example, an email address
+/// and a LinkedIn profile URL that both belong to the same person). Identities carry their own
+/// provenance and are the canonical link for participations.
+///
+/// <para>
+/// An identity whose <see cref="ContactId"/> is <see langword="null"/> has not yet been resolved
+/// to a contact. Such identities are excluded from query and rollup results until they are assigned.
+/// Contact deduplication works by assigning or reassigning <see cref="ContactId"/> on the identity;
+/// all participations follow automatically without any row migration.
+/// </para>
+/// </remarks>
 [Table("ContactIdentity")]
 public sealed class ContactIdentityEntity : IHasCreatedUtc
 {
@@ -17,10 +29,15 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifier of the contact that owns the identity.
+    /// Gets or sets the identifier of the contact this identity has been resolved to, or
+    /// <see langword="null"/> when the identity has not yet been assigned to a contact.
     /// </summary>
-    [Required]
-    public required string ContactId { get; set; }
+    public string? ContactId { get; set; }
+
+    /// <summary>
+    /// Gets or sets a human-readable display label for the identity.
+    /// </summary>
+    public string? DisplayName { get; set; }
 
     /// <summary>
     /// Gets or sets the type of identity, such as email address or profile URL.
@@ -29,10 +46,9 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required ContactIdentityType Type { get; set; }
 
     /// <summary>
-    /// Gets or sets the identity value.
+    /// Gets or sets the identity value when the source provides one.
     /// </summary>
-    [Required]
-    public required string Value { get; set; }
+    public string? Value { get; set; }
 
     /// <summary>
     /// Gets or sets when this identity was created in the source system (not row lifetime).
@@ -68,11 +84,17 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public DateTime CreatedUtc { get; private set; }
 
     /// <summary>
-    /// Gets or sets the contact that owns this identity.
+    /// Gets or sets the contact this identity has been resolved to, if any.
     /// </summary>
     [ForeignKey(nameof(ContactId))]
     [InverseProperty(nameof(ContactEntity.Identities))]
-    public ContactEntity Contact { get; set; } = null!;
+    public ContactEntity? Contact { get; set; }
+
+    /// <summary>
+    /// Gets or sets the participation rows linked to this identity.
+    /// </summary>
+    [InverseProperty(nameof(ParticipationEntity.ContactIdentity))]
+    public ICollection<ParticipationEntity> Participations { get; set; } = [];
 
     /// <summary>
     /// Returns a concise human-readable label for the contact identity.
@@ -81,7 +103,5 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public string ToDisplayString() => $"{(string.IsNullOrWhiteSpace(Value) ? Type : $"{Type}: {Value}")} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ContactId={ContactId}, Id={Id} }}";
+    public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ContactId={ContactId ?? "null"}, Id={Id} }}";
 }
-
-
