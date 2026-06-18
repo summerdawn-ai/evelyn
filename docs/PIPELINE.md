@@ -36,7 +36,7 @@ For incremental reruns, a worker should usually be allowed to see its current ou
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
-- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and safe deletions.
+- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
 - **Query:** During this stage, the resulting graph is read from `derived.db` and pipeline state is not mutated. Query is agentic.
 
 ## Import Stage
@@ -92,7 +92,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Criteria / Eligibility:** the identity has `ContactId IS NULL`; identities with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
-- **Work:** delete identities that have no visible interactions; otherwise ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity
+- **Work:** ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
 - **Output:** canonical contact assignment for the identity, cleaned-up orphaned unresolved identities, and downstream enrichment/rollup flags that later workers can trust
 - **Post-Condition:** downstream work sees one contact owner for the current graph state, while identities that still depend on unenriched interaction evidence remain queued for a later dedup pass
 

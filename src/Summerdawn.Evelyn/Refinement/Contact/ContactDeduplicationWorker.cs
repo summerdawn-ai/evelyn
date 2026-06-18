@@ -5,7 +5,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Deduplicates one unresolved identity by skipping unstable interaction evidence, deleting throwaway identities, or applying an agent-backed attach/promote/delete decision.
+/// Deduplicates one unresolved identity by skipping unstable interaction evidence and then applying an agent-backed attach/promote/delete decision.
 /// </summary>
 public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext, IContactDeduplicator deduplicator, ILogger<ContactDeduplicationWorker> logger)
 {
@@ -39,14 +39,8 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             }
 
             var context = BuildContext(identity);
-            if (context.CandidateInteractions.Count == 0)
-            {
-                await DeleteIdentityAsync(identity, cancellationToken);
-                logger.LogInformation("Deleted identity {Identity} because it had no visible interactions.", identity.ToDisplayString());
-                return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
-            }
-
             var decision = await deduplicator.DeduplicateAsync(context, cancellationToken);
+            EnsureDeleteIsAllowed(identity, decision);
             return decision.Action switch
             {
                 ContactDeduplicationAction.Attach => await AttachAsync(identity, decision, cancellationToken),
@@ -74,6 +68,24 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
             .ToArray();
         return new ContactDeduplicationContext(candidateIdentity, candidateInteractions);
+    }
+
+    /// <summary>
+    /// Rejects protected delete decisions so the work item fails and can be revisited later.
+    /// </summary>
+    private void EnsureDeleteIsAllowed(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
+    {
+        if (decision.Action != ContactDeduplicationAction.Delete || identity.Type != ContactIdentityType.LinkedInProfileUrl)
+        {
+            return;
+        }
+
+        logger.LogError(
+            "Agent returned delete for protected LinkedIn identity {Identity}. Reason: {Reason}",
+            identity.ToDisplayString(),
+            decision.Reason);
+
+        throw new InvalidOperationException($"LinkedIn identity '{identity.Id}' cannot be deleted by contact deduplication.");
     }
 
     /// <summary>

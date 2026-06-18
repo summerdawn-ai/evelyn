@@ -29,6 +29,7 @@ Rules:
 - Prefer `attach` only when the evidence strongly suggests the same real person.
 - Prefer `promote` when the unresolved identity looks like a distinct person worth keeping.
 - Prefer `delete` when the unresolved identity looks too weak, non-human, duplicate-noise, or otherwise not worth keeping.
+- If the unresolved identity `Type` is `LinkedInProfileUrl`, never return `delete`. Current LinkedIn connections must survive either by attaching to an existing contact or by being promoted into their own contact.
 - Query in small steps. Start broad, then narrow. Prefer `LIMIT 5` for broad candidate lookups.
 - Start from candidate names and identities, then validate timeline overlap against interaction dates.
 - If a broad lookup returns too many rows, narrow by additional fields. If it returns nothing, relax one constraint at a time.
