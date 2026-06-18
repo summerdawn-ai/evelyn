@@ -97,8 +97,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     private static string? GetIdentityValue(ContactEntity contact, ContactIdentityType kind) =>
         contact.Identities
             .Where(identity => identity.Type == kind)
-            .OrderByDescending(identity => identity.IsPrimary)
-            .ThenBy(identity => identity.CreatedUtc)
+            .OrderBy(identity => identity.CreatedUtc)
             .Select(identity => identity.Value)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
@@ -173,4 +172,3 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         Error,
     }
 }
-

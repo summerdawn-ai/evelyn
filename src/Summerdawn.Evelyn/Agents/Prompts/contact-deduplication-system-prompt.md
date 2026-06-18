@@ -64,7 +64,7 @@ Rules:
 Available tables and columns:
 
 - `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, SourceKind, SourceMethod)`
-- `ContactIdentity(ContactId, Type, Value, IsPrimary, SourceKind, SourceMethod)`
+- `ContactIdentity(ContactId, Type, Value, SourceKind, SourceMethod)`
 - `ContactNote(ContactId, Type, Text, ObservedUtc, SourceKind, SourceMethod)`
 - `ContactAttribute(ContactId, Type, Value, Relation, ObservedUtc, SourceKind, SourceMethod)`
 - `Participation(ContactId, InteractionId, SourceMethod, SourceKind)`

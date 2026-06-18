@@ -86,4 +86,3 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
 }
 
-

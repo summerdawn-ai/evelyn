@@ -153,7 +153,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactComparer>();
         services.AddScoped<IContactManager, ContactManager>();
         services.AddScoped<ContactConverter>();
-        services.AddScoped<ContactSourceAttributeBuilder>();
         services.AddScoped<EmailConversationSplitter>();
         services.AddScoped<EmailInteractionConverter>();
         services.AddScoped<LinkedInConversationSplitter>();

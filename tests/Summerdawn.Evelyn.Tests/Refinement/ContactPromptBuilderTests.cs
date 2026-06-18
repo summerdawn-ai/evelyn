@@ -42,7 +42,6 @@ public sealed class ContactPromptBuilderTests
                         Value = "https://www.linkedin.com/in/alice-example",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConnection,
-                        IsPrimary = true,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },

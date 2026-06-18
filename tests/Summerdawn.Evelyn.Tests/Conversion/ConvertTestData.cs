@@ -17,7 +17,6 @@ internal static class ConvertTestData
                     Value = identity.Value,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.EmailConversation,
-                    IsPrimary = index == 0,
                     SourceConfidence = 1.0,
                     SourceEvidence = "test identity",
                 })

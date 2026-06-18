@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS ContactIdentity (
     ContactId        TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
     Type             TEXT NOT NULL,
     Value            TEXT NOT NULL,
-    IsPrimary        INTEGER NOT NULL DEFAULT 0,
+    SourceCreatedUtc TEXT,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,

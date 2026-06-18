@@ -17,12 +17,6 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets the user-facing derived state of the interaction.
-    /// </summary>
-    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
-    public InteractionState State { get; private set; }
-
-    /// <summary>
     /// Gets or sets the interaction type.
     /// </summary>
     [Required]
@@ -62,6 +56,12 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the UTC timestamp when the interaction ended.
     /// </summary>
     public string? EndedAtUtc { get; set; }
+
+    /// <summary>
+    /// Gets the user-facing derived state of the interaction.
+    /// </summary>
+    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
+    public InteractionState State { get; private set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the interaction currently needs enrichment.
@@ -136,4 +136,3 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public override string ToString() =>
         $"Interaction {{ Type={Type}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, Title={Title}, State={State}, NeedsEnrichment={NeedsEnrichment}, Id={Id} }}";
 }
-

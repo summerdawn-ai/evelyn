@@ -271,7 +271,6 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             string? key = BuildIdentityKey(identity);
             if (key is not null && targetByKey.TryGetValue(key, out var existing))
             {
-                existing.IsPrimary |= identity.IsPrimary;
                 existing.SourceConfidence = Math.Max(existing.SourceConfidence ?? 0, identity.SourceConfidence ?? 0);
                 dbContext.ContactIdentities.Remove(identity);
                 continue;

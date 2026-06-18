@@ -29,18 +29,6 @@ public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required NoteType Type { get; set; }
 
     /// <summary>
-    /// Gets or sets the source category that produced the note.
-    /// </summary>
-    [Required]
-    public required DataSourceKind SourceKind { get; set; }
-
-    /// <summary>
-    /// Gets or sets the method that produced the note.
-    /// </summary>
-    [Required]
-    public required DataSourceMethod SourceMethod { get; set; }
-
-    /// <summary>
     /// Gets or sets the note text.
     /// </summary>
     [Required]
@@ -50,6 +38,18 @@ public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the UTC timestamp when the note was observed or authored.
     /// </summary>
     public DateTime? ObservedUtc { get; set; }
+
+    /// <summary>
+    /// Gets or sets the method that produced the note.
+    /// </summary>
+    [Required]
+    public required DataSourceMethod SourceMethod { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source category that produced the note.
+    /// </summary>
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
 
     /// <summary>
     /// Gets or sets the confidence score of the note provenance.
@@ -89,4 +89,3 @@ public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <inheritdoc />
     public override string ToString() => $"InteractionNote {{ Type={Type}, InteractionId={InteractionId}, Id={Id} }}";
 }
-
