@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn;
 
 /// <summary>
 /// Serializes interaction-identity lookup and creation against the derived store.
@@ -93,7 +93,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext) : IContactM
             return null;
         }
 
-        string normalizedDisplayName = NormalizeInteractionDisplayName(storedDisplayName);
+        string mentionDisplayName = storedDisplayName;
+        string normalizedDisplayName = NormalizeInteractionDisplayName(mentionDisplayName);
         await gate.WaitAsync(cancellationToken);
 
         try
@@ -114,13 +115,13 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext) : IContactM
             {
                 Id = Guid.NewGuid().ToString("D"),
                 ContactId = null,
-                DisplayName = storedDisplayName,
+                DisplayName = mentionDisplayName,
                 Type = ContactIdentityType.InteractionMention,
                 Value = null,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
                 SourceConfidence = 0.6,
-                SourceEvidence = BuildInteractionMentionEvidence(storedDisplayName, evidence),
+                SourceEvidence = BuildInteractionMentionEvidence(mentionDisplayName, evidence),
             };
 
             await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);

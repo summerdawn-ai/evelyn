@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn;
 
 /// <summary>
 /// Provides the normalization, matching, and small inference heuristics shared by convert and enrich.
