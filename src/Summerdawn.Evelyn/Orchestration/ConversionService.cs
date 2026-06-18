@@ -29,9 +29,11 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
         await dbContext.MigrateAsync(cancellationToken);
         await ResetDerivedAsync(cancellationToken);
 
-        // Seed contacts first because all later interaction converters depend on contact resolution being initialized.
-        var convertedContacts = contactConverter.Convert(snapshot.Contacts, snapshot.LinkedInConnections);
+        // Seed Outlook-backed contacts first and persist standalone LinkedIn identities alongside them.
+        var convertedContacts = contactConverter.ConvertContacts(snapshot.Contacts);
+        var linkedInIdentities = contactConverter.ConvertLinkedInIdentities(snapshot.LinkedInConnections);
         await dbContext.Contacts.AddRangeAsync(convertedContacts, cancellationToken);
+        await dbContext.ContactIdentities.AddRangeAsync(linkedInIdentities, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
         await contactManager.InitializeAsync(cancellationToken);
