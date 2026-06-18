@@ -51,6 +51,11 @@ evelyn-dev enrich-interactions
 
 evelyn-dev enrich-contacts
 
+# enrich-contact
+# enriches one derived contact by id using the configured raw.db / derived.db / shared.db under Evelyn:DataDirectory
+
+evelyn-dev enrich-contact --arguments "<contact-id>"
+
 # download-linkedin
 
 evelyn-dev download-linkedin --arguments <resource> [output] [continue-from]
@@ -82,8 +87,8 @@ Resources:
 
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
-- `convert`, `enrich-interactions`, `enrich-contacts`, and `query` run directly against the core services rather than calling the HTTP API.
-- `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, and `enrich-contacts` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
+- `convert`, `enrich-interactions`, `enrich-contacts`, `enrich-contact`, and `query` run directly against the core services rather than calling the HTTP API.
+- `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, `enrich-contacts`, and `enrich-contact` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
 - `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.
 

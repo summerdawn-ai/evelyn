@@ -8,8 +8,10 @@ public sealed class EventInteractionConverterTests
     [Fact]
     public async Task ConvertAsync_WithOrganizerAndAttendee_ReturnsCalendarInteraction()
     {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new EventInteractionConverter(contactManager);
+        await using var dbContext = fixture.CreateDbContext();
+        var converter = new EventInteractionConverter(contactManager, new ContactComparer(), dbContext);
 
         var events = new[]
         {
@@ -44,9 +46,6 @@ public sealed class EventInteractionConverterTests
 
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByEmail.Values.Select(item => item.Contact).ToArray()));
-
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
             DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
@@ -59,4 +58,3 @@ public sealed class EventInteractionConverterTests
         }
     }
 }
-

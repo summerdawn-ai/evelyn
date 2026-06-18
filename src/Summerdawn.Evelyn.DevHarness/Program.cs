@@ -46,6 +46,9 @@ public static class Program
                 "enrich-contacts", "Run stage-three contact refinement on derived contacts.",
                 static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken)),
             CreateCommand(
+                "enrich-contact", "Run stage-three contact refinement for a single derived contact id.",
+                static (handler, arguments, cancellationToken) => handler.EnrichContactAsync(arguments, cancellationToken)),
+            CreateCommand(
                 "load-linkedin-profile",
                 "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.",
                 static (handler, arguments, cancellationToken) =>

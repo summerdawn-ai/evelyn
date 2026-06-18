@@ -5,48 +5,54 @@ namespace Summerdawn.Evelyn.Tests.Convert;
 
 public sealed class ContactComparerTests
 {
-    public static IEnumerable<object?[]> MatchCases()
+    [Fact]
+    public async Task MatchAsync_WithNormalizedEmailMatch_ReturnsExistingContact()
     {
-        yield return ["alice@example.com", "Alice Example", null, "contact-alice", 0.98];
-        yield return [null, "Alice Example", "https://www.linkedin.com/in/alice-example", "contact-alice", 1.0];
-        yield return ["alice+new@example.com", "Alice Example", null, "contact-alice", 0.75];
-        yield return [null, "Chris Example", null, null, null];
-    }
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-alice", "Alice Example", ("identity-alice", ContactIdentityType.EmailAddress, "alice@example.com")));
 
-    [Theory]
-    [MemberData(nameof(MatchCases))]
-    public void Match_WithKnownEvidence_ReturnsExpectedContact(string? emailAddress, string? displayName, string? linkedInProfileUrl, string? expectedContactId, double? expectedConfidence)
-    {
         var comparer = new ContactComparer();
-        var index = ContactLookupIndex.Create([ ConvertTestData.CreateContact("contact-alice", "Alice Example", (ContactIdentityType.EmailAddress, "alice@example.com"),
-                (ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example")),
-            ConvertTestData.CreateContact("contact-chris-1", "Chris Example", (ContactIdentityType.EmailAddress, "chris.one@example.com")),
-            ConvertTestData.CreateContact("contact-chris-2", "Chris Example", (ContactIdentityType.EmailAddress, "chris.two@example.com")),
-        ]);
+        await using var dbContext = fixture.CreateDbContext();
 
-        var result = comparer.Match(index, emailAddress, displayName, linkedInProfileUrl, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
-
-        if (expectedContactId is null)
-        {
-            Assert.Null(result);
-            return;
-        }
+        var result = await comparer.MatchAsync(dbContext, " Alice@Example.com ", "Alice Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
 
         Assert.NotNull(result);
-        Assert.Equal(expectedContactId, result.ContactId);
-        Assert.Equal(expectedConfidence, result.Confidence);
+        Assert.Equal("contact-alice", result.ContactId);
+        Assert.Equal(0.98, result.Confidence);
+        Assert.Null(result.SuggestedIdentity);
     }
 
     [Fact]
-    public void Match_WithUniqueNormalizedNameAndNewEmail_SuggestsDerivedIdentity()
+    public async Task MatchAsync_WithLinkedInUrlMatch_ReturnsExistingContact()
     {
-        var comparer = new ContactComparer();
-        var index = ContactLookupIndex.Create(
-        [
-            ConvertTestData.CreateContact("contact-alice", "Dr. Alice Example", (ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example")),
-        ]);
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-alice", "Alice Example",
+            ("identity-linkedin", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example")));
 
-        var result = comparer.Match(index, "alice@newco.example", "Alice Example", null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, null, "Alice Example", "https://www.linkedin.com/in/alice-example",
+            DataSourceKind.LinkedInConnection, DataSourceMethod.Deterministic);
+
+        Assert.NotNull(result);
+        Assert.Equal("contact-alice", result.ContactId);
+        Assert.Equal(1.0, result.Confidence);
+    }
+
+    [Fact]
+    public async Task MatchAsync_WithUniqueNormalizedNameAndNewEmail_SuggestsDerivedIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-alice", "Dr. Alice Example",
+            ("identity-linkedin", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example")));
+
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, "alice@newco.example", "Alice Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
 
         Assert.NotNull(result);
         Assert.Equal("contact-alice", result.ContactId);
@@ -56,16 +62,106 @@ public sealed class ContactComparerTests
     }
 
     [Fact]
-    public void Match_WithFirstNameOnly_DoesNotNameMatch()
+    public async Task MatchAsync_WithDuplicateNormalizedName_ReturnsNull()
     {
-        var comparer = new ContactComparer();
-        var index = ContactLookupIndex.Create(
-        [
-            ConvertTestData.CreateContact("contact-christoph", "Christoph"),
-        ]);
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(
+            CreateContact("contact-chris-1", "Chris Example", ("identity-chris-1", ContactIdentityType.EmailAddress, "chris.one@example.com")),
+            CreateContact("contact-chris-2", "Chris Example", ("identity-chris-2", ContactIdentityType.EmailAddress, "chris.two@example.com")));
 
-        var result = comparer.Match(index, null, "Christoph", null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, null, "Chris Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task MatchAsync_WithFirstNameOnly_ReturnsNull()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-christoph", "Christoph"));
+
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, null, "Christoph", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task MatchAsync_WithAutomatedEmail_ReturnsNull()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-alice", "Alice Example"));
+
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, "noreply@example.com", "Alice Example", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task MatchAsync_WithSelfEmail_ReturnsNull()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SaveContactGraphAsync(CreateContact("contact-self", "Bjorn Jarisch"));
+
+        var comparer = new ContactComparer();
+        await using var dbContext = fixture.CreateDbContext();
+
+        var result = await comparer.MatchAsync(dbContext, "maverick@elemental.ch", "Bjorn Jarisch", null, DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        Assert.Null(result);
+    }
+
+    private static ContactEntity CreateContact(string contactId, string displayName, params (string IdentityId, ContactIdentityType Type, string Value)[] identities)
+    {
+        string[] tokens = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string? givenName = tokens.Length >= 2 ? tokens[0].Trim(',', ' ') : tokens.FirstOrDefault();
+        string? familyName = tokens.Length >= 2 ? tokens[^1].Trim(',', ' ') : null;
+
+        return new ContactEntity
+        {
+            Id = contactId,
+            DisplayName = displayName,
+            GivenName = givenName,
+            FamilyName = familyName,
+            PrimaryCompany = null,
+            PrimaryTitle = null,
+            StrengthScore = null,
+            StrengthLabel = null,
+            Summary = null,
+            NeedsEnrichment = false,
+            NeedsDeduplication = false,
+            NeedsRollup = false,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.EmailConversation,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
+            Notes = [],
+            Identities = identities
+                .Select(identity => new ContactIdentityEntity
+                {
+                    Id = identity.IdentityId,
+                    ContactId = contactId,
+                    Type = identity.Type,
+                    Value = identity.Value,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
+                    IsPrimary = true,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "seed",
+                })
+                .ToList(),
+        };
     }
 }

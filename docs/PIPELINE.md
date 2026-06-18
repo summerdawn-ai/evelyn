@@ -45,7 +45,7 @@ During this stage, source exports are written into `raw.db` and the derived grap
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
+During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes. Conversion also performs conservative inline contact resolution for deterministic participants such as email correspondents and meeting attendees: the contact manager first tries to match by strong identities or a unique normalized name before creating a new candidate contact.
 
 ## Refinement Stage
 
@@ -60,7 +60,7 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 - **Criteria / Eligibility:** currently scheduled for interactions with `NeedsEnrichment = true` and an enrichable interaction type; malformed source references are skipped inside the worker
 - **Input:** `interactionId`
 - **Loaded Context:** the tracked interaction aggregate, existing participations and linked contacts, the parsed source reference, raw source content for that source reference, and raw participant candidates extracted from that content
-- **Work:** reload raw context, filter for privacy and relevance, invoke the conversation- or event-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participant data, add event-only agent-suggested participations when needed, replace generated interaction topic attributes, and write the interaction summary plus final processing state
+- **Work:** reload raw context, filter for privacy and relevance, invoke the conversation- or event-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participant data and any agent-suggested contacts, add event-only agent-suggested participations when needed, replace generated interaction topic attributes, and write the interaction summary plus final processing state. Both the deterministic participants and the agent-suggested contacts go through the same conservative contact-manager matching path before a new candidate contact is created.
 - **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved contacts needed for those participations
 - **Post-Condition:** the interaction ends in `Filtered` when it is filtered for privacy or irrelevance; otherwise it ends in `Enriched`
 
@@ -83,16 +83,16 @@ This split probably wants a matching data-model boundary. The stable source-back
 
 ### Contact Deduplication
 
-Contact deduplication decides whether multiple derived contacts should be merged, redirected, or kept separate. It owns identity resolution and merge semantics, not semantic summarization, and should stay separate from both contact enrichment and contact rollup. This worker is deterministic — it does not use an LLM.
+Contact deduplication decides whether multiple derived contacts should be merged, redirected, or kept separate. It owns identity resolution and merge semantics, not semantic summarization, and should stay separate from both contact enrichment and contact rollup. The worker can also delete candidate contacts that only ended up linked to filtered interactions, so it needs to wait until those linked interactions have been enriched or filtered before it decides whether the contact should survive. This worker is deterministic first and agentic for the ambiguous cases.
 
 Global scheduling can still overlap with other workers, but for any specific contact lineage the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before deduplication would force later merge logic to reconcile competing summaries, notes, and attributes that should really have been written once to the canonical contact.
 
 - **Worker:** `ContactDeduplicationWorker` (proposed)
 - **Scope:** one candidate contact evaluated against possible existing matches
-- **Criteria / Eligibility:** the contact is newly created or has new identity evidence that could change whether it should stand alone, merge into another contact, or become the canonical contact for a group
+- **Criteria / Eligibility:** the contact needs deduplication, was not conclusively matched during earlier inline resolution or has new identity evidence, and does not have any linked interactions that still need interaction enrichment
 - **Input:** `contactId`
 - **Loaded Context:** the candidate contact, its identities and source-backed evidence, linked participations, and a bounded set of possible matching contacts with their identifying evidence
-- **Work:** determine whether the candidate should remain separate, merge into an existing contact, or become the canonical contact; then redirect or preserve linked state according to explicit merge rules
+- **Work:** determine whether the candidate should remain separate, be upgraded in place, merge into an existing contact, or be deleted in favor of a canonical contact; then redirect or preserve linked state according to explicit merge rules
 - **Output:** canonical contact assignment, redirected links and identities where needed, and merge state that downstream workers can trust
 - **Post-Condition:** downstream work sees one canonical contact owner for the surviving graph state, even when several provisional contacts were considered during matching
 

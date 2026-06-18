@@ -53,7 +53,7 @@ public sealed class ContactConverterTests
     {
         var converter = new ContactConverter();
 
-        var result = converter.Convert([], [new RawLinkedInConnectionRecord(
+        var result = converter.Convert([], [new LinkedInConnectionRecord(
             "https://www.linkedin.com/in/bob-example",
             "Bob",
             "Example",

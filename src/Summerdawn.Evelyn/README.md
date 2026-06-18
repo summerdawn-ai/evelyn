@@ -45,7 +45,7 @@ Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 - load the raw snapshot
 - convert source contacts
 - build synthetic seed interactions
-- initialize the shared contact manager
+- use the database-backed contact manager for contact resolution
 - convert email conversations, LinkedIn conversations, and calendar events into derived interactions and participations
 - persist the derived graph
 
@@ -53,7 +53,7 @@ Key helpers:
 
 - `ContactConverter`
 - `ContactSeedInteractionBuilder`
-- `ContactManager`, `ContactComparer`, `ContactLookupIndex`
+- `ContactManager`, `ContactComparer`
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
 - `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
 

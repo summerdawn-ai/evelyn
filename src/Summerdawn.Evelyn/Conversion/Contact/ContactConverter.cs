@@ -61,6 +61,7 @@ public sealed class ContactConverter
         }
 
         // Fold LinkedIn connections into that seed graph when a name maps to exactly one existing contact.
+        var nameIndex = BuildNameIndex(convertedContacts.Values);
         foreach (var row in linkedInConnections)
         {
             string? fullName = ConversionHeuristics.CleanLinkedInDisplayName(
@@ -71,11 +72,10 @@ public sealed class ContactConverter
             }
 
             (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(fullName);
-            var index = ContactLookupIndex.Create(convertedContacts.Values.Select(contact => contact.ToConvertedContact().Contact));
             var candidateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string key in ConversionHeuristics.NameKeys(fullName))
             {
-                if (index.NameIndex.TryGetValue(key, out var matches))
+                if (nameIndex.TryGetValue(key, out var matches))
                 {
                     candidateIds.UnionWith(matches);
                 }
@@ -106,6 +106,7 @@ public sealed class ContactConverter
                 };
 
                 convertedContacts[contact.Id] = contact;
+                AddNameIndexEntry(nameIndex, contact);
             }
 
             // Upgrade the selected contact with LinkedIn-specific metadata even when it merged into an Outlook contact.
@@ -165,6 +166,31 @@ public sealed class ContactConverter
             SourceEvidence = evidence,
             SourceObservedUtc = sourceObservedUtc,
         };
+    }
+
+    private static Dictionary<string, HashSet<string>> BuildNameIndex(IEnumerable<MutableContact> contacts)
+    {
+        var index = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var contact in contacts)
+        {
+            AddNameIndexEntry(index, contact);
+        }
+
+        return index;
+    }
+
+    private static void AddNameIndexEntry(Dictionary<string, HashSet<string>> index, MutableContact contact)
+    {
+        foreach (string key in ConversionHeuristics.NameKeys(contact.DisplayName, $"{contact.GivenName ?? string.Empty} {contact.FamilyName ?? string.Empty}"))
+        {
+            if (!index.TryGetValue(key, out var matches))
+            {
+                matches = [];
+                index[key] = matches;
+            }
+
+            matches.Add(contact.Id);
+        }
     }
 
     private sealed class MutableContact

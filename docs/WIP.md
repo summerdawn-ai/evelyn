@@ -46,6 +46,8 @@ Contact deduplication should be its own actor. Folding it into convert or either
 
 The open design question is not whether deduplication deserves its own actor; it does. The open question is when it should run and what evidence it is allowed to use.
 
+The current direction is to let deterministic gates settle the obvious cases first — especially deleting candidate contacts that only ended up attached to filtered interactions once all of those interactions have finished interaction enrichment — and then use an agent with database access for the ambiguous fuzzy-name and sparse-evidence decisions.
+
 ## Initial Load
 
 The initial load case is different enough to deserve its own orchestration strategy. The same workers can still be reused, but the scheduler can be much more aggressive and may benefit from a temporary in-memory representation before writing the resulting graph back to SQLite.

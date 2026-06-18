@@ -12,6 +12,7 @@ using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
+using Summerdawn.Evelyn.Refinement;
 
 namespace Summerdawn.Evelyn.DevHarness;
 
@@ -122,6 +123,19 @@ internal sealed class CommandHandler(IServiceProvider services)
         {
             Console.WriteLine($"{key}={value}");
         }
+    }
+
+    /// <summary>
+    /// Runs stage-three contact refinement for one derived contact.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task EnrichContactAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<ContactEnrichmentWorker>().RunAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+
+        Console.WriteLine($"status={result.Status}");
+        Console.WriteLine($"source_kind={result.SourceKind?.ToString() ?? "null"}");
     }
 
     /// <summary>

@@ -49,9 +49,6 @@ public sealed class LinkedInInteractionConverterTests
 
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ContactLookupIndex.Create(knownContactsByProfileUrl.Values.Select(item => item.Contact).ToArray()));
-
         public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
             DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
         {
@@ -64,4 +61,3 @@ public sealed class LinkedInInteractionConverterTests
         }
     }
 }
-

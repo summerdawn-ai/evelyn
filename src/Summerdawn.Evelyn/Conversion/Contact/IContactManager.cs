@@ -8,17 +8,10 @@ namespace Summerdawn.Evelyn.Conversion;
 public interface IContactManager
 {
     /// <summary>
-    /// Initializes the contact cache from the derived database.
+    /// Initializes the contact matcher state from the derived database.
     /// </summary>
-    /// <param name="cancellationToken">Cancels cache initialization.</param>
+    /// <param name="cancellationToken">Cancels matcher initialization.</param>
     public Task InitializeAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets the current lookup index snapshot.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels lookup-index loading.</param>
-    /// <returns>The current lookup index snapshot.</returns>
-    public Task<ContactLookupIndex> GetLookupIndexAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Resolves an existing contact or creates a provisional one from the supplied source evidence.
@@ -34,4 +27,3 @@ public interface IContactManager
     public Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
         DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default);
 }
-
