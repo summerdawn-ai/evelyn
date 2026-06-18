@@ -44,7 +44,7 @@ The most promising shape is to split the contact summary itself into two owned o
 
 Contact deduplication should be its own actor. Folding it into convert or either contact-facing enrichment worker would make those stages harder to reason about, especially once there are multiple possible source records for the same person and once contact enrichment and contact rollup start to write richer summaries and attributes.
 
-The current implementation direction is to let deterministic guardrails decide when not to run and when to hard-delete, then let an agent decide merge versus promote versus delete for the surviving candidates. The key guardrails are: skip any candidate that still has unenriched interactions, delete candidates with no interactions or only filtered interactions, then send candidate evidence to the agent and let it investigate possible matches directly through SQL tool calls over a constrained schema surface.
+The current implementation direction is to let deterministic guardrails decide when not to run and when to hard-delete, then let an agent decide attach versus promote versus delete for the surviving unresolved identities. The key guardrails are: skip any identity that still has unenriched interactions, delete identities with no interactions or only filtered interactions, then send identity evidence to the agent and let it investigate possible matches directly through SQL tool calls over a constrained schema surface.
 
 ## Initial Load
 

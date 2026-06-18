@@ -60,21 +60,21 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 - **Criteria / Eligibility:** currently scheduled for interactions with `NeedsEnrichment = true` and an enrichable interaction type; malformed source references are skipped inside the worker
 - **Input:** `interactionId`
 - **Loaded Context:** the tracked interaction aggregate, existing participations and linked contacts, the parsed source reference, raw source content for that source reference, and raw participant candidates extracted from that content
-- **Work:** reload raw context, filter for privacy and relevance, invoke the conversation- or event-enrichment agent for surviving interactions, resolve or create contacts from deterministic raw participant data, add event-only agent-suggested participations when needed, replace generated interaction topic attributes, and write the interaction summary plus final processing state
-- **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved contacts needed for those participations
+- **Work:** reload raw context, filter for privacy and relevance, invoke the conversation- or event-enrichment agent for surviving interactions, resolve or create interaction-participant identities from deterministic raw participant data, add event-only agent-suggested mention participations when needed, replace generated interaction topic attributes, and write the interaction summary plus final processing state
+- **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved interaction identities needed for those participations
 - **Post-Condition:** the interaction ends in `Filtered` when it is filtered for privacy or irrelevance; otherwise it ends in `Enriched`
 
 ### Contact Enrichment
 
 Contact enrichment acts on one contact from contact-local source material such as Outlook contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
 
-Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only suggested contacts that do not yet have source-backed profile material to enrich.
+Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 
 This split probably wants a matching data-model boundary. The stable source-backed summary and the interaction-derived summary should be separate fields or separately owned outputs, then composed at read time into the full user-facing contact summary. That lets source-profile enrichment rerun without constantly rewriting relationship-history text, and lets interaction rollup rerun without thrashing the stable profile description.
 
 - **Worker:** `ContactEnrichmentWorker`
 - **Scope:** one derived contact with source-backed profile material
-- **Criteria / Eligibility:** the contact has source-backed material that can support contact-local enrichment and its source-profile result is missing or stale; interaction-only suggested contacts are out of scope for this worker
+- **Criteria / Eligibility:** the contact has source-backed material that can support contact-local enrichment and its source-profile result is missing or stale; unresolved interaction-only identities are out of scope for this worker
 - **Input:** `contactId`
 - **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, cached or live public LinkedIn profile data, imported contact notes, and optionally the current source-backed summary and attributes when rerunning incrementally
 - **Work:** review source-backed contact material only, decide whether the current source-profile summary still holds, and write the stable contact profile result without depending on interaction history

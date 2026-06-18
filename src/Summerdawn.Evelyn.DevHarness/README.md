@@ -62,9 +62,9 @@ evelyn-dev enrich-contacts
 evelyn-dev deduplicate-contacts
 
 # deduplicate-contact
-# first argument is the derived contact id
+# first argument is the unresolved contact identity id
 
-evelyn-dev deduplicate-contact --arguments "contact-id"
+evelyn-dev deduplicate-contact --arguments "identity-id"
 
 # download-linkedin
 

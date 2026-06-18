@@ -13,6 +13,7 @@ Summerdawn.Evelyn/
 ├── Configuration/         # EvelynOptions and related option types
 ├── Conversion/            # Stage-two deterministic raw -> derived conversion helpers and builders
 ├── DependencyInjection/   # AddEvelynServices and related setup
+├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
 └── Refinement/            # Stage-three interaction and contact refinement workers and builders
@@ -44,16 +45,14 @@ Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 
 - load the raw snapshot
 - convert source contacts
-- build synthetic seed interactions
-- initialize the shared contact manager
-- convert email conversations, LinkedIn conversations, and calendar events into derived interactions and participations
+- convert LinkedIn connections into unresolved standalone identities
+- convert email conversations, LinkedIn conversations, and calendar events into derived interactions and identity-backed participations
 - persist the derived graph
 
 Key helpers:
 
 - `ContactConverter`
-- `ContactSeedInteractionBuilder`
-- `ContactManager`, `ContactComparer`, `ContactLookupIndex`
+- `ContactManager`
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
 - `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
 
@@ -68,9 +67,9 @@ Owns stage-three refinement on top of the derived graph.
 - reloads interaction source context from `raw.db` via `SourceReference`
 - runs interaction and contact agent calls with bounded parallelism while serializing derived-db writes
 - filters and enriches collated interactions
-- adds deterministic and suggested participations
+- adds deterministic participations and event-only suggested mention participations
 - enriches contacts from raw Outlook notes, raw LinkedIn connection data, and optional shared-cache profile data
-- deduplicates contact candidates by skipping unresolved interaction evidence, deleting throwaway candidates, and using an agent-backed merge/promote/delete decision for surviving candidates
+- deduplicates unresolved identities by skipping unstable interaction evidence, deleting throwaway identities, and using an agent-backed attach/promote/delete decision for surviving identities
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 

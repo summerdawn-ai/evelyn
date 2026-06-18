@@ -126,18 +126,18 @@ Message selection is bounded to preserve opening and closing context without sen
 **System prompt:** [`Prompts/event-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-enrichment-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
-Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of additional suggested contacts — real people mentioned in the content who are not already listed as participants or attendees.
+Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of additional suggested mentions — real people mentioned in the content who are not already listed as participants or attendees.
 
 **Input:** organizer, inferred user role, participants, participant full names, attendees, title, location, and a trimmed notes/body preview.
 
 **Participation updates:**
 
-The `suggested_contacts` output feeds back into the participation graph in two ways:
+The `suggested_mentions` output feeds back into the participation graph in two ways:
 
 1. Deterministic participations are recovered directly from raw participant and attendee data reloaded from the source rows.
-2. Suggested participations are inferred from the `suggested_contacts` list for calendar events only.
+2. Suggested participations are inferred from the `suggested_mentions` list for calendar events only.
 
-Both are persisted as `Participation` rows so provenance stays explicit on the link itself.
+Suggested mentions are first materialized as unresolved `InteractionMention` identities, then linked to the interaction through `Participation` rows so provenance stays explicit on the link itself.
 
 **Output:**
 
@@ -145,13 +145,13 @@ Both are persisted as `Participation` rows so provenance stays explicit on the l
 {
   "summary": "Dinner with Ada and Marcus about the Q3 product roadmap.",
   "topics": ["product roadmap", "planning"],
-  "suggested_contacts": [
+  "suggested_mentions": [
     { "name": "Marcus", "evidence": "Mentioned in event notes" }
   ]
 }
 ```
 
-The `suggested_contacts` are persisted as suggested `Participation` rows in the participation graph for calendar events.
+The `suggested_mentions` are persisted as suggested `Participation` rows backed by unresolved mention identities for calendar events.
 
 ## Contact Enrichment
 
