@@ -51,26 +51,26 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     public required AttributeStability Stability { get; set; }
 
     /// <summary>
-    /// Gets or sets the source category that produced the attribute.
-    /// </summary>
-    [Required]
-    public required DataSourceKind SourceKind { get; set; }
-
-    /// <summary>
     /// Gets or sets the method that produced the attribute.
     /// </summary>
     [Required]
     public required DataSourceMethod SourceMethod { get; set; }
 
     /// <summary>
-    /// Gets or sets the evidence explaining why the attribute exists.
+    /// Gets or sets the source category that produced the attribute.
     /// </summary>
-    public string? SourceEvidence { get; set; }
+    [Required]
+    public required DataSourceKind SourceKind { get; set; }
 
     /// <summary>
     /// Gets or sets the confidence score of the attribute.
     /// </summary>
     public double? SourceConfidence { get; set; }
+
+    /// <summary>
+    /// Gets or sets the evidence explaining why the attribute exists.
+    /// </summary>
+    public string? SourceEvidence { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -100,5 +100,4 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     /// <inheritdoc />
     public override string ToString() => $"InteractionAttribute {{ Type={Type}, Relation={Relation}, Value={Value}, InteractionId={InteractionId}, Id={Id} }}";
 }
-
 

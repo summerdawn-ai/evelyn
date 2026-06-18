@@ -17,12 +17,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets the user-facing derived state of the contact.
-    /// </summary>
-    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
-    public ContactState State { get; private set; }
-
-    /// <summary>
     /// Gets or sets the preferred display name of the contact.
     /// </summary>
     [Required]
@@ -62,6 +56,12 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// Gets or sets the derived summary of the contact.
     /// </summary>
     public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets the user-facing derived state of the contact.
+    /// </summary>
+    [DatabaseGenerated(DatabaseGeneratedOption.Computed)]
+    public ContactState State { get; private set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the contact currently needs source-backed enrichment.
@@ -146,4 +146,3 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public override string ToString() =>
         $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsDeduplication={NeedsDeduplication}, NeedsRollup={NeedsRollup}, Id={Id} }}";
 }
-
