@@ -61,6 +61,8 @@ It owns:
 
 Participations are stored canonically against `ContactIdentity`, not directly against `Contact`. Query-facing reads that need a resolved `ContactId` can use the `ParticipationResolved` view, which joins through `ContactIdentity` and excludes unresolved identities.
 
+The current global identity-type preference order is `OutlookContactId`, `LinkedInProfileUrl`, `EmailAddress`, `InteractionParticipant`, then `InteractionMention`. Interaction participants are separate identities so historical participant names remain stable even when imported source-contact identities later change.
+
 ### Shared Model
 
 `EvelynSharedDbContext` exposes the cache-backed shared database in `shared.db` through EF Core.

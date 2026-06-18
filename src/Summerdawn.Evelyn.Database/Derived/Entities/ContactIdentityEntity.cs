@@ -46,10 +46,9 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     public required ContactIdentityType Type { get; set; }
 
     /// <summary>
-    /// Gets or sets the identity value.
+    /// Gets or sets the identity value when the source provides one.
     /// </summary>
-    [Required]
-    public required string Value { get; set; }
+    public string? Value { get; set; }
 
     /// <summary>
     /// Gets or sets when this identity was created in the source system (not row lifetime).
@@ -112,4 +111,3 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc
     /// <inheritdoc />
     public override string ToString() => $"ContactIdentity {{ Type={Type}, Value={Value}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, ContactId={ContactId ?? "null"}, Id={Id} }}";
 }
-

@@ -19,8 +19,7 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
             // Accumulate resolved contacts, raw evidence, and de-duplicated external people before deciding whether this window is useful.
-            var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
-            var evidence = new List<string>();
+            var resolvedParticipantIdentities = new Dictionary<string, ContactIdentityEntity>(StringComparer.OrdinalIgnoreCase);
             var externalPeopleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var allExternalEntries = new List<(string? Address, string? DisplayName)>();
 
@@ -51,23 +50,25 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                         externalPeopleKeys.Add(personKey);
                     }
 
-                    var resolution = await contactManager.ResolveOrCreateAsync(
-                        participant.Address, participant.DisplayName, null, DataSourceKind.EmailConversation, DataSourceMethod.Deterministic, allowCreate: false,
-                        cancellationToken: cancellationToken);
+                    var identity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
+                        participant.Address,
+                        participant.DisplayName,
+                        DataSourceKind.EmailConversation,
+                        DataSourceMethod.Deterministic,
+                        cancellationToken);
 
-                    if (resolution is null)
+                    if (identity is null)
                     {
                         continue;
                     }
 
-                    UpsertBestResolution(resolvedContacts, resolution);
-                    evidence.Add(resolution.Evidence);
+                    resolvedParticipantIdentities[identity.Id] = identity;
                 }
             }
 
             string? title = ConversionHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
             // Drop windows that resolved nobody, explode into too many people, or look entirely automated.
-            if (resolvedContacts.Count == 0)
+            if (resolvedParticipantIdentities.Count == 0)
             {
                 continue;
             }
@@ -112,17 +113,17 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
                     SourceConfidence = 1.0,
                     SourceEvidence = "Built deterministically from an email conversation window.",
                     SourceReference = conversation.SourceReference,
-                    Participations = resolvedContacts.Values
+                    Participations = resolvedParticipantIdentities.Values
                         .Select(
-                            resolution => new ParticipationEntity
+                            identity => new ParticipationEntity
                             {
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
-                                ContactId = resolution.Contact.Id,
+                                ContactIdentityId = identity.Id,
                                 SourceMethod = DataSourceMethod.Deterministic,
                                 SourceKind = DataSourceKind.EmailConversation,
-                                SourceConfidence = resolution.Confidence,
-                                SourceEvidence = resolution.Evidence,
+                                SourceConfidence = 1.0,
+                                SourceEvidence = identity.SourceEvidence,
                             })
                         .ToArray(),
                 });
@@ -130,16 +131,4 @@ public sealed class EmailInteractionConverter(IContactManager contactManager)
 
         return results;
     }
-
-    /// <summary>
-    /// Keeps the highest-confidence resolution when multiple raw participants map to the same contact.
-    /// </summary>
-    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
-    {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
-        {
-            resolvedContacts[candidate.Contact.Id] = candidate;
-        }
-    }
 }
-

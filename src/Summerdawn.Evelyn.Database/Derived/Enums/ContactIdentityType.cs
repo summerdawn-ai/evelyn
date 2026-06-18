@@ -19,20 +19,26 @@ public enum ContactIdentityType
     OutlookContactId,
 
     /// <summary>
-    /// Specifies an identity identified by an email address.
-    /// </summary>
-    EmailAddress,
-
-    /// <summary>
     /// Specifies an identity representing a LinkedIn connection, identified by the
     /// person's LinkedIn profile URL.
     /// </summary>
     LinkedInProfileUrl,
 
     /// <summary>
-    /// Specifies an identity defined by a name appearing in source data, such as a
-    /// name mentioned in an interaction. The value is the name as it appears in the source.
+    /// Specifies an identity identified by an email address.
     /// </summary>
-    NameMention,
-}
+    EmailAddress,
 
+    /// <summary>
+    /// Specifies an identity representing how a participant appeared in an interaction.
+    /// The value is the participant email address, while <c>DisplayName</c> preserves the
+    /// source-era participant label that accompanied that address.
+    /// </summary>
+    InteractionParticipant,
+
+    /// <summary>
+    /// Specifies an identity defined by a name mentioned in interaction source data.
+    /// The value is the name as it appeared in the source interaction.
+    /// </summary>
+    InteractionMention,
+}

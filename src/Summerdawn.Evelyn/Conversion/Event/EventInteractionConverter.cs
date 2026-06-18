@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -11,7 +9,7 @@ namespace Summerdawn.Evelyn.Conversion;
 public sealed class EventInteractionConverter(IContactManager contactManager)
 {
     /// <summary>
-    /// Converts calendar events into interactions by resolving organizer and attendee contacts first, then falling back to subject heuristics when needed.
+    /// Converts calendar events into interactions by resolving organizer and attendee contacts first.
     /// </summary>
     /// <param name="events">The calendar events to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
@@ -27,48 +25,39 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            // Start with organizer and attendee identities because explicit participant rows are stronger than subject heuristics.
-            var resolvedContacts = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
+            // Start with organizer and attendee identities because conversion should rely only on explicit participant rows.
+            var resolvedParticipantIdentities = new Dictionary<string, ContactIdentityEntity>(StringComparer.OrdinalIgnoreCase);
 
-            var organizerResolution = await contactManager.ResolveOrCreateAsync(
-                calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null, DataSourceKind.CalendarEvent, DataSourceMethod.Deterministic, allowCreate: false,
-                cancellationToken: cancellationToken);
+            var organizerIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
+                calendarEvent.OrganizerAddress,
+                calendarEvent.OrganizerName,
+                DataSourceKind.CalendarEvent,
+                DataSourceMethod.Deterministic,
+                cancellationToken);
 
-            if (organizerResolution is not null)
+            if (organizerIdentity is not null)
             {
-                resolvedContacts[organizerResolution.Contact.Id] = organizerResolution;
+                resolvedParticipantIdentities[organizerIdentity.Id] = organizerIdentity;
             }
 
             foreach (var attendee in calendarEvent.Attendees.OrderBy(attendee => attendee.Ordinal))
             {
-                var attendeeResolution = await contactManager.ResolveOrCreateAsync(
+                var attendeeIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
                     attendee.Address,
                     attendee.DisplayName,
-                    null,
                     DataSourceKind.CalendarEvent,
                     DataSourceMethod.Deterministic,
-                    allowCreate: false,
-                    cancellationToken: cancellationToken);
+                    cancellationToken);
 
-                if (attendeeResolution is null)
+                if (attendeeIdentity is null)
                 {
                     continue;
                 }
 
-                UpsertBestResolution(resolvedContacts, attendeeResolution);
+                resolvedParticipantIdentities[attendeeIdentity.Id] = attendeeIdentity;
             }
 
-            if (resolvedContacts.Count == 0)
-            {
-                // Fall back to subject parsing only when the explicit attendee graph resolved nobody.
-                var index = await contactManager.GetLookupIndexAsync(cancellationToken);
-                foreach (var subjectResolution in MatchContactsFromSubject(calendarEvent.Subject, index))
-                {
-                    resolvedContacts[subjectResolution.Contact.Id] = subjectResolution;
-                }
-            }
-
-            if (resolvedContacts.Count == 0)
+            if (resolvedParticipantIdentities.Count == 0)
             {
                 continue;
             }
@@ -94,17 +83,17 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                     SourceConfidence = 1.0,
                     SourceEvidence = "Built deterministically from a calendar event.",
                     SourceReference = $"EventId={calendarEvent.EventId}",
-                    Participations = resolvedContacts.Values
+                    Participations = resolvedParticipantIdentities.Values
                         .Select(
-                            resolution => new ParticipationEntity
+                            identity => new ParticipationEntity
                             {
                                 Id = Guid.NewGuid().ToString("D"),
                                 InteractionId = interactionId,
-                                ContactId = resolution.Contact.Id,
+                                ContactIdentityId = identity.Id,
                                 SourceMethod = DataSourceMethod.Deterministic,
                                 SourceKind = DataSourceKind.CalendarEvent,
-                                SourceConfidence = resolution.Confidence,
-                                SourceEvidence = resolution.Evidence,
+                                SourceConfidence = 1.0,
+                                SourceEvidence = identity.SourceEvidence,
                             })
                         .ToArray(),
                 });
@@ -112,97 +101,4 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
 
         return results;
     }
-
-    /// <summary>
-    /// Falls back to subject-line parsing to recover likely participants when no organizer or attendee resolved.
-    /// </summary>
-    private static IReadOnlyList<ContactResolutionResult> MatchContactsFromSubject(string? subject, ContactLookupIndex index)
-    {
-        if (string.IsNullOrWhiteSpace(subject))
-        {
-            return [];
-        }
-
-        // First try exact full-name phrases before dropping to looser meeting-title heuristics.
-        string subjectText = ConversionHeuristics.NormalizeText(subject);
-        var found = new Dictionary<string, ContactResolutionResult>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (key, contactId) in index.FullNameIndex)
-        {
-            if (key.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2)
-            {
-                continue;
-            }
-
-            if ($" {subjectText} ".Contains($" {key} ", StringComparison.OrdinalIgnoreCase) && !ConversionHeuristics.IsSelf(displayName: key))
-            {
-                var contact = index.ContactsById[contactId];
-                found[contactId] = new ContactResolutionResult(contact, 0.82, $"Calendar subject contains full name '{key}'.", false);
-            }
-        }
-
-        // Then try the smaller set of patterns that often expose participant names inside meeting titles.
-        var patterns = new List<string>();
-        var matchWith = Regex.Match(subjectText, @"\bwith\s+(.+)$", RegexOptions.IgnoreCase);
-        if (matchWith.Success)
-        {
-            patterns.Add(matchWith.Groups[1].Value);
-        }
-
-        foreach (string separator in new[] { " + ", " - ", " & " })
-        {
-            if (subjectText.Contains(separator, StringComparison.Ordinal))
-            {
-                patterns.AddRange(subjectText.Split(separator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-            }
-        }
-
-        foreach (string pattern in patterns)
-        {
-            string[] tokens = pattern
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Where(token => !ConversionHeuristics.NameStopwords.Contains(token))
-                .ToArray();
-
-            if (tokens.Length == 0)
-            {
-                continue;
-            }
-
-            string phrase = string.Join(" ", tokens.Take(4));
-            if (index.FullNameIndex.TryGetValue(phrase, out string? contactId) && !ConversionHeuristics.IsSelf(displayName: phrase))
-            {
-                found.TryAdd(
-                    contactId,
-                    new ContactResolutionResult(index.ContactsById[contactId], 0.78, $"Calendar subject parsed full-name phrase '{phrase}'.", false));
-                continue;
-            }
-
-            string firstName = tokens[0];
-            if (firstName.Length >= 3 &&
-                index.FirstNameIndex.TryGetValue(firstName, out string? firstNameContactId) &&
-                !ConversionHeuristics.IsSelf(displayName: firstName))
-            {
-                found.TryAdd(
-                    firstNameContactId,
-                    new ContactResolutionResult(
-                        index.ContactsById[firstNameContactId], 0.62,
-                        $"Calendar subject parsed unique first name '{firstName}'.", false));
-            }
-        }
-
-        return found.Values.ToArray();
-    }
-
-    /// <summary>
-    /// Keeps the highest-confidence event participation match for each contact.
-    /// </summary>
-    private static void UpsertBestResolution(IDictionary<string, ContactResolutionResult> resolvedContacts, ContactResolutionResult candidate)
-    {
-        if (!resolvedContacts.TryGetValue(candidate.Contact.Id, out var current) || candidate.Confidence > current.Confidence)
-        {
-            resolvedContacts[candidate.Contact.Id] = candidate;
-        }
-    }
 }
-

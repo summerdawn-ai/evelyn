@@ -97,7 +97,7 @@ flowchart LR
 | Table | Entity | Purpose |
 | --- | --- | --- |
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
-| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Email addresses, profile URLs, name mentions, and other identity-level references |
+| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Outlook IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
@@ -152,13 +152,15 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `ContactId` | `TEXT` | No | FK to `Contact(Id)`; null means the identity has not yet been assigned to a contact |
 | `DisplayName` | `TEXT` | No | Human-readable label for the identity |
 | `Type` | `TEXT` | Yes | Enum stored as string |
-| `Value` | `TEXT` | Yes | Normalized identity payload |
+| `Value` | `TEXT` | No | Normalized identity payload when the source provides one; null is allowed for value-less interaction participants |
 | `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
 | `NeedsDeduplication` | `INTEGER` | Yes | Boolean worker-eligibility flag for identity resolution |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, and `CreatedUtc`.
 
-This table stores the concrete identities that can point at a person, such as an Outlook contact ID, an email address, a LinkedIn profile URL, or a name mention found in source data. Multiple identities can later resolve to the same contact.
+This table stores the concrete identities that can point at a person, such as an Outlook contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
+
+Interaction participants are stored as their own identity type instead of reusing imported contact email identities. That keeps interaction-era display names durable even when a source contact later changes or drops an email address, and it lets multiple participant-era names coexist on the same email address.
 
 ### Contact Note Table
 

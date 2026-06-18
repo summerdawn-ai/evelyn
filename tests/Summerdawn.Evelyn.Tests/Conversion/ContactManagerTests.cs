@@ -25,7 +25,6 @@ public sealed class ContactManagerTests
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = false,
-                NeedsDeduplication = false,
                 NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.EmailConversation,
@@ -75,7 +74,6 @@ public sealed class ContactManagerTests
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = false,
-                NeedsDeduplication = false,
                 NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.EmailConversation,
@@ -108,7 +106,6 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(result);
         Assert.True(result.WasCreated);
-        Assert.True(result.Contact.NeedsDeduplication);
         Assert.False(result.Contact.NeedsEnrichment);
         Assert.False(result.Contact.NeedsRollup);
         Assert.Equal("Bob Example", result.Contact.DisplayName);
@@ -213,7 +210,6 @@ public sealed class ContactManagerTests
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = false,
-                NeedsDeduplication = false,
                 NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.EmailConversation,
@@ -230,6 +226,272 @@ public sealed class ContactManagerTests
         Assert.NotNull(result);
         Assert.True(result.WasCreated);
         Assert.Equal(2, contacts.Count);
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithExistingMatchingParticipantIdentity_ReusesIt()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                NeedsEnrichment = false,
+                NeedsRollup = false,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Notes = [],
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-alice-email",
+                        ContactId = "contact-alice",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.EmailAddress,
+                        Value = "alice@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.OutlookContact,
+                        NeedsDeduplication = false,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-alice-participant",
+                        ContactId = "contact-alice",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = "alice@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
+                        NeedsDeduplication = false,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            });
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            "Alice@Example.com",
+            "Alice Example",
+            DataSourceKind.CalendarEvent,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Equal("identity-alice-participant", identity.Id);
+        Assert.Equal(2, identities.Count);
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithSameEmailAndDifferentDisplayName_CreatesSiblingIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                NeedsEnrichment = false,
+                NeedsRollup = false,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Notes = [],
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-alice-email",
+                        ContactId = "contact-alice",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.EmailAddress,
+                        Value = "alice@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.OutlookContact,
+                        NeedsDeduplication = false,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            });
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            "alice@example.com",
+            "Alice Maiden",
+            DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Equal("contact-alice", identity.ContactId);
+        Assert.Equal(ContactIdentityType.InteractionParticipant, identity.Type);
+        Assert.Equal("Alice Maiden", identity.DisplayName);
+        Assert.Equal(2, identities.Count);
+        Assert.Contains(identities, candidate => candidate.Type == ContactIdentityType.InteractionParticipant && candidate.DisplayName == "Alice Maiden");
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNoExistingNullValue_CreatesUnresolvedIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            null,
+            "Bob Example",
+            DataSourceKind.LinkedInConversation,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Null(identity.ContactId);
+        Assert.True(identity.NeedsDeduplication);
+        Assert.Equal(ContactIdentityType.InteractionParticipant, identity.Type);
+        Assert.Null(identity.Value);
+        Assert.Contains("no profile URL available", identity.SourceEvidence);
+        Assert.Single(identities);
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNullValueAndSameDisplayName_ReusesExistingIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                NeedsEnrichment = false,
+                NeedsRollup = false,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Notes = [],
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-null-alice",
+                        ContactId = "contact-alice",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = null,
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.LinkedInConversation,
+                        NeedsDeduplication = false,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            });
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            null,
+            "Alice Example",
+            DataSourceKind.LinkedInConversation,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Equal("identity-null-alice", identity.Id);
+        Assert.Single(identities);
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNullValueAndDifferentDisplayName_CreatesSeparateIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+
+        await fixture.SaveContactGraphAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                PrimaryCompany = null,
+                PrimaryTitle = null,
+                StrengthScore = null,
+                StrengthLabel = null,
+                Summary = null,
+                NeedsEnrichment = false,
+                NeedsRollup = false,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.OutlookContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Notes = [],
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-null-alice",
+                        ContactId = "contact-alice",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = null,
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.LinkedInConversation,
+                        NeedsDeduplication = false,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            });
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            null,
+            "Alice Maiden",
+            DataSourceKind.LinkedInConversation,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.NotEqual("identity-null-alice", identity.Id);
+        Assert.Null(identity.ContactId);
+        Assert.Null(identity.Value);
+        Assert.Equal("Alice Maiden", identity.DisplayName);
+        Assert.Equal(2, identities.Count);
     }
 
     private sealed class DerivedDatabaseFixture : IAsyncDisposable

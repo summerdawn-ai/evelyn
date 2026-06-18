@@ -26,6 +26,88 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
     }
 
     /// <inheritdoc />
+    public async Task<ContactIdentityEntity?> GetOrCreateInteractionParticipantIdentityAsync(string? participantValue, string? displayName, DataSourceKind sourceKind,
+        DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
+    {
+        string? normalizedParticipantValue = NormalizeInteractionParticipantValue(participantValue);
+        if (normalizedParticipantValue is not null &&
+            (ConversionHeuristics.IsSelf(address: normalizedParticipantValue, displayName: displayName, profileUrl: normalizedParticipantValue) ||
+             ConversionHeuristics.LooksAutomated(normalizedParticipantValue, displayName)))
+        {
+            return null;
+        }
+
+        string? storedDisplayName = ConversionHeuristics.BestNonEmpty(displayName);
+        string normalizedDisplayName = NormalizeInteractionParticipantDisplayName(storedDisplayName);
+
+        await EnsureLoadedAsync(cancellationToken);
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var matchingParticipantIdentities = await dbContext.ContactIdentities
+                .Where(identity => identity.Type == ContactIdentityType.InteractionParticipant)
+                .Where(identity => normalizedParticipantValue == null ? identity.Value == null : identity.Value == normalizedParticipantValue)
+                .OrderBy(identity => identity.ContactId == null ? 1 : 0)
+                .ThenBy(identity => identity.Id)
+                .ToListAsync(cancellationToken);
+
+            var exactInteractionIdentity = matchingParticipantIdentities.FirstOrDefault(
+                identity => NormalizeInteractionParticipantDisplayName(identity.DisplayName) == normalizedDisplayName);
+            if (exactInteractionIdentity is not null)
+            {
+                return exactInteractionIdentity;
+            }
+
+            string? inheritedContactId = null;
+            if (normalizedParticipantValue is not null)
+            {
+                inheritedContactId = (await dbContext.ContactIdentities
+                        .Where(identity => identity.Value == normalizedParticipantValue)
+                        .Select(identity => identity.ContactId)
+                        .Where(contactId => !string.IsNullOrWhiteSpace(contactId))
+                        .Distinct()
+                        .ToListAsync(cancellationToken))
+                    .SingleOrDefault();
+            }
+
+            string evidence = BuildInteractionParticipantEvidence(sourceKind, normalizedParticipantValue, storedDisplayName, matchingParticipantIdentities.Count > 0);
+
+            var identity = new ContactIdentityEntity
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                ContactId = inheritedContactId,
+                DisplayName = storedDisplayName,
+                Type = ContactIdentityType.InteractionParticipant,
+                Value = normalizedParticipantValue,
+                SourceMethod = sourceMethod,
+                SourceKind = sourceKind,
+                NeedsDeduplication = inheritedContactId is null,
+                SourceConfidence = inheritedContactId is null ? 0.85 : 0.98,
+                SourceEvidence = evidence,
+            };
+
+            await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
+
+            if (identity.ContactId is not null && contactsById.TryGetValue(identity.ContactId, out var contact))
+            {
+                contact.Identities = contact.Identities.Concat([identity]).ToList();
+                contactsById[contact.Id] = contact;
+                lookupIndex = ContactLookupIndex.Create(contactsById.Values);
+            }
+
+            return identity;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    [Obsolete("Use GetOrCreateInteractionParticipantIdentityAsync for conversion-stage interaction participants. This method is transitional and will be removed.")]
     public async Task<ContactResolutionResult?> ResolveOrCreateAsync(string? emailAddress, string? displayName, string? linkedInProfileUrl, DataSourceKind sourceKind,
         DataSourceMethod sourceMethod, bool allowCreate = true, CancellationToken cancellationToken = default)
     {
@@ -57,11 +139,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
 
                     await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
                     await dbContext.SaveChangesAsync(cancellationToken);
-                    await dbContext.Contacts
-                        .Where(candidate => candidate.Id == contact.Id)
-                        .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.NeedsDeduplication, true), cancellationToken);
                     dbContext.ChangeTracker.Clear();
-                    contact.NeedsDeduplication = true;
                     contact.Identities = contact.Identities.Concat([identity]).ToList();
                     contactsById[contact.Id] = contact;
                     lookupIndex = ContactLookupIndex.Create(contactsById.Values);
@@ -105,7 +183,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = false,
-                NeedsDeduplication = true,
                 NeedsRollup = false,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
@@ -224,5 +301,54 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         {
             gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Normalizes the participant display name used to distinguish sibling interaction-participant identities on one email address.
+    /// </summary>
+    private static string NormalizeInteractionParticipantDisplayName(string? displayName)
+    {
+        string normalized = ConversionHeuristics.NormalizeWhitespace(displayName);
+        if (normalized.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return ConversionHeuristics.LooksLikeHumanDisplayName(normalized)
+            ? ConversionHeuristics.NormalizeName(normalized)
+            : normalized.ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Normalizes the stable interaction-participant value so emails and URLs can be matched consistently.
+    /// </summary>
+    private static string? NormalizeInteractionParticipantValue(string? participantValue)
+    {
+        string normalized = ConversionHeuristics.NormalizeWhitespace(participantValue);
+        if (normalized.Length == 0)
+        {
+            return null;
+        }
+
+        return ConversionHeuristics.LooksLikeEmailAddress(normalized) || ConversionHeuristics.LooksLikeUrl(normalized)
+            ? normalized.ToLowerInvariant()
+            : normalized;
+    }
+
+    /// <summary>
+    /// Builds the provenance explanation for a newly created interaction-participant identity.
+    /// </summary>
+    private static string BuildInteractionParticipantEvidence(DataSourceKind sourceKind, string? normalizedParticipantValue, string? displayName, bool hasSiblingWithSameValue)
+    {
+        if (normalizedParticipantValue is null)
+        {
+            return sourceKind == DataSourceKind.LinkedInConversation
+                ? $"Created interaction participant identity for LinkedIn conversation participant '{displayName ?? string.Empty}' with no profile URL available."
+                : $"Created interaction participant identity for participant '{displayName ?? string.Empty}' with no durable value available.";
+        }
+
+        return hasSiblingWithSameValue
+            ? $"Created sibling interaction participant identity for value '{normalizedParticipantValue}' and display name '{displayName ?? string.Empty}'."
+            : $"Created interaction participant identity for value '{normalizedParticipantValue}'.";
     }
 }

@@ -119,26 +119,26 @@ public sealed class ConversionService(IEvelynRawRepository rawRepository, Evelyn
     }
 
     /// <summary>
-    /// Verifies that every participation row points at a contact graph already staged for persistence.
+    /// Verifies that every participation row points at a persisted contact identity.
     /// </summary>
     private async Task EnsureParticipationContactsExistAsync(IReadOnlyCollection<InteractionEntity> interactions, CancellationToken cancellationToken)
     {
-        var existingContactIds = (await dbContext.Contacts.AsNoTracking().Select(contact => contact.Id).ToListAsync(cancellationToken))
+        var existingContactIdentityIds = (await dbContext.ContactIdentities.AsNoTracking().Select(identity => identity.Id).ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.Ordinal);
 
-        string[] missingContactIds = interactions
-            .SelectMany(interaction => interaction.Participations.Select(participation => participation.ContactId))
+        string[] missingContactIdentityIds = interactions
+            .SelectMany(interaction => interaction.Participations.Select(participation => participation.ContactIdentityId))
             .Distinct(StringComparer.Ordinal)
-            .Where(contactId => !existingContactIds.Contains(contactId))
-            .OrderBy(contactId => contactId, StringComparer.Ordinal)
+            .Where(contactIdentityId => !existingContactIdentityIds.Contains(contactIdentityId))
+            .OrderBy(contactIdentityId => contactIdentityId, StringComparer.Ordinal)
             .ToArray();
 
-        if (missingContactIds.Length > 0)
+        if (missingContactIdentityIds.Length > 0)
         {
-            string missingSample = string.Join(", ", missingContactIds.Take(10));
+            string missingSample = string.Join(", ", missingContactIdentityIds.Take(10));
             throw new InvalidOperationException(
-                $"Cannot persist interactions because {missingContactIds.Length} participation "
-                + "contact ids are missing from the derived database. "
+                $"Cannot persist interactions because {missingContactIdentityIds.Length} participation "
+                + "contact identity ids are missing from the derived database. "
                 + $"Sample: {missingSample}");
         }
     }
