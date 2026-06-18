@@ -69,9 +69,9 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public bool NeedsEnrichment { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the contact currently needs interaction rollup.
+    /// Gets or sets the UTC timestamp of the most recent completed contact rollup.
     /// </summary>
-    public bool NeedsRollup { get; set; }
+    public DateTime? LastRollupUtc { get; set; }
 
     /// <summary>
     /// Gets or sets the method that produced the contact.
@@ -133,5 +133,5 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 
     /// <inheritdoc />
     public override string ToString() =>
-        $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsRollup={NeedsRollup}, Id={Id} }}";
+        $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, LastRollupUtc={LastRollupUtc:O}, Id={Id} }}";
 }

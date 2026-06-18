@@ -108,7 +108,6 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         identity.ContactId = target.Id;
         identity.Contact = target;
         target.NeedsEnrichment = true;
-        target.NeedsRollup = true;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -145,7 +144,6 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = true,
-            NeedsRollup = true,
             SourceMethod = identity.SourceMethod,
             SourceKind = identity.SourceKind,
             SourceConfidence = identity.SourceConfidence,

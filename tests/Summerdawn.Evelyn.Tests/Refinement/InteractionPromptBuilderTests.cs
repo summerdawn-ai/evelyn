@@ -143,7 +143,7 @@ public sealed class InteractionPromptBuilderTests
                         {
                             Id = "contact-alice",
                             NeedsEnrichment = false,
-                            NeedsRollup = false,
+                            LastRollupUtc = null,
                             SourceMethod = DataSourceMethod.Deterministic,
                             SourceKind = DataSourceKind.OutlookContact,
                             DisplayName = "Alice Example",

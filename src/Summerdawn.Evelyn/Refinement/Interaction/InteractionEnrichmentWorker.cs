@@ -66,7 +66,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // duplicate participations for the same person under slightly different names.
             var rawParticipants = rawContent.ParticipantCandidates;
             string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
-            var linkedContactIds = new HashSet<string>(InteractionPromptHelper.GetLinkedContactIds(interaction), StringComparer.Ordinal);
             string[] knownNames =
             [
                 .. linkedContactNames,
@@ -102,12 +101,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     }
                 }
 
-                await SaveInteractionEnrichmentAsync(
-                    interaction.Id,
-                    enrichment.Summary,
-                    enrichment.Topics,
-                    linkedContactIds,
-                    cancellationToken);
+                await SaveInteractionEnrichmentAsync(interaction.Id, enrichment.Summary, enrichment.Topics, cancellationToken);
             }
             finally
             {
@@ -218,10 +212,9 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Saves one interaction's enrichment output, updates downstream contact rollup flags, and replaces the topic attributes as a unit.
+    /// Saves one interaction's enrichment output and replaces the topic attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, ISet<string> linkedContactIds,
-        CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -232,14 +225,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         interaction.IsConfidential = false;
         interaction.IsIrrelevant = false;
         interaction.NeedsEnrichment = false;
-
-        if (linkedContactIds.Count > 0)
-        {
-            string[] contactIds = linkedContactIds.OrderBy(contactId => contactId, StringComparer.Ordinal).ToArray();
-            await dbContext.Contacts
-                .Where(candidate => contactIds.Contains(candidate.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(candidate => candidate.NeedsRollup, true), cancellationToken);
-        }
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes

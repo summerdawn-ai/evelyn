@@ -40,7 +40,6 @@ public sealed class ContactConverter
                 PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.JobTitle),
                 NoteText = ConversionHeuristics.BestNonEmpty(row.PersonalNotes),
                 NeedsEnrichment = true,
-                NeedsRollup = true,
             };
 
             AddIdentity(contact, displayName, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 1.0,
@@ -157,7 +156,7 @@ public sealed class ContactConverter
 
         public required bool NeedsEnrichment { get; init; }
 
-        public required bool NeedsRollup { get; init; }
+        public DateTime? LastRollupUtc { get; init; }
 
         public string? GivenName { get; init; }
 
@@ -204,7 +203,7 @@ public sealed class ContactConverter
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = NeedsEnrichment,
-                NeedsRollup = NeedsRollup,
+                LastRollupUtc = LastRollupUtc,
                 SourceMethod = SourceMethod,
                 SourceKind = SourceKind,
                 SourceConfidence = SourceConfidence,

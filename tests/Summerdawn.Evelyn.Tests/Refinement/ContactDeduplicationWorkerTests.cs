@@ -59,7 +59,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Alice Example", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
-            CreateContact("contact-1", "Alice Example"),
+            CreateContact("contact-1", "Alice Example", lastRollupUtc: new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
             CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup.", isIrrelevant: true),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
@@ -76,7 +76,7 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal("contact-1", identity!.ContactId);
         Assert.NotNull(contact);
         Assert.True(contact.NeedsEnrichment);
-        Assert.True(contact.NeedsRollup);
+        Assert.Equal(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc), contact.LastRollupUtc);
         Assert.Equal("Alice", contact.GivenName);
         Assert.Equal("Example", contact.FamilyName);
     }
@@ -106,7 +106,7 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal("Charles", contact.GivenName);
         Assert.Equal("Bennett", contact.FamilyName);
         Assert.True(contact.NeedsEnrichment);
-        Assert.True(contact.NeedsRollup);
+        Assert.Null(contact.LastRollupUtc);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal("contact-1", result.ContactId);
     }
 
-    private static ContactEntity CreateContact(string id, string displayName) =>
+    private static ContactEntity CreateContact(string id, string displayName, DateTime? lastRollupUtc = null) =>
         new()
         {
             Id = id,
@@ -163,7 +163,7 @@ public sealed class ContactDeduplicationWorkerTests
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = false,
-            NeedsRollup = false,
+            LastRollupUtc = lastRollupUtc,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,

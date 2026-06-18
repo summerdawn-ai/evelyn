@@ -70,7 +70,7 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
                 """
                 CASE
                     WHEN NeedsEnrichment = 1 THEN 'Draft'
-                    WHEN NeedsRollup = 1 THEN 'Enriched'
+                    WHEN LastRollupUtc IS NULL THEN 'Enriched'
                     ELSE 'RolledUp'
                 END
                 """,
@@ -88,4 +88,3 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
                 stored: true);
     }
 }
-

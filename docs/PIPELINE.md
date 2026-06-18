@@ -79,7 +79,7 @@ This split probably wants a matching data-model boundary. The stable source-back
 - **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `OutlookContactId` and `LinkedInProfileUrl`
 - **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment agent for a stable profile summary plus topic list when that source material exists, and replace generated contact topic attributes; this worker does not decide interaction-rollup eligibility
 - **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
-- **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.NeedsRollup` is unchanged by this worker
+- **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 
 ### Contact Deduplication
 
@@ -93,8 +93,8 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
 - **Work:** ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
-- **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.NeedsRollup` flags on any surviving owning contact
-- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets both `Contact.NeedsEnrichment = 1` and `Contact.NeedsRollup = 1`; promote creates a new contact with both `NeedsEnrichment = 1` and `NeedsRollup = 1`; delete removes the unresolved identity row
+- **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
+- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; delete removes the unresolved identity row
 
 ### Contact Rollup
 
@@ -106,12 +106,12 @@ Incremental reruns matter here. The worker should be able to see the current int
 
 - **Worker:** `ContactRollupWorker` (not yet implemented)
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
-- **Criteria / Eligibility:** the persisted eligibility flag is `Contact.NeedsRollup = 1`
+- **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies
 - **Input:** `contactId`
-- **Loaded Context:** not implemented yet; the current model only persists the `NeedsRollup` flag and the contact/interaction graph it will eventually read
-- **Work:** not implemented yet; today other workers only schedule this future work by setting `Contact.NeedsRollup`, and the eventual worker can decide to skip when the loaded interaction evidence is not usable
+- **Loaded Context:** not implemented yet; the current model persists `Contact.LastRollupUtc` and the contact/interaction graph the worker will eventually read
+- **Work:** not implemented yet; the eventual worker should evaluate visible interactions against `LastRollupUtc` and can skip when no newer visible evidence exists
 - **Output:** not implemented yet
-- **Post-Condition:** once implemented, the worker should clear `Contact.NeedsRollup` after writing the current interaction-derived contact view; today the flag simply records pending rollup work
+- **Post-Condition:** once implemented, the worker should set `Contact.LastRollupUtc` to its run start UTC after writing the current interaction-derived contact view so the eligibility condition becomes false for the processed snapshot
 
 ## Query Stage
 

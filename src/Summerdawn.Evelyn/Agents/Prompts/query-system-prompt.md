@@ -30,7 +30,7 @@ CREATE TABLE Contact (
     Summary          TEXT,
     State            TEXT,
     NeedsEnrichment  INTEGER NOT NULL,
-    NeedsRollup      INTEGER NOT NULL,
+    LastRollupUtc    TEXT,
     SourceMethod     TEXT NOT NULL,
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,

@@ -31,7 +31,7 @@ public sealed class ContactConverterTests
         var contact = Assert.Single(result);
         Assert.True(Guid.TryParse(contact.Id, out _));
         Assert.True(contact.NeedsEnrichment);
-        Assert.True(contact.NeedsRollup);
+        Assert.Null(contact.LastRollupUtc);
         var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
         Assert.Equal("Alice Example", outlookIdentity.DisplayName);
         var note = Assert.Single(contact.Notes);

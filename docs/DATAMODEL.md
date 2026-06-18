@@ -139,7 +139,7 @@ flowchart LR
 | `Summary` | `TEXT` | No | Enriched prose summary |
 | `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
-| `NeedsRollup` | `INTEGER` | Yes | Boolean worker-eligibility flag |
+| `LastRollupUtc` | `TEXT` | No | UTC timestamp of the latest completed contact rollup; null means never rolled up |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
