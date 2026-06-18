@@ -23,10 +23,10 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string InteractionId { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifier of the linked contact.
+    /// Gets or sets the identifier of the linked contact identity.
     /// </summary>
     [Required]
-    public required string ContactId { get; set; }
+    public required string ContactIdentityId { get; set; }
 
     /// <summary>
     /// Gets or sets the method that produced the participation link.
@@ -70,19 +70,19 @@ public sealed class ParticipationEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public InteractionEntity Interaction { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the linked contact.
+    /// Gets or sets the linked contact identity.
     /// </summary>
-    [ForeignKey(nameof(ContactId))]
-    [InverseProperty(nameof(ContactEntity.Participations))]
-    public ContactEntity Contact { get; set; } = null!;
+    [ForeignKey(nameof(ContactIdentityId))]
+    [InverseProperty(nameof(ContactIdentityEntity.Participations))]
+    public ContactIdentityEntity ContactIdentity { get; set; } = null!;
 
     /// <summary>
     /// Returns a concise human-readable label for the participation.
     /// </summary>
     /// <returns>A log-friendly participation label that keeps the identifier visible.</returns>
-    public string ToDisplayString() => $"{ContactId} -> {InteractionId} [{Id}]";
+    public string ToDisplayString() => $"{ContactIdentityId} -> {InteractionId} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactId={ContactId}, InteractionId={InteractionId}, Id={Id} }}";
+    public override string ToString() => $"Participation {{ SourceMethod={SourceMethod}, SourceKind={SourceKind}, ContactIdentityId={ContactIdentityId}, InteractionId={InteractionId}, Id={Id} }}";
 }
 

@@ -96,7 +96,6 @@ This file is append-only. Existing entries are historical records and later chan
 - **Derived database naming** — use singular PascalCase table names, PascalCase columns, one file per C# type, string IDs, and string-valued enums.
 - **Primary/foreign key naming** — primary keys are `Id`; foreign keys are `<TargetType>Id`.
 - **Raw source IDs are case-sensitive** — source IDs from Microsoft exports can differ only by casing, so caches and dictionaries keyed by them must use ordinal comparison.
-- **`Participation` is a first-class entity** — interaction-contact links carry provenance such as link kind, source method, confidence, and evidence on the participation row itself.
 - **Contact rollups are derived data** — fields such as relationship strength, category, and summary should be recalculated when the linked interaction history changes.
 - **Avoid one overloaded state field for everything** — use `ProcessingState` for workflow progression and independent flags for independent concerns such as confidentiality or irrelevance.
 - **Application-owned IDs use canonical dashed GUID strings** — SQLite stores those IDs in normal `TEXT` columns, but derived/shared primary and foreign keys should serialize as dashed GUID text rather than source-shaped or dashless identifiers.
@@ -138,6 +137,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Imported source dates belong on the contact as attributes, not as pseudo interactions** — Outlook contact creation and LinkedIn connection dates are real contact facts and should replace the current `OutlookContactCreated` and `LinkedInConnectionCreated` scaffolding interactions.
 - **Derived provenance now uses one standardized source bundle across the graph** — provenance-bearing derived rows should consistently use `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, while `Interaction` keeps `SourceReference` as a separate payload and no longer prefixes it with the source kind.
 - **Raw email and calendar participant collections now live on the parent rows as JSON** — the earlier normalized helper tables were based on an expected query surface that we do not actually use, so `EmailMessage.ParticipantsJson` and `CalendarEvent.AttendeesJson` now keep those source-owned child collections embedded with the parent record instead.
+- **Interaction participation is anchored to identities, not aggregate contacts** — `Participation` now links to `ContactIdentity` so interaction provenance stays attached to the specific identity that appeared in the source data. This keeps contact deduplication reversible: reassigning an identity to a different contact automatically carries its participations with it, while unresolved identities can stay out of the query-facing graph until they are assigned.
 
 ## API
 

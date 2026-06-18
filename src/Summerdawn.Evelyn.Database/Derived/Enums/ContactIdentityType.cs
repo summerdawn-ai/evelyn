@@ -1,23 +1,38 @@
 namespace Summerdawn.Evelyn.Database.Derived;
 
 /// <summary>
-/// Specifies the normalized kind of contact identity stored on a contact.
+/// Specifies the type of a contact identity.
 /// </summary>
+/// <remarks>
+/// A contact identity is a specific, concrete way to identify a person — such as an email
+/// address, a profile URL, or a name that appears in source data. Multiple identities of
+/// different types can be associated with the same contact, and each identity carries its
+/// own provenance. An identity with a null <c>ContactId</c> has not yet been resolved
+/// to a contact.
+/// </remarks>
 public enum ContactIdentityType
 {
     /// <summary>
-    /// Specifies the immutable identifier imported from an Outlook contact row.
+    /// Specifies an identity based on an Outlook address book contact.
+    /// The value is the immutable Outlook contact ID assigned by Microsoft.
     /// </summary>
     OutlookContactId,
 
     /// <summary>
-    /// Specifies an email-address identity.
+    /// Specifies an identity identified by an email address.
     /// </summary>
     EmailAddress,
 
     /// <summary>
-    /// Specifies a LinkedIn profile URL identity.
+    /// Specifies an identity representing a LinkedIn connection, identified by the
+    /// person's LinkedIn profile URL.
     /// </summary>
     LinkedInProfileUrl,
+
+    /// <summary>
+    /// Specifies an identity defined by a name appearing in source data, such as a
+    /// name mentioned in an interaction. The value is the name as it appears in the source.
+    /// </summary>
+    NameMention,
 }
 

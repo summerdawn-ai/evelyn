@@ -56,7 +56,7 @@ flowchart LR
   C --> CI
   C --> CN
   C --> CAT
-  C --> P
+  CI --> P
   I --> P
   I --> IN
   I --> IA
@@ -97,13 +97,19 @@ flowchart LR
 | Table | Entity | Purpose |
 | --- | --- | --- |
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
-| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Email addresses, profile URLs, and other identities |
+| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Email addresses, profile URLs, name mentions, and other identity-level references |
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
-| [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-to-interaction links with provenance |
+| [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
 | [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
 | [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
+
+### View List
+
+| View | Purpose |
+| --- | --- |
+| [`ParticipationResolved`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ParticipationResolved.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
 
 ### Common Columns
 
@@ -133,7 +139,6 @@ flowchart LR
 | `Summary` | `TEXT` | No | Enriched prose summary |
 | `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
-| `NeedsDeduplication` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 | `NeedsRollup` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
@@ -144,14 +149,16 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
-| `ContactId` | `TEXT` | Yes | FK to `Contact(Id)` |
+| `ContactId` | `TEXT` | No | FK to `Contact(Id)`; null means the identity has not yet been assigned to a contact |
+| `DisplayName` | `TEXT` | No | Human-readable label for the identity |
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Value` | `TEXT` | Yes | Normalized identity payload |
 | `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
+| `NeedsDeduplication` | `INTEGER` | Yes | Boolean worker-eligibility flag for identity resolution |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, and `CreatedUtc`.
 
-This table is derived from raw Outlook contacts and raw LinkedIn connections, but the matching and projection logic lives in code rather than in a database foreign key.
+This table stores the concrete identities that can point at a person, such as an Outlook contact ID, an email address, a LinkedIn profile URL, or a name mention found in source data. Multiple identities can later resolve to the same contact.
 
 ### Contact Note Table
 
@@ -210,9 +217,11 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
 | `InteractionId` | `TEXT` | Yes | FK to `Interaction(Id)` |
-| `ContactId` | `TEXT` | Yes | FK to `Contact(Id)` |
+| `ContactIdentityId` | `TEXT` | Yes | FK to `ContactIdentity(Id)` |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
+
+`Participation` is the canonical stored link. When a query needs the resolved contact owner, it should use the `ParticipationResolved` view, which joins through `ContactIdentity` and filters out identities whose `ContactId` is still null.
 
 ### Interaction Note Table
 

@@ -69,11 +69,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public bool NeedsEnrichment { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the contact currently needs deduplication review.
-    /// </summary>
-    public bool NeedsDeduplication { get; set; }
-
-    /// <summary>
     /// Gets or sets a value indicating whether the contact currently needs interaction rollup.
     /// </summary>
     public bool NeedsRollup { get; set; }
@@ -131,12 +126,6 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public ICollection<ContactNoteEntity> Notes { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the participation rows loaded for this contact.
-    /// </summary>
-    [InverseProperty(nameof(ParticipationEntity.Contact))]
-    public ICollection<ParticipationEntity> Participations { get; set; } = [];
-
-    /// <summary>
     /// Returns a concise human-readable label for the contact.
     /// </summary>
     /// <returns>A log-friendly contact label that keeps the identifier visible.</returns>
@@ -144,5 +133,5 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 
     /// <inheritdoc />
     public override string ToString() =>
-        $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsDeduplication={NeedsDeduplication}, NeedsRollup={NeedsRollup}, Id={Id} }}";
+        $"Contact {{ DisplayName={DisplayName}, SourceKind={SourceKind}, SourceMethod={SourceMethod}, State={State}, NeedsEnrichment={NeedsEnrichment}, NeedsRollup={NeedsRollup}, Id={Id} }}";
 }

@@ -10,14 +10,12 @@ CREATE TABLE IF NOT EXISTS Contact (
     Summary         TEXT,
     State           TEXT GENERATED ALWAYS AS (
         CASE
-            WHEN NeedsDeduplication = 1 THEN 'Candidate'
             WHEN NeedsEnrichment = 1 THEN 'Draft'
             WHEN NeedsRollup = 1 THEN 'Enriched'
             ELSE 'RolledUp'
         END
     ) STORED,
     NeedsEnrichment INTEGER NOT NULL DEFAULT 0,
-    NeedsDeduplication INTEGER NOT NULL DEFAULT 0,
     NeedsRollup     INTEGER NOT NULL DEFAULT 0,
     SourceMethod    TEXT NOT NULL,
     SourceKind      TEXT NOT NULL,
@@ -29,9 +27,6 @@ CREATE TABLE IF NOT EXISTS Contact (
 
 CREATE INDEX IF NOT EXISTS IX_Contact_NeedsEnrichment
     ON Contact(NeedsEnrichment);
-
-CREATE INDEX IF NOT EXISTS IX_Contact_NeedsDeduplication
-    ON Contact(NeedsDeduplication);
 
 CREATE INDEX IF NOT EXISTS IX_Contact_NeedsRollup
     ON Contact(NeedsRollup);
