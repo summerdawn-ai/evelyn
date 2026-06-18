@@ -36,7 +36,6 @@ internal static class ConvertTestData
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = false,
-            NeedsDeduplication = false,
             NeedsRollup = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,

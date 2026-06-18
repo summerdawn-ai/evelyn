@@ -6,7 +6,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Builds the contact-deduplication prompt from one candidate and a bounded set of possible matches.
+/// Builds the contact-deduplication prompt from one unresolved identity and its visible interaction evidence.
 /// </summary>
 public sealed class ContactDeduplicationPromptBuilder
 {
@@ -16,57 +16,24 @@ public sealed class ContactDeduplicationPromptBuilder
     public string BuildPrompt(ContactDeduplicationContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Candidate contact");
-        AppendContact(builder, context.Candidate, context.CandidateInteractions);
+        builder.AppendLine("Unresolved identity");
+        AppendIdentity(builder, context.CandidateIdentity, context.CandidateInteractions);
 
         return builder.ToString().TrimEnd();
     }
 
     /// <summary>
-    /// Appends the prompt section for one contact and its visible interaction evidence.
+    /// Appends the prompt section for one unresolved identity and its visible interaction evidence.
     /// </summary>
-    private static void AppendContact(StringBuilder builder, ContactEntity contact, IReadOnlyList<InteractionEntity> interactions)
+    private static void AppendIdentity(StringBuilder builder, ContactIdentityEntity identity, IReadOnlyList<InteractionEntity> interactions)
     {
-        builder.AppendLine($"Id: {contact.Id}");
-        AppendIfPresent(builder, "Display name", contact.DisplayName);
-        AppendIfPresent(builder, "Given name", contact.GivenName);
-        AppendIfPresent(builder, "Family name", contact.FamilyName);
-        AppendIfPresent(builder, "Primary company", contact.PrimaryCompany);
-        AppendIfPresent(builder, "Primary title", contact.PrimaryTitle);
-        builder.AppendLine($"Source: {contact.SourceKind} via {contact.SourceMethod}");
-        AppendIfPresent(builder, "Source evidence", contact.SourceEvidence);
-
-        string[] identities = contact.Identities
-            .OrderBy(identity => identity.Type)
-            .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(identity => $"{identity.Type}: {identity.Value}")
-            .ToArray();
-        builder.AppendLine(identities.Length == 0
-            ? "Identities: none"
-            : $"Identities: {string.Join(" | ", identities)}");
-
-        string[] attributes = contact.Attributes
-            .OrderBy(attribute => attribute.Type)
-            .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(attribute => $"{attribute.Type}: {attribute.Value}")
-            .Take(8)
-            .ToArray();
-        if (attributes.Length > 0)
-        {
-            builder.AppendLine($"Attributes: {string.Join(" | ", attributes)}");
-        }
-
-        string[] notes = contact.Notes
-            .OrderByDescending(note => note.ObservedUtc)
-            .ThenBy(note => note.Type)
-            .Select(note => ConversionHeuristics.NormalizeWhitespace(note.Text))
-            .Where(note => note.Length > 0)
-            .Take(3)
-            .ToArray();
-        if (notes.Length > 0)
-        {
-            builder.AppendLine($"Notes: {string.Join(" || ", notes)}");
-        }
+        builder.AppendLine($"Id: {identity.Id}");
+        builder.AppendLine($"Type: {identity.Type}");
+        AppendIfPresent(builder, "Display name", identity.DisplayName);
+        AppendIfPresent(builder, "Value", identity.Value);
+        builder.AppendLine($"Source: {identity.SourceKind} via {identity.SourceMethod}");
+        AppendIfPresent(builder, "Source evidence", identity.SourceEvidence);
+        builder.AppendLine($"Resolved contact id: {identity.ContactId ?? "null"}");
 
         if (interactions.Count == 0)
         {

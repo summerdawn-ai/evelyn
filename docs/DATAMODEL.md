@@ -154,13 +154,14 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Value` | `TEXT` | No | Normalized identity payload when the source provides one; null is allowed for value-less interaction participants |
 | `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
-| `NeedsDeduplication` | `INTEGER` | Yes | Boolean worker-eligibility flag for identity resolution |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, and `CreatedUtc`.
 
 This table stores the concrete identities that can point at a person, such as an Outlook contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
 
 Interaction participants are stored as their own identity type instead of reusing imported contact email identities. That keeps interaction-era display names durable even when a source contact later changes or drops an email address, and it lets multiple participant-era names coexist on the same email address.
+
+An unresolved identity is simply one whose `ContactId` is `NULL`. That nullable foreign key is the deduplication queue condition; there is no separate worker flag on the row.
 
 ### Contact Note Table
 

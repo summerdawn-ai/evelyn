@@ -6,9 +6,9 @@ namespace Summerdawn.Evelyn.Refinement;
 public enum ContactDeduplicationAction
 {
     /// <summary>
-    /// Indicates that the candidate should merge into an existing contact.
+    /// Indicates that the candidate identity should attach to an existing contact.
     /// </summary>
-    Merge,
+    Attach,
 
     /// <summary>
     /// Indicates that the candidate should remain as its own canonical contact.

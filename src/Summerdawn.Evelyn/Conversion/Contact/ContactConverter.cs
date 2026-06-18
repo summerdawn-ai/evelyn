@@ -92,7 +92,6 @@ public sealed class ContactConverter
                     SourceCreatedUtc = ConversionHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn),
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConnection,
-                    NeedsDeduplication = true,
                     SourceConfidence = 1.0,
                     SourceEvidence = "Imported from LinkedIn connection.",
                 });
@@ -137,7 +136,6 @@ public sealed class ContactConverter
             SourceCreatedUtc = sourceCreatedUtc,
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
-            NeedsDeduplication = false,
             SourceConfidence = confidence,
             SourceEvidence = evidence,
         };
@@ -189,7 +187,6 @@ public sealed class ContactConverter
                     SourceCreatedUtc = identity.SourceCreatedUtc,
                     SourceMethod = identity.SourceMethod,
                     SourceKind = identity.SourceKind,
-                    NeedsDeduplication = identity.NeedsDeduplication,
                     SourceConfidence = identity.SourceConfidence,
                     SourceEvidence = identity.SourceEvidence,
                 })
@@ -257,8 +254,6 @@ public sealed class ContactConverter
         public required DataSourceMethod SourceMethod { get; init; }
 
         public required DataSourceKind SourceKind { get; init; }
-
-        public required bool NeedsDeduplication { get; init; }
 
         public required double SourceConfidence { get; set; }
 

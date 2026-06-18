@@ -82,7 +82,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 Value = normalizedParticipantValue,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
-                NeedsDeduplication = inheritedContactId is null,
                 SourceConfidence = inheritedContactId is null ? 0.85 : 0.98,
                 SourceEvidence = evidence,
             };
@@ -143,7 +142,6 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 Value = null,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
-                NeedsDeduplication = true,
                 SourceConfidence = 0.6,
                 SourceEvidence = BuildInteractionMentionEvidence(storedDisplayName, evidence),
             };

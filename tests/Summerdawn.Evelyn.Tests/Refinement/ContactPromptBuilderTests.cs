@@ -25,7 +25,6 @@ public sealed class ContactPromptBuilderTests
                 StrengthLabel = null,
                 Summary = null,
                 NeedsEnrichment = true,
-                NeedsDeduplication = false,
                 NeedsRollup = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,

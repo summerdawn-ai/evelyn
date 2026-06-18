@@ -126,7 +126,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact deduplication on all deduplication candidates.
+    /// Runs stage-three contact deduplication on all unresolved identities.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -144,7 +144,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact deduplication for one chosen contact identifier.
+    /// Runs stage-three contact deduplication for one chosen unresolved identity identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>

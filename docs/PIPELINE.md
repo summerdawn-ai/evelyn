@@ -83,18 +83,18 @@ This split probably wants a matching data-model boundary. The stable source-back
 
 ### Contact Deduplication
 
-Contact deduplication decides whether multiple derived contacts should be merged, redirected, deleted, or kept separate. It owns identity resolution and merge semantics, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup.
+Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup.
 
-Global scheduling can still overlap with other workers, but for any specific contact lineage the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before deduplication would force later merge logic to reconcile competing summaries, notes, and attributes that should really have been written once to the canonical contact.
+Global scheduling can still overlap with other workers, but for any specific unresolved identity the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before identity assignment would force later re-enrichment and rollup repairs that should really happen once on the final owning contact.
 
 - **Worker:** `ContactDeduplicationWorker`
-- **Scope:** one candidate contact; the agent can investigate possible matches through SQL tool calls
-- **Criteria / Eligibility:** the contact has `NeedsDeduplication = true`; candidates with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
-- **Input:** `contactId`
-- **Loaded Context:** the candidate contact, its identities, and visible enriched interactions, plus a constrained schema surface for SQL investigation
-- **Work:** delete candidates that have no interactions or only filtered interactions; otherwise ask the deduplication agent whether to merge, promote, or delete, with the agent discovering potential matches via `execute_sql`; then redirect or preserve linked state according to explicit merge rules
-- **Output:** canonical contact assignment, redirected links and identities where needed, cleaned-up orphaned candidates, and merge state that downstream workers can trust
-- **Post-Condition:** downstream work sees one surviving contact owner for the current graph state, while contacts that still depend on unenriched interaction evidence remain queued for a later dedup pass
+- **Scope:** one unresolved identity; the agent can investigate possible matches through SQL tool calls
+- **Criteria / Eligibility:** the identity has `ContactId IS NULL`; identities with any still-unenriched interactions are skipped for now and stay eligible for a later rerun
+- **Input:** `identityId`
+- **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
+- **Work:** delete identities that have no visible interactions; otherwise ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity
+- **Output:** canonical contact assignment for the identity, cleaned-up orphaned unresolved identities, and downstream enrichment/rollup flags that later workers can trust
+- **Post-Condition:** downstream work sees one contact owner for the current graph state, while identities that still depend on unenriched interaction evidence remain queued for a later dedup pass
 
 ### Contact Rollup
 

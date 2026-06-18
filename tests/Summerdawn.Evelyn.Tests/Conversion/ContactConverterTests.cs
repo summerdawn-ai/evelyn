@@ -34,7 +34,6 @@ public sealed class ContactConverterTests
         Assert.False(contact.NeedsRollup);
         var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
         Assert.Equal("Alice Example", outlookIdentity.DisplayName);
-        Assert.False(outlookIdentity.NeedsDeduplication);
         var note = Assert.Single(contact.Notes);
         Assert.Equal(NoteType.ImportedNote, note.Type);
         Assert.Equal(DataSourceKind.OutlookContact, note.SourceKind);
@@ -63,7 +62,6 @@ public sealed class ContactConverterTests
         Assert.Equal(ContactIdentityType.LinkedInProfileUrl, identity.Type);
         Assert.Equal("https://www.linkedin.com/in/bob-example", identity.Value);
         Assert.Equal(DataSourceKind.LinkedInConnection, identity.SourceKind);
-        Assert.True(identity.NeedsDeduplication);
     }
 
     [Fact]

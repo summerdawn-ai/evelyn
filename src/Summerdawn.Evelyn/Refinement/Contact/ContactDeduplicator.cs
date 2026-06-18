@@ -25,8 +25,8 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
         var result = TryParseDecision(response);
         if (result is null)
         {
-            logger.LogWarning("Failed to parse contact deduplication payload for candidate {ContactId}.", context.Candidate.Id);
-            throw new InvalidOperationException($"Contact deduplication returned an invalid payload for candidate '{context.Candidate.Id}'.");
+            logger.LogWarning("Failed to parse contact deduplication payload for identity {IdentityId}.", context.CandidateIdentity.Id);
+            throw new InvalidOperationException($"Contact deduplication returned an invalid payload for identity '{context.CandidateIdentity.Id}'.");
         }
 
         return result;
@@ -109,8 +109,8 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
     {
         switch (value?.Trim().ToLowerInvariant())
         {
-            case "merge":
-                action = ContactDeduplicationAction.Merge;
+            case "attach":
+                action = ContactDeduplicationAction.Attach;
                 return true;
             case "promote":
                 action = ContactDeduplicationAction.Promote;

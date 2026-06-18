@@ -8,6 +8,7 @@ namespace Summerdawn.Evelyn.Tests.Conversion;
 public sealed class ContactManagerTests
 {
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithExactEmailMatch_ReturnsExistingContact()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -57,6 +58,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithUniqueNormalizedNameAndUnknownEmail_AddsDerivedIdentity()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -94,6 +96,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithNoMatch_CreatesContactCandidate()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -115,6 +118,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithUppercaseEmail_StoresLowercaseIdentity()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -130,6 +134,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithEmailOnlyParticipant_CreatesEmptyDisplayName()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -145,6 +150,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithCommaSeparatedDisplayName_SplitsIntoGivenAndFamilyName()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -161,6 +167,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithQuotedDisplayName_StripsWrappingQuotes()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -177,6 +184,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithMultiCommaLocationLikeDisplayName_LeavesNamesEmpty()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -193,6 +201,7 @@ public sealed class ContactManagerTests
     }
 
     [Fact]
+    [Obsolete]
     public async Task ResolveOrCreateAsync_WithExistingFirstNameOnlyContact_CreatesAnotherCandidate()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -263,7 +272,6 @@ public sealed class ContactManagerTests
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.OutlookContact,
-                        NeedsDeduplication = false,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -276,7 +284,6 @@ public sealed class ContactManagerTests
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.EmailConversation,
-                        NeedsDeduplication = false,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -332,7 +339,6 @@ public sealed class ContactManagerTests
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.OutlookContact,
-                        NeedsDeduplication = false,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -372,7 +378,6 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(identity);
         Assert.Null(identity.ContactId);
-        Assert.True(identity.NeedsDeduplication);
         Assert.Equal(ContactIdentityType.InteractionParticipant, identity.Type);
         Assert.Null(identity.Value);
         Assert.Contains("no profile URL available", identity.SourceEvidence);
@@ -414,7 +419,6 @@ public sealed class ContactManagerTests
                         Value = null,
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConversation,
-                        NeedsDeduplication = false,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -470,7 +474,6 @@ public sealed class ContactManagerTests
                         Value = null,
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConversation,
-                        NeedsDeduplication = false,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -530,7 +533,6 @@ public sealed class ContactManagerTests
                 Value = null,
                 SourceMethod = DataSourceMethod.Llm,
                 SourceKind = DataSourceKind.CalendarEvent,
-                NeedsDeduplication = true,
                 SourceConfidence = 0.6,
                 SourceEvidence = "seed",
             });
@@ -561,7 +563,7 @@ public sealed class ContactManagerTests
 
         Assert.NotNull(identity);
         Assert.Equal("identity-mention-charles", identity.Id);
-        Assert.Single(identities.Where(candidate => candidate.Type == ContactIdentityType.InteractionMention));
+        Assert.Single(identities, candidate => candidate.Type == ContactIdentityType.InteractionMention);
     }
 
     [Fact]
@@ -582,11 +584,10 @@ public sealed class ContactManagerTests
         Assert.NotNull(identity);
         Assert.Equal(ContactIdentityType.InteractionMention, identity.Type);
         Assert.Null(identity.ContactId);
-        Assert.True(identity.NeedsDeduplication);
         Assert.Null(identity.Value);
         Assert.Equal("Charles Bennett", identity.DisplayName);
         Assert.Contains("mentioned in dinner note", identity.SourceEvidence);
-        Assert.Single(identities.Where(candidate => candidate.Type == ContactIdentityType.InteractionMention));
+        Assert.Single(identities, candidate => candidate.Type == ContactIdentityType.InteractionMention);
     }
 
     private sealed class DerivedDatabaseFixture : IAsyncDisposable

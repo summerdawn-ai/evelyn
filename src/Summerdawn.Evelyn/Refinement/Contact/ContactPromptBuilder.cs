@@ -29,6 +29,7 @@ public sealed class ContactPromptBuilder
         string[] emails = context.Contact.Identities
             .Where(identity => identity.Type == ContactIdentityType.EmailAddress)
             .Select(identity => identity.Value)
+            .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (emails.Length > 0)
@@ -39,6 +40,7 @@ public sealed class ContactPromptBuilder
         string[] linkedInUrls = context.Contact.Identities
             .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl)
             .Select(identity => identity.Value)
+            .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (linkedInUrls.Length > 0)
@@ -94,8 +96,8 @@ public sealed class ContactPromptBuilder
     public string BuildDeduplicationPrompt(ContactDeduplicationContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Candidate contact");
-        AppendDeduplicationContact(builder, context.Candidate, context.CandidateInteractions);
+        builder.AppendLine("Unresolved identity");
+        AppendDeduplicationIdentity(builder, context.CandidateIdentity, context.CandidateInteractions);
 
         return builder.ToString().TrimEnd();
     }
@@ -133,27 +135,17 @@ public sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Appends the prompt section for one deduplication contact and its visible interaction evidence.
+    /// Appends the prompt section for one unresolved identity and its visible interaction evidence.
     /// </summary>
-    private static void AppendDeduplicationContact(StringBuilder builder, ContactEntity contact, IReadOnlyList<InteractionEntity> interactions)
+    private static void AppendDeduplicationIdentity(StringBuilder builder, ContactIdentityEntity identity, IReadOnlyList<InteractionEntity> interactions)
     {
-        builder.AppendLine($"Id: {contact.Id}");
-        AppendIfPresent(builder, "Display name", contact.DisplayName);
-        AppendIfPresent(builder, "Given name", contact.GivenName);
-        AppendIfPresent(builder, "Family name", contact.FamilyName);
-        AppendIfPresent(builder, "Primary company", contact.PrimaryCompany);
-        AppendIfPresent(builder, "Primary title", contact.PrimaryTitle);
-        builder.AppendLine($"Source: {contact.SourceKind} via {contact.SourceMethod}");
-        AppendIfPresent(builder, "Source evidence", contact.SourceEvidence);
-
-        string[] identities = contact.Identities
-            .OrderBy(identity => identity.Type)
-            .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
-            .Select(identity => $"{identity.Type}: {identity.Value}")
-            .ToArray();
-        builder.AppendLine(identities.Length == 0
-            ? "Identities: none"
-            : $"Identities: {string.Join(" | ", identities)}");
+        builder.AppendLine($"Id: {identity.Id}");
+        builder.AppendLine($"Type: {identity.Type}");
+        AppendIfPresent(builder, "Display name", identity.DisplayName);
+        AppendIfPresent(builder, "Value", identity.Value);
+        builder.AppendLine($"Source: {identity.SourceKind} via {identity.SourceMethod}");
+        AppendIfPresent(builder, "Source evidence", identity.SourceEvidence);
+        builder.AppendLine($"Resolved contact id: {identity.ContactId ?? "null"}");
 
         if (interactions.Count == 0)
         {

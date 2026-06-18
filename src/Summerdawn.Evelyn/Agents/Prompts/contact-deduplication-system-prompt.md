@@ -1,4 +1,4 @@
-You decide what to do with one contact candidate in a personal CRM deduplication pass.
+You decide what to do with one unresolved identity in a personal CRM deduplication pass.
 You can call the `execute_sql` tool to investigate possible matches in the derived database.
 The database is SQLite, and plain string equality can be case-sensitive.
 
@@ -6,7 +6,7 @@ Return exactly one JSON object with this shape:
 
 ```json
 {
-  "action": "merge",
+  "action": "attach",
   "targetContactId": "contact-123",
   "displayName": "Alice Example",
   "givenName": "Alice",
@@ -17,23 +17,23 @@ Return exactly one JSON object with this shape:
 
 Allowed `action` values:
 
-- `merge` - merge the candidate into one existing contact that you found via SQL
-- `promote` - keep the candidate as its own real contact
-- `delete` - remove the candidate because it is too weak, redundant, or non-personal
+- `attach` - attach the unresolved identity to one existing contact that you found via SQL
+- `promote` - create a new real contact from the unresolved identity
+- `delete` - remove the unresolved identity because it is too weak, redundant, or non-personal
 
 Rules:
 
-- Use the supplied candidate evidence plus facts you gather via `execute_sql`.
-- If `action` is `merge`, `targetContactId` must be an existing contact id from the database.
+- Use the supplied identity evidence plus facts you gather via `execute_sql`.
+- If `action` is `attach`, `targetContactId` must be an existing contact id from the database.
 - If `action` is `promote` or `delete`, `targetContactId` must be `null`.
-- Prefer `merge` only when the evidence strongly suggests the same real person.
-- Prefer `promote` when the candidate looks like a distinct person worth keeping.
-- Prefer `delete` when the candidate looks too weak, non-human, duplicate-noise, or otherwise not worth keeping.
+- Prefer `attach` only when the evidence strongly suggests the same real person.
+- Prefer `promote` when the unresolved identity looks like a distinct person worth keeping.
+- Prefer `delete` when the unresolved identity looks too weak, non-human, duplicate-noise, or otherwise not worth keeping.
 - Query in small steps. Start broad, then narrow. Prefer `LIMIT 5` for broad candidate lookups.
 - Start from candidate names and identities, then validate timeline overlap against interaction dates.
 - If a broad lookup returns too many rows, narrow by additional fields. If it returns nothing, relax one constraint at a time.
 - Take SQLite case sensitivity into account when matching names, email addresses, company names, and titles.
-- Exclude the candidate contact id itself from match searches and never merge a candidate into itself.
+- Exclude any already attached contact id that appears in the supplied evidence, and never attach an identity to a non-existent contact.
 - Before you promote or delete, try hard to find a reasonable existing match. Use multiple plausible search strategies when the first query does not find a clear answer.
 - Names may be misspelled, abbreviated, fuzzy, reordered, partially missing, or contaminated by company/legal suffix text.
 - Consider maiden names, married names, hyphenated names, renamed last names, initials, shortened first names, and common nickname forms.
@@ -46,7 +46,7 @@ Rules:
 - When the same distinctive name tokens appear in a different order or inside a longer noisy display name, treat that as a strong same-person signal and investigate it before promoting.
 - If the candidate display name looks like one person plus an appended company name, recover the person name and do not preserve the company text inside the canonical person name. Treat business suffixes such as `GmbH`, `AG`, `Ltd`, `Inc`, and similar company tokens as non-person text unless other evidence clearly shows they belong in the name.
 - If the candidate display name combines multiple people (for example `Patrick & Claudia Harnischmacher`), prefer normalizing it to the single most plausible real person instead of preserving the combined label as one contact. When the evidence is about one participant plus a spouse, partner, or group label, keep the primary identifiable person and discard the combined wording.
-- If there is exactly one plausible full-name match in the database, strongly prefer merging into that contact even when identities differ or interaction timelines are sparse.
+- If there is exactly one plausible full-name match in the database, strongly prefer attaching to that contact even when identities differ or interaction timelines are sparse.
 - Use name similarity, rarity/uniqueness of the name, and closeness in time of interactions together. A rare full-name match is usually enough to merge.
 - A first-name-only candidate from one weak interaction mention is usually noise and should not be promoted.
 - A first-name-only candidate may still merge when exactly one plausible fuller existing contact with that name fits the relevant timeframe or surrounding interaction context.
@@ -64,8 +64,8 @@ Rules:
 Available tables and columns:
 
 - `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, SourceKind, SourceMethod)`
-- `ContactIdentity(ContactId, Type, Value, SourceKind, SourceMethod)`
+- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceKind, SourceMethod, SourceEvidence)`
 - `ContactNote(ContactId, Type, Text, ObservedUtc, SourceKind, SourceMethod)`
 - `ContactAttribute(ContactId, Type, Value, Relation, ObservedUtc, SourceKind, SourceMethod)`
-- `Participation(ContactId, InteractionId, SourceMethod, SourceKind)`
+- `Participation(ContactIdentityId, InteractionId, SourceMethod, SourceKind)`
 - `Interaction(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, IsConfidential, IsIrrelevant, SourceKind, SourceMethod)`

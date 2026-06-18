@@ -24,7 +24,6 @@ public sealed class EvelynDbContextAuditTimestampTests
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = true,
-            NeedsDeduplication = false,
             NeedsRollup = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
@@ -93,7 +92,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                     StrengthLabel,
                     Summary,
                     NeedsEnrichment,
-                    NeedsDeduplication,
                     NeedsRollup,
                     SourceMethod,
                     SourceKind,
@@ -113,7 +111,6 @@ public sealed class EvelynDbContextAuditTimestampTests
                     NULL,
                     NULL,
                     1,
-                    0,
                     0,
                     'Deterministic',
                     'OutlookContact',
@@ -151,4 +148,3 @@ public sealed class EvelynDbContextAuditTimestampTests
         }
     }
 }
-
