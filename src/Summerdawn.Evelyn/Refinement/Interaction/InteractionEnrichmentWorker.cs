@@ -85,24 +85,12 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
             var enrichment = await interactionEnricher.EnrichAsync(interaction, rawContent, cancellationToken);
 
-            // Contact resolution and the final writes are serialized because they mutate shared contact state
-            // and interaction links. Inside the gate, this worker turns raw participants and agent suggestions
+            // Contact resolution for suggested contacts and the final writes are serialized because they mutate
+            // shared contact state and interaction links. Inside the gate, this worker turns agent suggestions
             // into participations, then commits the interaction summary/topics as one coherent update.
             await mutationGate.WaitAsync(cancellationToken);
             try
             {
-                var deterministicParticipations = await BuildDeterministicParticipationsAsync(
-                    interaction.Id,
-                    rawParticipants,
-                    interaction.SourceKind,
-                    linkedContactIds,
-                    contactManager,
-                    cancellationToken);
-                if (deterministicParticipations.Count > 0)
-                {
-                    await AddParticipationsAsync(deterministicParticipations, cancellationToken);
-                }
-
                 if (SupportsSuggestedParticipations(interaction.Type))
                 {
                     var suggestedParticipations = await BuildSuggestedParticipationsAsync(
@@ -139,46 +127,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             logger.LogError(ex, "Failed to enrich interaction {Interaction}", interaction.ToDisplayString());
             return new InteractionWorkResult(InteractionWorkStatus.Error, interaction.Type);
         }
-    }
-
-    /// <summary>
-    /// Resolves directly observable raw participants into deterministic participation rows.
-    /// </summary>
-    private async Task<List<ParticipationEntity>> BuildDeterministicParticipationsAsync(string interactionId,
-        IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> rawParticipants, DataSourceKind sourceKind, ISet<string> linkedContactIds,
-        IContactManager contactManager, CancellationToken cancellationToken)
-    {
-        var participations = new List<ParticipationEntity>();
-
-        foreach (var rawParticipant in rawParticipants)
-        {
-            var resolution = await contactManager.ResolveOrCreateAsync(
-                rawParticipant.Address,
-                rawParticipant.Name,
-                rawParticipant.LinkedInProfileUrl,
-                sourceKind,
-                DataSourceMethod.Deterministic,
-                allowCreate: true,
-                cancellationToken);
-            if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
-            {
-                continue;
-            }
-
-            participations.Add(
-                new ParticipationEntity
-                {
-                    Id = Guid.NewGuid().ToString("D"),
-                    InteractionId = interactionId,
-                    ContactId = resolution.Contact.Id,
-                    SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = sourceKind,
-                    SourceConfidence = resolution.Confidence,
-                    SourceEvidence = BuildDeterministicEvidence(rawParticipant, resolution.Evidence),
-                });
-        }
-
-        return participations;
     }
 
     /// <summary>
@@ -326,17 +274,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
-    }
-
-    /// <summary>
-    /// Appends the raw participant hint to the contact-resolution evidence when one is available.
-    /// </summary>
-    private static string BuildDeterministicEvidence((string? Address, string? Name, string? LinkedInProfileUrl) participant, string resolutionEvidence)
-    {
-        string? participantHint = ConversionHeuristics.BestNonEmpty(participant.Name, participant.Address, participant.LinkedInProfileUrl);
-        return participantHint is null
-            ? resolutionEvidence
-            : $"{resolutionEvidence} Source participant: {participantHint}.";
     }
 
     /// <summary>
