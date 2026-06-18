@@ -59,7 +59,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
     }
 
     /// <summary>
-    /// Parses the enrichment agent response into summary, topic, and suggested-contact output.
+    /// Parses the enrichment agent response into summary, topic, and suggested-mention output.
     /// </summary>
     private static InteractionEnricherResult? TryParsePayload(string response)
     {
@@ -102,35 +102,41 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
                 }
             }
 
-            var suggestedContacts = new List<SuggestedContact>();
-            if (root.TryGetProperty("suggested_contacts", out var suggestedContactsElement) && suggestedContactsElement.ValueKind == JsonValueKind.Array)
+            var suggestedMentions = new List<SuggestedInteractionMention>();
+            JsonElement suggestedMentionsElement;
+            if ((root.TryGetProperty("suggested_mentions", out suggestedMentionsElement) || root.TryGetProperty("suggested_contacts", out suggestedMentionsElement)) &&
+                suggestedMentionsElement.ValueKind == JsonValueKind.Array)
             {
-                foreach (var contactElement in suggestedContactsElement.EnumerateArray())
+                foreach (var mentionElement in suggestedMentionsElement.EnumerateArray())
                 {
-                    if (contactElement.ValueKind != JsonValueKind.Object)
+                    if (mentionElement.ValueKind != JsonValueKind.Object)
                     {
                         continue;
                     }
 
-                    string? name = contactElement.TryGetProperty("name", out var nameElement) &&
+                    string? displayName = (mentionElement.TryGetProperty("display_name", out var displayNameElement) &&
+                            displayNameElement.ValueKind == JsonValueKind.String
+                            ? displayNameElement.GetString()?.Trim()
+                            : null)
+                        ?? (mentionElement.TryGetProperty("name", out var nameElement) &&
                         nameElement.ValueKind == JsonValueKind.String
                         ? nameElement.GetString()?.Trim()
-                        : null;
-                    string? evidence = contactElement.TryGetProperty("evidence", out var evidenceElement) &&
+                        : null);
+                    string? evidence = mentionElement.TryGetProperty("evidence", out var evidenceElement) &&
                         evidenceElement.ValueKind == JsonValueKind.String
                         ? evidenceElement.GetString()?.Trim()
                         : null;
-                    if (string.IsNullOrWhiteSpace(name) ||
-                        suggestedContacts.Any(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    if (string.IsNullOrWhiteSpace(displayName) ||
+                        suggestedMentions.Any(existing => string.Equals(existing.DisplayName, displayName, StringComparison.OrdinalIgnoreCase)))
                     {
                         continue;
                     }
 
-                    suggestedContacts.Add(new SuggestedContact(name, evidence));
+                    suggestedMentions.Add(new SuggestedInteractionMention(displayName, evidence));
                 }
             }
 
-            return new InteractionEnricherResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedContacts);
+            return new InteractionEnricherResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedMentions);
         }
         catch (JsonException)
         {

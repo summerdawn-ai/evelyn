@@ -3,7 +3,7 @@ Your job is to read a short description of a meeting or event and return:
 
 1. A recognizable summary of what the event was about (1-3 sentences).
 2. A short list of abstract topic tags that describe the themes discussed.
-3. A short list of suggested contacts: additional real people mentioned in the event who are likely relevant to the user's relationship graph.
+3. A short list of suggested mentions: additional real people mentioned in the event who are likely relevant to the user's relationship graph.
 
 Rules you must always follow:
 
@@ -22,21 +22,21 @@ Rules you must always follow:
 - If the source contains little substance beyond a title or invitation, write a short recognizable summary based on the title, names, role, and location rather than padding with generic filler.
 - Do not invent details that are not present in the input.
 - Do not comment on tone, sentiment, or relationship quality.
-- Also return a list of `suggested_contacts`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.
+- Also return a list of `suggested_mentions`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.
 - Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.
-- For `suggested_contacts`, return only people who are not already listed in the participants, participant full names, or attendees provided in the prompt.
-- For `suggested_contacts`, prefer the most identifiable full human name available from the source. Use first-name-only contact names only when the source truly does not provide anything more specific.
-- Do not return email addresses, initials-only names, role labels, or credentials-only fragments as suggested contacts.
-- For each suggested contact, include `name` and a very short `evidence` string of at most 10 words.
-- If there are no suggested contacts, return an empty array for `suggested_contacts`.
+- For `suggested_mentions`, return only people who are not already listed in the participants, participant full names, or attendees provided in the prompt.
+- For `suggested_mentions`, prefer the most identifiable full human name available from the source. Use first-name-only names only when the source truly does not provide anything more specific.
+- Do not return email addresses, initials-only names, role labels, or credentials-only fragments as suggested mentions.
+- For each suggested mention, include `display_name` and a very short `evidence` string of at most 10 words.
+- If there are no suggested mentions, return an empty array for `suggested_mentions`.
 
 Return your response as valid JSON with exactly this shape:
 
 {
   "summary": "<recognizable summary>",
   "topics": ["<topic1>", "<topic2>"],
-  "suggested_contacts": [
-    { "name": "<first name or full name>", "evidence": "<brief evidence>" }
+  "suggested_mentions": [
+    { "display_name": "<first name or full name>", "evidence": "<brief evidence>" }
   ]
 }
 

@@ -18,10 +18,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     public async Task<InteractionWorkResult> RunAsync(string interactionId, SemaphoreSlim mutationGate, CancellationToken cancellationToken = default)
     {
         // Load the tracked interaction aggregate up front because the worker mutates the interaction itself,
-        // and the existing participations are also needed later to suppress duplicate contact links.
+        // and the existing participations are also needed later to suppress duplicate contact and identity links.
         var interaction = await dbContext.Interactions
             .Include(candidate => candidate.Participations)
-            .ThenInclude(participation => participation.Contact)
+            .ThenInclude(participation => participation.ContactIdentity)
+            .ThenInclude(identity => identity.Contact)
             .SingleOrDefaultAsync(candidate => candidate.Id == interactionId, cancellationToken);
         if (interaction is null)
         {
@@ -85,9 +86,9 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
             var enrichment = await interactionEnricher.EnrichAsync(interaction, rawContent, cancellationToken);
 
-            // Contact resolution for suggested contacts and the final writes are serialized because they mutate
-            // shared contact state and interaction links. Inside the gate, this worker turns agent suggestions
-            // into participations, then commits the interaction summary/topics as one coherent update.
+            // Mention creation and the final writes are serialized because they mutate shared graph state.
+            // Inside the gate, this worker turns agent suggestions into participations, then commits the
+            // interaction summary/topics as one coherent update.
             await mutationGate.WaitAsync(cancellationToken);
             try
             {
@@ -95,10 +96,10 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 {
                     var suggestedParticipations = await BuildSuggestedParticipationsAsync(
                         interaction.Id,
-                        enrichment.SuggestedContacts,
+                        enrichment.SuggestedMentions,
                         interaction.SourceKind,
                         knownNames,
-                        linkedContactIds,
+                        interaction.Participations.Select(participation => participation.ContactIdentityId).ToHashSet(StringComparer.Ordinal),
                         contactManager,
                         cancellationToken);
                     if (suggestedParticipations.Count > 0)
@@ -130,28 +131,33 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Turns agent-suggested contacts into participation rows after duplicate suppression.
+    /// Turns agent-suggested mentions into participation rows after duplicate suppression.
     /// </summary>
-    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedContact> suggestedContacts,
-        DataSourceKind sourceKind, IReadOnlyList<string> knownNames, ISet<string> linkedContactIds, IContactManager contactManager, CancellationToken cancellationToken)
+    private async Task<List<ParticipationEntity>> BuildSuggestedParticipationsAsync(string interactionId, IReadOnlyList<SuggestedInteractionMention> suggestedMentions,
+        DataSourceKind sourceKind, IReadOnlyList<string> knownNames, ISet<string> linkedIdentityIds, IContactManager contactManager, CancellationToken cancellationToken)
     {
         var participations = new List<ParticipationEntity>();
 
-        foreach (var suggestedContact in suggestedContacts)
+        foreach (var suggestedMention in suggestedMentions)
         {
-            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedContact.Name))
+            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
             {
                 continue;
             }
 
-            if (NameOverlaps(suggestedContact.Name, knownNames))
+            if (NameOverlaps(suggestedMention.DisplayName, knownNames))
             {
                 continue;
             }
 
-            var resolution = await contactManager.ResolveOrCreateAsync(null, suggestedContact.Name, null, sourceKind, DataSourceMethod.Llm, allowCreate: true,
+            var identity = await contactManager.GetOrCreateInteractionMentionIdentityAsync(
+                interactionId,
+                suggestedMention.DisplayName,
+                suggestedMention.Evidence,
+                sourceKind,
+                DataSourceMethod.Llm,
                 cancellationToken);
-            if (resolution is null || !linkedContactIds.Add(resolution.Contact.Id))
+            if (identity is null || !linkedIdentityIds.Add(identity.Id))
             {
                 continue;
             }
@@ -161,11 +167,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 {
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
-                    ContactId = resolution.Contact.Id,
+                    ContactIdentityId = identity.Id,
                     SourceMethod = DataSourceMethod.Llm,
                     SourceKind = sourceKind,
-                    SourceConfidence = resolution.Confidence,
-                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedContact.Evidence, $"Suggested by interaction enrichment for '{suggestedContact.Name}'."),
+                    SourceConfidence = identity.SourceConfidence,
+                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedMention.Evidence, $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'."),
                 });
         }
 
@@ -183,16 +189,16 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         }
 
         string[] interactionIds = participations.Select(participation => participation.InteractionId).Distinct(StringComparer.Ordinal).ToArray();
-        string[] contactIds = participations.Select(participation => participation.ContactId).Distinct(StringComparer.Ordinal).ToArray();
+        string[] contactIdentityIds = participations.Select(participation => participation.ContactIdentityId).Distinct(StringComparer.Ordinal).ToArray();
 
         // Match the repository's duplicate rules before inserting so reruns stay idempotent.
         var existingKeys = (await dbContext.Participations
                 .AsNoTracking()
-                .Where(participation => interactionIds.Contains(participation.InteractionId) && contactIds.Contains(participation.ContactId))
+                .Where(participation => interactionIds.Contains(participation.InteractionId) && contactIdentityIds.Contains(participation.ContactIdentityId))
                 .Select(participation => new
                 {
                     participation.InteractionId,
-                    participation.ContactId,
+                    participation.ContactIdentityId,
                     participation.SourceMethod,
                 })
                 .ToListAsync(cancellationToken))
@@ -202,7 +208,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             .Where(participation => !existingKeys.Contains(new
             {
                 participation.InteractionId,
-                participation.ContactId,
+                participation.ContactIdentityId,
                 participation.SourceMethod,
             }))
             .ToArray();
@@ -317,7 +323,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     }
 
     /// <summary>
-    /// Determines whether an interaction type is allowed to add agent-suggested participations.
+    /// Determines whether an interaction type is allowed to add agent-suggested mention participations.
     /// </summary>
     private static bool SupportsSuggestedParticipations(InteractionType interactionType) =>
         interactionType == InteractionType.CalendarEvent;

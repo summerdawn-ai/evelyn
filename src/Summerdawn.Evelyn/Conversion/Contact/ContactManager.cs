@@ -38,7 +38,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         }
 
         string? storedDisplayName = ConversionHeuristics.BestNonEmpty(displayName);
-        string normalizedDisplayName = NormalizeInteractionParticipantDisplayName(storedDisplayName);
+        string normalizedDisplayName = NormalizeInteractionDisplayName(storedDisplayName);
 
         await EnsureLoadedAsync(cancellationToken);
         await gate.WaitAsync(cancellationToken);
@@ -53,7 +53,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 .ToListAsync(cancellationToken);
 
             var exactInteractionIdentity = matchingParticipantIdentities.FirstOrDefault(
-                identity => NormalizeInteractionParticipantDisplayName(identity.DisplayName) == normalizedDisplayName);
+                identity => NormalizeInteractionDisplayName(identity.DisplayName) == normalizedDisplayName);
             if (exactInteractionIdentity is not null)
             {
                 return exactInteractionIdentity;
@@ -98,6 +98,59 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
                 lookupIndex = ContactLookupIndex.Create(contactsById.Values);
             }
 
+            return identity;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ContactIdentityEntity?> GetOrCreateInteractionMentionIdentityAsync(string interactionId, string? displayName, string? evidence,
+        DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
+    {
+        string? storedDisplayName = ConversionHeuristics.BestNonEmpty(displayName);
+        if (storedDisplayName is null || ConversionHeuristics.LooksLikeWeakSuggestedContactName(storedDisplayName))
+        {
+            return null;
+        }
+
+        string normalizedDisplayName = NormalizeInteractionDisplayName(storedDisplayName);
+        await EnsureLoadedAsync(cancellationToken);
+        await gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            var matchingIdentities = await dbContext.ContactIdentities
+                .Where(identity => identity.Type == ContactIdentityType.InteractionMention)
+                .Where(identity => identity.Participations.Any(participation => participation.InteractionId == interactionId))
+                .OrderBy(identity => identity.Id)
+                .ToListAsync(cancellationToken);
+            var existingIdentity = matchingIdentities.FirstOrDefault(
+                identity => NormalizeInteractionDisplayName(identity.DisplayName) == normalizedDisplayName);
+            if (existingIdentity is not null)
+            {
+                return existingIdentity;
+            }
+
+            var identity = new ContactIdentityEntity
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                ContactId = null,
+                DisplayName = storedDisplayName,
+                Type = ContactIdentityType.InteractionMention,
+                Value = null,
+                SourceMethod = sourceMethod,
+                SourceKind = sourceKind,
+                NeedsDeduplication = true,
+                SourceConfidence = 0.6,
+                SourceEvidence = BuildInteractionMentionEvidence(storedDisplayName, evidence),
+            };
+
+            await dbContext.ContactIdentities.AddAsync(identity, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
             return identity;
         }
         finally
@@ -304,9 +357,9 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
     }
 
     /// <summary>
-    /// Normalizes the participant display name used to distinguish sibling interaction-participant identities on one email address.
+    /// Normalizes interaction display names so participant and mention identities compare consistently.
     /// </summary>
-    private static string NormalizeInteractionParticipantDisplayName(string? displayName)
+    private static string NormalizeInteractionDisplayName(string? displayName)
     {
         string normalized = ConversionHeuristics.NormalizeWhitespace(displayName);
         if (normalized.Length == 0)
@@ -350,5 +403,16 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, ContactComp
         return hasSiblingWithSameValue
             ? $"Created sibling interaction participant identity for value '{normalizedParticipantValue}' and display name '{displayName ?? string.Empty}'."
             : $"Created interaction participant identity for value '{normalizedParticipantValue}'.";
+    }
+
+    /// <summary>
+    /// Builds the provenance explanation for a newly created interaction-mention identity.
+    /// </summary>
+    private static string BuildInteractionMentionEvidence(string displayName, string? evidence)
+    {
+        string? normalizedEvidence = ConversionHeuristics.BestNonEmpty(evidence);
+        return normalizedEvidence is null
+            ? $"Created interaction mention identity for '{displayName}'."
+            : $"Created interaction mention identity for '{displayName}' from evidence '{normalizedEvidence}'.";
     }
 }

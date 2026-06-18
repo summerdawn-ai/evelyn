@@ -494,6 +494,101 @@ public sealed class ContactManagerTests
         Assert.Equal(2, identities.Count);
     }
 
+    [Fact]
+    public async Task GetOrCreateInteractionMentionIdentityAsync_WithExistingMatchingMentionOnSameInteraction_ReusesIt()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var dbContext = fixture.CreateDbContext();
+
+        await dbContext.Interactions.AddAsync(
+            new InteractionEntity
+            {
+                Id = "interaction-1",
+                Type = InteractionType.CalendarEvent,
+                Title = "Dinner",
+                Description = "Dinner with Charles",
+                Summary = null,
+                IsConfidential = false,
+                IsIrrelevant = false,
+                StartedAtUtc = "2025-06-18T18:00:00Z",
+                EndedAtUtc = "2025-06-18T20:00:00Z",
+                NeedsEnrichment = true,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.CalendarEvent,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                SourceReference = "EventId=1",
+            });
+
+        await dbContext.ContactIdentities.AddAsync(
+            new ContactIdentityEntity
+            {
+                Id = "identity-mention-charles",
+                ContactId = null,
+                DisplayName = "Charles Bennett",
+                Type = ContactIdentityType.InteractionMention,
+                Value = null,
+                SourceMethod = DataSourceMethod.Llm,
+                SourceKind = DataSourceKind.CalendarEvent,
+                NeedsDeduplication = true,
+                SourceConfidence = 0.6,
+                SourceEvidence = "seed",
+            });
+
+        await dbContext.Participations.AddAsync(
+            new ParticipationEntity
+            {
+                Id = "participation-mention-charles",
+                InteractionId = "interaction-1",
+                ContactIdentityId = "identity-mention-charles",
+                SourceMethod = DataSourceMethod.Llm,
+                SourceKind = DataSourceKind.CalendarEvent,
+                SourceConfidence = 0.6,
+                SourceEvidence = "seed",
+            });
+
+        await dbContext.SaveChangesAsync();
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+        var identity = await manager.GetOrCreateInteractionMentionIdentityAsync(
+            "interaction-1",
+            "Charles Bennett",
+            "mentioned in dinner note",
+            DataSourceKind.CalendarEvent,
+            DataSourceMethod.Llm);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Equal("identity-mention-charles", identity.Id);
+        Assert.Single(identities.Where(candidate => candidate.Type == ContactIdentityType.InteractionMention));
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionMentionIdentityAsync_WithNoExistingMention_CreatesUnresolvedIdentity()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), new ContactComparer());
+
+        var identity = await manager.GetOrCreateInteractionMentionIdentityAsync(
+            "interaction-1",
+            "Charles Bennett",
+            "mentioned in dinner note",
+            DataSourceKind.CalendarEvent,
+            DataSourceMethod.Llm);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.NotNull(identity);
+        Assert.Equal(ContactIdentityType.InteractionMention, identity.Type);
+        Assert.Null(identity.ContactId);
+        Assert.True(identity.NeedsDeduplication);
+        Assert.Null(identity.Value);
+        Assert.Equal("Charles Bennett", identity.DisplayName);
+        Assert.Contains("mentioned in dinner note", identity.SourceEvidence);
+        Assert.Single(identities.Where(candidate => candidate.Type == ContactIdentityType.InteractionMention));
+    }
+
     private sealed class DerivedDatabaseFixture : IAsyncDisposable
     {
         private readonly string directoryPath;

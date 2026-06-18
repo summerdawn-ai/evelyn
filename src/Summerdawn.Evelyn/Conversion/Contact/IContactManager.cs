@@ -33,6 +33,19 @@ public interface IContactManager
        DataSourceMethod sourceMethod, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets an existing interaction-mention identity for one interaction/name pair or creates a new unresolved mention identity when needed.
+    /// </summary>
+    /// <param name="interactionId">The interaction that contains the mention.</param>
+    /// <param name="displayName">The mentioned display name as it appeared in the source interaction.</param>
+    /// <param name="evidence">The short evidence describing where the mention came from.</param>
+    /// <param name="sourceKind">The source classification that produced the mention evidence.</param>
+    /// <param name="sourceMethod">The method that produced the mention evidence.</param>
+    /// <param name="cancellationToken">Cancels identity lookup or creation.</param>
+    /// <returns>The existing or newly created interaction-mention identity, or <see langword="null"/> when the input should be ignored.</returns>
+    public Task<ContactIdentityEntity?> GetOrCreateInteractionMentionIdentityAsync(string interactionId, string? displayName, string? evidence,
+       DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Resolves an existing contact or creates a provisional one from the supplied source evidence.
     /// </summary>
     /// <param name="emailAddress">The candidate email address.</param>
