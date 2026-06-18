@@ -203,12 +203,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                         Interlocked.Increment(ref filteredIrrelevant);
                         IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
                         break;
-                    case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredPrivateAndIrrelevant:
-                        Interlocked.Increment(ref processed);
-                        Interlocked.Increment(ref filteredPrivate);
-                        Interlocked.Increment(ref filteredIrrelevant);
-                        IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
-                        break;
                     case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
                         Interlocked.Increment(ref errors);
                         break;

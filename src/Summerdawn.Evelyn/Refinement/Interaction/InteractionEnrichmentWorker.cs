@@ -58,12 +58,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
-                    filterResult switch
-                    {
-                        { IsPrivate: true, IsIrrelevant: true } => InteractionWorkStatus.FilteredPrivateAndIrrelevant,
-                        { IsPrivate: true } => InteractionWorkStatus.FilteredPrivate,
-                        _ => InteractionWorkStatus.FilteredIrrelevant,
-                    },
+                    filterResult.IsPrivate ? InteractionWorkStatus.FilteredPrivate : InteractionWorkStatus.FilteredIrrelevant,
                     interaction.Type);
             }
 
@@ -331,7 +326,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     private static string DescribeFilteredOutcome(InteractionFilterResult filterResult) =>
         filterResult switch
         {
-            { IsPrivate: true, IsIrrelevant: true } => "FilteredPrivateAndIrrelevant",
             { IsPrivate: true } => "FilteredPrivate",
             { IsIrrelevant: true } => "FilteredIrrelevant",
             _ => "Filtered",
@@ -366,11 +360,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         /// Indicates that the interaction was filtered because it was irrelevant.
         /// </summary>
         FilteredIrrelevant,
-
-        /// <summary>
-        /// Indicates that the interaction was filtered for both privacy and irrelevance.
-        /// </summary>
-        FilteredPrivateAndIrrelevant,
 
         /// <summary>
         /// Indicates that the interaction work item failed.
