@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS Interaction (
     State            TEXT GENERATED ALWAYS AS (
         CASE
             WHEN NeedsEnrichment = 1 THEN 'Draft'
+            WHEN IsConfidential = 1 OR IsIrrelevant = 1 THEN 'Filtered'
             ELSE 'Enriched'
         END
     ) STORED,
