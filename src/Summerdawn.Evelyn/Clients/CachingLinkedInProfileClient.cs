@@ -21,8 +21,9 @@ namespace Summerdawn.Evelyn.Clients;
 /// <see cref="LinkedInProfileClientResult.Profile"/> for tombstoned 404s).</item>
 /// <item>Cache miss + inner returns <see langword="null"/> → transient failure; return
 /// <see langword="null"/> without writing to the cache.</item>
-/// <item>Cache miss + inner returns a result → store the result (including 404 tombstones),
+/// <item>Cache miss + inner returns a result with a non-<see langword="null"/> profile → store the result,
 /// then return it.</item>
+/// <item>Cache miss + inner returns a result whose profile is <see langword="null"/> → return it without writing to the cache.</item>
 /// </list>
 /// <para>
 /// The client serializes all access to its scoped <see cref="EvelynSharedDbContext"/> so callers can
@@ -62,6 +63,11 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
         if (result is null)
         {
             return null;
+        }
+
+        if (result.Profile is null)
+        {
+            return result;
         }
 
         string profileJson = JsonSerializer.Serialize(result.Profile);
@@ -123,4 +129,3 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
         }
     }
 }
-

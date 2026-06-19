@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Calls the Apify LinkedIn profile actor and translates its response shape into the normalized public-profile model.
 /// </summary>
-public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedInProfileClient
+public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<ApifyLinkedInProfileClient> logger) : ILinkedInProfileClient
 {
     private const string SourceKind = "Apify";
     private const string ProfileScraperMode = "Profile details no email ($4 per 1k)";
@@ -35,10 +35,21 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient) : ILinkedI
 
         if (!response.IsSuccessStatusCode)
         {
+            logger.LogWarning("Apify LinkedIn profile download failed for {ProfileUrl} with HTTP {StatusCode}.", profileUrl, (int)response.StatusCode);
             return null;
         }
 
-        return TryMapResult(profileUrl, responseJson);
+        var result = TryMapResult(profileUrl, responseJson);
+        if (result?.Profile is not null)
+        {
+            logger.LogInformation("Downloaded LinkedIn profile {ProfileUrl} from Apify.", profileUrl);
+        }
+        else
+        {
+            logger.LogWarning("Apify LinkedIn profile download did not produce a cacheable profile for {ProfileUrl}.", profileUrl);
+        }
+
+        return result;
     }
 
     /// <summary>
