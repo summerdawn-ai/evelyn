@@ -3,7 +3,9 @@ CREATE TABLE IF NOT EXISTS LinkedInProfile (
     LinkedInProfileUrl TEXT NOT NULL,
     SourceKind         TEXT NOT NULL,
     ProfileJson        TEXT NOT NULL,
-    RawResponseJson    TEXT NOT NULL
+    RawResponseJson    TEXT NOT NULL,
+    CreatedUtc         TEXT NOT NULL,
+    LastUpdatedUtc     TEXT NOT NULL
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_LinkedInProfile_ProfileUrl

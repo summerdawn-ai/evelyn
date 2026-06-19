@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS ContactIdentity (
     SourceConfidence REAL,
     SourceEvidence   TEXT,
     CreatedUtc       TEXT NOT NULL,
+    LastUpdatedUtc   TEXT NOT NULL,
     CHECK (
         Type NOT IN ('OutlookContactId', 'LinkedInProfileUrl', 'EmailAddress')
         OR Value IS NOT NULL
