@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database.Shared;
 /// Represents one cached public LinkedIn profile payload stored in the shared database.
 /// </summary>
 [Table("LinkedInProfile")]
-public sealed class LinkedInProfileEntity
+public sealed class LinkedInProfileEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
     /// Gets or sets the unique identifier of the cached profile row.
@@ -41,6 +41,18 @@ public sealed class LinkedInProfileEntity
     public required string RawResponseJson { get; set; }
 
     /// <summary>
+    /// Gets the UTC timestamp when the entity row was created.
+    /// </summary>
+    [Required]
+    public DateTime CreatedUtc { get; private set; }
+
+    /// <summary>
+    /// Gets the UTC timestamp when the entity row was last updated.
+    /// </summary>
+    [Required]
+    public DateTime LastUpdatedUtc { get; private set; }
+
+    /// <summary>
     /// Returns a concise human-readable label for the cached LinkedIn profile row.
     /// </summary>
     /// <returns>A log-friendly LinkedIn-profile label that keeps the identifier visible.</returns>
@@ -49,4 +61,3 @@ public sealed class LinkedInProfileEntity
     /// <inheritdoc />
     public override string ToString() => $"LinkedInProfile {{ LinkedInProfileUrl={LinkedInProfileUrl}, SourceKind={SourceKind}, Id={Id} }}";
 }
-

@@ -124,6 +124,8 @@ This file is append-only. Existing entries are historical records and later chan
 - **Agent-authored SQLite queries must account for case-sensitive text comparisons** — we are staying with SQLite's default text-comparison behavior for now rather than introducing custom collations, so query-oriented agents should be told explicitly that case sensitivity can affect name and identity matches.
 - **Newly written email identities are normalized to lowercase** — email matching is logically case-insensitive, so converted and newly created contact email values should be stored lowercased rather than relying on later query normalization alone.
 - **`ContactManager` no longer owns a cross-run contact cache or comparer-based resolver** — interaction participant and mention identity creation now uses direct database lookups keyed by the raw identity fact, and the old provisional-contact resolver path has been removed.
+- **The data model is moving toward timestamps everywhere** — shared cache rows now also carry `CreatedUtc` / `LastUpdatedUtc` because the DbContext maintains them automatically and they help with freshness and invalidation checks.
+- **Keep `NeedsEnrichment` for now** — timestamps are a useful direction, but the flag remains simpler today because interaction freshness is not yet a clean timestamp-driven rule everywhere.
 
 ### External Boundaries and Enrichment Writes
 
