@@ -39,6 +39,12 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             }
 
             var context = BuildContext(identity);
+            if (context.CandidateInteractions.Count == 0 && IsEligibleForDeletion(identity))
+            {
+                logger.LogInformation("Deleted identity {Identity} without agent review because it has no meaningful interactions.", identity.ToDisplayString());
+                return await DeleteAsync(identity, cancellationToken);
+            }
+
             var decision = CoerceProtectedDeleteToPromote(identity, await deduplicator.DeduplicateAsync(context, cancellationToken));
             return decision.Action switch
             {
@@ -74,7 +80,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     /// </summary>
     private ContactDeduplicationDecision CoerceProtectedDeleteToPromote(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
     {
-        if (decision.Action != ContactDeduplicationAction.Delete || identity.Type != ContactIdentityType.LinkedInProfileUrl)
+        if (decision.Action != ContactDeduplicationAction.Delete || IsEligibleForDeletion(identity))
         {
             return decision;
         }
@@ -82,6 +88,11 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         logger.LogWarning("Agent returned delete for protected LinkedIn identity {Identity}; promoting instead.", identity.ToDisplayString());
         return decision with { Action = ContactDeduplicationAction.Promote };
     }
+
+    /// <summary>
+    /// Determines whether an unresolved identity can be deleted without preserving it as a durable source-backed contact.
+    /// </summary>
+    private static bool IsEligibleForDeletion(ContactIdentityEntity identity) => identity.Type != ContactIdentityType.LinkedInProfileUrl;
 
     /// <summary>
     /// Attaches the unresolved identity to the chosen target contact and schedules the target for follow-up enrichment and rollup.

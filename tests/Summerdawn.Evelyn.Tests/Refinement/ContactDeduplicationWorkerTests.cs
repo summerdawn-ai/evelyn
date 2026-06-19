@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Tests.Refinement;
 public sealed class ContactDeduplicationWorkerTests
 {
     [Fact]
-    public async Task RunAsync_WithNoVisibleParticipations_UsesAgentDecision()
+    public async Task RunAsync_WithNoVisibleParticipations_AndIdentityEligibleForDeletion_DeletesWithoutCallingAgent()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateIdentity("identity-1"), CreateInteraction("interaction-1", needsEnrichment: false, isIrrelevant: true),
@@ -28,9 +28,38 @@ public sealed class ContactDeduplicationWorkerTests
         var result = await worker.RunAsync("identity-1");
         var identities = await fixture.LoadContactIdentitiesAsync();
 
-        Assert.True(agentCalled);
+        Assert.False(agentCalled);
         Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted, result.Status);
         Assert.Empty(identities);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithNoVisibleParticipations_ForLinkedInProfile_StillUsesAgentDecision()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateIdentity("identity-1", displayName: "Alice Example", value: "https://www.linkedin.com/in/alice-example",
+                type: ContactIdentityType.LinkedInProfileUrl),
+            CreateInteraction("interaction-1", needsEnrichment: false, isIrrelevant: true),
+            CreateParticipation("participation-1", "identity-1", "interaction-1"));
+        await using var dbContext = fixture.CreateDbContext();
+        bool agentCalled = false;
+        var worker = new ContactDeduplicationWorker(
+            dbContext,
+            new FakeContactDeduplicator(_ =>
+            {
+                agentCalled = true;
+                return new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null);
+            }),
+            NullLogger<ContactDeduplicationWorker>.Instance);
+
+        var result = await worker.RunAsync("identity-1");
+        var identity = await fixture.LoadContactIdentityAsync("identity-1");
+        var contacts = await fixture.LoadContactsAsync();
+
+        Assert.True(agentCalled);
+        Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted, result.Status);
+        Assert.Equal(identity!.ContactId, contacts.Single().Id);
     }
 
     [Fact]
@@ -60,7 +89,7 @@ public sealed class ContactDeduplicationWorkerTests
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Alice Example", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
             CreateContact("contact-1", "Alice Example", lastRollupUtc: new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
-            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup.", isIrrelevant: true),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup."),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
@@ -88,7 +117,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Charles Bennett", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
-            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Dinner with Charles.", isIrrelevant: true),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Dinner with Charles."),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
