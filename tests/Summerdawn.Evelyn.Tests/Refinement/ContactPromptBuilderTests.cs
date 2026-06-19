@@ -30,7 +30,36 @@ public sealed class ContactPromptBuilderTests
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                Notes = [],
+                Attributes =
+                [
+                    new ContactAttributeEntity
+                    {
+                        Id = "attribute-1",
+                        ContactId = "contact-1",
+                        Type = AttributeType.Topic,
+                        Value = "Applied ML",
+                        Relation = "interested-in",
+                        Stability = AttributeStability.Durable,
+                        SourceMethod = DataSourceMethod.Llm,
+                        SourceKind = DataSourceKind.ContactEnrichment,
+                        SourceConfidence = 0.9,
+                        SourceEvidence = "seed",
+                    },
+                ],
+                Notes =
+                [
+                    new ContactNoteEntity
+                    {
+                        Id = "note-1",
+                        ContactId = "contact-1",
+                        Type = NoteType.ProfileExcerpt,
+                        Text = "Public profile says Alice builds developer tools.",
+                        SourceMethod = DataSourceMethod.Llm,
+                        SourceKind = DataSourceKind.ContactEnrichment,
+                        SourceConfidence = 0.9,
+                        SourceEvidence = "seed",
+                    },
+                ],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -44,6 +73,29 @@ public sealed class ContactPromptBuilderTests
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-2",
+                        ContactId = "contact-1",
+                        Type = ContactIdentityType.EmailAddress,
+                        Value = "alice@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-3",
+                        ContactId = "contact-1",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = "alice@example.com",
+                        DisplayName = "Alice Example (old participant label)",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
                 ],
             },
             new ContactRecord(
@@ -53,12 +105,12 @@ public sealed class ContactPromptBuilderTests
                 null,
                 null,
                 null,
-                null,
-                null,
-                null),
+                "[\"Recruiter\",\"AI\"]",
+                "2024-01-02T00:00:00Z",
+                "2025-02-03T00:00:00Z"),
             new LinkedInConnectionRecord(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp",
-                "Founder", "2024-03-04", null),
+                "Founder", "2024-03-04", "alice@linkedin.example"),
             new LinkedInProfile(
                 "https://www.linkedin.com/in/alice-example",
                 "Founder at Example Corp",
@@ -76,5 +128,14 @@ public sealed class ContactPromptBuilderTests
         Assert.Contains("Employment history:", prompt);
         Assert.Contains("2022-01 - present", prompt);
         Assert.Contains("Building AI tooling for software teams.", prompt);
+        Assert.Contains("Current attributes", prompt);
+        Assert.Contains("[ContactEnrichment] Topic / interested-in / Applied ML / Durable", prompt);
+        Assert.Contains("Source-backed identities", prompt);
+        Assert.DoesNotContain("InteractionParticipant", prompt);
+        Assert.DoesNotContain("Email identities:", prompt);
+        Assert.Contains("Current notes", prompt);
+        Assert.Contains("ProfileExcerpt", prompt);
+        Assert.Contains("Categories: Recruiter, AI", prompt);
+        Assert.Contains("Email address: alice@linkedin.example", prompt);
     }
 }

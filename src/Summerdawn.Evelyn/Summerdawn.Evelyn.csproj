@@ -24,6 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Summerdawn.Evelyn.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Summerdawn.Evelyn.Database\Summerdawn.Evelyn.Database.csproj" />
   </ItemGroup>
 

@@ -44,7 +44,7 @@
     },
     {
       "Key": "contact-enrichment",
-      "Description": "Summarises contacts from Outlook notes and public LinkedIn profile data",
+      "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-enrichment-system-prompt.md",
       "Tools": []
