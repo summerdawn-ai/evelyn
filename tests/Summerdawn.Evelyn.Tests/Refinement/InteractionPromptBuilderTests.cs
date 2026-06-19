@@ -72,6 +72,27 @@ public sealed class InteractionPromptBuilderTests
     }
 
     [Fact]
+    public void BuildEnrichmentPrompt_CalendarEvent_UsesBodyTextWindow()
+    {
+        var interaction = CreateCalendarInteraction();
+        string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
+        var rawContent = new CalendarInteractionRawContent(new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
+            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, "Cafe Example", "2025-01-01T09:00:00Z",
+            "2025-01-01T09:00:00Z",
+            [
+                new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+            ]));
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.Contains("Body:", prompt);
+        Assert.Contains(new string('A', 2000), prompt);
+        Assert.Contains(new string('Z', 2000), prompt);
+        Assert.Contains(" ... ", prompt);
+        Assert.DoesNotContain("MID", prompt);
+    }
+
+    [Fact]
     public void ExtractRawParticipants_CalendarEvent_ReturnsAttendees()
     {
         var rawContent = CreateCalendarRawContent();
@@ -156,7 +177,7 @@ public sealed class InteractionPromptBuilderTests
     private static CalendarInteractionRawContent CreateCalendarRawContent() =>
         new(
             new CalendarEventRecord(
-                "event-1", "Coffee with Alice", "Meet for coffee", null, "Bjorn Jarisch", "maverick@elemental.ch",
+                "event-1", "Coffee with Alice", "Meet for coffee", null, "Meet for coffee", "Bjorn Jarisch", "maverick@elemental.ch",
                 "2025-01-02T10:00:00Z",
                 "2025-01-02T11:00:00Z",
                 false,

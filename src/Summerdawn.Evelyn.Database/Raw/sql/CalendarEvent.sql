@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS CalendarEvent (
     BodyPreview         TEXT,
     BodyContentType     TEXT,
     BodyContent         TEXT,
+    BodyText            TEXT,
     OrganizerName       TEXT,
     OrganizerAddress    TEXT,
     StartAtUtc          TEXT,

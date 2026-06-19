@@ -237,12 +237,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
             INSERT OR REPLACE INTO CalendarEvent (
-                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent,
+                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
                 IsCancelled, ShowAs, LocationDisplayName, WebLink, CategoriesJson, ChangeKey, CreatedAtUtc,
                 LastModifiedAtUtc, AttendeesJson, SourceRunFolder, RawJson) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
-                $subject, $body_preview, $body_content_type, $body_content,
+                $subject, $body_preview, $body_content_type, $body_content, $body_text,
                 $organizer_name, $organizer_address,
                 $start_at_utc, $end_at_utc, $start_timezone, $end_timezone,
                 $is_all_day, $is_cancelled, $show_as,
@@ -253,7 +253,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             """;
         AddParams(evCmd,
             "$event_id", "$ical_uid", "$series_master_id", "$type",
-            "$subject", "$body_preview", "$body_content_type", "$body_content",
+            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
             "$organizer_name", "$organizer_address",
             "$start_at_utc", "$end_at_utc", "$start_timezone", "$end_timezone",
             "$is_all_day", "$is_cancelled", "$show_as",
@@ -296,6 +296,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
             }
+            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
 
             string? categoriesJson = ev.TryGetProperty("categories", out var cats)
                 ? cats.GetRawText()
@@ -310,6 +311,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$body_preview", ev.Str("bodyPreview"),
                 "$body_content_type", bodyContentType,
                 "$body_content", bodyContent,
+                "$body_text", bodyText,
                 "$organizer_name", orgName,
                 "$organizer_address", orgAddr,
                 "$start_at_utc", startAt,

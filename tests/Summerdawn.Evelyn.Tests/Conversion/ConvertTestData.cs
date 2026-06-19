@@ -58,7 +58,7 @@ internal static class ConvertTestData
 
     public static CalendarEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc,
         params CalendarEventRecord.Attendee[] attendees) =>
-        new(eventId, subject, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, startAtUtc, endAtUtc, attendees);
+        new(eventId, subject, null, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, startAtUtc, endAtUtc, attendees);
 
     public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
         new("Required", displayName, address, null, null, ordinal);

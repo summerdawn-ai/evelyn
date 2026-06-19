@@ -7,6 +7,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="Subject">The event subject line.</param>
 /// <param name="BodyPreview">The short source preview text.</param>
 /// <param name="BodyContent">The full source body payload.</param>
+/// <param name="BodyText">The plain-text body extracted during import.</param>
 /// <param name="OrganizerName">The organizer display name.</param>
 /// <param name="OrganizerAddress">The organizer email address.</param>
 /// <param name="StartAtUtc">The normalized UTC start timestamp.</param>
@@ -17,7 +18,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
 /// <param name="Attendees">The structured attendee list stored on the event row.</param>
-public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? OrganizerName, string? OrganizerAddress, string? StartAtUtc, string? EndAtUtc, bool IsAllDay, bool IsCancelled, string? LocationDisplayName, string? CreatedAtUtc, string? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
+public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, string? StartAtUtc, string? EndAtUtc, bool IsAllDay, bool IsCancelled, string? LocationDisplayName, string? CreatedAtUtc, string? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
 {
     /// <summary>
     /// Represents one attendee entry embedded in a calendar event row.
