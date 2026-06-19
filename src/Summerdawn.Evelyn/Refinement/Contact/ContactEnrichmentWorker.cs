@@ -37,7 +37,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             {
                 contact.NeedsEnrichment = false;
                 await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
+                logger.LogInformation("Ignored contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
