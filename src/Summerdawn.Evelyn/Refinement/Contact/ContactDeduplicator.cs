@@ -50,7 +50,7 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
     }
 
     /// <summary>
-    /// Parses the agent response into the expected action-and-name result shape.
+    /// Parses the agent response into the expected action-and-target-id result shape.
     /// </summary>
     private static ContactDeduplicationDecision? TryParseDecision(string response)
     {
@@ -80,21 +80,8 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
             string? targetContactId = root.TryGetProperty("targetContactId", out var targetElement) && targetElement.ValueKind == JsonValueKind.String
                 ? targetElement.GetString()?.Trim()
                 : null;
-            string? displayName = root.TryGetProperty("displayName", out var displayNameElement) && displayNameElement.ValueKind == JsonValueKind.String
-                ? displayNameElement.GetString()?.Trim()
-                : null;
-            string? givenName = root.TryGetProperty("givenName", out var givenNameElement) && givenNameElement.ValueKind == JsonValueKind.String
-                ? givenNameElement.GetString()?.Trim()
-                : null;
-            string? familyName = root.TryGetProperty("familyName", out var familyNameElement) && familyNameElement.ValueKind == JsonValueKind.String
-                ? familyNameElement.GetString()?.Trim()
-                : null;
-            string? reason = root.TryGetProperty("reason", out var reasonElement) && reasonElement.ValueKind == JsonValueKind.String
-                ? reasonElement.GetString()?.Trim()
-                : null;
 
-            return new ContactDeduplicationDecision(action, NormalizeNull(targetContactId), NormalizeNull(displayName), NormalizeNull(givenName),
-                NormalizeNull(familyName), NormalizeNull(reason));
+            return new ContactDeduplicationDecision(action, NormalizeNull(targetContactId));
         }
         catch (JsonException)
         {

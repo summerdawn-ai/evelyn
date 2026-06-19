@@ -39,13 +39,12 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             }
 
             var context = BuildContext(identity);
-            var decision = await deduplicator.DeduplicateAsync(context, cancellationToken);
-            EnsureDeleteIsAllowed(identity, decision);
+            var decision = CoerceProtectedDeleteToPromote(identity, await deduplicator.DeduplicateAsync(context, cancellationToken));
             return decision.Action switch
             {
-                ContactDeduplicationAction.Attach => await AttachAsync(identity, decision, cancellationToken),
-                ContactDeduplicationAction.Promote => await PromoteAsync(identity, decision, cancellationToken),
-                ContactDeduplicationAction.Delete => await DeleteAsync(identity, decision, cancellationToken),
+                ContactDeduplicationAction.Attach => await AttachAsync(identity, decision.TargetContactId, cancellationToken),
+                ContactDeduplicationAction.Promote => await PromoteAsync(identity, cancellationToken),
+                ContactDeduplicationAction.Delete => await DeleteAsync(identity, cancellationToken),
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
             };
         }
@@ -71,40 +70,35 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     }
 
     /// <summary>
-    /// Rejects protected delete decisions so the work item fails and can be revisited later.
+    /// Coerces protected delete decisions into promote decisions.
     /// </summary>
-    private void EnsureDeleteIsAllowed(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
+    private ContactDeduplicationDecision CoerceProtectedDeleteToPromote(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
     {
         if (decision.Action != ContactDeduplicationAction.Delete || identity.Type != ContactIdentityType.LinkedInProfileUrl)
         {
-            return;
+            return decision;
         }
 
-        logger.LogError(
-            "Agent returned delete for protected LinkedIn identity {Identity}. Reason: {Reason}",
-            identity.ToDisplayString(),
-            decision.Reason);
-
-        throw new InvalidOperationException($"LinkedIn identity '{identity.Id}' cannot be deleted by contact deduplication.");
+        logger.LogWarning("Agent returned delete for protected LinkedIn identity {Identity}; promoting instead.", identity.ToDisplayString());
+        return decision with { Action = ContactDeduplicationAction.Promote };
     }
 
     /// <summary>
     /// Attaches the unresolved identity to the chosen target contact and schedules the target for follow-up enrichment and rollup.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, string? targetContactId, CancellationToken cancellationToken)
     {
-        if (decision.TargetContactId is null)
+        if (targetContactId is null)
         {
             throw new InvalidOperationException($"Identity '{identity.Id}' cannot attach without a target contact id.");
         }
 
         var target = await dbContext.Contacts
-            .SingleOrDefaultAsync(contact => contact.Id == decision.TargetContactId, cancellationToken)
-            ?? throw new InvalidOperationException($"Identity '{identity.Id}' received an invalid attach target '{decision.TargetContactId}'.");
+            .SingleOrDefaultAsync(contact => contact.Id == targetContactId, cancellationToken)
+            ?? throw new InvalidOperationException($"Identity '{identity.Id}' received an invalid attach target '{targetContactId}'.");
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        ApplyCanonicalNames(target, decision);
         identity.ContactId = target.Id;
         identity.Contact = target;
         target.NeedsEnrichment = true;
@@ -112,25 +106,19 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Attached identity {Identity} to {Target}. Reason: {Reason}", identity.ToDisplayString(), target.ToDisplayString(), decision.Reason);
+        logger.LogInformation("Attached identity {Identity} to {Target}.", identity.ToDisplayString(), target.ToDisplayString());
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Attached, target.Id);
     }
 
     /// <summary>
     /// Promotes the unresolved identity into a new canonical contact.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, CancellationToken cancellationToken)
     {
-        string displayName = decision.DisplayName
-            ?? ConversionHeuristics.NormalizeDedupDisplayName(identity.DisplayName)
+        string displayName = ConversionHeuristics.NormalizeDedupDisplayName(identity.DisplayName)
             ?? ConversionHeuristics.BestNonEmpty(identity.DisplayName, identity.Value)
             ?? identity.Type.ToString();
-        string? givenName = decision.GivenName;
-        string? familyName = decision.FamilyName;
-        if (givenName is null && familyName is null)
-        {
-            (givenName, familyName) = ConversionHeuristics.SplitDisplayName(identity.DisplayName);
-        }
+        (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(identity.DisplayName);
 
         var contact = new ContactEntity
         {
@@ -158,17 +146,17 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Promoted identity {Identity} into contact {Contact}. Reason: {Reason}", identity.ToDisplayString(), contact.ToDisplayString(), decision.Reason);
+        logger.LogInformation("Promoted identity {Identity} into contact {Contact}.", identity.ToDisplayString(), contact.ToDisplayString());
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Promoted, contact.Id);
     }
 
     /// <summary>
     /// Deletes the unresolved identity after an explicit agent decision.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactIdentityEntity identity, ContactDeduplicationDecision decision, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactIdentityEntity identity, CancellationToken cancellationToken)
     {
         await DeleteIdentityAsync(identity, cancellationToken);
-        logger.LogInformation("Deleted identity {Identity}. Reason: {Reason}", identity.ToDisplayString(), decision.Reason);
+        logger.LogInformation("Deleted identity {Identity}.", identity.ToDisplayString());
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
     }
 
@@ -181,27 +169,6 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         dbContext.ContactIdentities.Remove(identity);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Applies the agent-suggested canonical name fields when they are present.
-    /// </summary>
-    private static void ApplyCanonicalNames(ContactEntity contact, ContactDeduplicationDecision decision)
-    {
-        if (!string.IsNullOrWhiteSpace(decision.DisplayName))
-        {
-            contact.DisplayName = decision.DisplayName.Trim();
-        }
-
-        if (decision.GivenName is not null)
-        {
-            contact.GivenName = decision.GivenName;
-        }
-
-        if (decision.FamilyName is not null)
-        {
-            contact.FamilyName = decision.FamilyName;
-        }
     }
 
     /// <summary>

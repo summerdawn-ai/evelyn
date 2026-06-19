@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Decides whether a candidate contact should merge, delete, or promote.
+/// Decides whether a candidate contact should attach, delete, or promote.
 /// </summary>
 public interface IContactDeduplicator
 {
