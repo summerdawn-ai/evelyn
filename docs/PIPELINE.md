@@ -89,7 +89,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 - **Worker:** `ContactDeduplicationWorker`
 - **Scope:** one unresolved identity; the agent can investigate possible matches through SQL tool calls
-- **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun
+- **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun so the agent can see the full interaction picture once draft interactions have been enriched
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
 - **Work:** ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.

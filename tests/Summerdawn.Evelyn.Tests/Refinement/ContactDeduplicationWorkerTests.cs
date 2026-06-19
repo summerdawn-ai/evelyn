@@ -21,7 +21,7 @@ public sealed class ContactDeduplicationWorkerTests
             new FakeContactDeduplicator(_ =>
             {
                 agentCalled = true;
-                return new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null);
+                return new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, "No meaningful evidence");
             }),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
@@ -49,7 +49,7 @@ public sealed class ContactDeduplicationWorkerTests
             new FakeContactDeduplicator(_ =>
             {
                 agentCalled = true;
-                return new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null);
+                return new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Distinct participant worth keeping");
             }),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
@@ -94,7 +94,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Attach, "contact-1")),
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Attach, "contact-1", "Same person as existing contact")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -109,6 +109,7 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc), contact.LastRollupUtc);
         Assert.Null(contact.GivenName);
         Assert.Null(contact.FamilyName);
+        Assert.Contains("Same person as existing contact", identity.SourceEvidence);
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null)),
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Distinct person worth keeping")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -137,6 +138,8 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal("Bennett", contact.FamilyName);
         Assert.True(contact.NeedsEnrichment);
         Assert.Null(contact.LastRollupUtc);
+        Assert.Equal(DataSourceMethod.Llm, contact.SourceMethod);
+        Assert.Contains("Distinct person worth keeping", contact.SourceEvidence);
     }
 
     [Fact]
@@ -150,7 +153,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null)),
+            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, "Protected LinkedIn profile")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
