@@ -9,16 +9,19 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, ContactEnricher contactEnricher, ILogger<ContactEnrichmentWorker> logger)
+public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, IContactEnricher contactEnricher,
+    ILogger<ContactEnrichmentWorker> logger)
 {
     /// <summary>
     /// Loads, enriches, and saves one contact work item.
     /// </summary>
     public async Task<ContactWorkResult> RunAsync(string contactId, CancellationToken cancellationToken = default)
     {
-        // Load the tracked contact with identities because enrichment resolves source-backed material from those attached identities.
+        // Load the tracked contact with identities, attributes, and notes because enrichment reads the current state and mutates only the ContactEnrichment-owned rows.
         var contact = await dbContext.Contacts
             .Include(candidate => candidate.Identities)
+            .Include(candidate => candidate.Attributes)
+            .Include(candidate => candidate.Notes)
             .SingleOrDefaultAsync(candidate => candidate.Id == contactId, cancellationToken);
         if (contact is null)
         {
@@ -34,22 +37,13 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             {
                 contact.NeedsEnrichment = false;
                 await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation("Skipped contact {Contact} because no source material was available.", contact.ToDisplayString());
+                logger.LogInformation("Ignored contact {Contact} because no source material was available.", contact.ToDisplayString());
                 return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
             }
 
-            // Treat an empty agent result as a reviewed no-op rather than a hard failure.
+            // Persist the desired state and clear only the source-backed enrichment flag so rollup stays independently scheduled.
             var result = await contactEnricher.EnrichAsync(context, cancellationToken);
-            if (result.Summary is null && result.Topics.Count == 0)
-            {
-                contact.NeedsEnrichment = false;
-                await dbContext.SaveChangesAsync(cancellationToken);
-                logger.LogInformation("Skipped contact {Contact} because enrichment returned no summary or topics.", contact.ToDisplayString());
-                return new ContactWorkResult(ContactWorkStatus.Skipped, contact.SourceKind);
-            }
-
-            // Persist the summary/topics and clear only the source-backed enrichment flag so rollup stays independently scheduled.
-            await SaveContactEnrichmentAsync(contact, result.Summary, result.Topics, cancellationToken);
+            await SaveContactEnrichmentAsync(contact, result, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
         }
@@ -69,15 +63,9 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         string? outlookContactId = GetIdentityValue(contact, ContactIdentityType.OutlookContactId);
         string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 
-        var rawOutlookContact = outlookContactId is null
-            ? null
-            : await rawRepository.LoadContactAsync(outlookContactId, cancellationToken);
-        var rawLinkedInConnection = linkedInProfileUrl is null
-            ? null
-            : await rawRepository.LoadLinkedInConnectionAsync(linkedInProfileUrl, cancellationToken);
-        var linkedInPublicProfile = linkedInProfileUrl is null
-            ? null
-            : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
+        var rawOutlookContact = outlookContactId is null ? null : await rawRepository.LoadContactAsync(outlookContactId, cancellationToken);
+        var rawLinkedInConnection = linkedInProfileUrl is null ? null : await rawRepository.LoadLinkedInConnectionAsync(linkedInProfileUrl, cancellationToken);
+        var linkedInPublicProfile = linkedInProfileUrl is null ? null : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
 
         // Keep all source material in one prompt context so the enricher does not need to perform more I/O.
         return new ContactEnrichmentContext(contact, rawOutlookContact, rawLinkedInConnection, linkedInPublicProfile);
@@ -87,7 +75,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// Determines whether the contact has enough raw or public source material to justify an LLM pass.
     /// </summary>
     private static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
-        !string.IsNullOrWhiteSpace(context.RawOutlookContact?.PersonalNotes) ||
+        context.RawOutlookContact is not null ||
         context.RawLinkedInConnection is not null ||
         context.LinkedInProfile is not null;
 
@@ -102,48 +90,200 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
     /// <summary>
-    /// Saves one contact's enrichment output and replaces the topic attributes as a unit.
+    /// Saves one contact's desired enrichment state and updates only the ContactEnrichment-owned rows that actually changed.
     /// </summary>
-    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, ContactEnricherResult result, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        contact.Summary = summary;
+        ApplyContactDetails(contact, result.Contact);
+        contact.Summary = NormalizeNull(result.Summary);
         contact.NeedsEnrichment = false;
 
-        // Replace generated attributes in one transaction so retries never accumulate stale topics.
-        await dbContext.ContactAttributes
-            .Where(attribute => attribute.ContactId == contact.Id
-                && attribute.SourceKind == DataSourceKind.ContactEnrichment
-                && attribute.SourceMethod == DataSourceMethod.Llm)
-            .ExecuteDeleteAsync(cancellationToken);
-
-        foreach (string topic in topics
-            .Where(topic => !string.IsNullOrWhiteSpace(topic))
-            .Select(topic => topic.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            await dbContext.ContactAttributes.AddAsync(
-                new ContactAttributeEntity
-                {
-                    Id = Guid.NewGuid().ToString("D"),
-                    ContactId = contact.Id,
-                    Type = AttributeType.Topic,
-                    Value = topic,
-                    Relation = "about",
-                    ObservedUtc = null,
-                    Stability = AttributeStability.Durable,
-                    SourceKind = DataSourceKind.ContactEnrichment,
-                    SourceMethod = DataSourceMethod.Llm,
-                    SourceEvidence = null,
-                    SourceConfidence = 0.9,
-                },
-                cancellationToken);
-        }
+        SyncAttributes(contact, result.Attributes);
+        SyncNotes(contact, result.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Applies the desired canonical contact fields from the agent output.
+    /// </summary>
+    private static void ApplyContactDetails(ContactEntity contact, ContactEnrichmentContactDetails desired)
+    {
+        string? displayName = NormalizeNull(desired.DisplayName);
+        if (displayName is not null)
+        {
+            contact.DisplayName = displayName;
+        }
+
+        contact.GivenName = NormalizeNull(desired.GivenName);
+        contact.FamilyName = NormalizeNull(desired.FamilyName);
+        contact.PrimaryCompany = NormalizeNull(desired.PrimaryCompany);
+        contact.PrimaryTitle = NormalizeNull(desired.PrimaryTitle);
+    }
+
+    /// <summary>
+    /// Synchronizes the ContactEnrichment-owned attribute rows to the desired state without recreating unchanged rows.
+    /// </summary>
+    private void SyncAttributes(ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> desiredAttributes)
+    {
+        var existingByKey = contact.Attributes
+            .Where(attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment)
+            .GroupBy(BuildAttributeKey)
+            .ToDictionary(group => group.Key, group => group.OrderBy(attribute => attribute.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var desired in desiredAttributes)
+        {
+            string key = BuildAttributeKey(desired);
+            if (existingByKey.TryGetValue(key, out var existing))
+            {
+                UpdateAttribute(existing[0], desired);
+                foreach (var duplicate in existing.Skip(1))
+                {
+                    dbContext.ContactAttributes.Remove(duplicate);
+                }
+
+                existingByKey.Remove(key);
+                continue;
+            }
+
+            dbContext.ContactAttributes.Add(new ContactAttributeEntity
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                ContactId = contact.Id,
+                Type = desired.Type,
+                Value = desired.Value,
+                Relation = desired.Relation,
+                Stability = desired.Stability,
+                SourceKind = DataSourceKind.ContactEnrichment,
+                SourceMethod = DataSourceMethod.Llm,
+                SourceEvidence = null,
+                SourceConfidence = 0.9,
+            });
+        }
+
+        foreach (var stale in existingByKey.SelectMany(group => group.Value))
+        {
+            dbContext.ContactAttributes.Remove(stale);
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes the ContactEnrichment-owned note rows to the desired state without recreating unchanged rows.
+    /// </summary>
+    private void SyncNotes(ContactEntity contact, IReadOnlyList<ContactEnrichmentNote> desiredNotes)
+    {
+        var existingByKey = contact.Notes
+            .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
+            .GroupBy(BuildNoteKey)
+            .ToDictionary(group => group.Key, group => group.OrderBy(note => note.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var desired in desiredNotes)
+        {
+            string key = BuildNoteKey(desired);
+            if (existingByKey.TryGetValue(key, out var existing))
+            {
+                UpdateNote(existing[0], desired);
+                foreach (var duplicate in existing.Skip(1))
+                {
+                    dbContext.ContactNotes.Remove(duplicate);
+                }
+
+                existingByKey.Remove(key);
+                continue;
+            }
+
+            dbContext.ContactNotes.Add(new ContactNoteEntity
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                ContactId = contact.Id,
+                Type = desired.Type,
+                Text = desired.Text,
+                SourceKind = DataSourceKind.ContactEnrichment,
+                SourceMethod = DataSourceMethod.Llm,
+                SourceEvidence = null,
+                SourceConfidence = 0.9,
+            });
+        }
+
+        foreach (var stale in existingByKey.SelectMany(group => group.Value))
+        {
+            dbContext.ContactNotes.Remove(stale);
+        }
+    }
+
+    /// <summary>
+    /// Updates one existing attribute row in place when its metadata changed.
+    /// </summary>
+    private static void UpdateAttribute(ContactAttributeEntity existing, ContactEnrichmentAttribute desired)
+    {
+        existing.Type = desired.Type;
+        existing.Value = desired.Value;
+        existing.Relation = desired.Relation;
+        existing.Stability = desired.Stability;
+        existing.SourceKind = DataSourceKind.ContactEnrichment;
+        existing.SourceMethod = DataSourceMethod.Llm;
+        existing.SourceEvidence = null;
+        existing.SourceConfidence = 0.9;
+    }
+
+    /// <summary>
+    /// Updates one existing note row in place when its metadata changed.
+    /// </summary>
+    private static void UpdateNote(ContactNoteEntity existing, ContactEnrichmentNote desired)
+    {
+        existing.Type = desired.Type;
+        existing.Text = desired.Text;
+        existing.SourceKind = DataSourceKind.ContactEnrichment;
+        existing.SourceMethod = DataSourceMethod.Llm;
+        existing.SourceEvidence = null;
+        existing.SourceConfidence = 0.9;
+    }
+
+    /// <summary>
+    /// Builds a normalized comparison key for one contact attribute.
+    /// </summary>
+    private static string BuildAttributeKey(ContactAttributeEntity attribute) => BuildAttributeKey(attribute.Type, attribute.Relation, attribute.Value);
+
+    /// <summary>
+    /// Builds a normalized comparison key for one desired contact attribute.
+    /// </summary>
+    private static string BuildAttributeKey(ContactEnrichmentAttribute attribute) => BuildAttributeKey(attribute.Type, attribute.Relation, attribute.Value);
+
+    /// <summary>
+    /// Builds a normalized comparison key for one contact note.
+    /// </summary>
+    private static string BuildNoteKey(ContactNoteEntity note) => BuildNoteKey(note.Type, note.Text);
+
+    /// <summary>
+    /// Builds a normalized comparison key for one desired contact note.
+    /// </summary>
+    private static string BuildNoteKey(ContactEnrichmentNote note) => BuildNoteKey(note.Type, note.Text);
+
+    /// <summary>
+    /// Builds a normalized comparison key for one attribute payload.
+    /// </summary>
+    private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
+        $"{type}|{NormalizeComparisonValue(relation)}|{NormalizeComparisonValue(value)}";
+
+    /// <summary>
+    /// Builds a normalized comparison key for one note payload.
+    /// </summary>
+    private static string BuildNoteKey(NoteType type, string text) =>
+        $"{type}|{NormalizeComparisonValue(text)}";
+
+    /// <summary>
+    /// Normalizes nullable text for stable comparisons.
+    /// </summary>
+    private static string NormalizeComparisonValue(string? value) =>
+        ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant();
+
+    /// <summary>
+    /// Trims a text value and converts blank strings into <see langword="null"/>.
+    /// </summary>
+    private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
     /// Represents the worker outcome for one contact.

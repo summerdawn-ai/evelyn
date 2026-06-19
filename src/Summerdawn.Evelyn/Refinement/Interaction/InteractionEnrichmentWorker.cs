@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
@@ -246,7 +244,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Type = AttributeType.Topic,
                     Value = topic,
                     Relation = "about",
-                    ObservedUtc = interaction.StartedAtUtc is null ? null : DateTime.Parse(interaction.StartedAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal),
                     Stability = AttributeStability.Transient,
                     SourceKind = DataSourceKind.InteractionEnrichment,
                     SourceMethod = DataSourceMethod.Llm,

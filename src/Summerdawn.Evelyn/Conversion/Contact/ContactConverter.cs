@@ -230,7 +230,6 @@ public sealed class ContactConverter
                     SourceKind = DataSourceKind.OutlookContact,
                     SourceMethod = DataSourceMethod.Deterministic,
                     Text = noteText.Trim(),
-                    ObservedUtc = null,
                 },
             ];
         }

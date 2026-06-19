@@ -35,11 +35,6 @@ public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string Text { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the note was observed or authored.
-    /// </summary>
-    public DateTime? ObservedUtc { get; set; }
-
-    /// <summary>
     /// Gets or sets the method that produced the note.
     /// </summary>
     [Required]

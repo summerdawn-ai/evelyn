@@ -66,7 +66,7 @@ Available tables and columns:
 
 - `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, SourceKind, SourceMethod)`
 - `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceKind, SourceMethod, SourceEvidence)`
-- `ContactNote(ContactId, Type, Text, ObservedUtc, SourceKind, SourceMethod)`
-- `ContactAttribute(ContactId, Type, Value, Relation, ObservedUtc, SourceKind, SourceMethod)`
+- `ContactNote(ContactId, Type, Text, SourceKind, SourceMethod)`
+- `ContactAttribute(ContactId, Type, Value, Relation, SourceKind, SourceMethod)`
 - `Participation(ContactIdentityId, InteractionId, SourceMethod, SourceKind)`
 - `Interaction(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, IsConfidential, IsIrrelevant, SourceKind, SourceMethod)`

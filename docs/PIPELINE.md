@@ -66,7 +66,7 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 
 ### Contact Enrichment
 
-Contact enrichment acts on one contact from contact-local source material such as Outlook contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
+Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Outlook contact identity, LinkedIn profile identity, Outlook contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
 
 Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 
@@ -76,8 +76,8 @@ This split probably wants a matching data-model boundary. The stable source-back
 - **Scope:** one derived contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and identities, raw Outlook contact data, raw LinkedIn connection data, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `OutlookContactId` and `LinkedInProfileUrl`
-- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment agent for a stable profile summary plus topic list when that source material exists, and replace generated contact topic attributes; this worker does not decide interaction-rollup eligibility
+- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Outlook contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `OutlookContactId` and `LinkedInProfileUrl`
+- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment agent for a stable profile summary plus topic list when that source material exists, and let the derived contact plus cached profile data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
 - **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 
@@ -89,7 +89,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 - **Worker:** `ContactDeduplicationWorker`
 - **Scope:** one unresolved identity; the agent can investigate possible matches through SQL tool calls
-- **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun
+- **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun so the agent can see the full interaction picture once draft interactions have been enriched
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
 - **Work:** ask the deduplication agent whether to attach, promote, or delete, with the agent discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.

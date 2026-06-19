@@ -166,7 +166,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInteractionRawContentLoader, InteractionRawContentLoader>();
         services.AddScoped<InteractionEnricher>();
         services.AddScoped<ContactPromptBuilder>();
-        services.AddScoped<ContactEnricher>();
+        services.AddScoped<IContactEnricher, ContactEnricher>();
         services.AddScoped<IContactDeduplicator, ContactDeduplicator>();
         services.AddScoped<ContactEnrichmentWorker>();
         services.AddScoped<ContactDeduplicationWorker>();

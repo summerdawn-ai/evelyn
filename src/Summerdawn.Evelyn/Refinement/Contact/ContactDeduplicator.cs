@@ -80,8 +80,11 @@ public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvide
             string? targetContactId = root.TryGetProperty("targetContactId", out var targetElement) && targetElement.ValueKind == JsonValueKind.String
                 ? targetElement.GetString()?.Trim()
                 : null;
+            string? reason = root.TryGetProperty("reason", out var reasonElement) && reasonElement.ValueKind == JsonValueKind.String
+                ? reasonElement.GetString()?.Trim()
+                : null;
 
-            return new ContactDeduplicationDecision(action, NormalizeNull(targetContactId));
+            return new ContactDeduplicationDecision(action, NormalizeNull(targetContactId), NormalizeNull(reason));
         }
         catch (JsonException)
         {

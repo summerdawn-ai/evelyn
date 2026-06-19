@@ -4,7 +4,6 @@ CREATE TABLE IF NOT EXISTS ContactAttribute (
     Type           TEXT NOT NULL,
     Value          TEXT NOT NULL,
     Relation       TEXT,
-    ObservedUtc    TEXT,
     Stability      TEXT NOT NULL,
     SourceMethod   TEXT NOT NULL,
     SourceKind     TEXT NOT NULL,

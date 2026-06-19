@@ -40,11 +40,6 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     public string? Relation { get; set; }
 
     /// <summary>
-    /// Gets or sets the UTC timestamp when the fact was observed or stated.
-    /// </summary>
-    public DateTime? ObservedUtc { get; set; }
-
-    /// <summary>
     /// Gets or sets the expected stability of the attribute fact.
     /// </summary>
     [Required]
@@ -100,4 +95,3 @@ public sealed class InteractionAttributeEntity : IHasCreatedUtc, IHasLastUpdated
     /// <inheritdoc />
     public override string ToString() => $"InteractionAttribute {{ Type={Type}, Relation={Relation}, Value={Value}, InteractionId={InteractionId}, Id={Id} }}";
 }
-

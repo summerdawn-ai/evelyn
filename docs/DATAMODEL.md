@@ -172,7 +172,6 @@ An unresolved identity is simply one whose `ContactId` is `NULL`. That nullable 
 | `ContactId` | `TEXT` | Yes | FK to `Contact(Id)` |
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Text` | `TEXT` | Yes | Note body |
-| `ObservedUtc` | `TEXT` | No | When the note content was observed |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
@@ -186,7 +185,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Value` | `TEXT` | Yes | Canonical fact value |
 | `Relation` | `TEXT` | No | Open normalized relation vocabulary |
-| `ObservedUtc` | `TEXT` | No | When the fact was observed |
 | `Stability` | `TEXT` | Yes | Enum stored as string |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
@@ -235,7 +233,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `InteractionId` | `TEXT` | Yes | FK to `Interaction(Id)` |
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Text` | `TEXT` | Yes | Note body |
-| `ObservedUtc` | `TEXT` | No | When the note content was observed |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
@@ -249,7 +246,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Type` | `TEXT` | Yes | Enum stored as string |
 | `Value` | `TEXT` | Yes | Canonical fact value |
 | `Relation` | `TEXT` | No | Open normalized relation vocabulary |
-| `ObservedUtc` | `TEXT` | No | When the fact was observed |
 | `Stability` | `TEXT` | Yes | Enum stored as string |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.

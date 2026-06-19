@@ -39,12 +39,18 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             }
 
             var context = BuildContext(identity);
+            if (context.CandidateInteractions.Count == 0 && IsEligibleForDeletion(identity))
+            {
+                logger.LogInformation("Deleted identity {Identity} without agent review because it has no meaningful interactions.", identity.ToDisplayString());
+                return await DeleteAsync(identity, null, cancellationToken);
+            }
+
             var decision = CoerceProtectedDeleteToPromote(identity, await deduplicator.DeduplicateAsync(context, cancellationToken));
             return decision.Action switch
             {
-                ContactDeduplicationAction.Attach => await AttachAsync(identity, decision.TargetContactId, cancellationToken),
-                ContactDeduplicationAction.Promote => await PromoteAsync(identity, cancellationToken),
-                ContactDeduplicationAction.Delete => await DeleteAsync(identity, cancellationToken),
+                ContactDeduplicationAction.Attach => await AttachAsync(identity, decision.TargetContactId, decision.Reason, cancellationToken),
+                ContactDeduplicationAction.Promote => await PromoteAsync(identity, decision.Reason, cancellationToken),
+                ContactDeduplicationAction.Delete => await DeleteAsync(identity, decision.Reason, cancellationToken),
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
             };
         }
@@ -74,19 +80,24 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     /// </summary>
     private ContactDeduplicationDecision CoerceProtectedDeleteToPromote(ContactIdentityEntity identity, ContactDeduplicationDecision decision)
     {
-        if (decision.Action != ContactDeduplicationAction.Delete || identity.Type != ContactIdentityType.LinkedInProfileUrl)
+        if (decision.Action != ContactDeduplicationAction.Delete || IsEligibleForDeletion(identity))
         {
             return decision;
         }
 
-        logger.LogWarning("Agent returned delete for protected LinkedIn identity {Identity}; promoting instead.", identity.ToDisplayString());
+        logger.LogWarning("Agent returned delete for protected LinkedIn identity {Identity}; promoting instead. Reason: {Reason}", identity.ToDisplayString(), NormalizeLogReason(decision.Reason));
         return decision with { Action = ContactDeduplicationAction.Promote };
     }
 
     /// <summary>
+    /// Determines whether an unresolved identity can be deleted without preserving it as a durable source-backed contact.
+    /// </summary>
+    private static bool IsEligibleForDeletion(ContactIdentityEntity identity) => identity.Type != ContactIdentityType.LinkedInProfileUrl;
+
+    /// <summary>
     /// Attaches the unresolved identity to the chosen target contact and schedules the target for follow-up enrichment and rollup.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, string? targetContactId, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, string? targetContactId, string? reason, CancellationToken cancellationToken)
     {
         if (targetContactId is null)
         {
@@ -101,19 +112,21 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
 
         identity.ContactId = target.Id;
         identity.Contact = target;
+        string? attachmentEvidence = BuildDecisionEvidence("Attached", reason);
+        identity.SourceEvidence = AppendSourceEvidence(identity.SourceEvidence, attachmentEvidence);
         target.NeedsEnrichment = true;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Attached identity {Identity} to {Target}.", identity.ToDisplayString(), target.ToDisplayString());
+        logger.LogInformation("Attached identity {Identity} to {Target}. Reason: {Reason}", identity.ToDisplayString(), target.ToDisplayString(), NormalizeLogReason(reason));
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Attached, target.Id);
     }
 
     /// <summary>
     /// Promotes the unresolved identity into a new canonical contact.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, string? reason, CancellationToken cancellationToken)
     {
         string displayName = ConversionHeuristics.NormalizeDedupDisplayName(identity.DisplayName)
             ?? ConversionHeuristics.BestNonEmpty(identity.DisplayName, identity.Value)
@@ -132,10 +145,10 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             StrengthLabel = null,
             Summary = null,
             NeedsEnrichment = true,
-            SourceMethod = identity.SourceMethod,
+            SourceMethod = DataSourceMethod.Llm,
             SourceKind = identity.SourceKind,
-            SourceConfidence = identity.SourceConfidence,
-            SourceEvidence = $"Promoted from unresolved {identity.Type} identity.",
+            SourceConfidence = 0.9,
+            SourceEvidence = BuildDecisionEvidence($"Promoted from unresolved {identity.Type} identity", reason),
         };
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -146,17 +159,17 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        logger.LogInformation("Promoted identity {Identity} into contact {Contact}.", identity.ToDisplayString(), contact.ToDisplayString());
+        logger.LogInformation("Promoted identity {Identity} into contact {Contact}. Reason: {Reason}", identity.ToDisplayString(), contact.ToDisplayString(), NormalizeLogReason(reason));
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Promoted, contact.Id);
     }
 
     /// <summary>
     /// Deletes the unresolved identity after an explicit agent decision.
     /// </summary>
-    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactIdentityEntity identity, CancellationToken cancellationToken)
+    private async Task<ContactDeduplicationWorkResult> DeleteAsync(ContactIdentityEntity identity, string? reason, CancellationToken cancellationToken)
     {
         await DeleteIdentityAsync(identity, cancellationToken);
-        logger.LogInformation("Deleted identity {Identity}.", identity.ToDisplayString());
+        logger.LogInformation("Deleted identity {Identity}. Reason: {Reason}", identity.ToDisplayString(), NormalizeLogReason(reason));
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Deleted, null);
     }
 
@@ -176,6 +189,28 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     /// </summary>
     private static bool IsVisibleInteraction(InteractionEntity interaction) =>
         !interaction.NeedsEnrichment && !interaction.IsConfidential && !interaction.IsIrrelevant;
+
+    /// <summary>
+    /// Builds a single evidence string from the agent decision and optional rationale.
+    /// </summary>
+    private static string BuildDecisionEvidence(string action, string? reason) =>
+        string.IsNullOrWhiteSpace(reason) ? action : $"{action} because {reason.Trim()}";
+
+    /// <summary>
+    /// Appends one evidence fragment to existing source evidence.
+    /// </summary>
+    private static string AppendSourceEvidence(string? existingSourceEvidence, string addition)
+    {
+        string trimmedAddition = addition.Trim();
+        return string.IsNullOrWhiteSpace(existingSourceEvidence)
+            ? trimmedAddition
+            : $"{existingSourceEvidence.TrimEnd()} {trimmedAddition}";
+    }
+
+    /// <summary>
+    /// Normalizes the agent reason for structured logs.
+    /// </summary>
+    private static string NormalizeLogReason(string? reason) => string.IsNullOrWhiteSpace(reason) ? "(none)" : reason.Trim();
 
     /// <summary>
     /// Represents the worker outcome for one contact-deduplication review.

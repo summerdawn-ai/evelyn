@@ -3,7 +3,6 @@ CREATE TABLE IF NOT EXISTS InteractionNote (
     InteractionId  TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
     Type           TEXT NOT NULL,
     Text           TEXT NOT NULL,
-    ObservedUtc    TEXT,
     SourceMethod   TEXT NOT NULL,
     SourceKind     TEXT NOT NULL,
     SourceConfidence REAL,

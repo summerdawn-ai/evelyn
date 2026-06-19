@@ -159,11 +159,11 @@ The `suggested_mentions` are persisted as suggested `Participation` rows backed 
 **System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
-Produces a concise factual summary of a contact and a list of reusable topic labels, grounded strictly in the supplied source material. The agent must not invent facts, employers, or history that are not clearly supported by the input. If there is too little evidence, it returns `null` for summary and an empty topics array.
+Produces the desired objective contact state from the current derived contact, Outlook contact identity, LinkedIn profile identity, optional raw source material, and cached public profile data. It can update canonical contact fields, write an objective summary, produce structured contact-enrichment-owned attributes, and produce profile-excerpt notes. It must not invent facts, employers, or history that are not clearly supported by the input.
 
-**Input:** a prompt built from up to four labeled source sections, so the agent can distinguish imported source data from already-derived contact fields:
+**Input:** a prompt built from the current derived contact plus up to three source sections, so the agent can distinguish imported source data from already-derived contact state:
 
-1. The current derived contact and its identities
+1. The current derived contact, identities, attributes, and notes
 2. The matching raw Outlook contact, when available
 3. The matching raw LinkedIn connection, when available
 4. The cached public LinkedIn profile, when available
@@ -174,8 +174,21 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 
 ```json
 {
+  "contact": {
+    "displayName": "Ada Example",
+    "givenName": "Ada",
+    "familyName": "Example",
+    "primaryCompany": "Example Labs",
+    "primaryTitle": "Engineering Leader"
+  },
   "summary": "Engineering leader with a background in distributed systems and open-source infrastructure.",
-  "topics": ["distributed systems", "open source", "engineering leadership"]
+  "attributes": [
+    { "type": "Topic", "value": "distributed systems", "relation": "specializes-in", "stability": "Durable" },
+    { "type": "Organization", "value": "Example Labs", "relation": "works-at", "stability": "Durable" }
+  ],
+  "notes": [
+    { "type": "ProfileExcerpt", "text": "Public profile emphasizes distributed-systems leadership and open-source work." }
+  ]
 }
 ```
 
