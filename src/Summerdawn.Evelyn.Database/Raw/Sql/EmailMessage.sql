@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS EmailMessage (
     BodyPreview         TEXT,
     BodyContentType     TEXT,
     BodyContent         TEXT,
+    BodyText            TEXT,
     FromName            TEXT,
     FromAddress         TEXT,
     SenderName          TEXT,

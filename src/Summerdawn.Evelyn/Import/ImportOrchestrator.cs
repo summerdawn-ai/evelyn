@@ -155,12 +155,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         msgCmd.CommandText = """
             INSERT OR REPLACE INTO EmailMessage (
                 MessageId, ConversationId, InternetMessageId, Subject,
-                BodyPreview, BodyContentType, BodyContent,
+                BodyPreview, BodyContentType, BodyContent, BodyText,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, CreatedAtUtc,
                 LastModifiedAtUtc, ParentFolderId, HasAttachments, IsRead, WebLink, ParticipantsJson, SourceRunFolder, RawJson
             )VALUES (
                 $message_id, $conversation_id, $internet_message_id,
-                $subject, $body_preview, $body_content_type, $body_content,
+                $subject, $body_preview, $body_content_type, $body_content, $body_text,
                 $from_name, $from_address, $sender_name, $sender_address,
                 $sent_at_utc, $received_at_utc, $created_at_utc, $last_modified_at_utc,
                 $parent_folder_id, $has_attachments, $is_read, $web_link, $participants_json,
@@ -168,7 +168,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             )
             """;
         AddParams(msgCmd, "$message_id", "$conversation_id", "$internet_message_id",
-            "$subject", "$body_preview", "$body_content_type", "$body_content",
+            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
             "$from_name", "$from_address", "$sender_name", "$sender_address",
             "$sent_at_utc", "$received_at_utc", "$created_at_utc", "$last_modified_at_utc",
             "$parent_folder_id", "$has_attachments", "$is_read", "$web_link", "$participants_json",
@@ -193,6 +193,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
             }
+            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
 
             SetParams(msgCmd,
                 "$message_id", messageId,
@@ -202,6 +203,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$body_preview", msg.Str("bodyPreview"),
                 "$body_content_type", bodyContentType,
                 "$body_content", bodyContent,
+                "$body_text", bodyText,
                 "$from_name", fromName,
                 "$from_address", fromAddr,
                 "$sender_name", senderName,
@@ -237,12 +239,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
             INSERT OR REPLACE INTO CalendarEvent (
-                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent,
+                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
                 IsCancelled, ShowAs, LocationDisplayName, WebLink, CategoriesJson, ChangeKey, CreatedAtUtc,
                 LastModifiedAtUtc, AttendeesJson, SourceRunFolder, RawJson) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
-                $subject, $body_preview, $body_content_type, $body_content,
+                $subject, $body_preview, $body_content_type, $body_content, $body_text,
                 $organizer_name, $organizer_address,
                 $start_at_utc, $end_at_utc, $start_timezone, $end_timezone,
                 $is_all_day, $is_cancelled, $show_as,
@@ -253,7 +255,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             """;
         AddParams(evCmd,
             "$event_id", "$ical_uid", "$series_master_id", "$type",
-            "$subject", "$body_preview", "$body_content_type", "$body_content",
+            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
             "$organizer_name", "$organizer_address",
             "$start_at_utc", "$end_at_utc", "$start_timezone", "$end_timezone",
             "$is_all_day", "$is_cancelled", "$show_as",
@@ -296,6 +298,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
             }
+            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
 
             string? categoriesJson = ev.TryGetProperty("categories", out var cats)
                 ? cats.GetRawText()
@@ -310,6 +313,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$body_preview", ev.Str("bodyPreview"),
                 "$body_content_type", bodyContentType,
                 "$body_content", bodyContent,
+                "$body_text", bodyText,
                 "$organizer_name", orgName,
                 "$organizer_address", orgAddr,
                 "$start_at_utc", startAt,

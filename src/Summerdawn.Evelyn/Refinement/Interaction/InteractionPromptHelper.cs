@@ -10,6 +10,9 @@ internal static class InteractionPromptHelper
 {
     internal const int MaxEmailMessages = 10;
     internal const int MaxEmailCharactersPerMessage = 255;
+    internal const int MaxCalendarBodyCharacters = 1000;
+    internal const int CalendarBodyHeadCharacters = 500;
+    internal const int CalendarBodyTailCharacters = 500;
     internal const int MaxLinkedInMessages = 8;
     internal const int MaxLinkedInCharactersPerMessage = 300;
 
@@ -111,6 +114,22 @@ internal static class InteractionPromptHelper
         }
 
         return selected;
+    }
+
+    /// <summary>
+    /// Builds a bounded calendar body snippet that keeps both the opening and closing context.
+    /// </summary>
+    internal static string BuildCalendarBodyWindow(string? bodyText)
+    {
+        string normalized = ConversionHeuristics.NormalizeWhitespace(bodyText);
+        if (normalized.Length <= MaxCalendarBodyCharacters)
+        {
+            return normalized;
+        }
+
+        string head = normalized[..CalendarBodyHeadCharacters];
+        string tail = normalized[^CalendarBodyTailCharacters..];
+        return $"{head} ... {tail}";
     }
 
     /// <summary>

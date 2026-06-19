@@ -57,7 +57,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {calendarEvent.LocationDisplayName}");
             }
 
-            string preview = ConversionHeuristics.BestNonEmpty(calendarEvent.BodyPreview, calendarEvent.BodyContent) ?? string.Empty;
+            string preview = ConversionHeuristics.BestNonEmpty(calendarEvent.BodyText, calendarEvent.BodyPreview) ?? string.Empty;
             if (preview.Length > 0)
             {
                 builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
@@ -155,10 +155,10 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Attendees: {string.Join(", ", attendees)}");
             }
 
-            string preview = (calendarEvent.BodyPreview ?? calendarEvent.BodyContent ?? string.Empty).Trim();
-            if (preview.Length > 0)
+            string bodyWindow = InteractionPromptHelper.BuildCalendarBodyWindow(calendarEvent.BodyText);
+            if (bodyWindow.Length > 0)
             {
-                builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
+                builder.AppendLine($"Body: {bodyWindow}");
             }
         }
 
