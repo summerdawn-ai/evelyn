@@ -155,12 +155,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         msgCmd.CommandText = """
             INSERT OR REPLACE INTO EmailMessage (
                 MessageId, ConversationId, InternetMessageId, Subject,
-                BodyPreview, BodyContentType, BodyContent,
+                BodyPreview, BodyContentType, BodyContent, BodyText,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, CreatedAtUtc,
                 LastModifiedAtUtc, ParentFolderId, HasAttachments, IsRead, WebLink, ParticipantsJson, SourceRunFolder, RawJson
             )VALUES (
                 $message_id, $conversation_id, $internet_message_id,
-                $subject, $body_preview, $body_content_type, $body_content,
+                $subject, $body_preview, $body_content_type, $body_content, $body_text,
                 $from_name, $from_address, $sender_name, $sender_address,
                 $sent_at_utc, $received_at_utc, $created_at_utc, $last_modified_at_utc,
                 $parent_folder_id, $has_attachments, $is_read, $web_link, $participants_json,
@@ -168,7 +168,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             )
             """;
         AddParams(msgCmd, "$message_id", "$conversation_id", "$internet_message_id",
-            "$subject", "$body_preview", "$body_content_type", "$body_content",
+            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
             "$from_name", "$from_address", "$sender_name", "$sender_address",
             "$sent_at_utc", "$received_at_utc", "$created_at_utc", "$last_modified_at_utc",
             "$parent_folder_id", "$has_attachments", "$is_read", "$web_link", "$participants_json",
@@ -193,6 +193,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
             }
+            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
 
             SetParams(msgCmd,
                 "$message_id", messageId,
@@ -202,6 +203,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$body_preview", msg.Str("bodyPreview"),
                 "$body_content_type", bodyContentType,
                 "$body_content", bodyContent,
+                "$body_text", bodyText,
                 "$from_name", fromName,
                 "$from_address", fromAddr,
                 "$sender_name", senderName,

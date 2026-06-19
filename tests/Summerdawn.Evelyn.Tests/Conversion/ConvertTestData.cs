@@ -48,7 +48,7 @@ internal static class ConvertTestData
 
     public static EmailMessageRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null,
         params EmailMessageRecord.Participant[] participants) =>
-        new(messageId, conversationId, subject, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, createdAtUtc, participants);
+        new(messageId, conversationId, subject, null, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, createdAtUtc, participants);
 
     public static EmailMessageRecord.Participant CreateParticipant(string role, string? displayName, string? address, int ordinal) =>
         new(role, displayName, address, ordinal);

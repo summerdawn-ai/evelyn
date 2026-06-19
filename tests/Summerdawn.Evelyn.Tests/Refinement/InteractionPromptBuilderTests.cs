@@ -86,8 +86,8 @@ public sealed class InteractionPromptBuilderTests
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
         Assert.Contains("Body:", prompt);
-        Assert.Contains(new string('A', 2000), prompt);
-        Assert.Contains(new string('Z', 2000), prompt);
+        Assert.Contains(new string('A', 500), prompt);
+        Assert.Contains(new string('Z', 500), prompt);
         Assert.Contains(" ... ", prompt);
         Assert.DoesNotContain("MID", prompt);
     }
@@ -108,7 +108,7 @@ public sealed class InteractionPromptBuilderTests
             [
                 new EmailMessageRecord(
                     "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
-                    null, "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
+                    null, null, "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
                     "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                     [
                         new EmailMessageRecord.Participant("To", "Alice Example", "alice@example.com", 1),
@@ -116,7 +116,7 @@ public sealed class InteractionPromptBuilderTests
                         new EmailMessageRecord.Participant("From", "Bjorn Jarisch", "maverick@elemental.ch", 0),
                     ]),
                 new EmailMessageRecord(
-                    "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.", null,
+                    "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.", null, null,
                     "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", "2025-01-01T09:00:00Z",
                     "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
                     [

@@ -121,6 +121,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 Subject,
                 BodyPreview,
                 BodyContent,
+                BodyText,
                 FromName,
                 FromAddress,
                 SenderName,
@@ -145,7 +146,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 9),
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 12)),
+                GetStringOrNull(reader, 12),
+                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 13)),
             cancellationToken);
 
         var calendarEvents = await ReadAllAsync(
@@ -203,6 +205,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 Subject,
                 BodyPreview,
                 BodyContent,
+                BodyText,
                 FromName,
                 FromAddress,
                 SenderName,
@@ -230,7 +233,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 9),
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 12)),
+                GetStringOrNull(reader, 12),
+                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 13)),
             cancellationToken,
             ("@conversationId", conversationId),
             ("@firstUtc", firstUtc),
