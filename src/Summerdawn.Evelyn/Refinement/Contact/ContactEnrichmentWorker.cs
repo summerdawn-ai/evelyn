@@ -156,7 +156,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 Type = desired.Type,
                 Value = desired.Value,
                 Relation = desired.Relation,
-                ObservedUtc = desired.ObservedUtc,
                 Stability = desired.Stability,
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
@@ -202,7 +201,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 ContactId = contact.Id,
                 Type = desired.Type,
                 Text = desired.Text,
-                ObservedUtc = desired.ObservedUtc,
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
                 SourceEvidence = null,
@@ -224,7 +222,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         existing.Type = desired.Type;
         existing.Value = desired.Value;
         existing.Relation = desired.Relation;
-        existing.ObservedUtc = desired.ObservedUtc;
         existing.Stability = desired.Stability;
         existing.SourceKind = DataSourceKind.ContactEnrichment;
         existing.SourceMethod = DataSourceMethod.Llm;
@@ -239,7 +236,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     {
         existing.Type = desired.Type;
         existing.Text = desired.Text;
-        existing.ObservedUtc = desired.ObservedUtc;
         existing.SourceKind = DataSourceKind.ContactEnrichment;
         existing.SourceMethod = DataSourceMethod.Llm;
         existing.SourceEvidence = null;

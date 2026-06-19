@@ -3,7 +3,6 @@ CREATE TABLE IF NOT EXISTS ContactNote (
     ContactId      TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
     Type           TEXT NOT NULL,
     Text           TEXT NOT NULL,
-    ObservedUtc    TEXT,
     SourceMethod   TEXT NOT NULL,
     SourceKind     TEXT NOT NULL,
     SourceConfidence REAL,

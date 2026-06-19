@@ -165,9 +165,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var attribute in ordered)
         {
-            builder.AppendLine(
-                $"- [{attribute.SourceKind}] {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value} / {attribute.Stability}" +
-                $"{(attribute.ObservedUtc is null ? string.Empty : $" / observed {attribute.ObservedUtc:O}")}");
+            builder.AppendLine($"- [{attribute.SourceKind}] {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value} / {attribute.Stability}");
         }
     }
 
@@ -179,7 +177,6 @@ public sealed class ContactPromptBuilder
         var ordered = notes
             .OrderBy(note => note.SourceKind)
             .ThenBy(note => note.Type)
-            .ThenBy(note => note.ObservedUtc)
             .ThenBy(note => note.CreatedUtc)
             .ToArray();
         if (ordered.Length == 0)
@@ -190,8 +187,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var note in ordered)
         {
-            string observed = note.ObservedUtc is null ? string.Empty : $" / observed {note.ObservedUtc:O}";
-            builder.AppendLine($"- [{note.SourceKind}] {note.Type}{observed}: {Truncate(NormalizeMultiline(note.Text), 500)}");
+            builder.AppendLine($"- [{note.SourceKind}] {note.Type}: {Truncate(NormalizeMultiline(note.Text), 500)}");
         }
     }
 

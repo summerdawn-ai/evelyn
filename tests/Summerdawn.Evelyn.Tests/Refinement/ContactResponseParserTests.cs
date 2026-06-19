@@ -24,22 +24,19 @@ public sealed class ContactResponseParserTests
                   "type": "Topic",
                   "value": "AI",
                   "relation": "interested-in",
-                  "observedUtc": null,
                   "stability": "Durable"
                 },
                 {
                   "type": "Organization",
                   "value": "Example Corp",
                   "relation": "founded",
-                  "observedUtc": "2022-01-01",
                   "stability": "Permanent"
                 }
               ],
               "notes": [
                 {
                   "type": "ProfileExcerpt",
-                  "text": "Public profile highlights AI tooling work.",
-                  "observedUtc": null
+                  "text": "Public profile highlights AI tooling work."
                 }
               ]
             }
@@ -62,7 +59,6 @@ public sealed class ContactResponseParserTests
                 Assert.Equal("AI", attribute.Value);
                 Assert.Equal("interested-in", attribute.Relation);
                 Assert.Equal(AttributeStability.Durable, attribute.Stability);
-                Assert.Null(attribute.ObservedUtc);
             },
             attribute =>
             {
@@ -70,7 +66,6 @@ public sealed class ContactResponseParserTests
                 Assert.Equal("Example Corp", attribute.Value);
                 Assert.Equal("founded", attribute.Relation);
                 Assert.Equal(AttributeStability.Permanent, attribute.Stability);
-                Assert.Equal(new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc), attribute.ObservedUtc);
             });
         var note = Assert.Single(result.Notes);
         Assert.Equal(NoteType.ProfileExcerpt, note.Type);

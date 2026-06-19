@@ -183,11 +183,11 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
   },
   "summary": "Engineering leader with a background in distributed systems and open-source infrastructure.",
   "attributes": [
-    { "type": "Topic", "value": "distributed systems", "relation": "specializes-in", "observedUtc": null, "stability": "Durable" },
-    { "type": "Organization", "value": "Example Labs", "relation": "works-at", "observedUtc": null, "stability": "Durable" }
+    { "type": "Topic", "value": "distributed systems", "relation": "specializes-in", "stability": "Durable" },
+    { "type": "Organization", "value": "Example Labs", "relation": "works-at", "stability": "Durable" }
   ],
   "notes": [
-    { "type": "ProfileExcerpt", "text": "Public profile emphasizes distributed-systems leadership and open-source work.", "observedUtc": null }
+    { "type": "ProfileExcerpt", "text": "Public profile emphasizes distributed-systems leadership and open-source work." }
   ]
 }
 ```

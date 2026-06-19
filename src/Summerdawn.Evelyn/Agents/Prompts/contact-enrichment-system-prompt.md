@@ -30,15 +30,13 @@ Return exactly one JSON object with this shape:
       "type": "Topic",
       "value": "AI",
       "relation": "interested-in",
-      "observedUtc": null,
       "stability": "Durable"
     }
   ],
   "notes": [
     {
       "type": "ProfileExcerpt",
-      "text": "Compact prose note or excerpt",
-      "observedUtc": null
+      "text": "Full public-profile summary"
     }
   ]
 }
@@ -99,6 +97,7 @@ Stability guidance:
 Notes:
 
 - `notes` must contain the full desired list of contact-enrichment-owned notes.
-- Prefer `ProfileExcerpt` notes that preserve useful public-profile prose or another compact narrative snippet whose wording matters.
+- Only emit `ProfileExcerpt` when public-profile evidence such as a LinkedIn public profile is present.
+- `ProfileExcerpt` should be a full compact summary of the public profile, not a fragment copied from Outlook notes or another private/manual source.
 - Do not emit `UserNote`, `ImportedNote`, or meeting-history notes here.
 - Do not restate the entire summary inside a note.

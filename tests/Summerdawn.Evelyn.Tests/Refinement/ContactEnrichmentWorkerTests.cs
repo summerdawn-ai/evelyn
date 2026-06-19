@@ -38,11 +38,11 @@ public sealed class ContactEnrichmentWorkerTests
                     new ContactEnrichmentContactDetails("Alice Example", "Alice", "Example", "Example Corp", "AI Recruiter"),
                     "Recruiter focused on AI hiring and developer communities.",
                     [
-                        new ContactEnrichmentAttribute(AttributeType.Topic, "AI", "interested-in", null, AttributeStability.Durable),
-                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", null, AttributeStability.Durable),
+                        new ContactEnrichmentAttribute(AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable),
+                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", AttributeStability.Durable),
                     ],
                     [
-                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work.", null),
+                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work."),
                     ])),
             NullLogger<ContactEnrichmentWorker>.Instance);
 
@@ -146,7 +146,6 @@ public sealed class ContactEnrichmentWorkerTests
             Type = type,
             Value = value,
             Relation = relation,
-            ObservedUtc = null,
             Stability = stability,
             SourceMethod = sourceKind == DataSourceKind.ContactEnrichment ? DataSourceMethod.Llm : DataSourceMethod.Deterministic,
             SourceKind = sourceKind,
@@ -161,7 +160,6 @@ public sealed class ContactEnrichmentWorkerTests
             ContactId = contactId,
             Type = type,
             Text = text,
-            ObservedUtc = null,
             SourceMethod = sourceKind == DataSourceKind.ContactEnrichment ? DataSourceMethod.Llm : DataSourceMethod.Deterministic,
             SourceKind = sourceKind,
             SourceConfidence = 0.9,

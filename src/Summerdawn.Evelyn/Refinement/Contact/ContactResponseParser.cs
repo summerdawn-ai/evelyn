@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
@@ -93,14 +92,13 @@ internal static class ContactResponseParser
             }
 
             string? relation = NormalizeNull(ReadOptionalString(attributeElement, "relation"));
-            var observedUtc = ParseObservedUtc(ReadOptionalString(attributeElement, "observedUtc"));
             string key = BuildAttributeKey(type, relation, value);
             if (!seen.Add(key))
             {
                 continue;
             }
 
-            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, observedUtc, stability));
+            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability));
         }
 
         return attributes;
@@ -128,7 +126,7 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            attributes.Add(new ContactEnrichmentAttribute(AttributeType.Topic, topic, "about", null, AttributeStability.Durable));
+            attributes.Add(new ContactEnrichmentAttribute(AttributeType.Topic, topic, "about", AttributeStability.Durable));
         }
 
         return attributes;
@@ -162,7 +160,7 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            notes.Add(new ContactEnrichmentNote(type, text, ParseObservedUtc(ReadOptionalString(noteElement, "observedUtc"))));
+            notes.Add(new ContactEnrichmentNote(type, text));
         }
 
         return notes;
@@ -179,21 +177,6 @@ internal static class ContactResponseParser
         element.TryGetProperty(propertyName, out var propertyElement) && propertyElement.ValueKind == JsonValueKind.String
             ? propertyElement.GetString()?.Trim()
             : null;
-
-    private static DateTime? ParseObservedUtc(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        if (DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateOnly))
-        {
-            return dateOnly.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        }
-
-        return ConversionHeuristics.ParseUtcish(value)?.UtcDateTime;
-    }
 
     private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
