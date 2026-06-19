@@ -41,7 +41,7 @@ public static class AgentKeys
     public const string ContactEnrichment = "contact-enrichment";
 
     /// <summary>
-    /// Identifies the contact-deduplication agent that decides whether a contact should merge, delete, or promote.
+    /// Identifies the contact-deduplication agent that decides whether a contact should attach, promote, or delete.
     /// </summary>
     public const string ContactDeduplication = "contact-deduplication";
 }
