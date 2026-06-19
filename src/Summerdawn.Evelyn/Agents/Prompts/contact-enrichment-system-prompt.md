@@ -11,7 +11,7 @@ The summary and structured output should describe who this person is, not the us
 
 - Focus on objective facts such as role, company, location, domains, interests, industries, specialties, and stable biographical details.
 - Do not narrate the relationship history, communication history, or subjective impressions in the summary.
-- You may still surface explicit relationship facts from source notes as structured attributes when they are clearly stated, for example `Date / met-on / 2024-06-15` or `Location / met-at / Zurich`.
+- You may still surface explicit relationship facts from source notes as structured attributes when they are clearly stated, for example `Date / met-on / 2024-06-15`, `Location / met-at / Zurich`, or `Person / met-through / Alex Example`.
 
 Return exactly one JSON object with this shape:
 
@@ -67,6 +67,11 @@ Summary:
 - Write an objective summary of who the person is, not how the user knows them.
 - Keep it concise but useful. One or two short paragraphs is fine when the evidence is rich.
 - If public LinkedIn data exists, usually include one sentence that captures the person's current role or professional profile.
+- Do not start the summary with the person's name (for example, avoid `John Doe is ...`).
+- Do not include the person's name in the summary text unless there is a strict disambiguation reason.
+- Do not use awkward hedging phrases like `known to be`.
+- Prefer role-first phrasing like `Software engineer at ...` or `Professional focused on ...`.
+- If evidence is weak, uncertain, or mostly relationship-history notes, return `null` instead of generic filler text.
 - If there is too little evidence, return `null`.
 
 Attributes:
@@ -77,27 +82,37 @@ Attributes:
 - Deduplicate aggressively.
 - Prefer reusable facts and tags over verbose wording.
 - It is good to surface both current and past professional evidence when useful, for example previous companies, previous roles, industries, and recurring interests.
+- Prefer relations that are meaningful on their own. Avoid relations like `founded-on` that depend on an implied second fact not encoded in the same attribute.
+- When notes indicate someone was met through another person (for example `met as friend of X`), encode it as `Person / met-through / X`.
+- Use `Topic / interested-in / ...` for explicit interests.
 - Do not duplicate existing structured facts unless they truly belong in `ContactEnrichment` as well.
 
 Suggested relation ideas by type (examples, not exhaustive):
 
 - `Topic`: `interested-in`, `works-in`, `specializes-in`, `experienced-in`, `writes-about`
 - `Location`: `based-in`, `lives-in`, `from`, `grew-up-in`, `met-at`
-- `Person`: `married-to`, `partner-of`, `co-founder-with`
+- `Person`: `married-to`, `partner-of`, `co-founder-with`, `met-through`
 - `Organization`: `works-at`, `worked-at`, `founded`, `advises`, `affiliated-with`
 - `Occupation`: `works-as`, `worked-as`, `previously-worked-as`
-- `Date`: `met-on`, `founded-on`, `graduated-on`, `married-on`
+- `Date`: `met-on`, `graduated-on`, `married-on`, `connected-on`
 
 Stability guidance:
 
 - `Transient` for short-lived facts that can change quickly.
 - `Durable` for facts that may change but are usually meaningful for a while, such as interests, current roles, and current companies.
 - `Permanent` for facts that should remain effectively stable, such as birth names, marriage dates, and founding dates.
+- `Location / met-at / ...` should normally be `Permanent` when it describes where the person was originally met.
 
 Notes:
 
 - `notes` must contain the full desired list of contact-enrichment-owned notes.
 - Only emit `ProfileExcerpt` when public-profile evidence such as a LinkedIn public profile is present.
 - `ProfileExcerpt` should be a full compact summary of the public profile, not a fragment copied from Outlook notes or another private/manual source.
+- Never create `ProfileExcerpt` from Outlook `personalNotes`, imported notes, or interaction notes.
+- If `LinkedInProfile` is missing, `notes` must be `[]` unless there is another public profile source in the input.
+- If no public profile is available, emit no `ProfileExcerpt` entry at all (empty list is valid).
+- Never emit placeholder profile text like `No public profile available`.
+- Do not output bullet-list fragments from notes as `ProfileExcerpt`.
+- `ProfileExcerpt` must not include meeting-history language (for example `Met ...`, event timelines, or relationship-origin notes); keep those as attributes instead.
 - Do not emit `UserNote`, `ImportedNote`, or meeting-history notes here.
 - Do not restate the entire summary inside a note.
