@@ -247,7 +247,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     Stability = AttributeStability.Transient,
                     SourceKind = DataSourceKind.InteractionEnrichment,
                     SourceMethod = DataSourceMethod.Llm,
-                    SourceEvidence = null,
                     SourceConfidence = 0.9,
                 },
                 cancellationToken);

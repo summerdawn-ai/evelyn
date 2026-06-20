@@ -159,7 +159,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 Stability = desired.Stability,
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
-                SourceEvidence = null,
                 SourceConfidence = 0.9,
             });
         }
@@ -203,7 +202,6 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 Text = desired.Text,
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
-                SourceEvidence = null,
                 SourceConfidence = 0.9,
             });
         }

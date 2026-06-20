@@ -186,22 +186,11 @@ public sealed class ContactDeduplicationWorkerTests
         {
             Id = id,
             DisplayName = displayName,
-            GivenName = null,
-            FamilyName = null,
-            PrimaryCompany = null,
-            PrimaryTitle = null,
-            StrengthScore = null,
-            StrengthLabel = null,
-            Summary = null,
-            NeedsEnrichment = false,
             LastRollupUtc = lastRollupUtc,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            Identities = [],
-            Attributes = [],
-            Notes = [],
         };
 
     private static ContactIdentityEntity CreateIdentity(string id, string? contactId = null, string? displayName = "Alice Example", string? value = null,
@@ -225,10 +214,7 @@ public sealed class ContactDeduplicationWorkerTests
         {
             Id = id,
             Type = InteractionType.EmailConversation,
-            Title = null,
-            Description = null,
             Summary = summary,
-            IsConfidential = false,
             IsIrrelevant = isIrrelevant,
             StartedAtUtc = "2024-01-01T00:00:00Z",
             EndedAtUtc = "2024-01-01T00:00:00Z",

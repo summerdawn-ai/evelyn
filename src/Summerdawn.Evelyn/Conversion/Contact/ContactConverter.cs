@@ -84,7 +84,6 @@ public sealed class ContactConverter
                 new ContactIdentityEntity
                 {
                     Id = Guid.NewGuid().ToString("D"),
-                    ContactId = null,
                     DisplayName = displayName,
                     Type = ContactIdentityType.LinkedInProfileUrl,
                     Value = profileUrl,
@@ -199,9 +198,6 @@ public sealed class ContactConverter
                 FamilyName = FamilyName,
                 PrimaryCompany = PrimaryCompany,
                 PrimaryTitle = PrimaryTitle,
-                StrengthScore = null,
-                StrengthLabel = null,
-                Summary = null,
                 NeedsEnrichment = NeedsEnrichment,
                 LastRollupUtc = LastRollupUtc,
                 SourceMethod = SourceMethod,
