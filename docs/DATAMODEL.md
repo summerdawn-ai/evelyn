@@ -213,7 +213,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 `SourceKind` together with `SourceReference` identifies which raw source rows enrichment should reload later.
 
-### Interaction For Query View
+#### Interaction For Query View
 
 `InteractionForQuery` exposes the query-safe subset of `Interaction`: it keeps the interaction row shape, omits `IsConfidential` and `IsIrrelevant`, and filters out rows where either flag is set.
 
@@ -227,6 +227,10 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `ContactIdentityId` | `TEXT` | Yes | FK to `ContactIdentity(Id)` |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
+
+#### Participation For Query View
+
+`ParticipationForQuery` exposes the query-safe participation link between contacts and interactions.
 
 `Participation` is the canonical stored link. When a query needs the resolved contact owner, it should use the `ParticipationForQuery` view, which joins through `ContactIdentity` and filters out identities whose `ContactId` is still null.
 
