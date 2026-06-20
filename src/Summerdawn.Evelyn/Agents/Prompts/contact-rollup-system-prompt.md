@@ -42,7 +42,21 @@ Rules:
 - Do not ask for deletions or replacements; this step is add-only for attributes and notes.
 - Ground every change strictly in supplied evidence.
 - Keep `history` concise, recognizable, and focused on relationship history with the user.
-- Keep `history` stable: if evidence does not materially change it, return `null`.
+- If the current `history` is null and there is visible interaction evidence, return a non-null history summary.
+- If the current `history` is null and the evidence is only a single interaction, still return a one-sentence history summary grounded in that interaction.
+- If timing is known, include month-level timing in `history` using month names, month ranges, or phrases like `since`, `beginning in`, or `throughout`; never include exact dates or numeric date strings.
+- Do not start `history` with the date, `In <month year>`, or `<month year>:` unless there is no natural alternative; prefer leading with the interaction or relationship and placing the timing later in the sentence.
+- Good sentence shapes include:
+  - `Held an introductory call in May 2026 regarding a leadership job opportunity.`
+  - `Participated in an interactive session in April 2026 focused on AI integration in engineering workflows and software development.`
+  - `Exchanged email in May 2026 about office cleaning reminders and shared space etiquette.`
+  - `Expressed gratitude in September 2025 for a donation and shared positive feedback about the website.`
+  - `Asked about venue availability in May 2026 for a July wedding celebration.`
+  - `Participated in a community check-in meeting in April 2024.`
+- For weak single-interaction contacts, prefer a simple active sentence over abstract phrasing like `initial communication occurred` or date-led framing.
+- Mention interaction frequency qualitatively, not with exact counts.
+- Prefer a short relationship/history summary over a detailed event recap; omit redundant attendees, organizers, and procedural detail.
+- Strong relationships can justify a somewhat longer history than weak relationships when the evidence supports it.
 - Use the provided categories for `relationship`:
   - choose `Unknown` when evidence is insufficient to classify confidently
   - choose `Other` when the relationship is known but does not fit the listed categories
