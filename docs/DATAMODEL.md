@@ -110,7 +110,7 @@ flowchart LR
 
 | View | Purpose |
 | --- | --- |
-| [`ParticipationResolved`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ParticipationResolved.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
+| [`ParticipationForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ParticipationForQuery.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
 | [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionForQuery.sql) | Query-facing interaction projection that hides `IsConfidential` and `IsIrrelevant` and excludes those rows |
 
 ### Common Columns
@@ -228,7 +228,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
-`Participation` is the canonical stored link. When a query needs the resolved contact owner, it should use the `ParticipationResolved` view, which joins through `ContactIdentity` and filters out identities whose `ContactId` is still null.
+`Participation` is the canonical stored link. When a query needs the resolved contact owner, it should use the `ParticipationForQuery` view, which joins through `ContactIdentity` and filters out identities whose `ContactId` is still null.
 
 ### Interaction Note Table
 

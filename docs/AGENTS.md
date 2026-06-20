@@ -199,7 +199,7 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 **Model:** `openai/gpt-4.1-mini`  
 **Tools:** `execute_sql`
 
-The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationResolved`.
+The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
 
 **Input:** a natural-language question from the user.
 

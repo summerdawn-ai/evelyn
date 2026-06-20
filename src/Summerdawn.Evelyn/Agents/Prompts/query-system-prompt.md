@@ -150,11 +150,11 @@ WHERE IsConfidential = 0
   AND IsIrrelevant = 0;
 ```
 
-### ParticipationResolved
+### ParticipationForQuery
 Query-facing participation link between contacts and interactions.
 
 ```sql
-CREATE VIEW ParticipationResolved AS
+CREATE VIEW ParticipationForQuery AS
 SELECT
     Id,
     InteractionId,
@@ -213,6 +213,6 @@ CREATE TABLE InteractionNote (
 - Join `Contact` → `ContactIdentity` to find contacts by email address or LinkedIn URL.
 - `Contact.SourceKind` and `Interaction.SourceKind` describe the source category, while `SourceMethod` says whether the row was created deterministically, manually, or by an LLM.
 - Join `Contact` → `ContactAttribute` or `ContactNote` for extracted facts and notes about a person.
-- Join `Contact` → `ParticipationResolved` → `InteractionForQuery` to find all interactions for a person.
+- Join `Contact` → `ParticipationForQuery` → `InteractionForQuery` to find all interactions for a person.
 - Join `InteractionForQuery` → `InteractionAttribute` or `InteractionNote` to filter by extracted tags, facts, and notes.
 - `StrengthScore` ranges from 0.0 (no relationship) to 1.0 (very strong). Order by `StrengthScore DESC` to find closest contacts.
