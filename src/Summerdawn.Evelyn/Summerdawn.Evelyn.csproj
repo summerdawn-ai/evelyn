@@ -25,11 +25,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Suppressed because this advisory is not relevant to this project and no fixed package version is available. -->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-2m69-gcr7-jv3q" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="Summerdawn.Evelyn.Tests" />
   </ItemGroup>
 
