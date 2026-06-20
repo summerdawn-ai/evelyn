@@ -27,7 +27,7 @@ The agent layer is infrastructure, not workflow orchestration.
 
 - `AIAgentFactory` loads embedded `agents.json` definitions and creates named agents.
 - Prompts are embedded markdown resources under `Agents\Prompts`.
-- The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper.
+- The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationResolved`.
 
 ### Import
 

@@ -8,5 +8,6 @@
   "Sql/Participation.sql",
   "Sql/InteractionNote.sql",
   "Sql/InteractionAttribute.sql",
-  "Sql/ParticipationResolved.sql"
+  "Sql/ParticipationResolved.sql",
+  "Sql/InteractionForQuery.sql"
 ]

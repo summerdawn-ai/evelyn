@@ -101,6 +101,7 @@ flowchart LR
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
+| [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionForQuery.sql) | Query-facing interaction projection that excludes confidential and irrelevant rows |
 | [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
 | [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
 | [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
@@ -110,6 +111,7 @@ flowchart LR
 | View | Purpose |
 | --- | --- |
 | [`ParticipationResolved`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ParticipationResolved.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
+| [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionForQuery.sql) | Query-facing interaction projection that hides `IsConfidential` and `IsIrrelevant` and excludes those rows |
 
 ### Common Columns
 
@@ -210,6 +212,10 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
 
 `SourceKind` together with `SourceReference` identifies which raw source rows enrichment should reload later.
+
+### Interaction For Query View
+
+`InteractionForQuery` exposes the query-safe subset of `Interaction`: it keeps the interaction row shape, omits `IsConfidential` and `IsIrrelevant`, and filters out rows where either flag is set.
 
 ### Participation Table
 

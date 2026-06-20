@@ -54,12 +54,13 @@ It owns:
 - `ContactNote`
 - `ContactAttribute`
 - `Interaction`
+- `InteractionForQuery` (view)
 - `Participation`
 - `ParticipationResolved` (view)
 - `InteractionNote`
 - `InteractionAttribute`
 
-Participations are stored canonically against `ContactIdentity`, not directly against `Contact`. Query-facing reads that need a resolved `ContactId` can use the `ParticipationResolved` view, which joins through `ContactIdentity` and excludes unresolved identities.
+Participations are stored canonically against `ContactIdentity`, not directly against `Contact`. Query-facing reads that need a resolved `ContactId` can use the `ParticipationResolved` view, which joins through `ContactIdentity` and excludes unresolved identities. Query-facing interaction reads that should hide confidential or irrelevant rows can use the `InteractionForQuery` view.
 
 The current global identity-type preference order is `OutlookContactId`, `LinkedInProfileUrl`, `EmailAddress`, `InteractionParticipant`, then `InteractionMention`. Interaction participants are separate identities so historical participant names remain stable even when imported source-contact identities later change.
 
