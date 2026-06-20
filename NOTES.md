@@ -74,6 +74,11 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact enrichment prompts now only surface source-backed contact identities** — the builder filters out interaction-participant, interaction-mention, and email identities, and the prompt text now makes the derived-contact plus cached-profile fallback explicit so missing raw rows do not lower fidelity.
 - **`ObservedUtc` has been removed from note and attribute rows for now** — we could not define a crisp, consistently useful meaning for it across Outlook notes, public-profile facts, and interaction-derived statements, and the field kept collapsing into a fuzzy mix of provenance time, fact-validity time, and event time. Enrichment/output contracts and the derived schema now omit it until there is a clear timestamp model with a real use case and separate fields for separate meanings.
 
+### Agents
+
+- **Contact rollup lets the agent judge relationship strength** — the model can weigh richer evidence than a fixed formula, including interaction history, durable notes, and softer relationship signals; a future decay pass can lower stale strength over time when fresh interactions stop.
+- **Contact rollup asks the agent for patches, not full desired state** — the worker runs whenever new interaction evidence arrives, so minimal `null`/empty output reduces drift risk and keeps output-token cost low when nothing meaningful changed.
+
 ### AI Agent Layer Design
 
 - **Microsoft Agent Framework, not Semantic Kernel** — `Microsoft.Agents.AI` / `Microsoft.Agents.AI.OpenAI` is the current agent abstraction.
