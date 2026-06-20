@@ -74,6 +74,14 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact enrichment prompts now only surface source-backed contact identities** — the builder filters out interaction-participant, interaction-mention, and email identities, and the prompt text now makes the derived-contact plus cached-profile fallback explicit so missing raw rows do not lower fidelity.
 - **`ObservedUtc` has been removed from note and attribute rows for now** — we could not define a crisp, consistently useful meaning for it across Outlook notes, public-profile facts, and interaction-derived statements, and the field kept collapsing into a fuzzy mix of provenance time, fact-validity time, and event time. Enrichment/output contracts and the derived schema now omit it until there is a clear timestamp model with a real use case and separate fields for separate meanings.
 
+### Agents
+
+- **Contact enrichment and rollup both provide the current contact state back to the agent** — sending the existing summary/history and agent-owned rows helps reruns stay consistent and reduces avoidable churn when the evidence has not materially changed.
+- **Contact rollup lets the agent judge relationship strength** — the model can weigh richer evidence than a fixed formula, including interaction history, durable notes, and softer relationship signals; a future decay pass can lower stale strength over time when fresh interactions stop.
+- **Contact rollup asks the agent for current-state-aware patches, not full desired state** — the worker runs whenever new interaction evidence arrives, so minimal `null`/empty output reduces drift risk, helps the existing history stay stable across reruns, and keeps output-token cost low when nothing meaningful changed.
+- **Interaction-derived contact notes are add-only for now** — rollup can promote durable notes upward from interactions, but it does not yet try to retract or rewrite older `ContactRollup` notes until there is a clearer note lifecycle model.
+- **Rollup uses aggregates and per-interaction history for different jobs** — grouped interaction attributes are better evidence for durable contact-level inferences like recurring interests, while per-interaction snippets are what make relationship history text believable and specific.
+
 ### AI Agent Layer Design
 
 - **Microsoft Agent Framework, not Semantic Kernel** — `Microsoft.Agents.AI` / `Microsoft.Agents.AI.OpenAI` is the current agent abstraction.
@@ -171,3 +179,6 @@ This file is append-only. Existing entries are historical records and later chan
 - **Pipeline namespaces now separate capability from orchestration** — import-side types live under `Summerdawn.Evelyn.Import`, convert-side helpers under `Summerdawn.Evelyn.Conversion`, refine-side workers/builders under `Summerdawn.Evelyn.Refinement`, and stage entry-point services under `Summerdawn.Evelyn.Orchestration`.
 - **The dev harness should expose concrete stage activities, not historical umbrella verbs** — stage-three commands are `enrich-interactions` and `enrich-contacts` rather than one catch-all `enrich` command, because refinement work is intentionally triggerable in smaller units.
 - **The dev harness should expose both queue-wide and single-item refinement hooks** — stage-three validation often needs one-item reruns for a chosen interaction, contact, or unresolved identity, so the harness keeps singular commands alongside the batch commands instead of forcing ad-hoc SQL state edits.
+- **Contact rollup now writes patch-style interaction-derived state** — rollup updates `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength`, and appends deduped `ContactRollup`-owned contact attributes/notes instead of asking the model to regenerate full desired state each run.
+- **Rollup evidence combines aggregates with full interaction history snippets** — prompts include grouped interaction attributes with counts plus per-interaction date/title/summary and interaction notes so the model can produce stable relationship history while still capturing durable topic signals.
+- **Refinement orchestration now includes explicit contact-rollup commands** — `rollup-contacts` schedules timestamp-eligible contacts (`LastUpdatedUtc > LastRollupUtc` on visible interactions), while `rollup-contact` force-runs a single contact for targeted validation.

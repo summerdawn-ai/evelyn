@@ -136,9 +136,10 @@ flowchart LR
 | `FamilyName` | `TEXT` | No | Structured family name |
 | `PrimaryCompany` | `TEXT` | No | Current or most relevant company |
 | `PrimaryTitle` | `TEXT` | No | Current or most relevant title |
-| `StrengthScore` | `REAL` | No | Derived relationship score |
-| `StrengthLabel` | `TEXT` | No | Derived relationship label |
 | `Summary` | `TEXT` | No | Enriched prose summary |
+| `History` | `TEXT` | No | Interaction-derived relationship history |
+| `Relationship` | `TEXT` | No | Derived relationship category enum |
+| `RelationshipStrength` | `TEXT` | No | Derived relationship strength enum (`Weak`, `Medium`, `Strong`) |
 | `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 | `LastRollupUtc` | `TEXT` | No | UTC timestamp of the latest completed contact rollup; null means never rolled up |

@@ -192,6 +192,37 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 }
 ```
 
+## Contact Rollup
+
+**Key:** `contact-rollup`  
+**System prompt:** [`Prompts/contact-rollup-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-rollup-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`
+
+Applies interaction-derived patch updates to one contact. Unlike contact enrichment, this agent returns only minimal changes to relationship-history fields and add-only contact attributes/notes owned by `ContactRollup`.
+
+**Input:** a prompt that includes:
+
+1. current contact rollup state (`history`, `relationship`, `relationshipStrength`)
+2. current rollup-owned contact attributes and notes
+3. grouped interaction attributes with counts
+4. per-interaction history entries (date, type, title/summary, and interaction notes)
+
+**Output:**
+
+```json
+{
+  "history": "Updated interaction history text or null",
+  "relationship": "Unknown | Professional | Personal | Friend | Family | Recruiter | Client | Mentor | Mentee | Partner | Other | null",
+  "relationshipStrength": "Weak | Medium | Strong | null",
+  "attributesToAdd": [
+    { "type": "Topic", "value": "AI", "relation": "interested-in", "stability": "Durable" }
+  ],
+  "notesToAdd": [
+    { "type": "MeetingMemo", "text": "Regularly discussed AI conference planning." }
+  ]
+}
+```
+
 ## Query
 
 **Key:** `query`  

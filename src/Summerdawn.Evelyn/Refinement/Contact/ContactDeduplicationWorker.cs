@@ -41,8 +41,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             var context = BuildContext(identity);
             if (context.CandidateInteractions.Count == 0 && IsEligibleForDeletion(identity))
             {
-                logger.LogInformation("Deleted identity {Identity} without agent review because it has no meaningful interactions.", identity.ToDisplayString());
-                return await DeleteAsync(identity, null, cancellationToken);
+                return await DeleteAsync(identity, "It has no meaningful interactions", cancellationToken);
             }
 
             var decision = CoerceProtectedDeleteToPromote(identity, await deduplicator.DeduplicateAsync(context, cancellationToken));

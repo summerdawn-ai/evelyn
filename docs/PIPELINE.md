@@ -104,14 +104,14 @@ This is where interaction propagation belongs. A contact can accumulate durable 
 
 Incremental reruns matter here. The worker should be able to see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
 
-- **Worker:** `ContactRollupWorker` (not yet implemented)
+- **Worker:** `ContactRollupWorker`
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
 - **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies
 - **Input:** `contactId`
-- **Loaded Context:** not implemented yet; the current model persists `Contact.LastRollupUtc` and the contact/interaction graph the worker will eventually read
-- **Work:** not implemented yet; the eventual worker should evaluate visible interactions against `LastRollupUtc` and can skip when no newer visible evidence exists
-- **Output:** not implemented yet
-- **Post-Condition:** once implemented, the worker should set `Contact.LastRollupUtc` to its run start UTC after writing the current interaction-derived contact view so the eligibility condition becomes false for the processed snapshot
+- **Loaded Context:** tracked contact aggregate (including existing rollup-owned notes and attributes), all linked visible interactions, grouped interaction attributes with occurrence counts, and per-interaction summaries + notes
+- **Work:** skip when linked interactions still need enrichment; otherwise call the `contact-rollup` agent with current rollup state plus interaction-derived evidence, parse patch output, apply top-level changes (`History`, `Relationship`, `RelationshipStrength`) and add-only deduped `ContactRollup` attributes/notes
+- **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, added rollup-owned `ContactAttribute` rows, added rollup-owned `ContactNote` rows, and updated `Contact.LastRollupUtc`
+- **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence so unchanged snapshots are no longer eligible
 
 ## Query Stage
 

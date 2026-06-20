@@ -39,6 +39,32 @@ internal static class ContactResponseParser
         }
     }
 
+    /// <summary>
+    /// Parses a raw contact-rollup response into the expected patch contract.
+    /// </summary>
+    public static ContactRollupPatch? TryParseRollupPatch(string response)
+    {
+        string trimmed = StripCodeFence(response);
+
+        try
+        {
+            using var document = JsonDocument.Parse(trimmed);
+            var root = document.RootElement;
+
+            string? history = NormalizeNull(ReadOptionalString(root, "history"));
+            var relationship = TryParseNullableEnum<ContactRelationship>(root, "relationship");
+            var relationshipStrength = TryParseNullableEnum<RelationshipStrength>(root, "relationshipStrength");
+            var attributesToAdd = ParseAttributes(root, "attributesToAdd");
+            var notesToAdd = ParseNotes(root, "notesToAdd");
+
+            return new ContactRollupPatch(history, relationship, relationshipStrength, attributesToAdd, notesToAdd);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string StripCodeFence(string response)
     {
         string trimmed = response.Trim();
@@ -67,9 +93,11 @@ internal static class ContactResponseParser
             NormalizeNull(ReadOptionalString(contactElement, "primaryTitle")));
     }
 
-    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root)
+    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root) => ParseAttributes(root, "attributes");
+
+    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root, string propertyName)
     {
-        if (!root.TryGetProperty("attributes", out var attributesElement) || attributesElement.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty(propertyName, out var attributesElement) || attributesElement.ValueKind != JsonValueKind.Array)
         {
             return [];
         }
@@ -132,9 +160,11 @@ internal static class ContactResponseParser
         return attributes;
     }
 
-    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root)
+    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root) => ParseNotes(root, "notes");
+
+    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root, string propertyName)
     {
-        if (!root.TryGetProperty("notes", out var notesElement) || notesElement.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty(propertyName, out var notesElement) || notesElement.ValueKind != JsonValueKind.Array)
         {
             return [];
         }
@@ -171,6 +201,17 @@ internal static class ContactResponseParser
         value = default;
         string? raw = ReadOptionalString(element, propertyName);
         return raw is not null && Enum.TryParse<T>(raw, ignoreCase: true, out value);
+    }
+
+    private static T? TryParseNullableEnum<T>(JsonElement element, string propertyName) where T : struct, Enum
+    {
+        string? raw = ReadOptionalString(element, propertyName);
+        if (raw is null || !Enum.TryParse<T>(raw, ignoreCase: true, out var value))
+        {
+            return null;
+        }
+
+        return value;
     }
 
     private static string? ReadOptionalString(JsonElement element, string propertyName) =>

@@ -44,4 +44,9 @@ public static class AgentKeys
     /// Identifies the contact-deduplication agent that decides whether a contact should attach, promote, or delete.
     /// </summary>
     public const string ContactDeduplication = "contact-deduplication";
+
+    /// <summary>
+    /// Identifies the contact-rollup agent that applies interaction-derived patches to one contact.
+    /// </summary>
+    public const string ContactRollup = "contact-rollup";
 }
