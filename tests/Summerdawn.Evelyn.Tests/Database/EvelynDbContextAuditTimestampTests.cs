@@ -18,19 +18,11 @@ public sealed class EvelynDbContextAuditTimestampTests
             DisplayName = "Alice Example",
             GivenName = "Alice",
             FamilyName = "Example",
-            PrimaryCompany = null,
-            PrimaryTitle = null,
-            StrengthScore = null,
-            StrengthLabel = null,
-            Summary = null,
             NeedsEnrichment = true,
-            LastRollupUtc = null,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            Notes = [],
-            Identities = [],
         };
 
         await dbContext.Contacts.AddAsync(contact);

@@ -42,8 +42,6 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
             NextStart = 0,
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
-            CompletedAtUtc = null,
-            SourceRunFolder = null,
         };
     }
 
@@ -76,7 +74,6 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
             NextStart = sourceRun.NextStart,
             LastCompletedPageNumber = sourceRun.LastCompletedPageNumber,
             StartedAtUtc = DateTimeOffset.UtcNow,
-            CompletedAtUtc = null,
             SourceRunFolder = sourceRunFolder,
         };
     }

@@ -57,8 +57,6 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             NextLink = BuildInitialMicrosoftUrl(settings.UserId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
-            CompletedAtUtc = null,
-            SourceRunFolder = null,
             PageSize = defaultPageSize,
         };
     }
@@ -97,7 +95,6 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             NextLink = sourceRun.NextLink,
             LastCompletedPageNumber = sourceRun.LastCompletedPageNumber,
             StartedAtUtc = DateTimeOffset.UtcNow,
-            CompletedAtUtc = null,
             SourceRunFolder = sourceRunFolder,
             PageSize = sourceRun.PageSize,
         };

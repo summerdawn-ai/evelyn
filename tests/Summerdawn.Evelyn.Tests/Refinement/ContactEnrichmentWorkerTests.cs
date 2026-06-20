@@ -105,22 +105,12 @@ public sealed class ContactEnrichmentWorkerTests
         {
             Id = id,
             DisplayName = displayName,
-            GivenName = null,
-            FamilyName = null,
-            PrimaryCompany = null,
-            PrimaryTitle = null,
-            StrengthScore = null,
-            StrengthLabel = null,
             Summary = summary,
             NeedsEnrichment = needsEnrichment,
-            LastRollupUtc = null,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            Identities = [],
-            Attributes = [],
-            Notes = [],
         };
 
     private static ContactIdentityEntity CreateIdentity(string id, string contactId, ContactIdentityType type, string value, DataSourceKind sourceKind) =>

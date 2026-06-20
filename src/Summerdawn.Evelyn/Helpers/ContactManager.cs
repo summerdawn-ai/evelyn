@@ -114,10 +114,8 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext) : IContactM
             var identity = new ContactIdentityEntity
             {
                 Id = Guid.NewGuid().ToString("D"),
-                ContactId = null,
                 DisplayName = mentionDisplayName,
                 Type = ContactIdentityType.InteractionMention,
-                Value = null,
                 SourceMethod = sourceMethod,
                 SourceKind = sourceKind,
                 SourceConfidence = 0.6,

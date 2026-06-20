@@ -18,18 +18,10 @@ public sealed class ContactManagerTests
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
-                PrimaryCompany = null,
-                PrimaryTitle = null,
-                StrengthScore = null,
-                StrengthLabel = null,
-                Summary = null,
-                NeedsEnrichment = false,
-                LastRollupUtc = null,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -85,18 +77,10 @@ public sealed class ContactManagerTests
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
-                PrimaryCompany = null,
-                PrimaryTitle = null,
-                StrengthScore = null,
-                StrengthLabel = null,
-                Summary = null,
-                NeedsEnrichment = false,
-                LastRollupUtc = null,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -181,18 +165,10 @@ public sealed class ContactManagerTests
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
-                PrimaryCompany = null,
-                PrimaryTitle = null,
-                StrengthScore = null,
-                StrengthLabel = null,
-                Summary = null,
-                NeedsEnrichment = false,
-                LastRollupUtc = null,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -201,7 +177,6 @@ public sealed class ContactManagerTests
                         ContactId = "contact-alice",
                         DisplayName = "Alice Example",
                         Type = ContactIdentityType.InteractionParticipant,
-                        Value = null,
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConversation,
                         SourceConfidence = 1.0,
@@ -236,18 +211,10 @@ public sealed class ContactManagerTests
                 DisplayName = "Alice Example",
                 GivenName = "Alice",
                 FamilyName = "Example",
-                PrimaryCompany = null,
-                PrimaryTitle = null,
-                StrengthScore = null,
-                StrengthLabel = null,
-                Summary = null,
-                NeedsEnrichment = false,
-                LastRollupUtc = null,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.OutlookContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                Notes = [],
                 Identities =
                 [
                     new ContactIdentityEntity
@@ -256,7 +223,6 @@ public sealed class ContactManagerTests
                         ContactId = "contact-alice",
                         DisplayName = "Alice Example",
                         Type = ContactIdentityType.InteractionParticipant,
-                        Value = null,
                         SourceMethod = DataSourceMethod.Deterministic,
                         SourceKind = DataSourceKind.LinkedInConversation,
                         SourceConfidence = 1.0,
@@ -295,9 +261,6 @@ public sealed class ContactManagerTests
                 Type = InteractionType.CalendarEvent,
                 Title = "Dinner",
                 Description = "Dinner with Charles",
-                Summary = null,
-                IsConfidential = false,
-                IsIrrelevant = false,
                 StartedAtUtc = "2025-06-18T18:00:00Z",
                 EndedAtUtc = "2025-06-18T20:00:00Z",
                 NeedsEnrichment = true,
@@ -312,10 +275,8 @@ public sealed class ContactManagerTests
             new ContactIdentityEntity
             {
                 Id = "identity-mention-charles",
-                ContactId = null,
                 DisplayName = "Charles Bennett",
                 Type = ContactIdentityType.InteractionMention,
-                Value = null,
                 SourceMethod = DataSourceMethod.Llm,
                 SourceKind = DataSourceKind.CalendarEvent,
                 SourceConfidence = 0.6,

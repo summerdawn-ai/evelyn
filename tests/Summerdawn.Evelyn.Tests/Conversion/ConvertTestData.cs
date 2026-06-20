@@ -30,18 +30,10 @@ internal static class ConvertTestData
             FamilyName = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any()
                 ? string.Join(' ', displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
                 : null,
-            PrimaryCompany = null,
-            PrimaryTitle = null,
-            StrengthScore = null,
-            StrengthLabel = null,
-            Summary = null,
-            NeedsEnrichment = false,
-            LastRollupUtc = null,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,
             SourceConfidence = 1.0,
             SourceEvidence = "test contact",
-            Notes = [],
             Identities = identityEntities,
         };
     }

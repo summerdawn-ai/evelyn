@@ -131,9 +131,6 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.EmailConversation,
             Title = "Coffee next week",
             Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
-            Summary = null,
-            IsConfidential = false,
-            IsIrrelevant = false,
             StartedAtUtc = "2025-01-01T08:00:00Z",
             EndedAtUtc = "2025-01-01T09:00:00Z",
             NeedsEnrichment = true,
@@ -163,8 +160,6 @@ public sealed class InteractionPromptBuilderTests
                         Contact = new ContactEntity
                         {
                             Id = "contact-alice",
-                            NeedsEnrichment = false,
-                            LastRollupUtc = null,
                             SourceMethod = DataSourceMethod.Deterministic,
                             SourceKind = DataSourceKind.OutlookContact,
                             DisplayName = "Alice Example",
@@ -197,9 +192,6 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.CalendarEvent,
             Title = "Coffee with Alice",
             Description = "Calendar event 'Coffee with Alice'",
-            Summary = null,
-            IsConfidential = false,
-            IsIrrelevant = false,
             StartedAtUtc = "2025-01-02T10:00:00Z",
             EndedAtUtc = "2025-01-02T11:00:00Z",
             NeedsEnrichment = true,
@@ -208,6 +200,5 @@ public sealed class InteractionPromptBuilderTests
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
             SourceReference = "EventId=event-1",
-            Participations = [],
         };
 }
