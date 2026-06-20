@@ -115,6 +115,39 @@ public sealed class ContactPromptBuilder
     }
 
     /// <summary>
+    /// Builds the full prompt for one contact-rollup agent call.
+    /// </summary>
+    public string BuildRollupPrompt(ContactRollupContext context)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("Current contact rollup state");
+        builder.AppendLine($"Contact id: {context.Contact.Id}");
+        builder.AppendLine($"Display name: {context.Contact.DisplayName}");
+        AppendIfPresent(builder, "Current history", NormalizeMultiline(context.Contact.History));
+        builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "null"}");
+        builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
+        builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
+
+        builder.AppendLine();
+        builder.AppendLine("Current contact rollup attributes");
+        AppendRollupOwnedAttributes(builder, context.Contact.Attributes);
+
+        builder.AppendLine();
+        builder.AppendLine("Current contact rollup notes");
+        AppendRollupOwnedNotes(builder, context.Contact.Notes);
+
+        builder.AppendLine();
+        builder.AppendLine("Aggregated interaction attributes (grouped with counts)");
+        AppendAggregatedInteractionAttributes(builder, context.AggregatedInteractionAttributes);
+
+        builder.AppendLine();
+        builder.AppendLine("Interaction history");
+        AppendInteractionHistory(builder, context.VisibleInteractions);
+
+        return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
     /// Appends the contact-level identities that are safe to show to the contact-enrichment agent.
     /// </summary>
     private static void AppendIdentities(StringBuilder builder, IEnumerable<ContactIdentityEntity> identities)
@@ -254,6 +287,114 @@ public sealed class ContactPromptBuilder
                 timeframe is null
                     ? $"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}"
                     : $"- {interaction.Type} ({timeframe}): {ConversionHeuristics.NormalizeWhitespace(label)}");
+        }
+    }
+
+    /// <summary>
+    /// Appends only contact attributes currently owned by contact rollup.
+    /// </summary>
+    private static void AppendRollupOwnedAttributes(StringBuilder builder, IEnumerable<ContactAttributeEntity> attributes)
+    {
+        var rollupAttributes = attributes
+            .Where(attribute => attribute.SourceKind == DataSourceKind.ContactRollup)
+            .OrderBy(attribute => attribute.Type)
+            .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (rollupAttributes.Length == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var attribute in rollupAttributes)
+        {
+            builder.AppendLine($"- {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value} / {attribute.Stability}");
+        }
+    }
+
+    /// <summary>
+    /// Appends only contact notes currently owned by contact rollup.
+    /// </summary>
+    private static void AppendRollupOwnedNotes(StringBuilder builder, IEnumerable<ContactNoteEntity> notes)
+    {
+        var rollupNotes = notes
+            .Where(note => note.SourceKind == DataSourceKind.ContactRollup)
+            .OrderBy(note => note.Type)
+            .ThenBy(note => note.CreatedUtc)
+            .ToArray();
+        if (rollupNotes.Length == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var note in rollupNotes)
+        {
+            builder.AppendLine($"- {note.Type}: {Truncate(NormalizeMultiline(note.Text), 500)}");
+        }
+    }
+
+    /// <summary>
+    /// Appends grouped interaction attributes with occurrence counts.
+    /// </summary>
+    private static void AppendAggregatedInteractionAttributes(StringBuilder builder, IReadOnlyList<InteractionAttributeAggregate> aggregatedAttributes)
+    {
+        if (aggregatedAttributes.Count == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var aggregate in aggregatedAttributes)
+        {
+            builder.AppendLine($"- {aggregate.Type} / {aggregate.Relation ?? "no-relation"} / {aggregate.Value} (count: {aggregate.Occurrences})");
+        }
+    }
+
+    /// <summary>
+    /// Appends the full visible interaction history with date, title, summary, and interaction-scoped notes.
+    /// </summary>
+    private static void AppendInteractionHistory(StringBuilder builder, IReadOnlyList<InteractionEntity> interactions)
+    {
+        if (interactions.Count == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var interaction in interactions)
+        {
+            string when = ConversionHeuristics.BestNonEmpty(interaction.StartedAtUtc, interaction.EndedAtUtc) ?? "unknown";
+            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
+
+            string? summary = NormalizeMultiline(interaction.Summary);
+            if (!string.IsNullOrWhiteSpace(summary))
+            {
+                builder.AppendLine($"  Summary: {Truncate(summary, 500)}");
+            }
+
+            var interactionAttributes = interaction.Attributes
+                .Where(attribute => !string.IsNullOrWhiteSpace(attribute.Value))
+                .OrderBy(attribute => attribute.Type)
+                .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            foreach (var attribute in interactionAttributes)
+            {
+                builder.AppendLine($"  Attribute: {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value}");
+            }
+
+            var interactionNotes = interaction.Notes
+                .Where(note => !string.IsNullOrWhiteSpace(note.Text))
+                .OrderBy(note => note.Type)
+                .ThenBy(note => note.CreatedUtc)
+                .ToArray();
+            foreach (var note in interactionNotes)
+            {
+                builder.AppendLine($"  Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
+            }
         }
     }
 

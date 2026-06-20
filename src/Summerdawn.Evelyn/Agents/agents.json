@@ -55,6 +55,13 @@
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-deduplication-system-prompt.md",
       "Tools": [ "execute_sql" ]
+    },
+    {
+      "Key": "contact-rollup",
+      "Description": "Applies interaction-derived contact history patches, relationship classification, and rollup notes/attributes",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "Prompts/contact-rollup-system-prompt.md",
+      "Tools": []
     }
   ]
 }

@@ -25,9 +25,10 @@ CREATE TABLE Contact (
     FamilyName       TEXT,
     PrimaryCompany   TEXT,
     PrimaryTitle     TEXT,
-    StrengthScore    REAL,
-    StrengthLabel    TEXT,
     Summary          TEXT,
+    History          TEXT,
+    Relationship     TEXT,
+    RelationshipStrength TEXT,
     State            TEXT,
     NeedsEnrichment  INTEGER NOT NULL,
     LastRollupUtc    TEXT,
@@ -215,4 +216,5 @@ CREATE TABLE InteractionNote (
 - Join `Contact` → `ContactAttribute` or `ContactNote` for extracted facts and notes about a person.
 - Join `Contact` → `ParticipationForQuery` → `InteractionForQuery` to find all interactions for a person.
 - Join `InteractionForQuery` → `InteractionAttribute` or `InteractionNote` to filter by extracted tags, facts, and notes.
-- `StrengthScore` ranges from 0.0 (no relationship) to 1.0 (very strong). Order by `StrengthScore DESC` to find closest contacts.
+- `Contact.Relationship` uses an enum-like text value. The full set is `Unknown`, `Professional`, `Personal`, `Friend`, `Family`, `Recruiter`, `Client`, `Mentor`, `Mentee`, `Partner`, `Other`. Treat `Unknown` as "not enough evidence to classify" and `Other` as "known relationship, but outside listed categories."
+- Use `RelationshipStrength` (`Weak`, `Medium`, `Strong`) and interaction recency/frequency for proximity-style ranking.

@@ -212,6 +212,67 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// Runs the contact-rollup pass over all contacts with newer visible interaction evidence.
+    /// </summary>
+    public async Task<RefinementResult> RollupContactsAsync(CancellationToken cancellationToken = default)
+    {
+        int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
+        logger.LogInformation(
+            "Starting contact rollup for {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
+            startingContactCount,
+            MaxConcurrentWorkers);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var rollupStats = await ExecuteContactRollupAsync(stats, cancellationToken);
+        int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
+
+        var result = new RefinementResult(0, 0, 0, rollupStats.Processed, rollupStats.Skipped, rollupStats.Errors,
+            new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+
+        logger.LogInformation(
+            "Finished contact rollup with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
+            result.ContactsProcessed,
+            result.ContactsSkipped,
+            result.Errors,
+            remainingContactCount);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Runs contact rollup for one chosen contact id regardless of rollup timestamp eligibility.
+    /// </summary>
+    public async Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
+        var result = await worker.RunAsync(contactId, cancellationToken);
+        switch (result.Status)
+        {
+            case ContactRollupWorker.ContactRollupWorkStatus.RolledUp:
+                processed++;
+                IncrementStat(stats, "Rollup");
+                IncrementStat(stats, $"Rollup:{result.SourceKind}");
+                break;
+            case ContactRollupWorker.ContactRollupWorkStatus.Skipped:
+                skipped++;
+                IncrementStat(stats, "Rollup:Skipped");
+                break;
+            case ContactRollupWorker.ContactRollupWorkStatus.Error:
+                errors++;
+                break;
+        }
+
+        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <inheritdoc />
     public void Dispose() => interactionMutationGate.Dispose();
 
@@ -396,6 +457,72 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
+    /// Runs the contact-rollup pass after interaction enrichment and deduplication have established visible contact evidence.
+    /// </summary>
+    private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
+    {
+        var contactRows = await dbContext.Contacts
+            .AsNoTracking()
+            .Where(contact =>
+                dbContext.Participations.Any(participation =>
+                    participation.ContactIdentity.ContactId == contact.Id &&
+                    !participation.Interaction.NeedsEnrichment &&
+                    !participation.Interaction.IsConfidential &&
+                    !participation.Interaction.IsIrrelevant &&
+                    (contact.LastRollupUtc == null || participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc)))
+            .OrderBy(contact => contact.Id)
+            .Select(contact => new
+            {
+                contact.Id,
+                contact.SourceKind,
+            })
+            .ToListAsync(cancellationToken);
+
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = MaxConcurrentWorkers,
+            CancellationToken = cancellationToken,
+        };
+
+        await Parallel.ForEachAsync(
+            contactRows,
+            parallelOptions,
+            async (contactRow, token) =>
+            {
+                await using var scope = serviceScopeFactory.CreateAsyncScope();
+                var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
+                var result = await worker.RunAsync(contactRow.Id, token);
+                switch (result.Status)
+                {
+                    case ContactRollupWorker.ContactRollupWorkStatus.RolledUp:
+                        Interlocked.Increment(ref processed);
+                        IncrementStat(stats, "Rollup");
+                        IncrementStat(stats, $"Rollup:{result.SourceKind ?? contactRow.SourceKind}");
+                        break;
+                    case ContactRollupWorker.ContactRollupWorkStatus.Skipped:
+                        Interlocked.Increment(ref skipped);
+                        IncrementStat(stats, "Rollup:Skipped");
+                        break;
+                    case ContactRollupWorker.ContactRollupWorkStatus.Error:
+                        Interlocked.Increment(ref errors);
+                        break;
+                }
+            });
+
+        logger.LogInformation(
+            "Finished contact rollup worker pass with {Processed} processed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} contacts remaining.",
+            processed,
+            skipped,
+            errors,
+            contactRows.Count - processed - skipped);
+
+        return new ContactStageStats(processed, skipped, errors);
+    }
+
+    /// <summary>
     /// Counts the interactions that still remain in the stage-three queue.
     /// </summary>
     private Task<int> CountRemainingInteractionsAsync(CancellationToken cancellationToken) =>
@@ -410,6 +537,20 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private Task<int> CountRemainingContactsAsync(CancellationToken cancellationToken) =>
         dbContext.Contacts.CountAsync(contact => contact.NeedsEnrichment, cancellationToken);
+
+    /// <summary>
+    /// Counts the contacts that currently have newer visible interaction evidence than their last rollup timestamp.
+    /// </summary>
+    private Task<int> CountRemainingRollupContactsAsync(CancellationToken cancellationToken) =>
+        dbContext.Contacts.CountAsync(
+            contact =>
+                dbContext.Participations.Any(participation =>
+                    participation.ContactIdentity.ContactId == contact.Id &&
+                    !participation.Interaction.NeedsEnrichment &&
+                    !participation.Interaction.IsConfidential &&
+                    !participation.Interaction.IsIrrelevant &&
+                    (contact.LastRollupUtc == null || participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc)),
+            cancellationToken);
 
     /// <summary>
     /// Counts the unresolved identities that still remain in the deduplication queue.

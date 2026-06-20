@@ -199,6 +199,42 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
+    /// Runs stage-three contact rollup on all contacts with newer interaction evidence.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task RollupContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().RollupContactsAsync(cancellationToken);
+
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
+    /// Runs stage-three contact rollup for one chosen derived contact identifier.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task RollupContactAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var result = await services.GetRequiredService<RefinementService>().RollupContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+
+        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
+        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
+        Console.WriteLine($"errors={result.Errors}");
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.WriteLine($"{key}={value}");
+        }
+    }
+
+    /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>

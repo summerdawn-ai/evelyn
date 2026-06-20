@@ -44,5 +44,9 @@ public enum DataSourceKind
     /// Specifies data produced by interaction enrichment.
     /// </summary>
     InteractionEnrichment,
-}
 
+    /// <summary>
+    /// Specifies data produced by contact rollup.
+    /// </summary>
+    ContactRollup,
+}

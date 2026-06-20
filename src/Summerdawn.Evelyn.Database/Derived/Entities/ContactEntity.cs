@@ -43,19 +43,24 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? PrimaryTitle { get; set; }
 
     /// <summary>
-    /// Gets or sets the derived relationship strength score.
-    /// </summary>
-    public double? StrengthScore { get; set; }
-
-    /// <summary>
-    /// Gets or sets the derived relationship strength label.
-    /// </summary>
-    public string? StrengthLabel { get; set; }
-
-    /// <summary>
     /// Gets or sets the derived summary of the contact.
     /// </summary>
     public string? Summary { get; set; }
+
+    /// <summary>
+    /// Gets or sets the interaction-derived relationship history with the contact.
+    /// </summary>
+    public string? History { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived relationship category for the contact.
+    /// </summary>
+    public ContactRelationship? Relationship { get; set; }
+
+    /// <summary>
+    /// Gets or sets the derived relationship strength for the contact.
+    /// </summary>
+    public RelationshipStrength? RelationshipStrength { get; set; }
 
     /// <summary>
     /// Gets the user-facing derived state of the contact.

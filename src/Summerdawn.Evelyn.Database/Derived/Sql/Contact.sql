@@ -5,9 +5,10 @@ CREATE TABLE IF NOT EXISTS Contact (
     FamilyName      TEXT,
     PrimaryCompany  TEXT,
     PrimaryTitle    TEXT,
-    StrengthScore   REAL,
-    StrengthLabel   TEXT,
     Summary         TEXT,
+    History         TEXT,
+    Relationship    TEXT,
+    RelationshipStrength TEXT,
     State           TEXT GENERATED ALWAYS AS (
         CASE
             WHEN NeedsEnrichment = 1 THEN 'Draft'
