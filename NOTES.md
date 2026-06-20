@@ -76,8 +76,11 @@ This file is append-only. Existing entries are historical records and later chan
 
 ### Agents
 
+- **Contact enrichment and rollup both provide the current contact state back to the agent** — sending the existing summary/history and agent-owned rows helps reruns stay consistent and reduces avoidable churn when the evidence has not materially changed.
 - **Contact rollup lets the agent judge relationship strength** — the model can weigh richer evidence than a fixed formula, including interaction history, durable notes, and softer relationship signals; a future decay pass can lower stale strength over time when fresh interactions stop.
-- **Contact rollup asks the agent for patches, not full desired state** — the worker runs whenever new interaction evidence arrives, so minimal `null`/empty output reduces drift risk and keeps output-token cost low when nothing meaningful changed.
+- **Contact rollup asks the agent for current-state-aware patches, not full desired state** — the worker runs whenever new interaction evidence arrives, so minimal `null`/empty output reduces drift risk, helps the existing history stay stable across reruns, and keeps output-token cost low when nothing meaningful changed.
+- **Interaction-derived contact notes are add-only for now** — rollup can promote durable notes upward from interactions, but it does not yet try to retract or rewrite older `ContactRollup` notes until there is a clearer note lifecycle model.
+- **Rollup uses aggregates and per-interaction history for different jobs** — grouped interaction attributes are better evidence for durable contact-level inferences like recurring interests, while per-interaction snippets are what make relationship history text believable and specific.
 
 ### AI Agent Layer Design
 
