@@ -123,21 +123,49 @@ CREATE TABLE Interaction (
 );
 ```
 
-### Participation
-Which contacts participated in which interactions.
+### InteractionForQuery
+Query-facing interaction projection that excludes confidential and irrelevant rows.
 
 ```sql
-CREATE TABLE Participation (
-    Id             TEXT NOT NULL PRIMARY KEY,
-    InteractionId  TEXT NOT NULL REFERENCES Interaction(Id) ON DELETE CASCADE,
-    ContactId      TEXT NOT NULL REFERENCES Contact(Id) ON DELETE CASCADE,
-    SourceMethod   TEXT NOT NULL,
-    SourceKind     TEXT NOT NULL,
-    SourceConfidence REAL,
-    SourceEvidence TEXT,
-    CreatedUtc     TEXT NOT NULL,
-    LastUpdatedUtc TEXT NOT NULL
-);
+CREATE VIEW InteractionForQuery AS
+SELECT
+    Id,
+    Type,
+    Title,
+    Description,
+    Summary,
+    StartedAtUtc,
+    EndedAtUtc,
+    State,
+    NeedsEnrichment,
+    SourceMethod,
+    SourceKind,
+    SourceConfidence,
+    SourceEvidence,
+    SourceReference,
+    CreatedUtc,
+    LastUpdatedUtc
+FROM Interaction
+WHERE IsConfidential = 0
+  AND IsIrrelevant = 0;
+```
+
+### ParticipationForQuery
+Query-facing participation link between contacts and interactions.
+
+```sql
+CREATE VIEW ParticipationForQuery AS
+SELECT
+    Id,
+    InteractionId,
+    ContactId,
+    SourceMethod,
+    SourceKind,
+    SourceConfidence,
+    SourceEvidence,
+    CreatedUtc,
+    LastUpdatedUtc
+FROM SomeUnderlyingParticipationSource;
 ```
 
 ### InteractionAttribute
@@ -185,6 +213,6 @@ CREATE TABLE InteractionNote (
 - Join `Contact` → `ContactIdentity` to find contacts by email address or LinkedIn URL.
 - `Contact.SourceKind` and `Interaction.SourceKind` describe the source category, while `SourceMethod` says whether the row was created deterministically, manually, or by an LLM.
 - Join `Contact` → `ContactAttribute` or `ContactNote` for extracted facts and notes about a person.
-- Join `Contact` → `Participation` → `Interaction` to find all interactions for a person.
-- Join `Interaction` → `InteractionAttribute` or `InteractionNote` to filter by extracted tags, facts, and notes.
+- Join `Contact` → `ParticipationForQuery` → `InteractionForQuery` to find all interactions for a person.
+- Join `InteractionForQuery` → `InteractionAttribute` or `InteractionNote` to filter by extracted tags, facts, and notes.
 - `StrengthScore` ranges from 0.0 (no relationship) to 1.0 (very strong). Order by `StrengthScore DESC` to find closest contacts.

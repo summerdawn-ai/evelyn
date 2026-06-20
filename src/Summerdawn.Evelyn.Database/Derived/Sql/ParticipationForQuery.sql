@@ -1,7 +1,7 @@
 -- Exposes participations joined through ContactIdentity to a resolved ContactId.
 -- Rows where ContactIdentity.ContactId IS NULL are excluded — those identities are
 -- still pending deduplication and should not surface in query or rollup results.
-CREATE VIEW IF NOT EXISTS ParticipationResolved AS
+CREATE VIEW IF NOT EXISTS ParticipationForQuery AS
 SELECT
     p.Id,
     p.InteractionId,
