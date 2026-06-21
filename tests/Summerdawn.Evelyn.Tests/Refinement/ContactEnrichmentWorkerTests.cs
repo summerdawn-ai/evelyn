@@ -33,8 +33,8 @@ public sealed class ContactEnrichmentWorkerTests
                 new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null),
                 new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", "2024-03-04", null)),
             new FakeLinkedInProfileClient(null),
-            new FakeContactEnricher(
-                new ContactEnricherResult(
+            new FakeContactEnrichmentProcessor(
+                new ContactEnrichmentResult(
                     new ContactEnrichmentContactDetails("Alice Example", "Alice", "Example", "Example Corp", "AI Recruiter"),
                     "Recruiter focused on AI hiring and developer communities.",
                     [
@@ -86,7 +86,7 @@ public sealed class ContactEnrichmentWorkerTests
             dbContext,
             new FakeRawRepository(new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null), null),
             new FakeLinkedInProfileClient(null),
-            new FakeContactEnricher(new ContactEnricherResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], [])),
+            new FakeContactEnrichmentProcessor(new ContactEnrichmentResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], [])),
             NullLogger<ContactEnrichmentWorker>.Instance);
 
         var result = await worker.RunAsync("contact-1");
@@ -186,9 +186,9 @@ public sealed class ContactEnrichmentWorkerTests
         public Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default) => Task.FromResult(result);
     }
 
-    private sealed class FakeContactEnricher(ContactEnricherResult result) : IContactEnricher
+    private sealed class FakeContactEnrichmentProcessor(ContactEnrichmentResult result) : IContactEnrichmentProcessor
     {
-        public Task<ContactEnricherResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default) => Task.FromResult(result);
+        public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default) => Task.FromResult(result);
     }
 
     private sealed class DerivedDatabaseFixture(string databasePath) : IAsyncDisposable

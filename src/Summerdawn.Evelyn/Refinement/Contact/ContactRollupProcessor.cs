@@ -7,8 +7,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Calls the contact-rollup agent and parses the structured patch result.
 /// </summary>
-public sealed class ContactRollupEnricher(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactRollupEnricher> logger)
-    : IContactRollupEnricher, IDisposable
+public sealed class ContactRollupProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactRollupProcessor> logger)
+    : IContactRollupProcessor, IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactRollup, services));
     private bool disposed;

@@ -7,8 +7,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Calls the contact-enrichment agent and parses the structured result.
 /// </summary>
-public sealed class ContactEnricher(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnricher> logger)
-    : IContactEnricher, IDisposable
+public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnrichmentProcessor> logger)
+    : IContactEnrichmentProcessor, IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
     private bool disposed;
@@ -16,7 +16,7 @@ public sealed class ContactEnricher(IAIAgentFactory factory, IServiceProvider se
     /// <summary>
     /// Builds and enriches one contact from its derived source context.
     /// </summary>
-    public async Task<ContactEnricherResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default)
+    public async Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(context);
         return await RunAsync(enrichmentPrompt, cancellationToken);
@@ -25,7 +25,7 @@ public sealed class ContactEnricher(IAIAgentFactory factory, IServiceProvider se
     /// <summary>
     /// Runs the contact enrichment agent against a pre-built prompt.
     /// </summary>
-    public async Task<ContactEnricherResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
+    public async Task<ContactEnrichmentResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         var session = await agent.CreateSessionAsync(cancellationToken);

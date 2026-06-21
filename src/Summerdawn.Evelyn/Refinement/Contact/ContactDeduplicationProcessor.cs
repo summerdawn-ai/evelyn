@@ -9,8 +9,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Calls the contact-deduplication agent and parses the structured result.
 /// </summary>
-public sealed class ContactDeduplicator(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactDeduplicator> logger)
-    : IContactDeduplicator, IDisposable
+public sealed class ContactDeduplicationProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactDeduplicationProcessor> logger)
+    : IContactDeduplicationProcessor, IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactDeduplication, services));
     private bool disposed;

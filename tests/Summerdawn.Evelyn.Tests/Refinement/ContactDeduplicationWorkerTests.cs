@@ -18,7 +18,7 @@ public sealed class ContactDeduplicationWorkerTests
         bool agentCalled = false;
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ =>
+            new FakeContactDeduplicationProcessor(_ =>
             {
                 agentCalled = true;
                 return new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, "No meaningful evidence");
@@ -46,7 +46,7 @@ public sealed class ContactDeduplicationWorkerTests
         bool agentCalled = false;
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ =>
+            new FakeContactDeduplicationProcessor(_ =>
             {
                 agentCalled = true;
                 return new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Distinct participant worth keeping");
@@ -71,7 +71,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => throw new Xunit.Sdk.XunitException("Agent should not be called.")),
+            new FakeContactDeduplicationProcessor(_ => throw new Xunit.Sdk.XunitException("Agent should not be called.")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -94,7 +94,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Attach, "contact-1", "Same person as existing contact")),
+            new FakeContactDeduplicationProcessor(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Attach, "contact-1", "Same person as existing contact")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -123,7 +123,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Distinct person worth keeping")),
+            new FakeContactDeduplicationProcessor(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Promote, null, "Distinct person worth keeping")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -153,7 +153,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, "Protected LinkedIn profile")),
+            new FakeContactDeduplicationProcessor(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Delete, null, "Protected LinkedIn profile")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -172,7 +172,7 @@ public sealed class ContactDeduplicationWorkerTests
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(
             dbContext,
-            new FakeContactDeduplicator(_ => throw new Xunit.Sdk.XunitException("Agent should not be called.")),
+            new FakeContactDeduplicationProcessor(_ => throw new Xunit.Sdk.XunitException("Agent should not be called.")),
             NullLogger<ContactDeduplicationWorker>.Instance);
 
         var result = await worker.RunAsync("identity-1");
@@ -238,7 +238,7 @@ public sealed class ContactDeduplicationWorkerTests
             SourceEvidence = "seed",
         };
 
-    private sealed class FakeContactDeduplicator(Func<ContactDeduplicationContext, ContactDeduplicationDecision> handler) : IContactDeduplicator
+    private sealed class FakeContactDeduplicationProcessor(Func<ContactDeduplicationContext, ContactDeduplicationDecision> handler) : IContactDeduplicationProcessor
     {
         public Task<ContactDeduplicationDecision> DeduplicateAsync(ContactDeduplicationContext context, CancellationToken cancellationToken = default) =>
             Task.FromResult(handler(context));

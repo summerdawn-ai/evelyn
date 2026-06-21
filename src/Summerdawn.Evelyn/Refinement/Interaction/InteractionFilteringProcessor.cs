@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Runs the privacy gate first and, when the interaction survives, the source-appropriate importance gate for a single interaction.
 /// </summary>
-public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilter> logger) : IDisposable
+public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilteringProcessor> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
     private readonly Lazy<Task<AIAgent>> conversationImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationImportanceFilter, services));
@@ -25,7 +25,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
     /// <param name="interactionType">The derived interaction type.</param>
     /// <param name="cancellationToken">Cancels interaction filtering.</param>
     /// <returns>The privacy and importance outcome for the interaction.</returns>
-    public async Task<InteractionFilterResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, InteractionType interactionType, CancellationToken cancellationToken = default)
+    public async Task<InteractionFilteringResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, InteractionType interactionType, CancellationToken cancellationToken = default)
     {
         // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
@@ -35,7 +35,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
         var privacyPayload = TryParsePrivacyPayload(privacyResponse);
         if (privacyPayload?.IsPrivate == true)
         {
-            return new InteractionFilterResult(true, false, privacyPayload.Reason);
+            return new InteractionFilteringResult(true, false, privacyPayload.Reason);
         }
 
         // Reuse the conversation importance filter for both email and LinkedIn conversations.
@@ -49,7 +49,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
 
         if (importanceKey is null)
         {
-            return new InteractionFilterResult(false, false, null);
+            return new InteractionFilteringResult(false, false, null);
         }
 
         // Default malformed importance payloads to "important" so parsing issues do not hide interactions.
@@ -61,7 +61,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
         var importancePayload = TryParseImportancePayload(importanceResponse);
         if (importancePayload?.IsImportant == false)
         {
-            return new InteractionFilterResult(false, true, importancePayload.Reason);
+            return new InteractionFilteringResult(false, true, importancePayload.Reason);
         }
 
         if (importancePayload is null)
@@ -69,7 +69,7 @@ public sealed class InteractionFilter(IAIAgentFactory factory, IServiceProvider 
             logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
-        return new InteractionFilterResult(false, false, null);
+        return new InteractionFilteringResult(false, false, null);
     }
 
     /// <summary>

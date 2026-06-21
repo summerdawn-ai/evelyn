@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Rolls one contact up from its interaction-derived evidence.
 /// </summary>
-public interface IContactRollupEnricher
+public interface IContactRollupProcessor
 {
     /// <summary>
     /// Builds and rolls up one contact from its interaction-derived evidence.

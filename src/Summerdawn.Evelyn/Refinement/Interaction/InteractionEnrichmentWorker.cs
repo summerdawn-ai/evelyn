@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Runs the stage-three pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
-public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilter filter, InteractionEnricher interactionEnricher, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
+public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
 {
     /// <summary>
     /// Processes one interaction work item and returns whether it was enriched, filtered, skipped, or failed.
@@ -42,7 +42,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // worth enriching at all. This keeps the expensive agent call and any contact mutations off the path
             // for confidential or irrelevant items.
             var rawContent = await rawContentLoader.LoadAsync(sourceReference, cancellationToken);
-            var filterResult = await filter.FilterAsync(interaction, rawContent, interaction.Type, cancellationToken);
+            var filterResult = await filteringProcessor.FilterAsync(interaction, rawContent, interaction.Type, cancellationToken);
             var now = DateTimeOffset.UtcNow;
 
             if (filterResult.IsPrivate || filterResult.IsIrrelevant)
@@ -75,7 +75,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
             // Run the enrichment agent before taking the mutation gate. The agent call is the slow part, and
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
-            var enrichment = await interactionEnricher.EnrichAsync(interaction, rawContent, cancellationToken);
+            var enrichment = await interactionEnrichmentProcessor.EnrichAsync(interaction, rawContent, cancellationToken);
 
             // Mention creation and the final writes are serialized because they mutate shared graph state.
             // Inside the gate, this worker turns agent suggestions into participations, then commits the
@@ -303,7 +303,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     private static bool SupportsSuggestedParticipations(InteractionType interactionType) =>
         interactionType == InteractionType.CalendarEvent;
 
-    private static string DescribeFilteredOutcome(InteractionFilterResult filterResult) =>
+    private static string DescribeFilteredOutcome(InteractionFilteringResult filterResult) =>
         filterResult switch
         {
             { IsPrivate: true } => "FilteredPrivate",

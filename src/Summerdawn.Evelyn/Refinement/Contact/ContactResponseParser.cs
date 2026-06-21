@@ -12,7 +12,7 @@ internal static class ContactResponseParser
     /// <summary>
     /// Parses a raw contact-enrichment response into the expected desired-state contract.
     /// </summary>
-    public static ContactEnricherResult? TryParseEnrichmentResult(string response)
+    public static ContactEnrichmentResult? TryParseEnrichmentResult(string response)
     {
         string trimmed = StripCodeFence(response);
 
@@ -31,7 +31,7 @@ internal static class ContactResponseParser
                 attributes = ParseLegacyTopics(topicsElement);
             }
 
-            return new ContactEnricherResult(contact, NormalizeNull(summary), attributes, notes);
+            return new ContactEnrichmentResult(contact, NormalizeNull(summary), attributes, notes);
         }
         catch (JsonException)
         {
