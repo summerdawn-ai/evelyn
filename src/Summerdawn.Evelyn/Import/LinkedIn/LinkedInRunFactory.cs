@@ -1,13 +1,13 @@
 using System.Text.Json;
 
-using Microsoft.Extensions.Configuration;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
 /// Creates and resumes LinkedIn download runs.
 /// </summary>
-public sealed class LinkedInRunFactory(IConfiguration configuration)
+public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> options)
 {
     private static readonly JsonSerializerOptions CamelCaseJsonOptions = new()
     {
@@ -21,7 +21,7 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
     /// <param name="output">The export output root.</param>
     public LinkedInRun Create(LinkedInDownloadResource resource, string? output = null)
     {
-        string userId = GetUserId();
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
@@ -76,12 +76,6 @@ public sealed class LinkedInRunFactory(IConfiguration configuration)
             StartedAtUtc = DateTimeOffset.UtcNow,
             SourceRunFolder = sourceRunFolder,
         };
-    }
-
-    private string GetUserId()
-    {
-        var section = configuration.GetSection("LinkedIn");
-        return section["UserId"]!;
     }
 
     private static LinkedInResourceDefinition GetResourceDefinition(LinkedInDownloadResource resource) =>

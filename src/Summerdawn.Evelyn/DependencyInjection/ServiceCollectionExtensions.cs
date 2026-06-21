@@ -46,6 +46,18 @@ public static class ServiceCollectionExtensions
         {
             refinementOptions.MaxConcurrentWorkers = options.Refinement.MaxConcurrentWorkers;
         });
+        services.Configure<LinkedInConnectorOptions>(linkedInOptions =>
+        {
+            linkedInOptions.UserId = options.Connectors.LinkedIn.UserId;
+            linkedInOptions.AccessToken = options.Connectors.LinkedIn.AccessToken;
+        });
+        services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
+        {
+            microsoftOptions.TenantId = options.Connectors.Microsoft.TenantId;
+            microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
+            microsoftOptions.ClientId = options.Connectors.Microsoft.ClientId;
+            microsoftOptions.ClientSecret = options.Connectors.Microsoft.ClientSecret;
+        });
 
         // --- Resolve the three local database files from the configured data directory. ---
         string dataDirectory = options.DataDirectory;
