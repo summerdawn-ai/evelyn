@@ -74,7 +74,9 @@ This file is append-only. Existing entries are historical records and later chan
 - **Contact enrichment prompts now only surface source-backed contact identities** — the builder filters out interaction-participant, interaction-mention, and email identities, and the prompt text now makes the derived-contact plus cached-profile fallback explicit so missing raw rows do not lower fidelity.
 - **`ObservedUtc` has been removed from note and attribute rows for now** — we could not define a crisp, consistently useful meaning for it across Outlook notes, public-profile facts, and interaction-derived statements, and the field kept collapsing into a fuzzy mix of provenance time, fact-validity time, and event time. Enrichment/output contracts and the derived schema now omit it until there is a clear timestamp model with a real use case and separate fields for separate meanings.
 
-### Agents
+- **Refinement naming now splits workers from processors** — stage-three work uses `*Worker` for eligibility and persistence, `*Processor` for prompt/parse logic, and feature-local `Models` folders for shared payloads and results so the refinement namespace no longer mixes older refinement vocabulary.
+
+## Agents
 
 - **Contact enrichment and rollup both provide the current contact state back to the agent** — sending the existing summary/history and agent-owned rows helps reruns stay consistent and reduces avoidable churn when the evidence has not materially changed.
 - **Contact rollup lets the agent judge relationship strength** — the model can weigh richer evidence than a fixed formula, including interaction history, durable notes, and softer relationship signals; a future decay pass can lower stale strength over time when fresh interactions stop.

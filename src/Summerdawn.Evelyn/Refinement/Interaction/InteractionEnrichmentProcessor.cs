@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Calls the interaction enrichment agent and parses the structured result.
 /// </summary>
-public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnricher> logger) : IDisposable
+public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnrichmentProcessor> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> conversationAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationEnrichment, services));
     private readonly Lazy<Task<AIAgent>> eventAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventEnrichment, services));
@@ -19,7 +19,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
     /// <summary>
     /// Builds and enriches one interaction from its derived entity and raw source material.
     /// </summary>
-    public async Task<InteractionEnricherResult> EnrichAsync(InteractionEntity interaction, InteractionRawContent rawContent, CancellationToken cancellationToken = default)
+    public async Task<InteractionEnrichmentResult> EnrichAsync(InteractionEntity interaction, InteractionRawContent rawContent, CancellationToken cancellationToken = default)
     {
         string enrichmentPrompt = promptBuilder.BuildEnrichmentPrompt(interaction, rawContent);
         return await RunAsync(interaction.Type, enrichmentPrompt, cancellationToken);
@@ -28,7 +28,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
     /// <summary>
     /// Runs the interaction enrichment agent against a pre-built prompt.
     /// </summary>
-    public async Task<InteractionEnricherResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
+    public async Task<InteractionEnrichmentResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await GetAgentAsync(interactionType);
         var session = await agent.CreateSessionAsync(cancellationToken);
@@ -37,7 +37,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
         if (payload is null)
         {
             logger.LogWarning("Failed to parse interaction enrichment payload.");
-            return new InteractionEnricherResult(null, [], []);
+            return new InteractionEnrichmentResult(null, [], []);
         }
 
         return payload;
@@ -61,7 +61,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
     /// <summary>
     /// Parses the enrichment agent response into summary, topic, and suggested-mention output.
     /// </summary>
-    private static InteractionEnricherResult? TryParsePayload(string response)
+    private static InteractionEnrichmentResult? TryParsePayload(string response)
     {
         string trimmed = response.Trim();
         if (trimmed.StartsWith("```", StringComparison.Ordinal))
@@ -136,7 +136,7 @@ public sealed class InteractionEnricher(IAIAgentFactory factory, IServiceProvide
                 }
             }
 
-            return new InteractionEnricherResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedMentions);
+            return new InteractionEnrichmentResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedMentions);
         }
         catch (JsonException)
         {

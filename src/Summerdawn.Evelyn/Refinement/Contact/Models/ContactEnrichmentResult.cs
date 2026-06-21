@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <param name="Summary">The objective contact summary, when one could be inferred.</param>
 /// <param name="Attributes">The desired contact-enrichment-owned attributes.</param>
 /// <param name="Notes">The desired contact-enrichment-owned notes.</param>
-public sealed record ContactEnricherResult(ContactEnrichmentContactDetails Contact, string? Summary, IReadOnlyList<ContactEnrichmentAttribute> Attributes,
+public sealed record ContactEnrichmentResult(ContactEnrichmentContactDetails Contact, string? Summary, IReadOnlyList<ContactEnrichmentAttribute> Attributes,
     IReadOnlyList<ContactEnrichmentNote> Notes)
 {
     /// <summary>

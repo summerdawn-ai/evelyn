@@ -8,16 +8,6 @@ namespace Summerdawn.Evelyn.Refinement;
 public static class SourceReferenceParser
 {
     /// <summary>
-    /// Gets the interaction types that can proceed through stage-three interaction enrichment.
-    /// </summary>
-    public static IReadOnlyList<InteractionType> EnrichableInteractionTypes { get; } =
-    [
-        InteractionType.EmailConversation,
-        InteractionType.LinkedInConversation,
-        InteractionType.CalendarEvent,
-    ];
-
-    /// <summary>
     /// Parses a source reference into a structured representation when the interaction type is enrichable.
     /// </summary>
     /// <param name="sourceKind">The interaction source kind stored on the interaction row.</param>
@@ -48,4 +38,3 @@ public static class SourceReferenceParser
         };
     }
 }
-

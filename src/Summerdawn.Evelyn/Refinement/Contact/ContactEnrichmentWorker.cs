@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, IContactEnricher contactEnricher,
+public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
     /// <summary>
@@ -42,7 +42,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             }
 
             // Persist the desired state and clear only the source-backed enrichment flag so rollup stays independently scheduled.
-            var result = await contactEnricher.EnrichAsync(context, cancellationToken);
+            var result = await contactEnrichmentProcessor.EnrichAsync(context, cancellationToken);
             await SaveContactEnrichmentAsync(contact, result, cancellationToken);
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
@@ -67,7 +67,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         var rawLinkedInConnection = linkedInProfileUrl is null ? null : await rawRepository.LoadLinkedInConnectionAsync(linkedInProfileUrl, cancellationToken);
         var linkedInPublicProfile = linkedInProfileUrl is null ? null : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
 
-        // Keep all source material in one prompt context so the enricher does not need to perform more I/O.
+        // Keep all source material in one prompt context so the processor does not need to perform more I/O.
         return new ContactEnrichmentContext(contact, rawOutlookContact, rawLinkedInConnection, linkedInPublicProfile);
     }
 
@@ -92,7 +92,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// <summary>
     /// Saves one contact's desired enrichment state and updates only the ContactEnrichment-owned rows that actually changed.
     /// </summary>
-    private async Task SaveContactEnrichmentAsync(ContactEntity contact, ContactEnricherResult result, CancellationToken cancellationToken)
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, ContactEnrichmentResult result, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 

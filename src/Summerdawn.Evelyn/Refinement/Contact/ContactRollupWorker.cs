@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Rolls one contact up from interaction-derived evidence inside its own scoped service graph.
 /// </summary>
-public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupEnricher rollupEnricher, ILogger<ContactRollupWorker> logger)
+public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
 {
     /// <summary>
     /// Loads, rolls up, and saves one contact work item.
@@ -56,7 +56,7 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
             }
 
             var context = new ContactRollupContext(contact, visibleInteractions, BuildAggregatedInteractionAttributes(visibleInteractions));
-            var patch = await rollupEnricher.RollupAsync(context, cancellationToken);
+            var patch = await rollupProcessor.RollupAsync(context, cancellationToken);
             await SaveContactRollupAsync(contact, patch, runStartedUtc, cancellationToken);
             logger.LogInformation("Rolled up contact {Contact}.", contact.ToDisplayString());
             return new ContactRollupWorkResult(ContactRollupWorkStatus.RolledUp, contact.SourceKind);

@@ -16,7 +16,7 @@ Summerdawn.Evelyn/
 ├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
-└── Refinement/            # Stage-three interaction and contact refinement workers and builders
+└── Refinement/            # Stage-three interaction and contact refinement workers, processors, and Models subfolders
 ```
 
 ## Key Namespaces
@@ -60,16 +60,18 @@ Key helpers:
 
 Owns stage-three refinement on top of the derived graph.
 
+Worker types own eligibility and persistence. Processor types own the prompt/parse logic that turns one work item into a structured result.
+
 `RefinementService`:
 
 - queries enrichable interaction/contact IDs from `derived.db`
 - creates a scope per interaction/contact worker
 - reloads interaction source context from `raw.db` via `SourceReference`
-- runs interaction and contact agent calls with bounded parallelism while serializing derived-db writes
+- runs interaction and contact processor calls with bounded parallelism while serializing derived-db writes
 - filters and enriches collated interactions
 - adds deterministic participations and event-only suggested mention participations
 - enriches contacts from the current derived contact, Outlook contact identity, LinkedIn profile identity, optional raw Outlook data, optional raw LinkedIn connection data, and optional shared-cache profile data into canonical contact fields, objective summaries, structured attributes, and profile-excerpt notes
-- deduplicates unresolved identities by skipping unstable interaction evidence, deleting throwaway identities, and using an agent-backed attach/promote/delete decision for surviving identities
+- deduplicates unresolved identities by skipping unstable interaction evidence, deleting throwaway identities, and using a processor-backed attach/promote/delete decision for surviving identities
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 

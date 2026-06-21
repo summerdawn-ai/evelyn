@@ -15,6 +15,13 @@ namespace Summerdawn.Evelyn.Orchestration;
 public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options,
     ILogger<RefinementService> logger) : IDisposable
 {
+    private static IReadOnlyList<InteractionType> EnrichableInteractionTypes { get; } =
+    [
+        InteractionType.EmailConversation,
+        InteractionType.LinkedInConversation,
+        InteractionType.CalendarEvent,
+    ];
+
     private readonly SemaphoreSlim interactionMutationGate = new(1, 1);
 
     /// <summary>
@@ -285,7 +292,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             .AsNoTracking()
             .Where(interaction =>
                 interaction.NeedsEnrichment &&
-                SourceReferenceParser.EnrichableInteractionTypes.Contains(interaction.Type))
+                EnrichableInteractionTypes.Contains(interaction.Type))
             .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
             .ThenBy(interaction => interaction.CreatedUtc)
             .ThenBy(interaction => interaction.Id)
@@ -529,7 +536,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         dbContext.Interactions.CountAsync(
             interaction =>
                 interaction.NeedsEnrichment &&
-                SourceReferenceParser.EnrichableInteractionTypes.Contains(interaction.Type),
+                EnrichableInteractionTypes.Contains(interaction.Type),
             cancellationToken);
 
     /// <summary>
