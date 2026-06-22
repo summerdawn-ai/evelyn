@@ -3,14 +3,14 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class LinkedInInteractionConverterTests
+public sealed class LinkedInConversationConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithSplitConversation_ReturnsLinkedInInteraction()
     {
         var contactManager = new StubContactManager(("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
             ("https://www.linkedin.com/in/bob-example", "Bob Example", "contact-bob"));
-        var converter = new LinkedInInteractionConverter(contactManager);
+        var converter = new LinkedInConversationConversionProcessor(contactManager);
 
         SplitLinkedInConversation[] conversations =
         [

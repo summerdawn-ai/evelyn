@@ -4,7 +4,7 @@ namespace Summerdawn.Evelyn.Conversion;
 /// <summary>
 /// Converts split email conversation windows into derived interactions and participations.
 /// </summary>
-public sealed class EmailInteractionConverter(IContactManager contactManager)
+public sealed class EmailConversationConversionProcessor(IContactManager contactManager)
 {
     /// <summary>
     /// Converts email conversation windows into interactions by resolving participants, dropping noisy windows, and emitting deterministic participations.

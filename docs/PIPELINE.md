@@ -22,7 +22,7 @@ This matters because imports overlap, source records change, and not every rerun
 
 The target model should use entity-local state and freshness markers, not one shared linear state across the whole graph. A worker should run because a row is eligible for that worker, not because the entire pipeline has advanced to the next step.
 
-That also means source references must carry enough information to tell whether a derived row still reflects the current source basis. If the source basis changes, the row becomes eligible again for conversion, refinement, or refresh.
+That also means each derived row needs enough source-basis information to tell whether it still reflects the current upstream material. In practice, the stable raw lookup key and the freshness/version marker should stay separate: `SourceReference` remains the stable pointer back to raw context, while version or basis fields decide whether the row needs conversion, refinement, or refresh again.
 
 ### Initial Load and Incremental Update
 
@@ -45,7 +45,7 @@ During this stage, source exports are written into `raw.db` and the derived grap
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
+During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on one monolithic raw snapshot. The current runtime still does a full derived reset first, but it now reaches that rebuild through per-source workers so later incremental conversion can reuse the same worker seams. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
 
 Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so stage-three enrichment can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 

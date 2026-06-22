@@ -83,7 +83,7 @@ flowchart LR
 
 | Table | Record | Purpose |
 | --- | --- | --- |
-| [`ImportRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/ImportRun.sql) | [`EnrichmentSnapshot`](../src/Summerdawn.Evelyn.Database/Raw/Records/EnrichmentSnapshot.cs) | Import run metadata |
+| [`ImportRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/ImportRun.sql) | *(no dedicated record type)* | Import run metadata |
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Contact.sql) | [`ContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/ContactRecord.cs) | Raw Outlook contacts |
 | [`EmailMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/EmailMessage.sql) | [`EmailMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/EmailMessageRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
 | [`CalendarEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/CalendarEvent.sql) | [`CalendarEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/CalendarEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |

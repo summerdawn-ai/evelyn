@@ -3,13 +3,13 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EventInteractionConverterTests
+public sealed class CalendarEventConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithOrganizerAndAttendee_ReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new EventInteractionConverter(contactManager);
+        var converter = new CalendarEventConversionProcessor(contactManager);
 
         var events = new[]
         {
@@ -35,7 +35,7 @@ public sealed class EventInteractionConverterTests
     public async Task ConvertAsync_WithUnresolvedParticipants_StillReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager();
-        var converter = new EventInteractionConverter(contactManager);
+        var converter = new CalendarEventConversionProcessor(contactManager);
 
         var events = new[]
         {

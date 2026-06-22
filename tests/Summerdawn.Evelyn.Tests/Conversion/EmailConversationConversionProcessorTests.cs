@@ -3,13 +3,13 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EmailInteractionConverterTests
+public sealed class EmailConversationConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithResolvedParticipants_ReturnsInteractionWithParticipations()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new EmailInteractionConverter(contactManager);
+        var converter = new EmailConversationConversionProcessor(contactManager);
 
         SplitEmailConversation[] conversations =
         [
@@ -60,7 +60,7 @@ public sealed class EmailInteractionConverterTests
             ("four@example.com", "Four Example", "contact-4"),
             ("five@example.com", "Five Example", "contact-5"),
             ("six@example.com", "Six Example", "contact-6"));
-        var converter = new EmailInteractionConverter(contactManager);
+        var converter = new EmailConversationConversionProcessor(contactManager);
 
         SplitEmailConversation[] conversations =
         [

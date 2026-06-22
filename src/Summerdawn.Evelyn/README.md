@@ -41,22 +41,25 @@ Owns the raw-data acquisition pipeline.
 
 Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 
-`ConversionService` orchestrates the run:
+`ConversionService` now orchestrates source-specific conversion workers:
 
-- load the raw snapshot
-- convert source contacts
-- convert LinkedIn connections into unresolved standalone identities
-- convert email conversations, LinkedIn conversations, and calendar events into derived interactions and identity-backed participations
-- persist the derived graph
+- reset the current derived graph for a full stage-two rebuild
+- run the Outlook contact worker and the LinkedIn connection worker first so durable identities exist before interaction conversion
+- run the email, LinkedIn conversation, and calendar-event workers, each of which loads its own raw rows and persists one deterministic batch
+- collect run-level statistics after the workers finish
 
 Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
 
 Key helpers:
 
-- `ContactConverter`
+- `ContactConversionProcessor`
+- `ContactConversionWorker`
+- `LinkedInConnectionConversionProcessor`
+- `LinkedInConnectionConversionWorker`
 - `ContactManager`
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
-- `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
+- `EmailConversationConversionWorker`, `LinkedInConversationConversionWorker`, `CalendarEventConversionWorker`
+- `EmailConversationConversionProcessor`, `LinkedInConversationConversionProcessor`, `CalendarEventConversionProcessor`
 
 ### Refinement
 
@@ -85,7 +88,7 @@ Attribution and rollup are orchestrated together in that order because attributi
 
 Owns the stage entry points and long-running coordinators.
 
-- `ConversionService` rebuilds the derived graph from the raw snapshot.
+- `ConversionService` rebuilds the derived graph by orchestrating the stage-two conversion workers.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` imports downloaded export data into `raw.db`.
 - `DownloadService` drives Microsoft Graph and LinkedIn export downloads.

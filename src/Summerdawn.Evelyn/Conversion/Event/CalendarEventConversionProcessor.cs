@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Conversion;
 /// <summary>
 /// Converts raw calendar events into derived interactions and participations.
 /// </summary>
-public sealed class EventInteractionConverter(IContactManager contactManager)
+public sealed class CalendarEventConversionProcessor(IContactManager contactManager)
 {
     /// <summary>
     /// Converts calendar events into interactions by resolving organizer and attendee contacts first.

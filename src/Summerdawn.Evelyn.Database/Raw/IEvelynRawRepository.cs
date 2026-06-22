@@ -26,11 +26,29 @@ public interface IEvelynRawRepository
     public Task MigrateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads the raw data needed to build the derived projection.
+    /// Loads all raw Outlook contacts in conversion order.
     /// </summary>
-    /// <param name="cancellationToken">Cancels snapshot loading.</param>
-    /// <returns>The raw snapshot used by the conversion and enrichment builders.</returns>
-    public Task<EnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads all raw LinkedIn connections in conversion order.
+    /// </summary>
+    public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads all raw email messages that belong to conversations.
+    /// </summary>
+    public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads all raw LinkedIn messages in conversion order.
+    /// </summary>
+    public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Loads all raw calendar events in conversion order.
+    /// </summary>
+    public Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw email messages for one conversation window.
