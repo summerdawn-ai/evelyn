@@ -31,6 +31,31 @@ public sealed class EventInteractionConverterTests
         Assert.Equal(2, interaction.Participations.Count);
     }
 
+    [Fact]
+    public async Task ConvertAsync_WithUnresolvedParticipants_StillReturnsCalendarInteraction()
+    {
+        var contactManager = new StubContactManager();
+        var converter = new EventInteractionConverter(contactManager);
+
+        var events = new[]
+        {
+            ConvertTestData.CreateEvent(
+                "event-1",
+                "GenAI Zürich 2026",
+                "Unknown Organizer",
+                "unknown@example.com",
+                "2025-02-01T12:00:00Z",
+                "2025-02-01T13:00:00Z"),
+        };
+
+        var result = await converter.ConvertAsync(events);
+
+        var interaction = Assert.Single(result);
+        Assert.Equal(InteractionType.CalendarEvent, interaction.Type);
+        Assert.Equal("GenAI Zürich 2026", interaction.Title);
+        Assert.Empty(interaction.Participations);
+    }
+
     private sealed class StubContactManager(params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
         private readonly Dictionary<string, ContactIdentityEntity> knownContactsByEmail = knownContacts

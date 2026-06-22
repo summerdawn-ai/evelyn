@@ -61,8 +61,11 @@ public static class Program
                 "deduplicate-contact", "Run stage-three contact deduplication for one unresolved derived identity id.",
                 static (handler, arguments, cancellationToken) => handler.DeduplicateContactAsync(arguments, cancellationToken)),
             CreateCommand(
-                "rollup-contacts", "Run stage-three contact rollup on derived contacts with newer interaction evidence.",
+                "rollup-contacts", "Run stage-three LinkedIn-timed contact attribution and contact rollup on eligible contacts.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactsAsync(arguments, cancellationToken)),
+            CreateCommand(
+                "attribute-contact", "Run stage-three contact attribution for one derived contact id.",
+                static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken)),
             CreateCommand(
                 "rollup-contact", "Run stage-three contact rollup for one derived contact id.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken)),

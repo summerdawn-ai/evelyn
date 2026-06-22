@@ -62,6 +62,13 @@
       "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-rollup-system-prompt.md",
       "Tools": []
+    },
+    {
+      "Key": "contact-attribution",
+      "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
+      "Model": "openai/gpt-4.1-mini",
+      "SystemPromptFile": "Prompts/contact-attribution-system-prompt.md",
+      "Tools": [ "execute_sql" ]
     }
   ]
 }

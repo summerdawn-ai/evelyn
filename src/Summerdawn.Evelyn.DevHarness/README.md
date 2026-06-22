@@ -76,6 +76,21 @@ evelyn-dev deduplicate-contacts
 
 evelyn-dev deduplicate-contact --arguments "identity-id"
 
+# attribute-contact
+# first argument is the derived contact id
+
+evelyn-dev attribute-contact --arguments "contact-id"
+
+# rollup-contacts
+# batch path runs LinkedIn-timed attribution first, then contact rollup
+
+evelyn-dev rollup-contacts
+
+# rollup-contact
+# first argument is the derived contact id
+
+evelyn-dev rollup-contact --arguments "contact-id"
+
 # download-linkedin
 
 evelyn-dev download-linkedin --arguments <resource> [output] [continue-from]
@@ -107,9 +122,11 @@ Resources:
 
 - `create-db-raw`, `create-db-derived`, and `create-db-shared` use the configured default paths when no override is supplied.
 - The create commands fail if the target file already exists.
-- `convert`, `enrich-interactions`, `enrich-interaction`, `enrich-contacts`, `enrich-contact`, `deduplicate-contacts`, `deduplicate-contact`, and `query` run directly against the core services rather than calling the HTTP API.
+- `convert`, `enrich-interactions`, `enrich-interaction`, `enrich-contacts`, `enrich-contact`, `deduplicate-contacts`, `deduplicate-contact`, `attribute-contact`, `rollup-contacts`, `rollup-contact`, and `query` run directly against the core services rather than calling the HTTP API.
+- `rollup-contacts` first runs the LinkedIn-timed attribution prepass for contacts that have not yet been rolled up, then runs normal contact rollup over contacts with newer visible participation evidence.
+- `attribute-contact` is the single-item validation hook for the attribution worker when you want to inspect inferred first-meeting links without running full batch rollup.
 - `run-agent` resolves any configured agent by key, creates a fresh session, and prints the model response text for the supplied prompt.
-- `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, `enrich-interaction`, `enrich-contacts`, `enrich-contact`, `deduplicate-contacts`, and `deduplicate-contact` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
+- `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, `enrich-interaction`, `enrich-contacts`, `enrich-contact`, `deduplicate-contacts`, `deduplicate-contact`, `attribute-contact`, `rollup-contacts`, and `rollup-contact` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
 - `load-linkedin-profile` resolves the cache-backed LinkedIn profile client, so it will return a cached row when present and only call the live connector when the Apify connector is configured.
 - All commands accept `--settings <path>` and `--verbose`.
 

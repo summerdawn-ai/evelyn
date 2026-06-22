@@ -192,13 +192,54 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 }
 ```
 
+## Contact Attribution
+
+**Key:** `contact-attribution`  
+**System prompt:** [`Prompts/contact-attribution-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-attribution-system-prompt.md)  
+**Model:** `openai/gpt-4.1-mini`  
+**Tools:** `execute_sql`
+
+Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails establish that a first-meeting attribution is worth attempting. Called only after the worker validates that the contact has a LinkedIn identity, no earlier source-created identity, and at least one candidate event within the 7-day window ending on the LinkedIn connection date.
+
+This agent is intended to run after contact enrichment has already produced stable profile context and after interaction enrichment has already produced summaries and participation evidence. That prior context helps the agent judge whether a nearby broad event is a plausible first meeting.
+
+**Input:** a prompt that includes:
+
+1. the contact's name, title, company, and summary
+2. a list of candidate calendar events in the 7-day window before the LinkedIn connection date, with titles, summaries, attendee names, and participation status
+3. optional SQL query capability to investigate participations and event details in more depth, using `InteractionForQuery` so confidential or irrelevant events stay out of scope
+
+**Output:**
+
+```json
+{
+  "interactionId": "interaction-abc123",
+  "confidence": 0.82,
+  "evidence": "Same-day networking event with open attendee model; contact title and company fit the event theme."
+}
+```
+
+or, if no plausible first event:
+
+```json
+{
+  "interactionId": null,
+  "confidence": null,
+  "evidence": null
+}
+```
+
+The worker keeps deterministic guardrails in code and leaves only the fuzzy attribution judgment to the agent. The agent prefers broad social or professional events that likely involved many attendees, and is skeptical of narrow meetings unless the evidence is unusually strong. Confidence is a decimal between 0.0 and 1.0, and evidence is kept short and factual.
+
 ## Contact Rollup
 
 **Key:** `contact-rollup`  
 **System prompt:** [`Prompts/contact-rollup-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-rollup-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
-Applies interaction-derived patch updates to one contact. Unlike contact enrichment, this agent returns only minimal changes to relationship-history fields and add-only contact attributes/notes owned by `ContactRollup`.
+Applies interaction-derived patch updates to one contact. Unlike contact enrichment, this agent returns only minimal changes to relationship-history fields and add-only contact attributes/notes owned by `ContactRollup`. This agent is designed to be lightweight and incremental: it sees the current state, reviews new evidence, and returns only the deltas needed to keep the relationship story fresh without constant churn.
+
+Scheduling note: contact rollup should run after contact enrichment and after any attribution prepass, so the agent can see the stable source-backed profile, any inferred first-meeting participation, and the accumulated interaction evidence before updating relationship history and strength.
 
 **Input:** a prompt that includes:
 

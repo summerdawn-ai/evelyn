@@ -220,28 +220,37 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
-    /// Runs the contact-rollup pass over all contacts with newer visible interaction evidence.
+    /// Runs the LinkedIn-timed attribution prepass and then the contact-rollup pass.
     /// </summary>
     public async Task<RefinementResult> RollupContactsAsync(CancellationToken cancellationToken = default)
     {
+        int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
         logger.LogInformation(
-            "Starting contact rollup for {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
+            "Starting contact attribution and rollup for {AttributionCount} unrolled LinkedIn contacts and {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
+            startingAttributionContactCount,
             startingContactCount,
             MaxConcurrentWorkers);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        // Attribution and rollup are orchestrated together because attribution only exists to improve rollup input.
+        // They still stay as separate workers because attribution mutates the graph, while rollup reads the graph and writes contact-level summary state.
+        var attributionStats = await ExecuteContactAttributionAsync(stats, cancellationToken);
+        // Run rollup only after the attribution prepass so any inferred first-meeting participation is visible in the same batch.
         var rollupStats = await ExecuteContactRollupAsync(stats, cancellationToken);
+        int remainingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
 
-        var result = new RefinementResult(0, 0, 0, rollupStats.Processed, rollupStats.Skipped, rollupStats.Errors,
+        var result = new RefinementResult(0, 0, 0, attributionStats.Processed + rollupStats.Processed, attributionStats.Skipped + rollupStats.Skipped,
+            attributionStats.Errors + rollupStats.Errors,
             new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
 
         logger.LogInformation(
-            "Finished contact rollup with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
+            "Finished contact attribution and rollup with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, {RemainingAttributionContacts} attribution-eligible contacts remaining, and {RemainingContacts} rollup-eligible contacts remaining.",
             result.ContactsProcessed,
             result.ContactsSkipped,
             result.Errors,
+            remainingAttributionContactCount,
             remainingContactCount);
 
         return result;
@@ -273,6 +282,39 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 IncrementStat(stats, "Rollup:Skipped");
                 break;
             case ContactRollupWorker.ContactRollupWorkStatus.Error:
+                errors++;
+                break;
+        }
+
+        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Runs contact attribution for one chosen contact id regardless of batch eligibility.
+    /// </summary>
+    public async Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
+
+        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        await using var scope = serviceScopeFactory.CreateAsyncScope();
+        var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
+        var result = await worker.RunAsync(contactId, cancellationToken);
+        switch (result.Status)
+        {
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Attributed:
+                processed++;
+                IncrementStat(stats, "Attribution");
+                IncrementStat(stats, $"Attribution:{result.SourceKind}");
+                break;
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Skipped:
+                skipped++;
+                IncrementStat(stats, "Attribution:Skipped");
+                break;
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Error:
                 errors++;
                 break;
         }
@@ -464,6 +506,72 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
+    /// Runs the contact-attribution pass for eligible LinkedIn contacts before rollup.
+    /// </summary>
+    private async Task<ContactStageStats> ExecuteContactAttributionAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
+    {
+        var contactRows = await dbContext.Contacts
+            .AsNoTracking()
+            .Where(contact =>
+                contact.LastRollupUtc == null &&
+                contact.Identities.Any(identity =>
+                    identity.ContactId == contact.Id &&
+                    identity.Type == ContactIdentityType.LinkedInProfileUrl &&
+                    identity.SourceCreatedUtc != null))
+            .OrderBy(contact => contact.Id)
+            .Select(contact => new
+            {
+                contact.Id,
+                contact.SourceKind,
+            })
+            .ToListAsync(cancellationToken);
+
+        int processed = 0;
+        int skipped = 0;
+        int errors = 0;
+        var parallelOptions = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = MaxConcurrentWorkers,
+            CancellationToken = cancellationToken,
+        };
+
+        await Parallel.ForEachAsync(
+            contactRows,
+            parallelOptions,
+            async (contactRow, token) =>
+            {
+                await using var scope = serviceScopeFactory.CreateAsyncScope();
+                var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
+                // The worker owns deterministic eligibility checks plus persistence. The agent only decides whether one supplied event is plausible.
+                var result = await worker.RunAsync(contactRow.Id, token);
+                switch (result.Status)
+                {
+                    case ContactAttributionWorker.ContactAttributionWorkStatus.Attributed:
+                        Interlocked.Increment(ref processed);
+                        IncrementStat(stats, "Attribution");
+                        IncrementStat(stats, $"Attribution:{result.SourceKind ?? contactRow.SourceKind}");
+                        break;
+                    case ContactAttributionWorker.ContactAttributionWorkStatus.Skipped:
+                        Interlocked.Increment(ref skipped);
+                        IncrementStat(stats, "Attribution:Skipped");
+                        break;
+                    case ContactAttributionWorker.ContactAttributionWorkStatus.Error:
+                        Interlocked.Increment(ref errors);
+                        break;
+                }
+            });
+
+        logger.LogInformation(
+            "Finished contact attribution worker pass with {Processed} attributed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} attribution-eligible contacts remaining.",
+            processed,
+            skipped,
+            errors,
+            contactRows.Count - processed - skipped);
+
+        return new ContactStageStats(processed, skipped, errors);
+    }
+
+    /// <summary>
     /// Runs the contact-rollup pass after interaction enrichment and deduplication have established visible contact evidence.
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
@@ -471,12 +579,15 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         var contactRows = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact =>
+                // Rollup only sees visible interactions. Hidden or not-yet-enriched rows must not shape relationship history.
                 dbContext.Participations.Any(participation =>
                     participation.ContactIdentity.ContactId == contact.Id &&
                     !participation.Interaction.NeedsEnrichment &&
                     !participation.Interaction.IsConfidential &&
                     !participation.Interaction.IsIrrelevant &&
-                    (contact.LastRollupUtc == null || participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc)))
+                    (contact.LastRollupUtc == null ||
+                        participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc ||
+                        participation.LastUpdatedUtc > contact.LastRollupUtc)))
             .OrderBy(contact => contact.Id)
             .Select(contact => new
             {
@@ -556,7 +667,22 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                     !participation.Interaction.NeedsEnrichment &&
                     !participation.Interaction.IsConfidential &&
                     !participation.Interaction.IsIrrelevant &&
-                    (contact.LastRollupUtc == null || participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc)),
+                    (contact.LastRollupUtc == null ||
+                        participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc ||
+                        participation.LastUpdatedUtc > contact.LastRollupUtc)),
+            cancellationToken);
+
+    /// <summary>
+    /// Counts the contacts that are eligible for the LinkedIn-timed attribution prepass.
+    /// </summary>
+    private Task<int> CountRemainingAttributionContactsAsync(CancellationToken cancellationToken) =>
+        dbContext.Contacts.CountAsync(
+            contact =>
+                contact.LastRollupUtc == null &&
+                contact.Identities.Any(identity =>
+                    identity.ContactId == contact.Id &&
+                    identity.Type == ContactIdentityType.LinkedInProfileUrl &&
+                    identity.SourceCreatedUtc != null),
             cancellationToken);
 
     /// <summary>

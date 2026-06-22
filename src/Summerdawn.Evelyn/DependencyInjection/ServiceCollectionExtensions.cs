@@ -179,9 +179,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InteractionEnrichmentProcessor>();
         services.AddScoped<ContactPromptBuilder>();
         services.AddScoped<IContactEnrichmentProcessor, ContactEnrichmentProcessor>();
+        services.AddScoped<IContactAttributionProcessor, ContactAttributionProcessor>();
         services.AddScoped<IContactRollupProcessor, ContactRollupProcessor>();
         services.AddScoped<IContactDeduplicationProcessor, ContactDeduplicationProcessor>();
         services.AddScoped<ContactEnrichmentWorker>();
+        services.AddScoped<ContactAttributionWorker>();
         services.AddScoped<ContactRollupWorker>();
         services.AddScoped<ContactDeduplicationWorker>();
         services.AddScoped<RefinementService>();

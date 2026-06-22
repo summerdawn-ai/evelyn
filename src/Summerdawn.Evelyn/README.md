@@ -49,6 +49,8 @@ Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 - convert email conversations, LinkedIn conversations, and calendar events into derived interactions and identity-backed participations
 - persist the derived graph
 
+Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
+
 Key helpers:
 
 - `ContactConverter`
@@ -72,6 +74,10 @@ Worker types own eligibility and persistence. Processor types own the prompt/par
 - adds deterministic participations and event-only suggested mention participations
 - enriches contacts from the current derived contact, Outlook contact identity, LinkedIn profile identity, optional raw Outlook data, optional raw LinkedIn connection data, and optional shared-cache profile data into canonical contact fields, objective summaries, structured attributes, and profile-excerpt notes
 - deduplicates unresolved identities by skipping unstable interaction evidence, deleting throwaway identities, and using a processor-backed attach/promote/delete decision for surviving identities
+- attributes eligible unrolled LinkedIn contacts before rollup by checking identity/interactions deterministically, then asking a constrained SQL-backed agent whether one nearby calendar event is the most plausible first meeting
+- rolls contacts up from visible interactions and participation provenance, including inferred-attendance confidence/evidence when present
+
+Attribution and rollup are orchestrated together in that order because attribution only exists to improve rollup input, but they remain separate workers because attribution mutates participations while rollup produces contact-level relationship state.
 
 `ILinkedInProfileClient` is currently wired as a cache-backed client. The live Apify HTTP client is only registered when `Evelyn:Connectors:Apify:ApiKey` is configured, so the default setup is effectively cache-only. The cache client now owns its own synchronization around the shared EF Core context, so callers can treat it as thread-safe.
 
@@ -132,6 +138,9 @@ The core pipeline commands surfaced by the dev harness are:
 - `run-agent`
 - `deduplicate-contacts`
 - `deduplicate-contact`
+- `attribute-contact`
+- `rollup-contacts`
+- `rollup-contact`
 - `query`
 
 ## Dependencies
