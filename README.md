@@ -1,14 +1,14 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine in `raw.db`; the derived graph lives in `derived.db`; reusable cache data such as public LinkedIn profiles lives in `shared.db`.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine in `raw.db`; the derived graph lives in `derived.db`; reusable cache data such as public LinkedIn profiles lives in `shared.db`.
 
 ## Overview
 
 ### Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
-- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement
-- **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, and unresolved mention identities through bounded parallel workers
+- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement; event filtering is deferred to refinement so broad zero-attendee events are not dropped too early
+- **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine in `raw.db`
 - **Shared cache boundary** — reusable public-profile cache entries live in `shared.db` rather than in the raw import database or the main graph tables
 

@@ -49,4 +49,9 @@ public static class AgentKeys
     /// Identifies the contact-rollup agent that applies interaction-derived patches to one contact.
     /// </summary>
     public const string ContactRollup = "contact-rollup";
+
+    /// <summary>
+    /// Identifies the contact-attribution agent that infers one likely first event from LinkedIn timing.
+    /// </summary>
+    public const string ContactAttribution = "contact-attribution";
 }

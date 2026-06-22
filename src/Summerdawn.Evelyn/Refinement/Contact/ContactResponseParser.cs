@@ -65,6 +65,35 @@ internal static class ContactResponseParser
         }
     }
 
+    /// <summary>
+    /// Parses a raw contact-attribution response into the expected decision contract.
+    /// </summary>
+    public static ContactAttributionDecision? TryParseAttributionDecision(string response)
+    {
+        string trimmed = StripCodeFence(response);
+
+        try
+        {
+            using var document = JsonDocument.Parse(trimmed);
+            var root = document.RootElement;
+
+            string? interactionId = NormalizeNull(ReadOptionalString(root, "interactionId"));
+            double? confidence = ReadOptionalDouble(root, "confidence");
+            string? evidence = NormalizeNull(ReadOptionalString(root, "evidence"));
+
+            if (interactionId is null)
+            {
+                return new ContactAttributionDecision(null, null, null);
+            }
+
+            return new ContactAttributionDecision(interactionId, confidence, evidence);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string StripCodeFence(string response)
     {
         string trimmed = response.Trim();
@@ -218,6 +247,27 @@ internal static class ContactResponseParser
         element.TryGetProperty(propertyName, out var propertyElement) && propertyElement.ValueKind == JsonValueKind.String
             ? propertyElement.GetString()?.Trim()
             : null;
+
+    private static double? ReadOptionalDouble(JsonElement element, string propertyName)
+    {
+        if (!element.TryGetProperty(propertyName, out var propertyElement))
+        {
+            return null;
+        }
+
+        if (propertyElement.ValueKind == JsonValueKind.Number && propertyElement.TryGetDouble(out double numericValue))
+        {
+            return numericValue;
+        }
+
+        if (propertyElement.ValueKind == JsonValueKind.String &&
+            double.TryParse(propertyElement.GetString(), out double parsedValue))
+        {
+            return parsedValue;
+        }
+
+        return null;
+    }
 
     private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

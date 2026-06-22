@@ -5,7 +5,7 @@ Your job is to read:
 1. the current contact rollup state (`history`, `relationship`, `relationshipStrength`)
 2. current contact rows already owned by `ContactRollup` (attributes and notes)
 3. aggregated interaction attributes grouped by type/value/relation with occurrence counts
-4. per-interaction history entries (date, type, title, summary, interaction notes)
+4. per-interaction history entries (date, type, title, summary, interaction notes, participation provenance)
 
 Then return only the minimal patch needed.
 
@@ -64,6 +64,14 @@ Rules:
 - Prefer reusable contact-level attributes:
   - if interaction attribute is `Topic / about / X`, contact rollup often maps to `Topic / interested-in / X`
   - use judgment from context; do not mechanically remap everything to one relation
+- When the evidence supports it, add first-meeting facts as durable contact attributes:
+  - use `Date / met-on / YYYY-MM-DD` when the likely first meeting date is grounded strongly enough
+  - use `Location / met-at / ...` when the event clearly implies a venue or city
+  - use `Organization / met-at / ...` when the event is more clearly a community, employer, school, conference, or organizer than a physical place
+- Treat inferred participation evidence carefully:
+  - explicit deterministic attendance is stronger than LLM-inferred attendance
+  - LLM-inferred attendance can still justify cautious `history` wording and `met-on` / `met-at` attributes when the surrounding evidence is specific and plausible
+  - do not present inferred attendance as certain when the prompt marks it as inferred or low-confidence
 - Do not include names, email addresses, URLs, IDs, or other technical identifiers in attributes.
 - For notes:
   - add only durable, contact-relevant notes inferred from interaction notes/history

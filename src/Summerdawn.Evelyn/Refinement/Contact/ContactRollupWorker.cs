@@ -28,6 +28,8 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
         var linkedInteractions = await dbContext.Interactions
             .Include(interaction => interaction.Attributes)
             .Include(interaction => interaction.Notes)
+            .Include(interaction => interaction.Participations)
+            .ThenInclude(participation => participation.ContactIdentity)
             .Where(interaction => interaction.Participations.Any(participation => participation.ContactIdentity.ContactId == contactId))
             .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
             .ThenBy(interaction => interaction.CreatedUtc)

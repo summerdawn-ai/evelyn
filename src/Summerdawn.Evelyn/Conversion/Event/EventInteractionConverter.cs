@@ -25,7 +25,8 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 continue;
             }
 
-            // Start with organizer and attendee identities because conversion should rely only on explicit participant rows.
+            // Conversion still resolves explicit participants when it can, because that deterministic evidence is stronger than any later inference.
+            // But the interaction itself is always kept, even when nobody resolves yet, so enrichment can still decide whether the event matters.
             var resolvedParticipantIdentities = new Dictionary<string, ContactIdentityEntity>(StringComparer.OrdinalIgnoreCase);
 
             var organizerIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
@@ -57,12 +58,7 @@ public sealed class EventInteractionConverter(IContactManager contactManager)
                 resolvedParticipantIdentities[attendeeIdentity.Id] = attendeeIdentity;
             }
 
-            if (resolvedParticipantIdentities.Count == 0)
-            {
-                continue;
-            }
-
-            // Persist only events with at least one resolved participant so the collated graph stays person-centered.
+            // Do not filter here. Privacy/importance filtering belongs to stage-three enrichment, where the agent can inspect richer context.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
             string interactionId = Guid.NewGuid().ToString("D");
             results.Add(

@@ -115,6 +115,43 @@ public sealed class ContactPromptBuilder
     }
 
     /// <summary>
+    /// Builds the full prompt for one contact-attribution agent call.
+    /// </summary>
+    public string BuildAttributionPrompt(ContactAttributionContext context)
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine("Contact attribution candidate");
+        builder.AppendLine($"Contact id: {context.Contact.Id}");
+        builder.AppendLine($"Display name: {context.Contact.DisplayName}");
+        AppendIfPresent(builder, "Given name", context.Contact.GivenName);
+        AppendIfPresent(builder, "Family name", context.Contact.FamilyName);
+        AppendIfPresent(builder, "Primary company", context.Contact.PrimaryCompany);
+        AppendIfPresent(builder, "Primary title", context.Contact.PrimaryTitle);
+        AppendIfPresent(builder, "Current summary", NormalizeMultiline(context.Contact.Summary));
+        builder.AppendLine($"LinkedIn identity id: {context.LinkedInIdentity.Id}");
+        AppendIfPresent(builder, "LinkedIn profile URL", context.LinkedInIdentity.Value);
+        builder.AppendLine($"LinkedIn connection date UTC: {context.LinkedInConnectionDateUtc}");
+        builder.AppendLine($"Candidate window start UTC: {context.WindowStartUtc}");
+        builder.AppendLine($"Candidate window end UTC (exclusive): {context.WindowEndExclusiveUtc}");
+
+        builder.AppendLine();
+        builder.AppendLine("Contact interests and durable hints");
+        AppendAttributionHints(builder, context.Contact);
+
+        builder.AppendLine();
+        builder.AppendLine("Candidate calendar events");
+        AppendAttributionCandidateEvents(builder, context.CandidateEvents);
+
+        builder.AppendLine();
+        builder.AppendLine("Guidance");
+        builder.AppendLine("- Prefer broad, public, or semi-public events when the title or context suggests many likely attendees.");
+        builder.AppendLine("- Be skeptical of narrow 1:1 meetings, coaching calls, operational reminders, or clearly unrelated events.");
+        builder.AppendLine("- Use execute_sql only when you need more evidence than this prompt provides.");
+
+        return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>
     /// Builds the full prompt for one contact-rollup agent call.
     /// </summary>
     public string BuildRollupPrompt(ContactRollupContext context)
@@ -127,6 +164,13 @@ public sealed class ContactPromptBuilder
         builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "null"}");
         builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
         builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
+        AppendIfPresent(builder, "Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities));
+        AppendIfPresent(builder, "Earliest Outlook identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.OutlookContactId));
+        AppendIfPresent(builder, "Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl));
+
+        builder.AppendLine();
+        builder.AppendLine("Identity timeline");
+        AppendIdentityTimeline(builder, context.Contact.Identities);
 
         builder.AppendLine();
         builder.AppendLine("Current contact rollup attributes");
@@ -142,7 +186,7 @@ public sealed class ContactPromptBuilder
 
         builder.AppendLine();
         builder.AppendLine("Interaction history");
-        AppendInteractionHistory(builder, context.VisibleInteractions);
+        AppendInteractionHistory(builder, context.Contact.Id, context.VisibleInteractions);
 
         return builder.ToString().TrimEnd();
     }
@@ -291,6 +335,97 @@ public sealed class ContactPromptBuilder
     }
 
     /// <summary>
+    /// Appends summary-derived hints that can help the attribution agent judge candidate-event fit.
+    /// </summary>
+    private static void AppendAttributionHints(StringBuilder builder, ContactEntity contact)
+    {
+        var hints = contact.Attributes
+            .Where(attribute => attribute.Type is AttributeType.Topic or AttributeType.Organization or AttributeType.Location or AttributeType.Occupation)
+            .OrderBy(attribute => attribute.Type)
+            .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (hints.Length == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var hint in hints)
+        {
+            builder.AppendLine($"- {hint.Type} / {hint.Relation ?? "no-relation"} / {hint.Value}");
+        }
+    }
+
+    /// <summary>
+    /// Appends the candidate events that the attribution agent should review before it decides whether one is plausible.
+    /// </summary>
+    private static void AppendAttributionCandidateEvents(StringBuilder builder, IReadOnlyList<InteractionEntity> candidateEvents)
+    {
+        if (candidateEvents.Count == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var interaction in candidateEvents)
+        {
+            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            builder.AppendLine($"- Event id: {interaction.Id}");
+            builder.AppendLine($"  When: {interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown"}");
+            builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
+
+            string? summary = NormalizeMultiline(interaction.Summary);
+            if (!string.IsNullOrWhiteSpace(summary))
+            {
+                builder.AppendLine($"  Summary: {Truncate(summary, 500)}");
+            }
+
+            builder.AppendLine($"  Existing participations: {interaction.Participations.Count}");
+            foreach (var attribute in interaction.Attributes
+                         .Where(attribute => !string.IsNullOrWhiteSpace(attribute.Value))
+                         .OrderBy(attribute => attribute.Type)
+                         .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase))
+            {
+                builder.AppendLine($"  Attribute: {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value}");
+            }
+
+            foreach (var note in interaction.Notes
+                         .Where(note => !string.IsNullOrWhiteSpace(note.Text))
+                         .OrderBy(note => note.Type)
+                         .ThenBy(note => note.CreatedUtc))
+            {
+                builder.AppendLine($"  Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Appends the dated identity rows that can bound rollup claims about when the relationship began.
+    /// </summary>
+    private static void AppendIdentityTimeline(StringBuilder builder, IEnumerable<ContactIdentityEntity> identities)
+    {
+        var datedIdentities = identities
+            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
+            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .ThenBy(identity => identity.Type)
+            .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (datedIdentities.Length == 0)
+        {
+            builder.AppendLine("None.");
+            return;
+        }
+
+        foreach (var identity in datedIdentities)
+        {
+            string detail = JoinValues(identity.DisplayName, identity.Value) ?? "Unspecified";
+            builder.AppendLine($"- {identity.SourceCreatedUtc}: {identity.Type} / {detail}");
+        }
+    }
+
+    /// <summary>
     /// Appends only contact attributes currently owned by contact rollup.
     /// </summary>
     private static void AppendRollupOwnedAttributes(StringBuilder builder, IEnumerable<ContactAttributeEntity> attributes)
@@ -355,7 +490,7 @@ public sealed class ContactPromptBuilder
     /// <summary>
     /// Appends the full visible interaction history with date, title, summary, and interaction-scoped notes.
     /// </summary>
-    private static void AppendInteractionHistory(StringBuilder builder, IReadOnlyList<InteractionEntity> interactions)
+    private static void AppendInteractionHistory(StringBuilder builder, string contactId, IReadOnlyList<InteractionEntity> interactions)
     {
         if (interactions.Count == 0)
         {
@@ -395,8 +530,36 @@ public sealed class ContactPromptBuilder
             {
                 builder.AppendLine($"  Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
             }
+
+            var participations = interaction.Participations
+                .Where(participation => participation.ContactIdentity.ContactId == contactId)
+                .OrderBy(participation => participation.SourceMethod)
+                .ThenBy(participation => participation.SourceKind)
+                .ThenBy(participation => participation.ContactIdentity.Type)
+                .ToArray();
+            foreach (var participation in participations)
+            {
+                string identityDetail = JoinValues(participation.ContactIdentity.Type.ToString(), participation.ContactIdentity.Value,
+                    participation.ContactIdentity.DisplayName) ?? "unknown";
+                string confidence = participation.SourceConfidence is null ? "unknown confidence" : $"confidence {participation.SourceConfidence:0.00}";
+                string evidence = string.IsNullOrWhiteSpace(participation.SourceEvidence)
+                    ? string.Empty
+                    : $" / {Truncate(NormalizeMultiline(participation.SourceEvidence), 300)}";
+                builder.AppendLine($"  Participation: {participation.SourceMethod} via {participation.SourceKind} / {identityDetail} / {confidence}{evidence}");
+            }
         }
     }
+
+    /// <summary>
+    /// Gets the earliest source-created timestamp across the supplied identities, optionally filtered by type.
+    /// </summary>
+    private static string? GetEarliestIdentityTimestamp(IEnumerable<ContactIdentityEntity> identities, ContactIdentityType? type = null) =>
+        identities
+            .Where(identity => type is null || identity.Type == type)
+            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
+            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .Select(identity => identity.SourceCreatedUtc)
+            .FirstOrDefault();
 
     /// <summary>
     /// Formats a compact date range for one employment-history item.

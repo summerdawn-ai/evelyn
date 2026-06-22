@@ -36,7 +36,7 @@ For incremental reruns, a worker should usually be allowed to see its current ou
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
-- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
+- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
 - **Query:** During this stage, the resulting graph is read from `derived.db` and pipeline state is not mutated. Query is agentic.
 
 ## Import Stage
@@ -46,6 +46,8 @@ During this stage, source exports are written into `raw.db` and the derived grap
 ## Conversion Stage
 
 During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
+
+Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so stage-three enrichment can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
 ## Refinement Stage
 
@@ -96,11 +98,28 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
 - **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; delete removes the unresolved identity row
 
+### Contact Attribution
+
+Contact attribution infers one likely first calendar-event interaction for LinkedIn contacts when deterministic guardrails establish that a first-meeting attribution is worth attempting. This worker should run after contact enrichment, because enriched profile context makes it easier to judge which nearby event is the most plausible matching interaction.
+
+- **Worker:** `ContactAttributionWorker`
+- **Scope:** one canonical contact with a LinkedIn identity and no earlier source-created identity
+- **Criteria / Eligibility:** the contact passes deterministic guardrails: has a LinkedIn identity, no earlier source-created identity (like an Outlook contact), and has at least one candidate calendar event within the 7-day window ending on the LinkedIn connection date; the contact must not already have an earlier linked interaction
+- **Input:** `contactId`
+- **Loaded Context:** the contact's name, title, company, and summary; candidate calendar events in the 7-day attribution window; existing participations and contact context
+- **Work:** the worker enforces the cheap deterministic guardrails first — no earlier identities, no already-linked earlier interaction, no existing interaction in the attribution window, and at least one visible candidate event. Only then does it call the `contact-attribution` agent to make the fuzzy choice among those candidates. The agent can use `execute_sql` to query more event detail if needed, but it should query `InteractionForQuery` so hidden events stay out of scope.
+- **Output:** optionally, one new `Participation` row linking the contact identity to the inferred first event, along with source provenance indicating the attribution confidence and reasoning
+- **Post-Condition:** if the agent returns a high-confidence result, a new participation is recorded; otherwise, no change is made and the contact remains eligible for re-evaluation if new evidence arrives
+
 ### Contact Rollup
 
-Contact rollup is the interaction-derived contact worker. It runs after interaction enrichment has produced interaction-local summaries, notes, attributes, and participations, and after deduplication has established which contact should own the result. It updates the evolving relationship view of one canonical contact from the enriched interaction history.
+Contact rollup is the interaction-derived contact worker. It runs after interaction enrichment has produced interaction-local summaries, notes, attributes, and participations, after deduplication has established which contact should own the result, and after attribution has inferred any likely first-meeting events. It updates the evolving relationship view of one canonical contact from the enriched interaction history.
 
 This is where interaction propagation belongs. A contact can accumulate durable facts, recent-topic signals, relationship cues, and user-facing summary text from the interactions linked to that contact. That result should stay separate from source-profile enrichment so the system can preserve a stable "who this person is" summary alongside a dynamic "what your relationship with them currently looks like" summary.
+
+**Scheduling note:** Contact attribution and contact rollup should run in the same refinement area, immediately one after the other for a given contact. Attribution should run first, then rollup should use the updated interaction graph, including any inferred first-meeting participation, when it updates relationship strength, history, and rollup-owned notes or attributes.
+
+They intentionally share one orchestration pass but remain different workers. Attribution is graph mutation: it may create one inferred `Participation`. Rollup is graph interpretation: it reads the now-visible interaction graph and writes contact-level relationship state. Keeping them separate preserves single-responsibility workers while still guaranteeing the right batch order.
 
 Incremental reruns matter here. The worker should be able to see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
 

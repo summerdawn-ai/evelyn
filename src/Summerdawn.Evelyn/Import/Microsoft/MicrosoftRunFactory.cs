@@ -1,14 +1,14 @@
 using System.Text;
 using System.Text.Json;
 
-using Microsoft.Extensions.Configuration;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
 /// Creates and resumes Microsoft Graph download runs.
 /// </summary>
-public sealed class MicrosoftRunFactory(IConfiguration configuration)
+public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> options)
 {
     private static readonly JsonSerializerOptions CamelCaseJsonOptions = new()
     {
@@ -28,11 +28,12 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
     {
         const int defaultPageSize = 200;
 
-        var settings = GetRunSettings();
+        string tenantId = options.Value.TenantId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:TenantId' configuration.");
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\graph");
-        string resourceRoot = Path.Combine(outputRoot, ImportPaths.SanitizePathSegment(settings.UserId), resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
         string actualSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
         string? startIso = start?.ToUniversalTime().ToString("O");
@@ -45,8 +46,8 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             Status = "running",
             Resource = resourceDefinition.ManifestName,
             EndpointSegment = resourceDefinition.EndpointSegment,
-            UserId = settings.UserId,
-            TenantId = settings.TenantId,
+            UserId = userId,
+            TenantId = tenantId,
             OutputRoot = outputRoot,
             ResourceRoot = resourceRoot,
             RunFolder = runFolder,
@@ -54,7 +55,7 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             StartDateTime = startIso,
             EndDateTime = endIso,
             Select = actualSelect,
-            NextLink = BuildInitialMicrosoftUrl(settings.UserId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
+            NextLink = BuildInitialMicrosoftUrl(userId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
             PageSize = defaultPageSize,
@@ -98,13 +99,6 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
             SourceRunFolder = sourceRunFolder,
             PageSize = sourceRun.PageSize,
         };
-    }
-
-    private MicrosoftRunSettings GetRunSettings()
-    {
-        var section = configuration.GetSection("Microsoft");
-
-        return new MicrosoftRunSettings(section["TenantId"]!, section["UserId"]!);
     }
 
     private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftDownloadResource resource)
@@ -176,8 +170,6 @@ public sealed class MicrosoftRunFactory(IConfiguration configuration)
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
-
-    private sealed record MicrosoftRunSettings(string TenantId, string UserId);
 
     private sealed record MicrosoftResourceDefinition(string ManifestName, string EndpointSegment, string DefaultSelect);
 }
