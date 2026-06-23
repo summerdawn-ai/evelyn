@@ -156,21 +156,21 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             INSERT OR REPLACE INTO EmailMessage (
                 MessageId, ConversationId, InternetMessageId, Subject,
                 BodyPreview, BodyContentType, BodyContent, BodyText,
-                FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, CreatedAtUtc,
+                FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, ChangeKey, CreatedAtUtc,
                 LastModifiedAtUtc, ParentFolderId, HasAttachments, IsRead, WebLink, ParticipantsJson, SourceRunFolder, RawJson
             )VALUES (
-                $message_id, $conversation_id, $internet_message_id,
-                $subject, $body_preview, $body_content_type, $body_content, $body_text,
+                $message_id, $conversation_id, $internet_message_id, $subject,
+                $body_preview, $body_content_type, $body_content, $body_text,
                 $from_name, $from_address, $sender_name, $sender_address,
-                $sent_at_utc, $received_at_utc, $created_at_utc, $last_modified_at_utc,
+                $sent_at_utc, $received_at_utc, $change_key, $created_at_utc, $last_modified_at_utc,
                 $parent_folder_id, $has_attachments, $is_read, $web_link, $participants_json,
                 $source_run_folder, $raw_json
             )
             """;
-        AddParams(msgCmd, "$message_id", "$conversation_id", "$internet_message_id",
-            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
+        AddParams(msgCmd, "$message_id", "$conversation_id", "$internet_message_id", "$subject",
+            "$body_preview", "$body_content_type", "$body_content", "$body_text",
             "$from_name", "$from_address", "$sender_name", "$sender_address",
-            "$sent_at_utc", "$received_at_utc", "$created_at_utc", "$last_modified_at_utc",
+            "$sent_at_utc", "$received_at_utc", "$change_key", "$created_at_utc", "$last_modified_at_utc",
             "$parent_folder_id", "$has_attachments", "$is_read", "$web_link", "$participants_json",
             "$source_run_folder", "$raw_json");
 
@@ -210,6 +210,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$sender_address", senderAddr,
                 "$sent_at_utc", msg.Str("sentDateTime"),
                 "$received_at_utc", msg.Str("receivedDateTime"),
+                "$change_key", msg.Str("changeKey"),
                 "$created_at_utc", msg.Str("createdDateTime"),
                 "$last_modified_at_utc", msg.Str("lastModifiedDateTime"),
                 "$parent_folder_id", msg.Str("parentFolderId"),
@@ -353,12 +354,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         cmd.CommandText = """
             INSERT OR REPLACE INTO Contact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
-                BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ParentFolderId,
+                BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ParentFolderId, ChangeKey,
                 CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
-                $categories_json, $parent_folder_id,
+                $categories_json, $parent_folder_id, $change_key,
                 $created_at_utc, $last_modified_at_utc,
                 $source_run_folder, $raw_json
             )
@@ -367,7 +368,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             "$contact_id", "$display_name", "$given_name", "$surname",
             "$company_name", "$job_title", "$personal_notes", "$mobile_phone",
             "$business_phones_json", "$home_phones_json", "$email_addresses_json",
-            "$categories_json", "$parent_folder_id",
+            "$categories_json", "$parent_folder_id", "$change_key",
             "$created_at_utc", "$last_modified_at_utc",
             "$source_run_folder", "$raw_json");
 
@@ -394,6 +395,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$email_addresses_json", RawOrNull(c, "emailAddresses"),
                 "$categories_json", RawOrNull(c, "categories"),
                 "$parent_folder_id", c.Str("parentFolderId"),
+                "$change_key", c.Str("changeKey"),
                 "$created_at_utc", c.Str("createdDateTime"),
                 "$last_modified_at_utc", c.Str("lastModifiedDateTime"),
                 "$source_run_folder", runFolder,

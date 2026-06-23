@@ -15,6 +15,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="HomePhonesJson">The raw home phone JSON payload.</param>
 /// <param name="EmailAddressesJson">The raw email-address JSON payload.</param>
 /// <param name="CategoriesJson">The raw category JSON payload.</param>
+/// <param name="ChangeKey">The source version identifier reported by Microsoft Graph.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
-public sealed record ContactRecord(string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle, string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson, string? EmailAddressesJson, string? CategoriesJson, string? CreatedAtUtc, string? LastModifiedAtUtc);
+public sealed record ContactRecord(string ContactId, string? DisplayName, string? GivenName, string? Surname, string? CompanyName, string? JobTitle, string? PersonalNotes, string? MobilePhone, string? BusinessPhonesJson, string? HomePhonesJson, string? EmailAddressesJson, string? CategoriesJson, string? ChangeKey = null, string? CreatedAtUtc = null, string? LastModifiedAtUtc = null);

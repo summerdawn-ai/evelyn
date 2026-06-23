@@ -104,13 +104,13 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftDownloadResource resource)
     {
         const string defaultEmailSelect =
-            "id,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
+            "id,changeKey,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
             "toRecipients,ccRecipients,bccRecipients,body,bodyPreview,sentDateTime," +
             "receivedDateTime,createdDateTime,lastModifiedDateTime,parentFolderId," +
             "hasAttachments,isRead,webLink";
 
         const string defaultContactsSelect =
-            "id,displayName,givenName,surname,companyName,jobTitle,emailAddresses," +
+            "id,changeKey,displayName,givenName,surname,companyName,jobTitle,emailAddresses," +
             "businessPhones,homePhones,mobilePhone,categories,personalNotes," +
             "createdDateTime,lastModifiedDateTime,parentFolderId";
 

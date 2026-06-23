@@ -35,6 +35,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 HomePhonesJson,
                 EmailAddressesJson,
                 CategoriesJson,
+                ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc
             FROM Contact
@@ -53,7 +54,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13)),
+                GetStringOrNull(reader, 13),
+                GetStringOrNull(reader, 14)),
             cancellationToken);
 
         var linkedInConnections = await ReadAllAsync(
@@ -128,6 +130,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 SenderAddress,
                 SentAtUtc,
                 ReceivedAtUtc,
+                ChangeKey,
                 CreatedAtUtc,
                 ParticipantsJson
             FROM EmailMessage
@@ -147,7 +150,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 13)),
+                GetStringOrNull(reader, 13),
+                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14)),
             cancellationToken);
 
         var calendarEvents = await ReadAllAsync(
@@ -166,6 +170,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 IsAllDay,
                 IsCancelled,
                 LocationDisplayName,
+                ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc,
                 AttendeesJson
@@ -186,7 +191,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
                 GetStringOrNull(reader, 13),
-                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 14)),
+                GetStringOrNull(reader, 14),
+                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15)),
             cancellationToken);
 
         return new EnrichmentSnapshot(contacts, linkedInConnections, linkedInMessages, emailMessages, calendarEvents);
@@ -212,6 +218,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 SenderAddress,
                 SentAtUtc,
                 ReceivedAtUtc,
+                ChangeKey,
                 CreatedAtUtc,
                 ParticipantsJson
             FROM EmailMessage
@@ -234,7 +241,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 13)),
+                GetStringOrNull(reader, 13),
+                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14)),
             cancellationToken,
             ("@conversationId", conversationId),
             ("@firstUtc", firstUtc),
@@ -304,6 +312,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 IsAllDay,
                 IsCancelled,
                 LocationDisplayName,
+                ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc,
                 AttendeesJson
@@ -325,7 +334,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
                 GetStringOrNull(reader, 13),
-                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 14)),
+                GetStringOrNull(reader, 14),
+                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15)),
             cancellationToken,
             ("@eventId", eventId));
     }
@@ -350,6 +360,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 HomePhonesJson,
                 EmailAddressesJson,
                 CategoriesJson,
+                ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc
             FROM Contact
@@ -369,7 +380,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 GetStringOrNull(reader, 10),
                 GetStringOrNull(reader, 11),
                 GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13)),
+                GetStringOrNull(reader, 13),
+                GetStringOrNull(reader, 14)),
             cancellationToken,
             ("@contactId", contactId));
     }

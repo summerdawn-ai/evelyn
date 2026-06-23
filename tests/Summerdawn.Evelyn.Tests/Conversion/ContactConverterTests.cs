@@ -23,7 +23,7 @@ public sealed class ContactConverterTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -105,7 +105,7 @@ public sealed class ContactConverterTests
                 null,
                 null,
                 null,
-                "[\"Alice.Example@Example.COM\"]", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+                "[\"Alice.Example@Example.COM\"]", null, null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -133,7 +133,7 @@ public sealed class ContactConverterTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]", null, "2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, null, "2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
         ];
 
         var result = converter.ConvertContacts(contacts);

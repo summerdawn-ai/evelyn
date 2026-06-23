@@ -15,10 +15,11 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="IsAllDay">Indicates whether the event spans the full day.</param>
 /// <param name="IsCancelled">Indicates whether the event was cancelled.</param>
 /// <param name="LocationDisplayName">The source location display text.</param>
+/// <param name="ChangeKey">The source version identifier reported by Microsoft Graph.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
 /// <param name="Attendees">The structured attendee list stored on the event row.</param>
-public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, string? StartAtUtc, string? EndAtUtc, bool IsAllDay, bool IsCancelled, string? LocationDisplayName, string? CreatedAtUtc, string? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
+public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, string? StartAtUtc, string? EndAtUtc, bool IsAllDay, bool IsCancelled, string? LocationDisplayName, string? ChangeKey, string? CreatedAtUtc, string? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
 {
     /// <summary>
     /// Represents one attendee entry embedded in a calendar event row.

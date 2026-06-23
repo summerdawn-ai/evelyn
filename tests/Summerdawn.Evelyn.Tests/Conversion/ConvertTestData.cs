@@ -40,7 +40,7 @@ internal static class ConvertTestData
 
     public static EmailMessageRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null,
         params EmailMessageRecord.Participant[] participants) =>
-        new(messageId, conversationId, subject, null, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, createdAtUtc, participants);
+        new(messageId, conversationId, subject, null, null, null, null, null, null, null, sentAtUtc, receivedAtUtc, null, createdAtUtc, participants);
 
     public static EmailMessageRecord.Participant CreateParticipant(string role, string? displayName, string? address, int ordinal) =>
         new(role, displayName, address, ordinal);
@@ -50,7 +50,7 @@ internal static class ConvertTestData
 
     public static CalendarEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc,
         params CalendarEventRecord.Attendee[] attendees) =>
-        new(eventId, subject, null, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, startAtUtc, endAtUtc, attendees);
+        new(eventId, subject, null, null, null, organizerName, organizerAddress, startAtUtc, endAtUtc, false, false, null, null, startAtUtc, endAtUtc, attendees);
 
     public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
         new("Required", displayName, address, null, null, ordinal);

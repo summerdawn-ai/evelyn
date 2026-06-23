@@ -142,6 +142,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **The data model is moving toward timestamps everywhere** — shared cache rows now also carry `CreatedUtc` / `LastUpdatedUtc` because the DbContext maintains them automatically and they help with freshness and invalidation checks.
 - **Keep `NeedsEnrichment` for now** — timestamps are a useful direction, but the flag remains simpler today because interaction freshness is not yet a clean timestamp-driven rule everywhere.
 - **SQLite native package pins should stay on the patched 2.1.11 line** — `SQLitePCLRaw.lib.e_sqlite3` is referenced directly in the SQLite-using projects so restore resolves the non-vulnerable native runtime instead of inheriting 2.1.10 transitively from older package graphs.
+- **Raw Outlook rows persist Microsoft Graph `ChangeKey` values** — `Contact`, `EmailMessage`, and `CalendarEvent` store the source `changeKey` in `raw.db` so future Outlook write-back or optimistic-concurrency flows can target the exact version that was imported.
 
 ### External Boundaries and Enrichment Writes
 
