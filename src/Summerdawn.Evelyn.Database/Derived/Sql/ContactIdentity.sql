@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS ContactIdentity (
     SourceKind       TEXT NOT NULL,
     SourceConfidence REAL,
     SourceEvidence   TEXT,
+    SourceReference  TEXT,
+    SourceVersion    TEXT,
     CreatedUtc       TEXT NOT NULL,
     LastUpdatedUtc   TEXT NOT NULL,
     CHECK (
@@ -29,3 +31,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_ParticipantValue_DisplayNam
 
 CREATE INDEX IF NOT EXISTS IX_ContactIdentity_ContactId
     ON ContactIdentity(ContactId);
+
+CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_SourceKind_SourceReference
+    ON ContactIdentity(SourceKind, SourceReference)
+    WHERE SourceReference IS NOT NULL;

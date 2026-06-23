@@ -84,7 +84,7 @@ It also configures all enum properties in the EF model to persist as string valu
 
 Application-owned IDs in the derived and shared databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
 
-Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`, and interactions additionally keep `SourceReference` as the source-specific payload needed to reload raw rows.
+Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also use `SourceReference` as the stable source lookup key and optional `SourceVersion` as the deterministic-conversion freshness marker.
 
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
@@ -100,21 +100,24 @@ The database project itself does not own user-facing configuration. The host pro
 
 1. Add a `.sql` file under `Raw\Sql\`.
 2. Add or update the matching raw record type under `Raw\Records\`.
-3. Update `Raw\schema.json` and `Raw\migrations.json` as needed.
+3. Update `Raw\schema.json`.
+4. Update `Raw\migrations.json` only when you are explicitly asked to add a production migration.
 
 ### Derived Tables
 
 1. Add a `.sql` file under `Derived\Sql\`.
 2. Add or update the matching entity type under `Derived\Entities\`.
 3. Expose the set on `EvelynDerivedDbContext`.
-4. Update `Derived\schema.json` and `Derived\migrations.json` as needed.
+4. Update `Derived\schema.json`.
+5. Update `Derived\migrations.json` only when you are explicitly asked to add a production migration.
 
 ### Shared Tables
 
 1. Add a `.sql` file under `Shared\Sql\`.
 2. Add or update the matching entity type under `Shared\Entities\`.
 3. Expose the set on `EvelynSharedDbContext`.
-4. Update `Shared\schema.json` and `Shared\migrations.json` as needed.
+4. Update `Shared\schema.json`.
+5. Update `Shared\migrations.json` only when you are explicitly asked to add a production migration.
 
 ## Dependencies
 

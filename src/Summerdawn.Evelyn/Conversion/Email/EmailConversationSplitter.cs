@@ -59,7 +59,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
                 string? startedAtUtc = GetSortTimestamp(window[0]);
                 string? endedAtUtc = GetSortTimestamp(window[^1]);
 
-                results.Add(new SplitEmailConversation(group.Key, index, BuildSourceReference(group.Key, startedAtUtc, endedAtUtc),
+                results.Add(new SplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc),
                         startedAtUtc,
                         endedAtUtc,
                         window));
@@ -77,9 +77,4 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     private static string? GetSortTimestamp(EmailMessageRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
-    /// <summary>
-    /// Encodes the split conversation identity and its window bounds into the derived source reference.
-    /// </summary>
-    private static string BuildSourceReference(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
-        $"ConversationId={conversationId};First={startedAtUtc ?? string.Empty};Last={endedAtUtc ?? string.Empty}";
 }

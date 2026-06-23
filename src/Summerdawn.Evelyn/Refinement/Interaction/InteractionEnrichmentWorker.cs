@@ -29,7 +29,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         // The source reference tells us which raw record to reload and which source-specific prompt path to use.
         // If it is malformed, the worker cannot recover enough context to continue.
-        var sourceReference = SourceReferenceParser.TryParse(interaction.SourceKind, interaction.SourceReference);
+        var sourceReference = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
         if (sourceReference is null)
         {
             logger.LogDebug("Skipping interaction {InteractionId} because its source reference could not be parsed.", interaction.Id);

@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS Contact (
     SourceKind      TEXT NOT NULL,
     SourceConfidence REAL,
     SourceEvidence  TEXT,
+    SourceReference TEXT,
+    SourceVersion   TEXT,
     CreatedUtc      TEXT NOT NULL,
     LastUpdatedUtc  TEXT NOT NULL
 );
@@ -34,6 +36,10 @@ CREATE INDEX IF NOT EXISTS IX_Contact_LastRollupUtc
 
 CREATE INDEX IF NOT EXISTS IX_Contact_SourceKind
     ON Contact(SourceKind);
+
+CREATE UNIQUE INDEX IF NOT EXISTS UX_Contact_SourceKind_SourceReference
+    ON Contact(SourceKind, SourceReference)
+    WHERE SourceReference IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS IX_Contact_DisplayName
     ON Contact(DisplayName);

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
@@ -79,12 +80,90 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var result = await services.GetRequiredService<ConversionService>().ConvertAsync(cancellationToken);
 
-        Console.WriteLine($"contacts_total={result.ContactCount}");
-        Console.WriteLine($"contact_identities_total={result.ContactIdentityCount}");
-        Console.WriteLine($"interactions_total={result.InteractionCount}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        WriteKeyValue("contacts_total", result.ContactCount);
+        WriteKeyValue("contact_identities_total", result.ContactIdentityCount);
+        WriteKeyValue("interactions_total", result.InteractionCount);
+        WriteStats(result.Stats);
+    }
+
+    /// <summary>
+    /// Runs one Microsoft conversion resource.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task ConvertMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        switch (GetTypedArgument<MicrosoftDownloadResource>(arguments, 0))
         {
-            Console.WriteLine($"{key}={value}");
+            case MicrosoftDownloadResource.Contacts:
+            {
+                var result = await services.GetRequiredService<ContactConversionWorker>().RunAsync(cancellationToken);
+                WriteKeyValue("source_contacts_total", result.SourceContactCount);
+                WriteKeyValue("contacts_created", result.CreatedContactCount);
+                WriteKeyValue("contacts_updated", result.UpdatedContactCount);
+                WriteKeyValue("contacts_skipped", result.SkippedContactCount);
+                WriteKeyValue("source_notes_total", result.SourceNoteCount);
+                return;
+            }
+
+            case MicrosoftDownloadResource.Email:
+            {
+                var result = await services.GetRequiredService<EmailConversationConversionWorker>().RunAsync(cancellationToken);
+                WriteKeyValue("source_messages_total", result.SourceMessageCount);
+                WriteKeyValue("conversations_total", result.ConversationCount);
+                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                return;
+            }
+
+            case MicrosoftDownloadResource.Calendar:
+            {
+                var result = await services.GetRequiredService<CalendarEventConversionWorker>().RunAsync(cancellationToken);
+                WriteKeyValue("source_events_total", result.SourceEventCount);
+                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                return;
+            }
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported Microsoft conversion resource.");
+        }
+    }
+
+    /// <summary>
+    /// Runs one LinkedIn conversion resource.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task ConvertLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        switch (GetTypedArgument<LinkedInDownloadResource>(arguments, 0))
+        {
+            case LinkedInDownloadResource.Connections:
+            {
+                var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
+                WriteKeyValue("source_connections_total", result.SourceConnectionCount);
+                WriteKeyValue("identities_created", result.CreatedIdentityCount);
+                WriteKeyValue("identities_updated", result.UpdatedIdentityCount);
+                WriteKeyValue("identities_skipped", result.SkippedIdentityCount);
+                return;
+            }
+
+            case LinkedInDownloadResource.Inbox:
+            {
+                var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
+                WriteKeyValue("source_messages_total", result.SourceMessageCount);
+                WriteKeyValue("conversations_total", result.ConversationCount);
+                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                return;
+            }
+
+            default:
+                throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported LinkedIn conversion resource.");
         }
     }
 
@@ -479,6 +558,16 @@ internal sealed class CommandHandler(IServiceProvider services)
             throw new InvalidOperationException($"Database file already exists: {path}");
         }
     }
+
+    private static void WriteStats(IReadOnlyDictionary<string, int> stats)
+    {
+        foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            WriteKeyValue(key, value);
+        }
+    }
+
+    private static void WriteKeyValue(string key, object? value) => Console.WriteLine($"{key}={value}");
 
     private static EvelynDerivedDbContext CreateDerivedDbContext(string path)
     {

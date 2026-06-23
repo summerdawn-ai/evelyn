@@ -1,0 +1,108 @@
+using Summerdawn.Evelyn.Conversion;
+
+namespace Summerdawn.Evelyn.Tests.Conversion;
+
+public sealed class LinkedInConversationExtenderTests
+{
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void PlanConversation_WithExistingWindows_ReturnsExpectedPlan(PlanCase testCase)
+    {
+        var plan = LinkedInConversationExtender.PlanConversation(testCase.Conversation, testCase.ExistingWindows);
+
+        Assert.Equal(testCase.ExpectedStatus, plan.Status);
+        Assert.Equal(testCase.ExpectedStatus == LinkedInConversationExtender.ConversationPlanStatus.Create, plan.Target is null);
+        Assert.NotNull(plan.Window);
+        Assert.Equal(testCase.ExpectedStartedAtUtc, plan.Window!.StartedAtUtc);
+        Assert.Equal(testCase.ExpectedEndedAtUtc, plan.Window.EndedAtUtc);
+        Assert.Equal(SourceReferenceCodec.LinkedInConversation(testCase.Conversation.ConversationId, testCase.ExpectedStartedAtUtc, testCase.ExpectedEndedAtUtc),
+            plan.Window.SourceReference);
+    }
+
+    public static TheoryData<PlanCase> Cases => BuildCases();
+
+    private static PlanCase CreateCase(string name, string startedAtUtc, string endedAtUtc, string expectedStartedAtUtc, string expectedEndedAtUtc,
+        LinkedInConversationExtender.ConversationPlanStatus expectedStatus, params LinkedInConversationExtender.ExistingConversationWindow[] existingWindows)
+    {
+        var conversation = new SplitLinkedInConversation(
+            "conversation-1",
+            0,
+            SourceReferenceCodec.LinkedInConversation("conversation-1", startedAtUtc, endedAtUtc),
+            startedAtUtc,
+            endedAtUtc,
+            [ConvertTestData.CreateLinkedInMessage(1, "conversation-1", startedAtUtc, "Hi", "Alice", "Bob")]);
+
+        return new PlanCase(name, conversation, existingWindows, expectedStatus, expectedStartedAtUtc, expectedEndedAtUtc);
+    }
+
+    private static LinkedInConversationExtender.ExistingConversationWindow CreateExistingWindow(string interactionId, string conversationId, string startedAtUtc, string endedAtUtc) =>
+        new(
+            interactionId,
+            conversationId,
+            DateTimeOffset.Parse(startedAtUtc),
+            DateTimeOffset.Parse(endedAtUtc),
+            SourceReferenceCodec.LinkedInConversation(conversationId, startedAtUtc, endedAtUtc));
+
+    private static TheoryData<PlanCase> BuildCases()
+    {
+        var cases = new TheoryData<PlanCase>();
+        cases.Add(CreateCase(
+            "No existing windows creates a new window",
+            "2025-01-01T08:00:00Z",
+            "2025-01-01T09:00:00Z",
+            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-01T09:00:00.0000000Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Create));
+        cases.Add(CreateCase(
+            "Overlapping existing window extends the window",
+            "2025-01-01T08:30:00Z",
+            "2025-01-01T10:00:00Z",
+            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-01T10:00:00.0000000Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Update,
+            CreateExistingWindow("li-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
+        cases.Add(CreateCase(
+            "Window within seven days after an existing one merges back",
+            "2025-01-06T08:00:00Z",
+            "2025-01-06T09:00:00Z",
+            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-06T09:00:00.0000000Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Update,
+            CreateExistingWindow("li-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
+        cases.Add(CreateCase(
+            "Window more than seven days later creates a new window",
+            "2025-01-09T08:00:00Z",
+            "2025-01-09T09:00:00Z",
+            "2025-01-09T08:00:00.0000000Z",
+            "2025-01-09T09:00:00.0000000Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Create,
+            CreateExistingWindow("li-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
+        cases.Add(CreateCase(
+            "Window before existing windows creates a new window",
+            "2025-01-01T08:00:00Z",
+            "2025-01-01T09:00:00Z",
+            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-01T09:00:00.0000000Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Create,
+            CreateExistingWindow("li-1", "conversation-1", "2025-01-10T08:00:00Z", "2025-01-10T09:00:00Z")));
+        cases.Add(CreateCase(
+            "Window spanning multiple existing windows trims before the next one",
+            "2025-01-01T12:00:00Z",
+            "2025-01-08T12:00:00Z",
+            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-04T07:59:59.9999999Z",
+            LinkedInConversationExtender.ConversationPlanStatus.Update,
+            CreateExistingWindow("li-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z"),
+            CreateExistingWindow("li-2", "conversation-1", "2025-01-04T08:00:00Z", "2025-01-04T09:00:00Z"),
+            CreateExistingWindow("li-3", "conversation-1", "2025-01-07T08:00:00Z", "2025-01-07T09:00:00Z")));
+        return cases;
+    }
+
+    public sealed record PlanCase(
+        string Name,
+        SplitLinkedInConversation Conversation,
+        LinkedInConversationExtender.ExistingConversationWindow[] ExistingWindows,
+        LinkedInConversationExtender.ConversationPlanStatus ExpectedStatus,
+        string ExpectedStartedAtUtc,
+        string ExpectedEndedAtUtc);
+}

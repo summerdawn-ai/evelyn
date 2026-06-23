@@ -41,12 +41,26 @@ Owns the raw-data acquisition pipeline.
 
 Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
 
-`ConversionService` now orchestrates source-specific conversion workers:
+`ConversionService` orchestrates the source-specific stage-two workers in dependency order:
 
-- reset the current derived graph for a full stage-two rebuild
 - run the Outlook contact worker and the LinkedIn connection worker first so durable identities exist before interaction conversion
-- run the email, LinkedIn conversation, and calendar-event workers, each of which loads its own raw rows and persists one deterministic batch
+- run the email, LinkedIn conversation, and calendar-event workers, each of which loads its own raw rows and upserts one deterministic source scope
 - collect run-level statistics after the workers finish
+
+The conversion namespace is split by role:
+
+- `*Worker` types own loading, matching, and persistence for one source scope
+- `*Processor` types own deterministic row construction for that source scope
+- splitters stay as source-window helpers for email and LinkedIn conversations
+- `SourceReferenceCodec` and `SourceVersionDecider` centralize stable source tracking rules
+
+Worker update policy differs by source type:
+
+- Outlook contacts and calendar events use `SourceReference` plus `SourceVersion` to decide create vs. update vs. skip
+- LinkedIn connections are append-only for now and only backfill missing source-tracking metadata on legacy rows
+- Email and LinkedIn conversations stay window-based: exact windows are skipped, earlier windows may be extended, and later windows prevent overlap rather than forcing historical consolidation
+
+Conversion updates deterministic source-owned output and re-marks the affected contact or interaction for refinement, but it preserves refinement-owned summaries, filtering flags, and rollups until the relevant refinement worker reruns.
 
 Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
 

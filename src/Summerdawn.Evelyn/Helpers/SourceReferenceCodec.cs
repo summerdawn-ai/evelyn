@@ -1,0 +1,178 @@
+using Summerdawn.Evelyn.Database.Derived;
+
+namespace Summerdawn.Evelyn;
+
+/// <summary>
+/// Encodes and parses canonical source references for deterministic derived rows.
+/// </summary>
+public static class SourceReferenceCodec
+{
+    /// <summary>
+    /// Builds the source reference for one Outlook contact-backed contact aggregate.
+    /// </summary>
+    public static string Contact(string contactId) => $"ContactId={NormalizePrimarySegment(contactId)}";
+
+    /// <summary>
+    /// Builds the source reference for one Outlook-contact identity row.
+    /// </summary>
+    public static string OutlookContactIdentity(string contactId) => $"ContactId={NormalizePrimarySegment(contactId)}";
+
+    /// <summary>
+    /// Builds the source reference for one Outlook-contact email identity row.
+    /// </summary>
+    public static string OutlookEmailIdentity(string contactId, string emailAddress) => $"ContactId={NormalizePrimarySegment(contactId)};EmailAddress={NormalizeEmailSegment(emailAddress)}";
+
+    /// <summary>
+    /// Builds the source reference for one LinkedIn connection identity row.
+    /// </summary>
+    public static string LinkedInConnection(string profileUrl) => $"ProfileUrl={NormalizePrimarySegment(profileUrl)}";
+
+    /// <summary>
+    /// Builds the source reference for one calendar event interaction row.
+    /// </summary>
+    public static string CalendarEvent(string eventId) => $"EventId={NormalizePrimarySegment(eventId)}";
+
+    /// <summary>
+    /// Builds the source reference for one email conversation window.
+    /// </summary>
+    public static string EmailConversation(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
+        $"ConversationId={NormalizePrimarySegment(conversationId)};First={CanonicalizeTimestamp(startedAtUtc)};Last={CanonicalizeTimestamp(endedAtUtc)}";
+
+    /// <summary>
+    /// Builds the source reference for one LinkedIn conversation window.
+    /// </summary>
+    public static string LinkedInConversation(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
+        $"ConversationId={NormalizePrimarySegment(conversationId)};First={CanonicalizeTimestamp(startedAtUtc)};Last={CanonicalizeTimestamp(endedAtUtc)}";
+
+    /// <summary>
+    /// Builds the canonical source reference for one parsed source reference.
+    /// </summary>
+    public static string Build(ParsedSourceReference sourceReference) =>
+        sourceReference.SourceKind switch
+        {
+            DataSourceKind.OutlookContact when sourceReference.Value is not null =>
+                $"ContactId={NormalizePrimarySegment(sourceReference.Primary)};EmailAddress={NormalizePrimarySegment(sourceReference.Value)}",
+            DataSourceKind.OutlookContact =>
+                Contact(sourceReference.Primary),
+            DataSourceKind.LinkedInConnection =>
+                LinkedInConnection(sourceReference.Primary),
+            DataSourceKind.CalendarEvent =>
+                CalendarEvent(sourceReference.Primary),
+            DataSourceKind.EmailConversation =>
+                EmailConversation(sourceReference.Primary, sourceReference.First, sourceReference.Last),
+            DataSourceKind.LinkedInConversation =>
+                LinkedInConversation(sourceReference.Primary, sourceReference.First, sourceReference.Last),
+            _ => throw new ArgumentOutOfRangeException(nameof(sourceReference), sourceReference.SourceKind, "Unsupported source-reference kind."),
+        };
+
+    /// <summary>
+    /// Parses a canonical source reference into a structured representation.
+    /// </summary>
+    public static ParsedSourceReference? TryParse(DataSourceKind sourceKind, string sourceReference)
+    {
+        if (string.IsNullOrWhiteSpace(sourceReference))
+        {
+            return null;
+        }
+
+        return sourceKind switch
+        {
+            DataSourceKind.OutlookContact => TryParseOutlookContact(sourceReference),
+            DataSourceKind.LinkedInConnection => TryParseLinkedInConnection(sourceReference),
+            DataSourceKind.EmailConversation => TryParseConversation(sourceKind, sourceReference),
+            DataSourceKind.LinkedInConversation => TryParseConversation(sourceKind, sourceReference),
+            DataSourceKind.CalendarEvent => TryParseSingleKey(sourceKind, sourceReference, "EventId"),
+            _ => null,
+        };
+    }
+
+    private static ParsedSourceReference? TryParseOutlookContact(string sourceReference)
+    {
+        var tokenized = TokenizeKeyValuePairs(sourceReference);
+        if (tokenized is null || tokenized.Count is not (1 or 2) || !tokenized.TryGetValue("ContactId", out string? contactId) || string.IsNullOrWhiteSpace(contactId))
+        {
+            return null;
+        }
+
+        if (tokenized.Count == 1)
+        {
+            return new ParsedSourceReference(DataSourceKind.OutlookContact, NormalizePrimarySegment(contactId));
+        }
+
+        if (!tokenized.TryGetValue("EmailAddress", out string? value) || string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return new ParsedSourceReference(DataSourceKind.OutlookContact, NormalizePrimarySegment(contactId), NormalizePrimarySegment(value));
+    }
+
+    private static ParsedSourceReference? TryParseLinkedInConnection(string sourceReference)
+    {
+        var tokenized = TokenizeKeyValuePairs(sourceReference);
+        if (tokenized is null || tokenized.Count != 1 || !tokenized.TryGetValue("ProfileUrl", out string? profileUrl) || string.IsNullOrWhiteSpace(profileUrl))
+        {
+            return null;
+        }
+
+        return new ParsedSourceReference(DataSourceKind.LinkedInConnection, NormalizePrimarySegment(profileUrl));
+    }
+
+    private static ParsedSourceReference? TryParseConversation(DataSourceKind sourceKind, string sourceReference)
+    {
+        var tokenized = TokenizeKeyValuePairs(sourceReference);
+        if (tokenized is null
+            || tokenized.Count != 3
+            || !tokenized.TryGetValue("ConversationId", out string? conversationId)
+            || !tokenized.TryGetValue("First", out string? first)
+            || !tokenized.TryGetValue("Last", out string? last))
+        {
+            return null;
+        }
+
+        return new ParsedSourceReference(sourceKind, NormalizePrimarySegment(conversationId), null, first, last);
+    }
+
+    private static ParsedSourceReference? TryParseSingleKey(DataSourceKind sourceKind, string sourceReference, string key)
+    {
+        var tokenized = TokenizeKeyValuePairs(sourceReference);
+        if (tokenized is null || tokenized.Count != 1 || !tokenized.TryGetValue(key, out string? value) || string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return new ParsedSourceReference(sourceKind, NormalizePrimarySegment(value));
+    }
+
+    private static Dictionary<string, string>? TokenizeKeyValuePairs(string sourceReference)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string part in sourceReference.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] pieces = part.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (pieces.Length != 2 || pieces[0].Length == 0)
+            {
+                return null;
+            }
+
+            values[pieces[0]] = pieces[1];
+        }
+
+        return values.Count == 0 ? null : values;
+    }
+
+    private static string CanonicalizeTimestamp(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var parsed = ConversionHeuristics.ParseUtcish(value);
+        return parsed?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
+    }
+
+    private static string NormalizePrimarySegment(string value) => ConversionHeuristics.NormalizeWhitespace(value);
+
+    private static string NormalizeEmailSegment(string value) => NormalizePrimarySegment(value).ToLowerInvariant();
+}

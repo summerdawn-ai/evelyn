@@ -78,6 +78,16 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public string? SourceEvidence { get; set; }
 
     /// <summary>
+    /// Gets or sets the stable source reference used to match this identity back to source-backed conversion output.
+    /// </summary>
+    public string? SourceReference { get; set; }
+
+    /// <summary>
+    /// Gets or sets the source version token used to decide whether conversion should update this identity.
+    /// </summary>
+    public string? SourceVersion { get; set; }
+
+    /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]

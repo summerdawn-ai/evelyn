@@ -1,30 +1,281 @@
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
-/// Loads raw Outlook contacts, converts them into derived contacts, and persists the converted batch.
+/// Loads raw Outlook contacts and upserts their deterministic derived contact state.
 /// </summary>
 public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConversionProcessor contactConversionProcessor,
     ILogger<ContactConversionWorker> logger)
 {
-    public async Task<(int SourceContactCount, int ConvertedContactCount, int SourceNoteCount)> RunAsync(CancellationToken cancellationToken = default)
+    public async Task<(int SourceContactCount, int CreatedContactCount, int UpdatedContactCount, int SkippedContactCount, int SourceNoteCount)> RunAsync(
+        CancellationToken cancellationToken = default)
     {
         var contacts = await rawRepository.LoadContactsAsync(cancellationToken);
-        logger.LogInformation("Starting Outlook contact conversion for {ContactCount} raw contacts.", contacts.Count);
+        logger.LogInformation("Processing {ContactCount} raw Outlook contacts.", contacts.Count);
 
         var convertedContacts = contactConversionProcessor.ConvertContacts(contacts);
-        await dbContext.Contacts.AddRangeAsync(convertedContacts, cancellationToken);
+        var existingContacts = await dbContext.Contacts
+            .Where(contact => contact.SourceKind == DataSourceKind.OutlookContact)
+            .Include(contact => contact.Identities)
+            .Include(contact => contact.Notes)
+            .Include(contact => contact.Attributes)
+            .ToListAsync(cancellationToken);
+
+        var existingBySourceReference = existingContacts
+            .Where(contact => !string.IsNullOrWhiteSpace(contact.SourceReference))
+            .GroupBy(contact => contact.SourceReference!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        var existingByOutlookContactId = existingContacts
+            .SelectMany(
+                contact => contact.Identities
+                    .Where(identity => identity.Type == ContactIdentityType.OutlookContactId && !string.IsNullOrWhiteSpace(identity.Value))
+                    .Select(identity => new { Value = identity.Value!, Contact = contact }))
+            .GroupBy(item => item.Value, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Contact, StringComparer.Ordinal);
+
+        int createdCount = 0;
+        int updatedCount = 0;
+        int skippedCount = 0;
+
+        // Each converted contact carries the full deterministic Outlook-owned shape, so matching decides whether to insert, replace, or skip that whole aggregate.
+        foreach (var converted in convertedContacts)
+        {
+            var existing = FindExistingContact(converted, existingBySourceReference, existingByOutlookContactId);
+            if (existing is null)
+            {
+                await dbContext.Contacts.AddAsync(converted, cancellationToken);
+                createdCount++;
+                continue;
+            }
+
+            // A missing incoming change key is treated as a required refresh so any stale stored version is cleared instead of being preserved indefinitely.
+            bool shouldUpdate = string.IsNullOrWhiteSpace(converted.SourceVersion)
+                || SourceVersionDecider.ShouldReplace(existing.SourceVersion, converted.SourceVersion);
+            if (!shouldUpdate)
+            {
+                skippedCount++;
+                continue;
+            }
+
+            UpdateContact(existing, converted);
+            updatedCount++;
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
 
         int sourceNoteCount = convertedContacts.Sum(contact => contact.Notes.Count);
         logger.LogInformation(
-            "Finished Outlook contact conversion with {ContactCount} contacts and {SourceNoteCount} source notes.",
-            convertedContacts.Count,
+            "Finished Outlook contact conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, source notes {SourceNoteCount}.",
+            createdCount,
+            updatedCount,
+            skippedCount,
             sourceNoteCount);
 
-        return (contacts.Count, convertedContacts.Count, sourceNoteCount);
+        return (contacts.Count, createdCount, updatedCount, skippedCount, sourceNoteCount);
     }
+
+    /// <summary>
+    /// Finds the persisted contact that owns this Outlook-source aggregate when one already exists.
+    /// </summary>
+    private static ContactEntity? FindExistingContact(ContactEntity converted, IReadOnlyDictionary<string, ContactEntity> existingBySourceReference,
+        IReadOnlyDictionary<string, ContactEntity> existingByOutlookContactId)
+    {
+        if (!string.IsNullOrWhiteSpace(converted.SourceReference)
+            && existingBySourceReference.TryGetValue(converted.SourceReference, out var existingByReference))
+        {
+            return existingByReference;
+        }
+
+        string? outlookContactId = converted.Identities
+            .FirstOrDefault(identity => identity.Type == ContactIdentityType.OutlookContactId)
+            ?.Value;
+        return outlookContactId is not null && existingByOutlookContactId.TryGetValue(outlookContactId, out var existingByIdentity)
+            ? existingByIdentity
+            : null;
+    }
+
+    /// <summary>
+    /// Updates the contact-owned deterministic shape while preserving refinement-owned output.
+    /// </summary>
+    private void UpdateContact(ContactEntity existing, ContactEntity converted)
+    {
+        existing.DisplayName = converted.DisplayName;
+        existing.GivenName = converted.GivenName;
+        existing.FamilyName = converted.FamilyName;
+        existing.PrimaryCompany = converted.PrimaryCompany;
+        existing.PrimaryTitle = converted.PrimaryTitle;
+        existing.NeedsEnrichment = true;
+        existing.SourceMethod = converted.SourceMethod;
+        existing.SourceKind = converted.SourceKind;
+        existing.SourceConfidence = converted.SourceConfidence;
+        existing.SourceEvidence = converted.SourceEvidence;
+        existing.SourceReference = converted.SourceReference;
+        existing.SourceVersion = converted.SourceVersion;
+
+        SyncIdentities(existing, converted.Identities);
+        SyncNotes(existing, converted.Notes);
+        SyncAttributes(existing, converted.Attributes);
+    }
+
+    /// <summary>
+    /// Synchronizes Outlook-owned identities to the latest desired state.
+    /// </summary>
+    private void SyncIdentities(ContactEntity existing, ICollection<ContactIdentityEntity> desiredIdentities)
+    {
+        var existingByKey = existing.Identities
+            .Where(identity => identity.SourceKind == DataSourceKind.OutlookContact && identity.SourceMethod == DataSourceMethod.Deterministic)
+            .GroupBy(BuildIdentityKey)
+            .ToDictionary(group => group.Key, group => group.OrderBy(identity => identity.CreatedUtc).ToList(), StringComparer.Ordinal);
+
+        // Reconcile to the exact deterministic Outlook-owned identity set: update matching rows, add new ones, and delete stale ones that no longer exist upstream.
+        foreach (var desired in desiredIdentities)
+        {
+            string key = BuildIdentityKey(desired);
+            if (existingByKey.TryGetValue(key, out var matching))
+            {
+                UpdateIdentity(matching[0], desired);
+                foreach (var duplicate in matching.Skip(1))
+                {
+                    dbContext.ContactIdentities.Remove(duplicate);
+                }
+
+                existingByKey.Remove(key);
+                continue;
+            }
+
+            desired.ContactId = existing.Id;
+            existing.Identities.Add(desired);
+        }
+
+        foreach (var stale in existingByKey.SelectMany(group => group.Value))
+        {
+            dbContext.ContactIdentities.Remove(stale);
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes Outlook-owned notes to the latest desired state.
+    /// </summary>
+    private void SyncNotes(ContactEntity existing, ICollection<ContactNoteEntity> desiredNotes)
+    {
+        var existingByKey = existing.Notes
+            .Where(note => note.SourceKind == DataSourceKind.OutlookContact && note.SourceMethod == DataSourceMethod.Deterministic)
+            .GroupBy(BuildContactNoteKey)
+            .ToDictionary(group => group.Key, group => group.OrderBy(note => note.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        // Imported Outlook notes are desired-state synced because conversion owns the whole imported-note projection for this source kind.
+        foreach (var desired in desiredNotes)
+        {
+            string key = BuildContactNoteKey(desired);
+            if (existingByKey.TryGetValue(key, out var matching))
+            {
+                UpdateContactNote(matching[0], desired);
+                foreach (var duplicate in matching.Skip(1))
+                {
+                    dbContext.ContactNotes.Remove(duplicate);
+                }
+
+                existingByKey.Remove(key);
+                continue;
+            }
+
+            desired.ContactId = existing.Id;
+            existing.Notes.Add(desired);
+        }
+
+        foreach (var stale in existingByKey.SelectMany(group => group.Value))
+        {
+            dbContext.ContactNotes.Remove(stale);
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes deterministic contact attributes to the latest desired state.
+    /// </summary>
+    private void SyncAttributes(ContactEntity existing, ICollection<ContactAttributeEntity> desiredAttributes)
+    {
+        var existingByKey = existing.Attributes
+            .Where(attribute => attribute.SourceKind == DataSourceKind.OutlookContact && attribute.SourceMethod == DataSourceMethod.Deterministic)
+            .GroupBy(BuildContactAttributeKey)
+            .ToDictionary(group => group.Key, group => group.OrderBy(attribute => attribute.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        // Attribute sync follows the same desired-state contract even though Outlook does not currently emit many deterministic attributes yet.
+        foreach (var desired in desiredAttributes)
+        {
+            string key = BuildContactAttributeKey(desired);
+            if (existingByKey.TryGetValue(key, out var matching))
+            {
+                UpdateContactAttribute(matching[0], desired);
+                foreach (var duplicate in matching.Skip(1))
+                {
+                    dbContext.ContactAttributes.Remove(duplicate);
+                }
+
+                existingByKey.Remove(key);
+                continue;
+            }
+
+            desired.ContactId = existing.Id;
+            existing.Attributes.Add(desired);
+        }
+
+        foreach (var stale in existingByKey.SelectMany(group => group.Value))
+        {
+            dbContext.ContactAttributes.Remove(stale);
+        }
+    }
+
+    private static void UpdateIdentity(ContactIdentityEntity existing, ContactIdentityEntity desired)
+    {
+        existing.DisplayName = desired.DisplayName;
+        existing.Type = desired.Type;
+        existing.Value = desired.Value;
+        existing.SourceCreatedUtc = desired.SourceCreatedUtc;
+        existing.SourceMethod = desired.SourceMethod;
+        existing.SourceKind = desired.SourceKind;
+        existing.SourceConfidence = desired.SourceConfidence;
+        existing.SourceEvidence = desired.SourceEvidence;
+        existing.SourceReference = desired.SourceReference;
+        existing.SourceVersion = desired.SourceVersion;
+    }
+
+    private static void UpdateContactNote(ContactNoteEntity existing, ContactNoteEntity desired)
+    {
+        existing.Type = desired.Type;
+        existing.Text = desired.Text;
+        existing.SourceMethod = desired.SourceMethod;
+        existing.SourceKind = desired.SourceKind;
+        existing.SourceConfidence = desired.SourceConfidence;
+        existing.SourceEvidence = desired.SourceEvidence;
+    }
+
+    private static void UpdateContactAttribute(ContactAttributeEntity existing, ContactAttributeEntity desired)
+    {
+        existing.Type = desired.Type;
+        existing.Value = desired.Value;
+        existing.Relation = desired.Relation;
+        existing.Stability = desired.Stability;
+        existing.SourceMethod = desired.SourceMethod;
+        existing.SourceKind = desired.SourceKind;
+        existing.SourceConfidence = desired.SourceConfidence;
+        existing.SourceEvidence = desired.SourceEvidence;
+    }
+
+    private static string BuildIdentityKey(ContactIdentityEntity identity) =>
+        !string.IsNullOrWhiteSpace(identity.SourceReference)
+            ? identity.SourceReference
+            : $"{identity.Type}|{NormalizeComparisonValue(identity.Value)}|{NormalizeComparisonValue(identity.DisplayName)}";
+
+    private static string BuildContactNoteKey(ContactNoteEntity note) => $"{note.Type}|{NormalizeComparisonValue(note.Text)}";
+
+    private static string BuildContactAttributeKey(ContactAttributeEntity attribute) =>
+        $"{attribute.Type}|{NormalizeComparisonValue(attribute.Relation)}|{NormalizeComparisonValue(attribute.Value)}";
+
+    private static string NormalizeComparisonValue(string? value) =>
+        ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant();
 }

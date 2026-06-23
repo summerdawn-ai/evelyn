@@ -41,6 +41,7 @@ public sealed class LinkedInConnectionConversionProcessor
                     SourceKind = DataSourceKind.LinkedInConnection,
                     SourceConfidence = 1.0,
                     SourceEvidence = "Imported from LinkedIn connection.",
+                    SourceReference = SourceReferenceCodec.LinkedInConnection(profileUrl),
                 });
         }
 

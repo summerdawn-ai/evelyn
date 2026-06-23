@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS Interaction (
     SourceConfidence REAL,
     SourceEvidence   TEXT,
     SourceReference  TEXT NOT NULL,
+    SourceVersion    TEXT,
     CreatedUtc       TEXT NOT NULL,
     LastUpdatedUtc   TEXT NOT NULL
 );

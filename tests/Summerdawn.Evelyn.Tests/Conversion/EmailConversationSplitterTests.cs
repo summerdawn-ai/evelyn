@@ -17,8 +17,10 @@ public sealed class EmailConversationSplitterTests
         var result = splitter.Split(messages);
 
         Assert.Equal(2, result.Count);
-        Assert.Equal("ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z", result[0].SourceReference);
-        Assert.Equal("ConversationId=conversation-1;First=2025-01-10T09:00:00Z;Last=2025-01-10T09:00:00Z", result[1].SourceReference);
+        Assert.Equal("ConversationId=conversation-1;First=2025-01-01T08:00:00.0000000Z;Last=2025-01-01T08:00:00.0000000Z",
+            result[0].SourceReference);
+        Assert.Equal("ConversationId=conversation-1;First=2025-01-10T09:00:00.0000000Z;Last=2025-01-10T09:00:00.0000000Z",
+            result[1].SourceReference);
     }
 
     [Fact]
@@ -34,7 +36,8 @@ public sealed class EmailConversationSplitterTests
         var result = splitter.Split(messages);
 
         Assert.Single(result);
-        Assert.Equal("ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-08T08:00:00Z", result[0].SourceReference);
+        Assert.Equal("ConversationId=conversation-1;First=2025-01-01T08:00:00.0000000Z;Last=2025-01-08T08:00:00.0000000Z",
+            result[0].SourceReference);
         Assert.Equal(["message-1", "message-2"], result[0].Messages.Select(message => message.MessageId).ToArray());
     }
 

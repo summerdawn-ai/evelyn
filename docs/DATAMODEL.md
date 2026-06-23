@@ -19,7 +19,7 @@ Application-owned IDs in `derived.db` and `shared.db` are stored in SQLite `TEXT
 
 Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals. Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
 
-Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. `Interaction` additionally keeps `SourceReference` because it must point back to the raw conversation or event that produced the row.
+Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
 
 Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
 
@@ -118,12 +118,20 @@ flowchart LR
 | Column | SQLite Type | Meaning |
 | --- | --- | --- |
 | `Id` | `TEXT` | Primary key |
-| `SourceMethod` | `TEXT` | Enum stored as string; how the row was produced |
-| `SourceKind` | `TEXT` | Enum stored as string; what source or pipeline source produced the row |
+| `SourceMethod` | `TEXT` | Enum stored as string; how Evelyn produced or updated the row |
+| `SourceKind` | `TEXT` | Enum stored as string; which provider or pipeline source the row refers to |
 | `SourceConfidence` | `REAL` | Optional confidence score |
 | `SourceEvidence` | `TEXT` | Optional provenance explanation |
+| `SourceReference` | `TEXT` | Stable raw lookup key used to find the same derived row again |
+| `SourceVersion` | `TEXT` | Optional freshness token used by deterministic conversion upserts |
 | `CreatedUtc` | `TEXT` | Row creation timestamp |
 | `LastUpdatedUtc` | `TEXT` | Row update timestamp when present on the table |
+
+#### Source-Tracking Behavior
+
+`SourceReference` is the stable raw lookup key used to find the same derived row again. `SourceVersion` is the optional freshness token that deterministic conversion uses to decide whether an existing row needs to be updated. The two fields have different jobs: the reference identifies the row, while the version tells conversion whether the source basis changed.
+
+Different source types can use those fields differently. Some rows have both fields, some only need `SourceReference`, and some deterministic rows stay unversioned. The behavior is driven by the worker that owns the row, not by one global rule for every table.
 
 ### Contact Table
 
@@ -144,7 +152,7 @@ flowchart LR
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
 | `LastRollupUtc` | `TEXT` | No | UTC timestamp of the latest completed contact rollup; null means never rolled up |
 
-In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
+In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, `CreatedUtc`, and `LastUpdatedUtc`.
 
 ### Contact Identity Table
 
@@ -158,7 +166,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Value` | `TEXT` | No | Normalized identity payload when the source provides one; null is allowed for value-less interaction participants |
 | `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
 
-In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, and `CreatedUtc`.
+In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, and `CreatedUtc`.
 
 This table stores the concrete identities that can point at a person, such as an Outlook contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
 
@@ -208,9 +216,8 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `EndedAtUtc` | `TEXT` | No | Source end timestamp |
 | `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
-| `SourceReference` | `TEXT` | Yes | Raw-source reference payload |
 
-In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
+In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, `CreatedUtc`, and `LastUpdatedUtc`.
 
 `SourceKind` together with `SourceReference` identifies which raw source rows enrichment should reload later.
 

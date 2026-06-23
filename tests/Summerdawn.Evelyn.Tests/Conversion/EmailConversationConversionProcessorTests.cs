@@ -16,7 +16,7 @@ public sealed class EmailConversationConversionProcessorTests
             new(
                 "conversation-1",
                 0,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T09:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T09:00:00Z"),
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T09:00:00Z",
                 [
@@ -66,7 +66,7 @@ public sealed class EmailConversationConversionProcessorTests
         [
             new(
                 "conversation-1", 0,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
                 "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                 [
                     ConvertTestData.CreateMessage(

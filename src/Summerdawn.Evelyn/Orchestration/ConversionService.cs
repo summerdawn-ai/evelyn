@@ -13,7 +13,7 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
     LinkedInConversationConversionWorker linkedInConversationWorker, CalendarEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
 {
     /// <summary>
-    /// Rebuilds the derived graph from the current raw data by converting contacts first and interactions afterwards.
+    /// Incrementally updates the derived graph from the current raw data by converting contacts first and interactions afterwards.
     /// </summary>
     /// <param name="cancellationToken">Cancels the conversion run.</param>
     public async Task<ConversionResult> ConvertAsync(CancellationToken cancellationToken = default)
@@ -22,8 +22,6 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
 
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await ResetDerivedAsync(cancellationToken);
 
         var outlookContacts = await contactConversionWorker.RunAsync(cancellationToken);
         var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);
@@ -35,14 +33,28 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["contacts_total"] = await CountContactsAsync(cancellationToken),
-            ["seed_contacts_total"] = outlookContacts.ConvertedContactCount,
             ["outlook_contacts_total"] = outlookContacts.SourceContactCount,
+            ["outlook_contacts_created"] = outlookContacts.CreatedContactCount,
+            ["outlook_contacts_updated"] = outlookContacts.UpdatedContactCount,
+            ["outlook_contacts_skipped"] = outlookContacts.SkippedContactCount,
             ["linkedin_connections_total"] = linkedInConnections.SourceConnectionCount,
+            ["linkedin_connections_created"] = linkedInConnections.CreatedIdentityCount,
+            ["linkedin_connections_updated"] = linkedInConnections.UpdatedIdentityCount,
+            ["linkedin_connections_skipped"] = linkedInConnections.SkippedIdentityCount,
             ["source_notes_total"] = outlookContacts.SourceNoteCount,
             ["email_conversations_total"] = emailConversations.ConversationCount,
+            ["email_conversations_created"] = emailConversations.CreatedInteractionCount,
+            ["email_conversations_updated"] = emailConversations.UpdatedInteractionCount,
+            ["email_conversations_skipped"] = emailConversations.SkippedInteractionCount,
             ["linkedin_conversations_total"] = linkedInConversations.ConversationCount,
+            ["linkedin_conversations_created"] = linkedInConversations.CreatedInteractionCount,
+            ["linkedin_conversations_updated"] = linkedInConversations.UpdatedInteractionCount,
+            ["linkedin_conversations_skipped"] = linkedInConversations.SkippedInteractionCount,
             ["calendar_events_total"] = calendarEvents.SourceEventCount,
-            ["interactions_total"] = emailConversations.InteractionCount + linkedInConversations.InteractionCount + calendarEvents.InteractionCount,
+            ["calendar_events_created"] = calendarEvents.CreatedInteractionCount,
+            ["calendar_events_updated"] = calendarEvents.UpdatedInteractionCount,
+            ["calendar_events_skipped"] = calendarEvents.SkippedInteractionCount,
+            ["interactions_total"] = await CountInteractionsAsync(cancellationToken),
         };
 
         var interactionTypeCounts = await dbContext.Interactions.AsNoTracking()
@@ -61,7 +73,6 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
             "Finished stage-two conversion with {ContactCount} contacts, "
             + "{InteractionCount} interactions, and {ContactIdentityCount} identities";
         logger.LogInformation(completionMessage, stats["contacts_total"], stats["interactions_total"], contactIdentityCount);
-        await transaction.CommitAsync(cancellationToken);
 
         return new ConversionResult(stats["contacts_total"], contactIdentityCount, stats["interactions_total"], stats);
     }
@@ -82,21 +93,11 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
         return await dbContext.ContactIdentities.CountAsync(cancellationToken);
     }
 
-    private async Task ResetDerivedAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Loads the persisted derived interaction count for run statistics.
+    /// </summary>
+    private async Task<int> CountInteractionsAsync(CancellationToken cancellationToken)
     {
-        foreach (string sql in new[]
-        {
-            "DELETE FROM InteractionAttribute;",
-            "DELETE FROM ContactAttribute;",
-            "DELETE FROM Participation;",
-            "DELETE FROM ContactIdentity;",
-            "DELETE FROM Interaction;",
-            "DELETE FROM Contact;",
-        })
-        {
-            await dbContext.Database.ExecuteSqlRawAsync(sql, cancellationToken);
-        }
-
-        dbContext.ChangeTracker.Clear();
+        return await dbContext.Interactions.CountAsync(cancellationToken);
     }
 }

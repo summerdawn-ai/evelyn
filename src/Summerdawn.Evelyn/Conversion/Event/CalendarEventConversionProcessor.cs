@@ -59,6 +59,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
             }
 
             // Do not filter here. Privacy/importance filtering belongs to stage-three enrichment, where the agent can inspect richer context.
+            // Calendar events use the Graph change key as their only freshness token; timestamps are payload facts, not conversion version markers.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
             string interactionId = Guid.NewGuid().ToString("D");
             results.Add(
@@ -75,7 +76,8 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
                     SourceKind = DataSourceKind.CalendarEvent,
                     SourceConfidence = 1.0,
                     SourceEvidence = "Built deterministically from a calendar event.",
-                    SourceReference = $"EventId={calendarEvent.EventId}",
+                    SourceReference = SourceReferenceCodec.CalendarEvent(calendarEvent.EventId),
+                    SourceVersion = calendarEvent.ChangeKey,
                     Participations = resolvedParticipantIdentities.Values
                         .Select(
                             identity => new ParticipationEntity

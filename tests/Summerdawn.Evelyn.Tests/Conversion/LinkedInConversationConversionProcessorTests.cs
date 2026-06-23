@@ -17,7 +17,7 @@ public sealed class LinkedInConversationConversionProcessorTests
             new(
                 "conversation-1",
                 1,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
+                SourceReferenceCodec.LinkedInConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T08:00:00Z"),
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T08:00:00Z",
                 [
