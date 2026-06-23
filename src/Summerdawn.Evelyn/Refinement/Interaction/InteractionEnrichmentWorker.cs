@@ -5,7 +5,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Runs the stage-three pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
+/// Runs the refinement pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
 public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
 {

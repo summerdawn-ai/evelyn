@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Resolves interaction-scoped participant and mention identities during stage-two conversion and refinement.
+/// Resolves interaction-scoped participant and mention identities during conversion and refinement.
 /// </summary>
 public interface IContactManager
 {

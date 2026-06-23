@@ -58,7 +58,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
                 resolvedParticipantIdentities[attendeeIdentity.Id] = attendeeIdentity;
             }
 
-            // Do not filter here. Privacy/importance filtering belongs to stage-three enrichment, where the agent can inspect richer context.
+            // Do not filter here. Privacy/importance filtering belongs to refinement, where the agent can inspect richer context.
             // Calendar events use the Graph change key as their only freshness token; timestamps are payload facts, not conversion version markers.
             string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
             string interactionId = Guid.NewGuid().ToString("D");

@@ -11,12 +11,12 @@ Summerdawn.Evelyn/
 ├── Agents/                # AI agent factory, embedded config, and system prompts
 ├── Clients/               # External/cache-backed client abstractions
 ├── Configuration/         # EvelynOptions and related option types
-├── Conversion/            # Stage-two deterministic raw -> derived conversion helpers and builders
+├── Conversion/            # Deterministic raw -> derived conversion helpers and builders
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
-└── Refinement/            # Stage-three interaction and contact refinement workers, processors, and Models subfolders
+└── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
 ```
 
 ## Key Namespaces
@@ -39,7 +39,7 @@ Owns the raw-data acquisition pipeline.
 
 ### Conversion
 
-Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
+Owns the deterministic conversion pipeline from `raw.db` to `derived.db`.
 
 `ConversionService` orchestrates the source-specific stage-two workers in dependency order:
 
@@ -77,7 +77,7 @@ Key helpers:
 
 ### Refinement
 
-Owns stage-three refinement on top of the derived graph.
+Owns refinement on top of the derived graph.
 
 Worker types own eligibility and persistence. Processor types own the prompt/parse logic that turns one work item into a structured result.
 

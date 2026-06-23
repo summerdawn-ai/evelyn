@@ -6,7 +6,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
-/// Coordinates stage-two conversion from raw imported source data into the derived contact and interaction graph.
+/// Coordinates conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
 public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactConversionWorker contactConversionWorker,
     LinkedInConnectionConversionWorker linkedInConnectionWorker, EmailConversationConversionWorker emailConversationWorker,
@@ -18,7 +18,7 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
     /// <param name="cancellationToken">Cancels the conversion run.</param>
     public async Task<ConversionResult> ConvertAsync(CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Starting stage-two conversion from the configured raw repository.");
+        logger.LogInformation("Starting conversion from the configured raw repository.");
 
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
@@ -70,7 +70,7 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
 
         int contactIdentityCount = await CountContactIdentitiesAsync(cancellationToken);
         const string completionMessage =
-            "Finished stage-two conversion with {ContactCount} contacts, "
+            "Finished conversion with {ContactCount} contacts, "
             + "{InteractionCount} interactions, and {ContactIdentityCount} identities";
         logger.LogInformation(completionMessage, stats["contacts_total"], stats["interactions_total"], contactIdentityCount);
 

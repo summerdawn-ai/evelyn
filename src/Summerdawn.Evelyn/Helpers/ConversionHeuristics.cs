@@ -8,7 +8,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Provides the normalization, matching, and small inference heuristics shared by convert and enrich.
+/// Provides the normalization, matching, and small inference heuristics shared by conversion and refinement.
 /// </summary>
 internal static class ConversionHeuristics
 {
@@ -168,7 +168,7 @@ internal static class ConversionHeuristics
         LooksLikeHumanDisplayName(value) && NormalizeName(value).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2;
 
     /// <summary>
-    /// Chooses the stored display name for a provisional dedup-needed contact created from stage-three evidence.
+    /// Chooses the stored display name for a provisional dedup-needed contact created from refinement evidence.
     /// </summary>
     public static string NormalizeDedupDisplayName(string? displayName)
     {

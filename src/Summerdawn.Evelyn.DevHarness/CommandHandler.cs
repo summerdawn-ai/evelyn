@@ -72,7 +72,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs the stage-two conversion from the raw database into the derived database.
+    /// Runs conversion from the raw database into the derived database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -168,7 +168,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three interaction refinement on derived interactions.
+    /// Runs refinement on derived interactions.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -187,7 +187,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three interaction refinement for one chosen derived interaction identifier.
+    /// Runs refinement for one chosen derived interaction identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -206,7 +206,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact refinement on derived contacts.
+    /// Runs refinement on derived contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -224,7 +224,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact refinement for one chosen derived contact identifier.
+    /// Runs refinement for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -242,7 +242,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact deduplication on all unresolved identities.
+    /// Runs contact deduplication on all unresolved identities.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -260,7 +260,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact deduplication for one chosen unresolved identity identifier.
+    /// Runs contact deduplication for one chosen unresolved identity identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -278,7 +278,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three LinkedIn-timed attribution and contact rollup on all eligible contacts.
+    /// Runs contact attribution and contact rollup on all eligible contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -296,7 +296,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact attribution for one chosen derived contact identifier.
+    /// Runs contact attribution for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -314,7 +314,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs stage-three contact rollup for one chosen derived contact identifier.
+    /// Runs contact rollup for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
