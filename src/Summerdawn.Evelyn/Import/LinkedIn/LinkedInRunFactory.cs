@@ -25,7 +25,7 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
         var resourceDefinition = GetResourceDefinition(resource);
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
-        string resourceRoot = Path.Combine(outputRoot, ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
+        string resourceRoot = Path.Combine(outputRoot, "LinkedIn", ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
 
         Directory.CreateDirectory(runFolder);
@@ -48,41 +48,37 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
     /// <summary>
     /// Resumes a LinkedIn run from an existing run folder.
     /// </summary>
-    /// <param name="continueFrom">The existing run folder.</param>
+    /// <param name="runFolder">The existing run folder.</param>
     /// <param name="cancellationToken">Cancels run restoration.</param>
-    public async Task<LinkedInRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
+    public async Task<LinkedInRun> ResumeAsync(string runFolder, CancellationToken cancellationToken = default)
     {
-        string sourceRunFolder = Path.GetFullPath(continueFrom);
+        string sourceRunFolder = Path.GetFullPath(runFolder);
         string sourceRunJsonPath = Path.Combine(sourceRunFolder, "run.json");
         string json = await File.ReadAllTextAsync(sourceRunJsonPath, cancellationToken);
         var sourceRun = JsonSerializer.Deserialize<LinkedInRun>(json, CamelCaseJsonOptions)
             ?? throw new InvalidOperationException($"Failed to deserialize '{sourceRunJsonPath}'.");
 
-        string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
-        string runFolder = Path.Combine(sourceRun.ResourceRoot, runTimestamp);
-        Directory.CreateDirectory(runFolder);
+        return sourceRun;
+    }
 
-        return new LinkedInRun
-        {
-            Status = "running",
-            Resource = sourceRun.Resource,
-            Domain = sourceRun.Domain,
-            UserId = sourceRun.UserId,
-            OutputRoot = sourceRun.OutputRoot,
-            ResourceRoot = sourceRun.ResourceRoot,
-            RunFolder = runFolder,
-            NextStart = sourceRun.NextStart,
-            LastCompletedPageNumber = sourceRun.LastCompletedPageNumber,
-            StartedAtUtc = DateTimeOffset.UtcNow,
-            SourceRunFolder = sourceRunFolder,
-        };
+    public string[] GetResourceRoots(LinkedInDownloadResource resource)
+    {
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
+        string outputRoot = Path.GetFullPath(@".\export\linkedin");
+        string userSegment = ImportPaths.SanitizePathSegment(userId);
+        string resourceSegment = resource.ToString().ToLowerInvariant();
+
+        return [
+            Path.Combine(outputRoot, "LinkedIn", userSegment, resourceSegment),
+            Path.Combine(outputRoot, userSegment, resourceSegment),
+        ];
     }
 
     private static LinkedInResourceDefinition GetResourceDefinition(LinkedInDownloadResource resource) =>
         resource switch
         {
-            LinkedInDownloadResource.Inbox => new LinkedInResourceDefinition("Inbox", "INBOX"),
-            _ => new LinkedInResourceDefinition("Connections", "CONNECTIONS"),
+            LinkedInDownloadResource.Inbox => new LinkedInResourceDefinition("inbox", "INBOX"),
+            _ => new LinkedInResourceDefinition("connections", "CONNECTIONS"),
         };
 
     private sealed record LinkedInResourceDefinition(string ManifestName, string Domain);

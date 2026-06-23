@@ -11,7 +11,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports downloaded Microsoft and LinkedIn export data into the raw Evelyn SQLite database and rebuilds the search indexes afterwards.
 /// </summary>
-public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot)
+public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot, string? microsoftUserId = null, string? linkedInUserId = null)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
@@ -55,6 +55,24 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     /// <summary>
+    /// Imports one Microsoft export resource, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// </summary>
+    public async Task RunMicrosoftAsync(MicrosoftDownloadResource resource, string? runName = null, CancellationToken ct = default)
+    {
+        await using var conn = db.OpenConnection();
+        await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
+
+        Console.WriteLine("Microsoft:");
+        await ImportMicrosoftCoreAsync(conn, ct, resource, runName);
+
+        Console.WriteLine("\nRebuilding full-text search indexes...");
+        await RebuildFtsAsync(conn, ct);
+
+        Console.WriteLine();
+        await PrintSummaryAsync(conn, ct);
+    }
+
+    /// <summary>
     /// Imports only LinkedIn export data, rebuilds full-text indexes, and prints a final raw-table summary.
     /// </summary>
     public async Task RunLinkedInAsync(CancellationToken ct = default)
@@ -72,48 +90,123 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         await PrintSummaryAsync(conn, ct);
     }
 
+    /// <summary>
+    /// Imports one LinkedIn export resource, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// </summary>
+    public async Task RunLinkedInAsync(LinkedInDownloadResource resource, string? runName = null, CancellationToken ct = default)
+    {
+        await using var conn = db.OpenConnection();
+        await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
+
+        Console.WriteLine("LinkedIn:");
+        await ImportLinkedInCoreAsync(conn, ct, resource, runName);
+
+        Console.WriteLine("\nRebuilding full-text search indexes...");
+        await RebuildFtsAsync(conn, ct);
+
+        Console.WriteLine();
+        await PrintSummaryAsync(conn, ct);
+    }
+
     // ─── Top-level dispatchers ──────────────────────────────────────────────────
 
-    private async Task ImportMicrosoftCoreAsync(SqliteConnection conn, CancellationToken ct)
+    private async Task ImportMicrosoftCoreAsync(SqliteConnection conn, CancellationToken ct, MicrosoftDownloadResource? resource = null, string? runName = null)
     {
         string root = Path.Combine(exportRoot, "Microsoft");
-        if (!Directory.Exists(root))
+        string? accountDir = SelectAccountDirectory(root, microsoftUserId);
+        if (accountDir is null)
         {
             return;
         }
 
         // Replace contacts once up front so reruns remove deleted contacts before page imports refill the table.
-        if (Directory.GetDirectories(root).Select(accountDir => Path.Combine(accountDir, "contacts")).Any(Directory.Exists))
+        if ((resource is null || resource == MicrosoftDownloadResource.Contacts) &&
+            Directory.Exists(Path.Combine(accountDir, "contacts")))
         {
             await ReplaceContactsAsync(conn, ct);
         }
 
-        foreach (string accountDir in Directory.GetDirectories(root))
+        string account = Path.GetFileName(accountDir);
+        if (resource is null || resource == MicrosoftDownloadResource.Email)
         {
-            string account = Path.GetFileName(accountDir);
-            await ImportRunsAsync(conn, "Microsoft", account, accountDir, "email", ImportEmailPageAsync, ct);
-            await ImportRunsAsync(conn, "Microsoft", account, accountDir, "calendar", ImportCalendarPageAsync, ct);
-            await ImportRunsAsync(conn, "Microsoft", account, accountDir, "contacts", ImportContactsPageAsync, ct);
+            await ImportRunAsync(conn, "Microsoft", account, accountDir, "email", ImportEmailPageAsync, runName, ct);
+        }
+
+        if (resource is null || resource == MicrosoftDownloadResource.Calendar)
+        {
+            await ImportRunAsync(conn, "Microsoft", account, accountDir, "calendar", ImportCalendarPageAsync, runName, ct);
+        }
+
+        if (resource is null || resource == MicrosoftDownloadResource.Contacts)
+        {
+            await ImportRunAsync(conn, "Microsoft", account, accountDir, "contacts", ImportContactsPageAsync, runName, ct);
         }
     }
 
-    private async Task ImportLinkedInCoreAsync(SqliteConnection conn, CancellationToken ct)
+    private async Task ImportLinkedInCoreAsync(SqliteConnection conn, CancellationToken ct, LinkedInDownloadResource? resource = null, string? runName = null)
     {
-        string root = Path.Combine(exportRoot, "LinkedIn");
-        if (!Directory.Exists(root))
+        string? accountDir = SelectAccountDirectory([Path.Combine(exportRoot, "LinkedIn"), exportRoot], linkedInUserId);
+        if (accountDir is null)
         {
             return;
         }
 
-        foreach (string accountDir in Directory.GetDirectories(root))
+        string account = Path.GetFileName(accountDir);
+        if (resource is null || resource == LinkedInDownloadResource.Connections)
         {
-            string account = Path.GetFileName(accountDir);
-            await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "connections", ImportConnectionsPageAsync, ct);
-            await ImportRunsAsync(conn, "LinkedIn", account, accountDir, "inbox", ImportInboxPageAsync, ct);
+            await ImportRunAsync(conn, "LinkedIn", account, accountDir, "connections", ImportConnectionsPageAsync, runName, ct);
+        }
+
+        if (resource is null || resource == LinkedInDownloadResource.Inbox)
+        {
+            await ImportRunAsync(conn, "LinkedIn", account, accountDir, "inbox", ImportInboxPageAsync, runName, ct);
         }
     }
 
-    private static async Task ImportRunsAsync(SqliteConnection conn, string sourceSystem, string account, string accountDir, string resourceType, Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter, CancellationToken ct)
+    private static string? SelectAccountDirectory(string[] roots, string? userId)
+    {
+        foreach (string root in roots)
+        {
+            string? accountDir = SelectAccountDirectory(root, userId);
+            if (accountDir is not null)
+            {
+                return accountDir;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? SelectAccountDirectory(string root, string? userId)
+    {
+        if (!Directory.Exists(root))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new InvalidOperationException($"Missing configured account folder for export root '{root}'.");
+        }
+
+        string accountDir = Path.Combine(root, ImportPaths.SanitizePathSegment(userId));
+        if (!Directory.Exists(accountDir))
+        {
+            throw new InvalidOperationException($"Export folder not found for configured account '{userId}': {accountDir}");
+        }
+
+        return accountDir;
+    }
+
+    private static async Task ImportRunAsync(
+        SqliteConnection conn,
+        string sourceSystem,
+        string account,
+        string accountDir,
+        string resourceType,
+        Func<SqliteConnection, string, JsonElement, CancellationToken, Task<int>> pageImporter,
+        string? runName,
+        CancellationToken ct)
     {
         string resourceDir = Path.Combine(accountDir, resourceType);
         if (!Directory.Exists(resourceDir))
@@ -121,25 +214,54 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
-        // Import each run page-by-page inside short transactions so a partial failure does not discard earlier pages.
-        foreach (string? runDir in Directory.GetDirectories(resourceDir).OrderBy(d => d))
+        string? runDir = SelectRunDirectory(resourceDir, runName);
+        if (runDir is null)
         {
-            int total = 0;
-            string runFolderName = Path.GetFileName(runDir);
-            Console.Write($"  {account}/{resourceType}/{runFolderName} ... ");
+            return;
+        }
 
-            foreach (string? pageFile in Directory.GetFiles(runDir, "page-*.json").OrderBy(f => f))
+        int total = 0;
+        string runFolderName = Path.GetFileName(runDir);
+        Console.Write($"  {account}/{resourceType}/{runFolderName} ... ");
+
+        foreach (string? pageFile in Directory.GetFiles(runDir, "page-*.json").OrderBy(f => f))
+        {
+            string json = await File.ReadAllTextAsync(pageFile, ct);
+            using var doc = JsonDocument.Parse(json, JsonOpts);
+            await using var tx = await conn.BeginTransactionAsync(ct);
+            total += await pageImporter(conn, runDir, doc.RootElement, ct);
+            await tx.CommitAsync(ct);
+        }
+
+        await UpsertImportRunAsync(conn, sourceSystem, account, resourceType, runDir, ct);
+        Console.WriteLine($"{total:N0}");
+    }
+
+    private static string? SelectRunDirectory(string resourceDir, string? runName)
+    {
+        string[] runDirs = Directory.GetDirectories(resourceDir);
+        if (runDirs.Length == 0)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(runName))
+        {
+            if (Path.IsPathRooted(runName))
             {
-                string json = await File.ReadAllTextAsync(pageFile, ct);
-                using var doc = JsonDocument.Parse(json, JsonOpts);
-                await using var tx = await conn.BeginTransactionAsync(ct);
-                total += await pageImporter(conn, runDir, doc.RootElement, ct);
-                await tx.CommitAsync(ct);
+                throw new InvalidOperationException($"Run folder name must be relative: {runName}");
             }
 
-            await UpsertImportRunAsync(conn, sourceSystem, account, resourceType, runDir, ct);
-            Console.WriteLine($"{total:N0}");
+            string requestedRunDir = Path.Combine(resourceDir, runName);
+            if (!Directory.Exists(requestedRunDir))
+            {
+                throw new InvalidOperationException($"Run folder not found: {requestedRunDir}");
+            }
+
+            return requestedRunDir;
         }
+
+        return runDirs.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase).Last();
     }
 
     // ─── Email ─────────────────────────────────────────────────────────────────
@@ -583,7 +705,13 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
     }
 
-    private static async Task UpsertImportRunAsync(SqliteConnection conn, string sourceSystem, string account, string resourceType, string runFolder, CancellationToken ct)
+    private static async Task UpsertImportRunAsync(
+        SqliteConnection conn,
+        string sourceSystem,
+        string account,
+        string resourceType,
+        string runFolder,
+        CancellationToken ct)
     {
         string runId = $"{sourceSystem}/{account}/{resourceType}/{Path.GetFileName(runFolder)}";
         using var cmd = conn.CreateCommand();
@@ -722,7 +850,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         return JsonSerializer.Serialize(participants);
     }
 
-    private static void AddSingleEmailParticipant(List<EmailMessageRecord.Participant> participants, string role, JsonElement message, string propertyName, int ordinal)
+    private static void AddSingleEmailParticipant(
+        List<EmailMessageRecord.Participant> participants,
+        string role,
+        JsonElement message,
+        string propertyName,
+        int ordinal)
     {
         GetEmailAddress(message, propertyName, out string? name, out string? address);
         if (name is null && address is null)

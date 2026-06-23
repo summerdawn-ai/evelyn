@@ -23,67 +23,50 @@ public static class Program
     {
         var rootCommand = new RootCommand("Evelyn dev harness")
         {
-            CreateCommand(
-                "query", "Send a query to the Evelyn agent and print the response.",
+            CreateCommand("query", "Send a query to the Evelyn agent and print the response.",
                 static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "run-agent", "Run any configured agent by key against a prompt and print the response.",
+            CreateCommand("run-agent", "Run any configured agent by key against a prompt and print the response.",
                 static (handler, arguments, cancellationToken) => handler.RunAgentAsync(arguments, cancellationToken)),
-            CreateCommand( "create-db-raw", "Create the raw Evelyn database and fail if it already exists.", static (handler, arguments, cancellationToken) =>
-                    handler.CreateRawDbAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "create-db-derived", "Create the derived Evelyn database and fail if it already exists.",
-                static (handler, arguments, cancellationToken) =>
-                    handler.CreateDerivedDbAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "create-db-shared", "Create the shared Evelyn database and fail if it already exists.",
-                static (handler, arguments, cancellationToken) =>
-                    handler.CreateSharedDbAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "convert", "Run stage-two conversion from the raw database into the derived database.",
+            CreateCommand("create-db-raw", "Create the raw Evelyn database and fail if it already exists.",
+                static (handler, arguments, cancellationToken) => handler.CreateRawDbAsync(arguments, cancellationToken)),
+            CreateCommand("create-db-derived", "Create the derived Evelyn database and fail if it already exists.",
+                static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken)),
+            CreateCommand("create-db-shared", "Create the shared Evelyn database and fail if it already exists.",
+                static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken)),
+            CreateCommand("convert", "Run stage-two conversion from the raw database into the derived database.",
                 static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "enrich-interactions", "Run stage-three interaction refinement on derived interactions.",
+            CreateCommand("enrich-interactions", "Run stage-three interaction refinement on derived interactions.",
                 static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "enrich-interaction", "Run stage-three interaction refinement for one derived interaction id.",
+            CreateCommand("enrich-interaction", "Run stage-three interaction refinement for one derived interaction id.",
                 static (handler, arguments, cancellationToken) => handler.EnrichInteractionAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "enrich-contacts", "Run stage-three contact refinement on derived contacts.",
+            CreateCommand("enrich-contacts", "Run stage-three contact refinement on derived contacts.",
                 static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "enrich-contact", "Run stage-three contact refinement for one derived contact id.",
+            CreateCommand("enrich-contact", "Run stage-three contact refinement for one derived contact id.",
                 static (handler, arguments, cancellationToken) => handler.EnrichContactAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "deduplicate-contacts", "Run stage-three contact deduplication on unresolved derived identities.",
+            CreateCommand("deduplicate-contacts", "Run stage-three contact deduplication on unresolved derived identities.",
                 static (handler, arguments, cancellationToken) => handler.DeduplicateContactsAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "deduplicate-contact", "Run stage-three contact deduplication for one unresolved derived identity id.",
+            CreateCommand("deduplicate-contact", "Run stage-three contact deduplication for one unresolved derived identity id.",
                 static (handler, arguments, cancellationToken) => handler.DeduplicateContactAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "rollup-contacts", "Run stage-three LinkedIn-timed contact attribution and contact rollup on eligible contacts.",
+            CreateCommand("rollup-contacts", "Run stage-three LinkedIn-timed contact attribution and contact rollup on eligible contacts.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactsAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "attribute-contact", "Run stage-three contact attribution for one derived contact id.",
+            CreateCommand("attribute-contact", "Run stage-three contact attribution for one derived contact id.",
                 static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "rollup-contact", "Run stage-three contact rollup for one derived contact id.",
+            CreateCommand("rollup-contact", "Run stage-three contact rollup for one derived contact id.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "load-linkedin-profile",
-                "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.",
-                static (handler, arguments, cancellationToken) =>
-                    handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
-            CreateCommand( "download-linkedin", "Download LinkedIn data.", static (handler, arguments, cancellationToken) =>
-                    handler.DownloadLinkedInAsync(arguments, cancellationToken)),
-            CreateCommand( "download-microsoft", "Download Microsoft Graph data.", static (handler, arguments, cancellationToken) =>
-                    handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
-            CreateCommand(
-                "import-linkedin", "Import LinkedIn export data.",
-                static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)
-            ),
-            CreateCommand( "import-microsoft", "Import Microsoft export data.", static (handler, arguments, cancellationToken) =>
-                    handler.ImportMicrosoftAsync(arguments, cancellationToken)),
+            CreateCommand("load-linkedin-profile", "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON.",
+                static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
+            CreateCommand("download-linkedin", "Download LinkedIn data.",
+                static (handler, arguments, cancellationToken) => handler.DownloadLinkedInAsync(arguments, cancellationToken)),
+            CreateCommand("download-microsoft", "Download Microsoft Graph data.",
+                static (handler, arguments, cancellationToken) => handler.DownloadMicrosoftAsync(arguments, cancellationToken)),
+            CreateCommand("download-linkedin-resume", "Resume a LinkedIn download from the latest or specified run.",
+                static (handler, arguments, cancellationToken) => handler.ResumeLinkedInAsync(arguments, cancellationToken)),
+            CreateCommand("download-microsoft-resume", "Resume a Microsoft Graph download from the latest or specified run.",
+                static (handler, arguments, cancellationToken) => handler.ResumeMicrosoftAsync(arguments, cancellationToken)),
+            CreateCommand("import-linkedin", "Import one LinkedIn export resource and latest run by default.",
+                static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
+            CreateCommand("import-microsoft", "Import one Microsoft export resource and latest run by default.",
+                static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
         };
 
         try

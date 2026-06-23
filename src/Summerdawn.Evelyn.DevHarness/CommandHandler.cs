@@ -310,13 +310,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task DownloadLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DownloadService>();
-        string? continueFrom = GetOptionalTypedArgument<string>(arguments, 2);
-
-        return continueFrom is not null
-            ? service.ResumeLinkedInAsync(continueFrom, cancellationToken)
-            : service.DownloadLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
-                GetOptionalTypedArgument<string>(arguments, 1),
-                cancellationToken);
+        return service.DownloadLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1),
+            cancellationToken);
     }
 
     /// <summary>
@@ -327,34 +323,72 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DownloadService>();
-        string? continueFrom = GetOptionalTypedArgument<string>(arguments, 6);
-
-        return continueFrom is not null
-            ? service.ResumeMicrosoftAsync(continueFrom, cancellationToken)
-            : service.DownloadMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
-                GetOptionalTypedArgument<string>(arguments, 1),
-                GetOptionalTypedArgument<string>(arguments, 2),
-                GetOptionalTypedArgument<string>(arguments, 3),
-                GetOptionalTypedArgument<DateTimeOffset>(arguments, 4),
-                GetOptionalTypedArgument<DateTimeOffset>(arguments, 5),
-                cancellationToken);
+        return service.DownloadMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1),
+            GetOptionalStringArgument(arguments, 2),
+            GetOptionalStringArgument(arguments, 3),
+            GetOptionalDateTimeOffsetArgument(arguments, 4),
+            GetOptionalDateTimeOffsetArgument(arguments, 5),
+            cancellationToken);
     }
 
     /// <summary>
-    /// Imports LinkedIn export data into the Evelyn database.
+    /// Resumes LinkedIn export data.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<ImportService>().ImportLinkedInAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+    public Task ResumeLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<DownloadService>();
+        string? runFolder = GetOptionalStringArgument(arguments, 1);
+        return runFolder is null
+            ? service.ResumeLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0), cancellationToken)
+            : service.ResumeLinkedInAsync(runFolder, cancellationToken);
+    }
 
     /// <summary>
-    /// Imports Microsoft export data into the Evelyn database.
+    /// Resumes Microsoft Graph export data.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken) =>
-        services.GetRequiredService<ImportService>().ImportMicrosoftAsync(GetOptionalTypedArgument<string>(arguments, 0), cancellationToken);
+    public Task ResumeMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<DownloadService>();
+        string? runFolder = GetOptionalStringArgument(arguments, 1);
+        return runFolder is null
+            ? service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0), cancellationToken)
+            : service.ResumeMicrosoftAsync(runFolder, cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports one LinkedIn export resource into the Evelyn database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportLinkedInAsync(
+            GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1),
+            GetOptionalStringArgument(arguments, 2),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports one Microsoft export resource into the Evelyn database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportMicrosoftAsync(
+            GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1),
+            GetOptionalStringArgument(arguments, 2),
+            cancellationToken);
+    }
 
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {
@@ -374,6 +408,30 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return ConvertArgument<T>(arguments[index]);
+    }
+
+    private static string? GetOptionalStringArgument(string[] arguments, int index)
+    {
+        if (arguments.Length <= index)
+        {
+            return null;
+        }
+
+        return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : arguments[index];
+    }
+
+    private static DateTimeOffset? GetOptionalDateTimeOffsetArgument(string[] arguments, int index)
+    {
+        if (arguments.Length <= index)
+        {
+            return null;
+        }
+
+        return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : DateTimeOffset.Parse(arguments[index], CultureInfo.InvariantCulture);
     }
 
     private static T ConvertArgument<T>(string value)

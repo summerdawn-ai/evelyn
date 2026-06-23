@@ -61,8 +61,4 @@ public sealed record LinkedInRun
     /// </summary>
     public DateTimeOffset? CompletedAtUtc { get; set; }
 
-    /// <summary>
-    /// Gets the source run folder when this run continues a prior export.
-    /// </summary>
-    public string? SourceRunFolder { get; init; }
 }
