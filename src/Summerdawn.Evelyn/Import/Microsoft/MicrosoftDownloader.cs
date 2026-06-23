@@ -24,32 +24,92 @@ public sealed class MicrosoftDownloader(HttpClient client)
         string runJsonPath = Path.Combine(run.RunFolder, "run.json");
         await PersistRunAsync(run, runJsonPath, cancellationToken);
 
-        string? requestUrl = run.NextLink;
-
-        while (!string.IsNullOrWhiteSpace(requestUrl))
+        while (true)
         {
-            int nextPageNumber = run.LastCompletedPageNumber + 1;
-            Console.WriteLine($"Downloading page {nextPageNumber}...");
+            string? requestUrl = run.NextLink;
+            while (!string.IsNullOrWhiteSpace(requestUrl))
+            {
+                int nextPageNumber = run.LastCompletedPageNumber + 1;
+                Console.WriteLine($"Downloading page {nextPageNumber}...");
 
-            string responseJson = await SendRequestAsync(requestUrl, run.PageSize, cancellationToken);
-            int itemCount = CountItems(responseJson);
-            string? nextLink = ReadNextLink(responseJson);
-            string pageTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
-            string pageFilePath = Path.Combine(run.RunFolder, $"page-{nextPageNumber:D6}-{pageTimestamp}.json");
+                string responseJson = await SendRequestAsync(requestUrl, run.PageSize, cancellationToken);
+                int itemCount = CountItems(responseJson);
+                string? nextLink = ReadNextLink(responseJson);
+                string pageTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+                string pageFilePath = Path.Combine(run.RunFolder, $"page-{nextPageNumber:D6}-{pageTimestamp}.json");
 
-            await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
+                await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
 
-            // Advance the durable run state only after the page payload is safely on disk.
-            run.LastCompletedPageNumber = nextPageNumber;
-            run.NextLink = nextLink;
-            run.Status = nextLink is null ? "done" : "running";
-            run.CompletedAtUtc = nextLink is null ? DateTimeOffset.UtcNow : null;
+                // Advance the durable run state only after the page payload is safely on disk.
+                run.LastCompletedPageNumber = nextPageNumber;
+                run.NextLink = nextLink;
+                run.Status = nextLink is null ? "done" : "running";
+                run.CompletedAtUtc = nextLink is null ? DateTimeOffset.UtcNow : null;
 
+                await PersistRunAsync(run, runJsonPath, cancellationToken);
+
+                Console.WriteLine($"Saved page {nextPageNumber} with {itemCount} item(s).");
+                requestUrl = nextLink;
+            }
+
+            if (!TryAdvanceCalendarSlice(run, out string? nextSliceUrl))
+            {
+                return;
+            }
+
+            run.NextLink = nextSliceUrl;
+            run.Status = "running";
+            run.CompletedAtUtc = null;
             await PersistRunAsync(run, runJsonPath, cancellationToken);
-
-            Console.WriteLine($"Saved page {nextPageNumber} with {itemCount} item(s).");
-            requestUrl = nextLink;
+            Console.WriteLine($"Continuing calendar slice {run.CalendarSliceStartDateTime} to {run.CalendarSliceEndDateTime}...");
         }
+    }
+
+    private static bool TryAdvanceCalendarSlice(MicrosoftRun run, out string? nextSliceUrl)
+    {
+        nextSliceUrl = null;
+
+        if (!string.Equals(run.Resource, "calendar", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!DateTimeOffset.TryParse(run.StartDateTime, out var overallStart) ||
+            !DateTimeOffset.TryParse(run.CalendarSliceStartDateTime, out var currentSliceStart) ||
+            !DateTimeOffset.TryParse(run.CalendarSliceEndDateTime, out _))
+        {
+            return false;
+        }
+
+        if (currentSliceStart <= overallStart)
+        {
+            return false;
+        }
+
+        var nextSliceEnd = currentSliceStart;
+        var nextSliceStart = nextSliceEnd.AddDays(-1825);
+        if (nextSliceStart < overallStart)
+        {
+            nextSliceStart = overallStart;
+        }
+
+        if (nextSliceStart >= nextSliceEnd)
+        {
+            return false;
+        }
+
+        run.CalendarSliceStartDateTime = nextSliceStart.ToUniversalTime().ToString("O");
+        run.CalendarSliceEndDateTime = nextSliceEnd.ToUniversalTime().ToString("O");
+        nextSliceUrl = MicrosoftRunFactory.BuildMicrosoftUrl(
+            run.UserId,
+            run.Resource,
+            run.EndpointSegment,
+            run.Select,
+            run.Filter,
+            run.CalendarSliceStartDateTime,
+            run.CalendarSliceEndDateTime,
+            run.PageSize);
+        return true;
     }
 
     private async Task<string> SendRequestAsync(string requestUrl, int pageSize, CancellationToken cancellationToken)

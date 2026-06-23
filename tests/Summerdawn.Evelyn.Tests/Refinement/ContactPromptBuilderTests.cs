@@ -102,6 +102,7 @@ public sealed class ContactPromptBuilderTests
                 null,
                 null,
                 "[\"Recruiter\",\"AI\"]",
+                null,
                 "2024-01-02T00:00:00Z",
                 "2025-02-03T00:00:00Z"),
             new LinkedInConnectionRecord(

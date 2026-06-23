@@ -138,6 +138,8 @@ The core pipeline commands surfaced by the dev harness are:
 - `run-agent`
 - `deduplicate-contacts`
 - `deduplicate-contact`
+
+`import-microsoft` and `import-linkedin` take a resource name as their first argument; Microsoft accepts `Contacts`, `Email`, or `Calendar`, and LinkedIn accepts `Connections` or `Inbox`. A third optional argument can select a specific run folder name; otherwise the latest matching run is imported. Import only reads the configured account folder for the relevant connector. Microsoft calendar downloads default to a fixed 20-year window ending at the end of today UTC when both dates are omitted, and the downloader slices that range into 5-year requests. `download-microsoft-resume` and `download-linkedin-resume` resume the latest or specified run folder name for a selected resource.
 - `attribute-contact`
 - `rollup-contacts`
 - `rollup-contact`

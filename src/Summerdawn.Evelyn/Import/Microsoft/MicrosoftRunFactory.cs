@@ -24,20 +24,52 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     /// <param name="select">The optional select override.</param>
     /// <param name="start">The optional calendar start timestamp.</param>
     /// <param name="end">The optional calendar end timestamp.</param>
-    public MicrosoftRun Create(MicrosoftDownloadResource resource, string? output = null, string? filter = null, string? select = null, DateTimeOffset? start = null, DateTimeOffset? end = null)
+    /// <param name="pageSize">The requested page size.</param>
+    public MicrosoftRun Create(
+        MicrosoftDownloadResource resource,
+        string? output = null,
+        string? filter = null,
+        string? select = null,
+        DateTimeOffset? start = null,
+        DateTimeOffset? end = null,
+        int pageSize = 200)
     {
-        const int defaultPageSize = 200;
-
         string tenantId = options.Value.TenantId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:TenantId' configuration.");
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
+        string? normalizedFilter = NormalizeOptional(filter);
+        if (resourceDefinition.ManifestName == "calendar" && !string.IsNullOrWhiteSpace(normalizedFilter))
+        {
+            throw new InvalidOperationException("Filtering is not supported for the calendar view.");
+        }
+
+        if (resourceDefinition.ManifestName == "calendar" && start is null && end is null)
+        {
+            end = GetEndOfDayUtc(DateTimeOffset.UtcNow);
+            start = end.Value.AddDays(-7300);
+        }
+
+        if (resourceDefinition.ManifestName == "calendar" && (start is null || end is null))
+        {
+            throw new InvalidOperationException("Calendar exports require both start and end timestamps, or neither to use the default 20-year window.");
+        }
+
+        var sliceStart = start;
+        var sliceEnd = end;
+        if (resourceDefinition.ManifestName == "calendar")
+        {
+            (sliceStart, sliceEnd) = GetInitialCalendarSlice(start!.Value, end!.Value);
+        }
+
         string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
-        string outputRoot = Path.GetFullPath(output ?? @".\export\graph");
-        string resourceRoot = Path.Combine(outputRoot, ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
+        string outputRoot = Path.GetFullPath(output ?? Path.Combine(ImportPaths.DefaultLocalAppDataRoot, "Export"));
+        string resourceRoot = Path.Combine(outputRoot, "Microsoft", ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
         string actualSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
         string? startIso = start?.ToUniversalTime().ToString("O");
         string? endIso = end?.ToUniversalTime().ToString("O");
+        string? sliceStartIso = sliceStart?.ToUniversalTime().ToString("O");
+        string? sliceEndIso = sliceEnd?.ToUniversalTime().ToString("O");
 
         Directory.CreateDirectory(runFolder);
 
@@ -51,66 +83,99 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             OutputRoot = outputRoot,
             ResourceRoot = resourceRoot,
             RunFolder = runFolder,
-            Filter = NormalizeOptional(filter),
+            Filter = normalizedFilter,
             StartDateTime = startIso,
             EndDateTime = endIso,
+            CalendarSliceStartDateTime = sliceStartIso,
+            CalendarSliceEndDateTime = sliceEndIso,
             Select = actualSelect,
-            NextLink = BuildInitialMicrosoftUrl(userId, resourceDefinition, actualSelect, filter, startIso, endIso, defaultPageSize),
+            NextLink = BuildMicrosoftUrl(userId, resourceDefinition.ManifestName, resourceDefinition.EndpointSegment, actualSelect, normalizedFilter, sliceStartIso, sliceEndIso, pageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTimeOffset.UtcNow,
-            PageSize = defaultPageSize,
+            PageSize = pageSize,
         };
+    }
+
+    /// <summary>
+    /// Creates a Microsoft Graph download run for incremental refresh.
+    /// </summary>
+    /// <param name="sourceRun">The completed run to reuse as the baseline.</param>
+    /// <param name="now">The current time used for the incremental calendar window.</param>
+    public MicrosoftRun CreateIncremental(MicrosoftRun sourceRun, DateTimeOffset? now = null)
+    {
+        if (!string.Equals(sourceRun.Status, "done", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Incremental Microsoft downloads require a completed source run.");
+        }
+
+        var resource = ParseResource(sourceRun.Resource);
+        if (resource == MicrosoftDownloadResource.Calendar && !string.IsNullOrWhiteSpace(sourceRun.Filter))
+        {
+            throw new InvalidOperationException("Filtering is not supported for the calendar view.");
+        }
+
+        string? filter = resource switch
+        {
+            MicrosoftDownloadResource.Calendar => null,
+            _ => BuildIncrementalFilter(sourceRun.Filter, sourceRun.StartedAtUtc),
+        };
+
+        DateTimeOffset? start = null;
+        DateTimeOffset? end = null;
+        if (resource == MicrosoftDownloadResource.Calendar)
+        {
+            var currentUtc = (now ?? DateTimeOffset.UtcNow).ToUniversalTime();
+            end = GetEndOfDayUtc(currentUtc);
+            start = sourceRun.StartedAtUtc.ToUniversalTime().AddDays(-30);
+        }
+
+        return Create(resource, sourceRun.OutputRoot, filter, sourceRun.Select, start, end, sourceRun.PageSize);
     }
 
     /// <summary>
     /// Resumes a Microsoft Graph run from an existing run folder.
     /// </summary>
-    /// <param name="continueFrom">The existing run folder.</param>
+    /// <param name="runFolder">The existing run folder.</param>
     /// <param name="cancellationToken">Cancels run restoration.</param>
-    public async Task<MicrosoftRun> ResumeAsync(string continueFrom, CancellationToken cancellationToken = default)
+    public async Task<MicrosoftRun> ResumeAsync(string runFolder, CancellationToken cancellationToken = default)
     {
-        string sourceRunFolder = Path.GetFullPath(continueFrom);
+        string sourceRunFolder = Path.GetFullPath(runFolder);
         string sourceRunJsonPath = Path.Combine(sourceRunFolder, "run.json");
         string json = await File.ReadAllTextAsync(sourceRunJsonPath, cancellationToken);
         var sourceRun = JsonSerializer.Deserialize<MicrosoftRun>(json, CamelCaseJsonOptions)
             ?? throw new InvalidOperationException($"Failed to deserialize '{sourceRunJsonPath}'.");
 
-        string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
-        string runFolder = Path.Combine(sourceRun.ResourceRoot, runTimestamp);
-        Directory.CreateDirectory(runFolder);
+        sourceRun.CalendarSliceStartDateTime ??= sourceRun.StartDateTime;
+        sourceRun.CalendarSliceEndDateTime ??= sourceRun.EndDateTime;
+        return sourceRun;
+    }
 
-        return new MicrosoftRun
-        {
-            Status = "running",
-            Resource = sourceRun.Resource,
-            EndpointSegment = sourceRun.EndpointSegment,
-            UserId = sourceRun.UserId,
-            TenantId = sourceRun.TenantId,
-            OutputRoot = sourceRun.OutputRoot,
-            ResourceRoot = sourceRun.ResourceRoot,
-            RunFolder = runFolder,
-            Filter = sourceRun.Filter,
-            StartDateTime = sourceRun.StartDateTime,
-            EndDateTime = sourceRun.EndDateTime,
-            Select = sourceRun.Select,
-            NextLink = sourceRun.NextLink,
-            LastCompletedPageNumber = sourceRun.LastCompletedPageNumber,
-            StartedAtUtc = DateTimeOffset.UtcNow,
-            SourceRunFolder = sourceRunFolder,
-            PageSize = sourceRun.PageSize,
-        };
+    public string[] GetResourceRoots(MicrosoftDownloadResource resource) =>
+        GetResourceRoots(resource, null);
+
+    public string[] GetResourceRoots(MicrosoftDownloadResource resource, string? output)
+    {
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
+        string outputRoot = Path.GetFullPath(output ?? Path.Combine(ImportPaths.DefaultLocalAppDataRoot, "Export"));
+        return [
+            Path.Combine(
+                outputRoot,
+                "Microsoft",
+                ImportPaths.SanitizePathSegment(userId),
+                resource.ToString().ToLowerInvariant()),
+        ];
     }
 
     private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftDownloadResource resource)
     {
         const string defaultEmailSelect =
-            "id,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
+            "id,changeKey,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
             "toRecipients,ccRecipients,bccRecipients,body,bodyPreview,sentDateTime," +
             "receivedDateTime,createdDateTime,lastModifiedDateTime,parentFolderId," +
             "hasAttachments,isRead,webLink";
 
         const string defaultContactsSelect =
-            "id,displayName,givenName,surname,companyName,jobTitle,emailAddresses," +
+            "id,changeKey,displayName,givenName,surname,companyName,jobTitle,emailAddresses," +
             "businessPhones,homePhones,mobilePhone,categories,personalNotes," +
             "createdDateTime,lastModifiedDateTime,parentFolderId";
 
@@ -127,9 +192,9 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         };
     }
 
-    private static string BuildInitialMicrosoftUrl(string userId, MicrosoftResourceDefinition resource, string select, string? filter, string? startDateTime, string? endDateTime, int pageSize)
+    internal static string BuildMicrosoftUrl(string userId, string manifestName, string endpointSegment, string select, string? filter, string? startDateTime, string? endDateTime, int pageSize)
     {
-        if (resource.ManifestName == "calendar")
+        if (manifestName == "calendar")
         {
             if (string.IsNullOrWhiteSpace(startDateTime) || string.IsNullOrWhiteSpace(endDateTime))
             {
@@ -148,7 +213,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
 
             string escapedUserId = Uri.EscapeDataString(userId);
             return $"https://graph.microsoft.com/v1.0/users/{escapedUserId}/"
-                + $"{resource.EndpointSegment}?{queryBuilder}";
+                + $"{endpointSegment}?{queryBuilder}";
         }
 
         var queryParts = new List<string>
@@ -165,11 +230,48 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         string query = string.Join("&", queryParts);
         string escapedBaseUserId = Uri.EscapeDataString(userId);
         return $"https://graph.microsoft.com/v1.0/users/{escapedBaseUserId}/"
-            + $"{resource.EndpointSegment}?{query}";
+            + $"{endpointSegment}?{query}";
     }
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static DateTimeOffset GetEndOfDayUtc(DateTimeOffset value) =>
+        new(value.UtcDateTime.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+
+    private static string BuildIncrementalFilter(string? existingFilter, DateTimeOffset sourceRunStartedAtUtc)
+    {
+        string modifiedSinceFilter = $"lastModifiedDateTime ge {sourceRunStartedAtUtc.ToUniversalTime():O}";
+        if (string.IsNullOrWhiteSpace(existingFilter))
+        {
+            return modifiedSinceFilter;
+        }
+
+        return $"({existingFilter}) and {modifiedSinceFilter}";
+    }
+
+    private static MicrosoftDownloadResource ParseResource(string resource) =>
+        resource.ToLowerInvariant() switch
+        {
+            "contacts" => MicrosoftDownloadResource.Contacts,
+            "email" => MicrosoftDownloadResource.Email,
+            "calendar" => MicrosoftDownloadResource.Calendar,
+            _ => throw new InvalidOperationException($"Unsupported Microsoft resource: {resource}."),
+        };
+
+    private static (DateTimeOffset sliceStart, DateTimeOffset sliceEnd) GetInitialCalendarSlice(DateTimeOffset start, DateTimeOffset end)
+    {
+        const int maxCalendarSpanDays = 1825;
+
+        var sliceEnd = end;
+        var sliceStart = sliceEnd.AddDays(-maxCalendarSpanDays);
+        if (sliceStart < start)
+        {
+            sliceStart = start;
+        }
+
+        return (sliceStart, sliceEnd);
+    }
 
     private sealed record MicrosoftResourceDefinition(string ManifestName, string EndpointSegment, string DefaultSelect);
 }

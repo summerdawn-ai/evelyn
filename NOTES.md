@@ -142,6 +142,9 @@ This file is append-only. Existing entries are historical records and later chan
 - **The data model is moving toward timestamps everywhere** — shared cache rows now also carry `CreatedUtc` / `LastUpdatedUtc` because the DbContext maintains them automatically and they help with freshness and invalidation checks.
 - **Keep `NeedsEnrichment` for now** — timestamps are a useful direction, but the flag remains simpler today because interaction freshness is not yet a clean timestamp-driven rule everywhere.
 - **SQLite native package pins should stay on the patched 2.1.11 line** — `SQLitePCLRaw.lib.e_sqlite3` is referenced directly in the SQLite-using projects so restore resolves the non-vulnerable native runtime instead of inheriting 2.1.10 transitively from older package graphs.
+- **Raw Outlook rows persist Microsoft Graph `ChangeKey` values** — `Contact`, `EmailMessage`, and `CalendarEvent` store the source `changeKey` in `raw.db` so future Outlook write-back or optimistic-concurrency flows can target the exact version that was imported.
+- **Import commands are resource-scoped** — `import-microsoft` and `import-linkedin` now require the same first-argument resource selection as the download commands, the orchestrator only touches the selected resource folder so a rerun cannot accidentally mix old exports from sibling resources, and the default import target is the latest run folder unless a run name is supplied explicitly.
+- **Download exports keep the source system in the path** — Microsoft and LinkedIn runs now write under `Export\Microsoft\...` and `Export\LinkedIn\...`, which matches the import traversal and keeps AppData exports easy to inspect by source system.
 
 ### External Boundaries and Enrichment Writes
 
@@ -177,6 +180,9 @@ This file is append-only. Existing entries are historical records and later chan
 ## Dev Harness
 
 - **The dev harness is intentionally a thin internal surface** — commands stay string-array based, live in `Program.cs` / `CommandHandler`, and adapt directly to core services.
+- **Command help should include the argument shape in the description** — the harness keeps using the built-in `System.CommandLine` help surface, so each command description now carries a short `Args:` signature instead of introducing a custom help formatter.
+- **Resource arguments should spell out the accepted values inline** — for download/import/resume commands, the help text and README now show `connections | inbox` or `contacts | email | calendar` directly instead of a generic resource placeholder.
+- **Microsoft incremental downloads reuse the previous completed run as a baseline** — the new `download-microsoft-incremental` command clones the last completed Microsoft run, carries forward its output root/select/page size, appends a `lastModifiedDateTime` cutoff for contacts and mail, and uses a 30-day overlap window for calendar because `calendarView` does not support filtering; resume and incremental lookups accept an optional output root and use a run name, not a full path, when a specific prior run is requested.
 - **`run-agent` is a thin agent test hook** — the harness resolves a configured agent by key, creates a fresh session, and prints the model response text without adding a new agent abstraction in the harness.
 - **Create commands are create-only, not migrate commands** — `create-db-raw`, `create-db-derived`, and `create-db-shared` fail if the target file already exists.
 - **The harness calls services directly, not the API** — it validates core behavior in-process without needing an HTTP host.

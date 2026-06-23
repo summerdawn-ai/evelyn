@@ -61,6 +61,16 @@ public sealed record MicrosoftRun
     public string? EndDateTime { get; init; }
 
     /// <summary>
+    /// Gets the current calendar slice start timestamp.
+    /// </summary>
+    public string? CalendarSliceStartDateTime { get; set; }
+
+    /// <summary>
+    /// Gets the current calendar slice end timestamp.
+    /// </summary>
+    public string? CalendarSliceEndDateTime { get; set; }
+
+    /// <summary>
     /// Gets the effective select clause.
     /// </summary>
     public required string Select { get; init; }
@@ -84,11 +94,6 @@ public sealed record MicrosoftRun
     /// Gets or sets the UTC timestamp when the run finished.
     /// </summary>
     public DateTimeOffset? CompletedAtUtc { get; set; }
-
-    /// <summary>
-    /// Gets the source run folder when this run continues a prior export.
-    /// </summary>
-    public string? SourceRunFolder { get; init; }
 
     /// <summary>
     /// Gets the requested page size.

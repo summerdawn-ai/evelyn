@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS EmailMessage (
     SenderAddress       TEXT,
     SentAtUtc           TEXT,
     ReceivedAtUtc       TEXT,
+    ChangeKey           TEXT,
     CreatedAtUtc        TEXT,
     LastModifiedAtUtc   TEXT,
     ParentFolderId      TEXT,

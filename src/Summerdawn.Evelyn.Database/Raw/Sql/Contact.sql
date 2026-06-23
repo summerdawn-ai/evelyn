@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS Contact (
     EmailAddressesJson TEXT,
     CategoriesJson     TEXT,
     ParentFolderId     TEXT,
+    ChangeKey          TEXT,
     CreatedAtUtc       TEXT,
     LastModifiedAtUtc  TEXT,
     SourceRunFolder    TEXT NOT NULL,
