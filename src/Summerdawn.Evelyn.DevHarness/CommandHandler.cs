@@ -323,13 +323,26 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DownloadService>();
-        return service.DownloadMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1),
-            GetOptionalStringArgument(arguments, 2),
-            GetOptionalStringArgument(arguments, 3),
-            GetOptionalDateTimeOffsetArgument(arguments, 4),
-            GetOptionalDateTimeOffsetArgument(arguments, 5),
-            cancellationToken);
+        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
+        string? output = GetOptionalStringArgument(arguments, 1);
+        string? filter = GetOptionalStringArgument(arguments, 2);
+        string? select = GetOptionalStringArgument(arguments, 3);
+        var start = GetOptionalDateTimeOffsetArgument(arguments, 4);
+        var end = GetOptionalDateTimeOffsetArgument(arguments, 5);
+        return service.DownloadMicrosoftAsync(resource, output, filter, select, start, end, cancellationToken);
+    }
+
+    /// <summary>
+    /// Downloads Microsoft Graph export data incrementally from the latest completed run.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task DownloadMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<DownloadService>();
+        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
+        string? output = GetOptionalStringArgument(arguments, 1);
+        return service.DownloadMicrosoftIncrementalAsync(resource, output, cancellationToken);
     }
 
     /// <summary>
@@ -340,10 +353,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ResumeLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DownloadService>();
-        string? runFolder = GetOptionalStringArgument(arguments, 1);
-        return runFolder is null
-            ? service.ResumeLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0), cancellationToken)
-            : service.ResumeLinkedInAsync(runFolder, cancellationToken);
+        string? output = GetOptionalStringArgument(arguments, 1);
+        string? runName = GetOptionalStringArgument(arguments, 2);
+        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0), output, runName, cancellationToken);
     }
 
     /// <summary>
@@ -354,10 +366,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ResumeMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DownloadService>();
-        string? runFolder = GetOptionalStringArgument(arguments, 1);
-        return runFolder is null
-            ? service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0), cancellationToken)
-            : service.ResumeMicrosoftAsync(runFolder, cancellationToken);
+        string? output = GetOptionalStringArgument(arguments, 1);
+        string? runName = GetOptionalStringArgument(arguments, 2);
+        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0), output, runName, cancellationToken);
     }
 
     /// <summary>

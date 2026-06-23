@@ -61,10 +61,13 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
         return sourceRun;
     }
 
-    public string[] GetResourceRoots(LinkedInDownloadResource resource)
+    public string[] GetResourceRoots(LinkedInDownloadResource resource) =>
+        GetResourceRoots(resource, null);
+
+    public string[] GetResourceRoots(LinkedInDownloadResource resource, string? output)
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
-        string outputRoot = Path.GetFullPath(@".\export\linkedin");
+        string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
         string userSegment = ImportPaths.SanitizePathSegment(userId);
         string resourceSegment = resource.ToString().ToLowerInvariant();
 

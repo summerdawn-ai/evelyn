@@ -1,7 +1,8 @@
-using LinkedInOptions = Summerdawn.Evelyn.Configuration.LinkedInConnectorOptions;
-using MicrosoftOptions = Summerdawn.Evelyn.Configuration.MicrosoftConnectorOptions;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Import;
+
+using LinkedInOptions = Summerdawn.Evelyn.Configuration.LinkedInConnectorOptions;
+using MicrosoftOptions = Summerdawn.Evelyn.Configuration.MicrosoftConnectorOptions;
 
 namespace Summerdawn.Evelyn.Orchestration;
 

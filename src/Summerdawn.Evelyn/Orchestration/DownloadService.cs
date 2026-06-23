@@ -1,6 +1,7 @@
+using Summerdawn.Evelyn.Import;
+
 using LRunFactory = Summerdawn.Evelyn.Import.LinkedInRunFactory;
 using MRunFactory = Summerdawn.Evelyn.Import.MicrosoftRunFactory;
-using Summerdawn.Evelyn.Import;
 
 namespace Summerdawn.Evelyn.Orchestration;
 
@@ -22,19 +23,13 @@ public sealed class DownloadService(LRunFactory liFactory, LinkedInDownloader li
     }
 
     /// <summary>
-    /// Continues a LinkedIn download from an existing run folder.
-    /// </summary>
-    /// <param name="runFolder">An existing run folder to resume.</param>
-    /// <param name="cancellationToken">Cancels download resumption.</param>
-    public async Task ResumeLinkedInAsync(string runFolder, CancellationToken cancellationToken = default) =>
-        await ResumeDownloadAsync(await liFactory.ResumeAsync(runFolder, cancellationToken), cancellationToken, liDownloader.DownloadAsync);
-
-    /// <summary>
     /// Resumes the latest LinkedIn download run for one resource.
     /// </summary>
-    public async Task ResumeLinkedInAsync(LinkedInDownloadResource resource, CancellationToken cancellationToken = default)
+    public async Task ResumeLinkedInAsync(LinkedInDownloadResource resource, string? output = null, string? runName = null, CancellationToken cancellationToken = default)
     {
-        await ResumeLinkedInAsync(FindLatestRunFolder(liFactory.GetResourceRoots(resource)), cancellationToken);
+        string runFolder = FindRunFolder(liFactory.GetResourceRoots(resource, output), runName);
+        var run = await liFactory.ResumeAsync(runFolder, cancellationToken);
+        await ResumeDownloadAsync(run, cancellationToken, liDownloader.DownloadAsync);
     }
 
     /// <summary>
@@ -61,19 +56,29 @@ public sealed class DownloadService(LRunFactory liFactory, LinkedInDownloader li
     }
 
     /// <summary>
-    /// Continues a Microsoft Graph download from an existing run folder.
-    /// </summary>
-    /// <param name="runFolder">An existing run folder to resume.</param>
-    /// <param name="cancellationToken">Cancels download resumption.</param>
-    public async Task ResumeMicrosoftAsync(string runFolder, CancellationToken cancellationToken = default) =>
-        await ResumeDownloadAsync(await msFactory.ResumeAsync(runFolder, cancellationToken), cancellationToken, msDownloader.DownloadAsync);
-
-    /// <summary>
     /// Resumes the latest Microsoft download run for one resource.
     /// </summary>
-    public async Task ResumeMicrosoftAsync(MicrosoftDownloadResource resource, CancellationToken cancellationToken = default)
+    public async Task ResumeMicrosoftAsync(MicrosoftDownloadResource resource, string? output = null, string? runName = null, CancellationToken cancellationToken = default)
     {
-        await ResumeMicrosoftAsync(FindLatestRunFolder(msFactory.GetResourceRoots(resource)), cancellationToken);
+        string runFolder = FindRunFolder(msFactory.GetResourceRoots(resource, output), runName);
+        var run = await msFactory.ResumeAsync(runFolder, cancellationToken);
+        await ResumeDownloadAsync(run, cancellationToken, msDownloader.DownloadAsync);
+    }
+
+    /// <summary>
+    /// Downloads Microsoft Graph data incrementally from the latest completed run for one resource.
+    /// </summary>
+    /// <param name="resource">The resource to download incrementally.</param>
+    /// <param name="output">The optional export root to search.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
+    public async Task DownloadMicrosoftIncrementalAsync(MicrosoftDownloadResource resource, string? output = null, CancellationToken cancellationToken = default)
+    {
+        string[] resourceRoots = msFactory.GetResourceRoots(resource, output);
+        string runFolder = await FindLatestCompletedRunFolderAsync(resourceRoots, cancellationToken);
+        var sourceRun = await msFactory.ResumeAsync(runFolder, cancellationToken);
+
+        var run = msFactory.CreateIncremental(sourceRun);
+        await DownloadAsync(run, cancellationToken, msDownloader.DownloadAsync);
     }
 
     private static async Task DownloadAsync<TRun>(TRun run, CancellationToken cancellationToken, Func<TRun, CancellationToken, Task> downloadAsync)
@@ -120,6 +125,27 @@ public sealed class DownloadService(LRunFactory liFactory, LinkedInDownloader li
             _ => false,
         };
 
+    private static string FindRunFolder(IEnumerable<string> resourceRoots, string? runName)
+    {
+        if (runName is null)
+        {
+            return FindLatestRunFolder(resourceRoots);
+        }
+
+        string[] runFolders = resourceRoots
+            .Where(Directory.Exists)
+            .SelectMany(root => Directory.GetDirectories(root)
+                .Where(path => string.Equals(Path.GetFileName(path), runName, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+
+        if (runFolders.Length == 0)
+        {
+            throw new InvalidOperationException($"No run folder named '{runName}' was found under the configured export roots.");
+        }
+
+        return runFolders.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase).Last();
+    }
+
     private static string FindLatestRunFolder(IEnumerable<string> resourceRoots)
     {
         string[] runFolders = resourceRoots
@@ -133,6 +159,26 @@ public sealed class DownloadService(LRunFactory liFactory, LinkedInDownloader li
         }
 
         return runFolders.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase).Last();
+    }
+
+    private async Task<string> FindLatestCompletedRunFolderAsync(IEnumerable<string> resourceRoots, CancellationToken cancellationToken)
+    {
+        string[] runFolders = resourceRoots
+            .Where(Directory.Exists)
+            .SelectMany(Directory.GetDirectories)
+            .OrderByDescending(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (string runFolder in runFolders)
+        {
+            var run = await msFactory.ResumeAsync(runFolder, cancellationToken);
+            if (IsComplete(run))
+            {
+                return runFolder;
+            }
+        }
+
+        throw new InvalidOperationException("No completed Microsoft runs were found under the configured export roots.");
     }
 
 }
