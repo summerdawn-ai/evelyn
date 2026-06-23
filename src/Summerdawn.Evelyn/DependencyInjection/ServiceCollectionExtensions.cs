@@ -163,12 +163,18 @@ public static class ServiceCollectionExtensions
         // --- Register the conversion, refinement, and query pipeline services. ---
         services.AddScoped<QueryService>();
         services.AddScoped<IContactManager, ContactManager>();
-        services.AddScoped<ContactConverter>();
+        services.AddScoped<ContactConversionProcessor>();
+        services.AddScoped<ContactConversionWorker>();
+        services.AddScoped<LinkedInConnectionConversionProcessor>();
+        services.AddScoped<LinkedInConnectionConversionWorker>();
         services.AddScoped<EmailConversationSplitter>();
-        services.AddScoped<EmailInteractionConverter>();
+        services.AddScoped<EmailConversationConversionProcessor>();
+        services.AddScoped<EmailConversationConversionWorker>();
         services.AddScoped<LinkedInConversationSplitter>();
-        services.AddScoped<LinkedInInteractionConverter>();
-        services.AddScoped<EventInteractionConverter>();
+        services.AddScoped<LinkedInConversationConversionProcessor>();
+        services.AddScoped<LinkedInConversationConversionWorker>();
+        services.AddScoped<CalendarEventConversionProcessor>();
+        services.AddScoped<CalendarEventConversionWorker>();
         services.AddScoped<ConversionService>();
         services.AddScoped<InteractionFilteringProcessor>();
         services.AddScoped<EmailInteractionPromptBuilder>();

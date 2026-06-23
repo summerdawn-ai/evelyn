@@ -10,27 +10,13 @@ Sensitive source material stays local. The pipeline uses three local SQLite file
 - `derived.db` — contacts, interactions, participations, attributes, and workflow state
 - `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
 
-The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. What changes from the old model is the runtime. Instead of one strict stage pass, the pipeline is built from orchestrators that schedule scoped workers. That is what makes incremental updates, concurrent work, and controlled replay possible.
+The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. Execution is organized around orchestrators that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay.
 
 ## Architecture
 
 The pipeline separates orchestration, work execution, and agent reasoning. Orchestrators decide what should run. Workers act on one unit of data and write one coherent result. Agents are only used inside workers when semantic interpretation is needed.
 
-This matters because imports overlap, source records change, and not every rerun should force the whole system through the same path again. The runtime should still have a readable sequence, but execution should be driven by worker eligibility rather than by one shared global stage.
-
-### States and Eligibility
-
-The target model should use entity-local state and freshness markers, not one shared linear state across the whole graph. A worker should run because a row is eligible for that worker, not because the entire pipeline has advanced to the next step.
-
-That also means source references must carry enough information to tell whether a derived row still reflects the current source basis. If the source basis changes, the row becomes eligible again for conversion, refinement, or refresh.
-
-### Initial Load and Incremental Update
-
-Initial load and incremental update should use the same workers but different orchestration. Initial load is broad and batch-shaped. Incremental update is narrow and only schedules work for changed or newly relevant data.
-
-Workers therefore need to be idempotent. Replaying the same source basis should not create duplicate rows, duplicate notes, or duplicate attributes.
-
-For incremental reruns, a worker should usually be allowed to see its current output as prior state. Otherwise a small upstream change will keep rephrasing summaries and churn the user-visible result even when the underlying meaning has not changed. The better default is "keep the current result unless the new evidence materially changes it."
+This matters because imports overlap, source records change, and not every rerun should force the whole system through the same path again. The runtime should still have a readable sequence, but execution should be driven by worker eligibility rather than by one shared global stage. In practice, that means rows need enough source-basis information to tell whether they still reflect the current upstream material, with `SourceReference` acting as the stable pointer back to raw context while version or basis fields decide whether conversion, refinement, or refresh should run again.
 
 ## Stages
 
@@ -45,9 +31,82 @@ During this stage, source exports are written into `raw.db` and the derived grap
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. This stage is deterministic — no LLM involvement. Conversion should operate on source-scoped work items rather than only on full-database rebuilds. Each run resets and rebuilds the relevant derived state from the latest raw snapshot, so reruns are safe. Deterministic note and attribute projection also belongs here, such as imported Outlook notes and deterministic source-date attributes.
+During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and `ConversionService` runs the stage-two workers over the configured raw and derived databases.
 
-Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so stage-three enrichment can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
+Conversion owns deterministic fields, source-backed identities, deterministic participations, and imported notes. The workers below each operate on one source-shaped work item and preserve refinement-owned output when they update an existing derived row.
+
+### Initial Load and Incremental Update
+
+Initial load and incremental update use the same workers but different orchestration. Initial load is broad and batch-shaped. Incremental update is narrow and only schedules work for changed or newly relevant data. That makes idempotence important: replaying the same source basis should not create duplicate rows, duplicate notes, or duplicate attributes, and reruns should only rewrite conversion-owned state when the incoming source basis for that worker actually differs. A worker should usually be allowed to see its current output as prior state so a small upstream change does not churn user-visible text when the underlying meaning has not materially changed.
+
+When conversion updates an existing row, it rewrites the deterministic source-backed shape: canonical contact fields, source-owned identities, imported notes, deterministic participations, deterministic event notes or attributes, titles, descriptions, timestamps, provenance fields, `SourceReference`, `SourceVersion`, and the relevant `NeedsEnrichment` marker. What it does not do is overwrite the later-stage LLM output that belongs to refinement. Contact updates leave relationship state and rollup text alone, including `Summary`, `History`, `Relationship`, `RelationshipStrength`, and `LastRollupUtc`. Interaction updates leave refinement-owned `Summary` and filtering decisions alone, including `IsConfidential` and `IsIrrelevant`, while only refreshing the deterministic fields around them. LinkedIn-connection updates likewise do not claim ownership of `ContactIdentity.ContactId`; attaching identities to contacts remains a deduplication responsibility rather than a conversion responsibility.
+
+### Contact Conversion
+
+Contact conversion acts on one raw Outlook contact at a time and owns the source-backed contact aggregate created from that row.
+
+- **Worker:** `ContactConversionWorker`
+- **Scope:** one raw Outlook contact row
+- **Criteria / Eligibility:** every raw Outlook contact row is considered during a conversion run
+- **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
+- **Loaded Context:** current source-backed contacts plus Outlook-owned identities and notes used to find existing rows by `SourceReference` or durable Outlook contact identity
+- **Work:** create or upsert one source-backed `Contact`, one `OutlookContactId` identity, zero or more Outlook-owned email identities, and an imported Outlook note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Output:** canonical contact fields, Outlook-owned identities, imported Outlook note rows, and any future Outlook-owned deterministic attributes
+- **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
+
+### LinkedIn Connection Conversion
+
+LinkedIn connection conversion acts on one raw LinkedIn connection at a time and only owns the standalone deterministic identity row for that profile.
+
+- **Worker:** `LinkedInConnectionConversionWorker`
+- **Scope:** one raw LinkedIn connection row
+- **Criteria / Eligibility:** every raw LinkedIn connection row is considered during a conversion run
+- **Input:** the worker's raw LinkedIn connection batch from `IEvelynRawRepository`
+- **Loaded Context:** existing `LinkedInProfileUrl` identities used to find a matching deterministic identity by source reference or durable value
+- **Work:** create one unresolved `LinkedInProfileUrl` identity for newly seen connections; reruns are append-only unless the worker is only backfilling missing source-tracking metadata on a legacy row
+- **Output:** the standalone LinkedIn identity row itself
+- **Post-Condition:** later deduplication still owns `ContactIdentity.ContactId`; conversion does not reassign identities to contacts here
+
+### Email Conversation Conversion
+
+Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Outlook-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
+
+- **Worker:** `EmailConversationConversionWorker`
+- **Scope:** one split email conversation window
+- **Criteria / Eligibility:** every split email conversation window is considered during a conversion run
+- **Input:** the worker's raw email-message batch from `IEvelynRawRepository`, after `EmailConversationSplitter` groups it into inactivity-bounded windows
+- **Loaded Context:** existing email-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants
+- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
+- **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
+- **Post-Condition:** refinement-owned summaries and filtering flags stay intact, previously stored deterministic participations are kept unless the worker can replace them with a current match, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
+
+### LinkedIn Conversation Conversion
+
+LinkedIn conversation conversion follows the same incremental window policy as email conversation conversion, but uses LinkedIn inbox messages and profile-url-based participant resolution.
+
+- **Worker:** `LinkedInConversationConversionWorker`
+- **Scope:** one split LinkedIn conversation window
+- **Criteria / Eligibility:** every split LinkedIn conversation window is considered during a conversion run
+- **Input:** the worker's raw LinkedIn message batch from `IEvelynRawRepository`, after `LinkedInConversationSplitter` groups it into inactivity-bounded windows
+- **Loaded Context:** existing LinkedIn-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants from sender/recipient profile URLs
+- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
+- **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
+- **Post-Condition:** refinement-owned summaries and filtering flags stay intact, existing deterministic participations are only expanded or refreshed when conversion has current evidence, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
+
+### Calendar Event Conversion
+
+Calendar event conversion acts on one raw event at a time and owns the deterministic event interaction built from that source row. It should run after contact conversion so organizer and attendee resolution can reuse the identities already present in the derived graph.
+
+- **Worker:** `CalendarEventConversionWorker`
+- **Scope:** one raw calendar event row
+- **Criteria / Eligibility:** every raw calendar event row is considered during a conversion run
+- **Input:** the worker's raw calendar-event batch from `IEvelynRawRepository`
+- **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
+- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
+- **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context.
+
+Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
 ## Refinement Stage
 

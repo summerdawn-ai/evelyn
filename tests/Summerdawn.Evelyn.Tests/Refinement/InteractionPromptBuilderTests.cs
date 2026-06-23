@@ -77,9 +77,8 @@ public sealed class InteractionPromptBuilderTests
         var interaction = CreateCalendarInteraction();
         string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
         var rawContent = new CalendarInteractionRawContent(new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
-            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, "Cafe Example", "2025-01-01T09:00:00Z",
-            null,
-            "2025-01-01T09:00:00Z",
+            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, "Cafe Example", null,
+            "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
             [
                 new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
             ]));
@@ -139,7 +138,7 @@ public sealed class InteractionPromptBuilderTests
             SourceKind = DataSourceKind.EmailConversation,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T09:00:00Z",
+            SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z"),
             Participations =
             [
                 new ParticipationEntity
@@ -201,6 +200,6 @@ public sealed class InteractionPromptBuilderTests
             SourceKind = DataSourceKind.CalendarEvent,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = "EventId=event-1",
+            SourceReference = SourceReferenceCodec.CalendarEvent("event-1"),
         };
 }

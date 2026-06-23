@@ -11,12 +11,12 @@ Summerdawn.Evelyn/
 ├── Agents/                # AI agent factory, embedded config, and system prompts
 ├── Clients/               # External/cache-backed client abstractions
 ├── Configuration/         # EvelynOptions and related option types
-├── Conversion/            # Stage-two deterministic raw -> derived conversion helpers and builders
+├── Conversion/            # Deterministic raw -> derived conversion helpers and builders
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
-└── Refinement/            # Stage-three interaction and contact refinement workers, processors, and Models subfolders
+└── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
 ```
 
 ## Key Namespaces
@@ -39,28 +39,45 @@ Owns the raw-data acquisition pipeline.
 
 ### Conversion
 
-Owns the deterministic stage-two pipeline from `raw.db` to `derived.db`.
+Owns the deterministic conversion pipeline from `raw.db` to `derived.db`.
 
-`ConversionService` orchestrates the run:
+`ConversionService` orchestrates the source-specific stage-two workers in dependency order:
 
-- load the raw snapshot
-- convert source contacts
-- convert LinkedIn connections into unresolved standalone identities
-- convert email conversations, LinkedIn conversations, and calendar events into derived interactions and identity-backed participations
-- persist the derived graph
+- run the Outlook contact worker and the LinkedIn connection worker first so durable identities exist before interaction conversion
+- run the email, LinkedIn conversation, and calendar-event workers, each of which loads its own raw rows and upserts one deterministic source scope
+- collect run-level statistics after the workers finish
+
+The conversion namespace is split by role:
+
+- `*Worker` types own loading, matching, and persistence for one source scope
+- `*Processor` types own deterministic row construction for that source scope
+- splitters stay as source-window helpers for email and LinkedIn conversations
+- `SourceReferenceCodec` and `SourceVersionDecider` centralize stable source tracking rules
+
+Worker update policy differs by source type:
+
+- Outlook contacts and calendar events use `SourceReference` plus `SourceVersion` to decide create vs. update vs. skip
+- LinkedIn connections are append-only for now and only backfill missing source-tracking metadata on legacy rows
+- Email and LinkedIn conversations stay window-based: exact windows are skipped, earlier windows may be extended, and later windows prevent overlap rather than forcing historical consolidation
+
+Conversion updates deterministic source-owned output and re-marks the affected contact or interaction for refinement, but it preserves refinement-owned summaries, filtering flags, and rollups until the relevant refinement worker reruns.
 
 Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
 
 Key helpers:
 
-- `ContactConverter`
+- `ContactConversionProcessor`
+- `ContactConversionWorker`
+- `LinkedInConnectionConversionProcessor`
+- `LinkedInConnectionConversionWorker`
 - `ContactManager`
 - `EmailConversationSplitter` / `LinkedInConversationSplitter`
-- `EmailInteractionConverter`, `LinkedInInteractionConverter`, `EventInteractionConverter`
+- `EmailConversationConversionWorker`, `LinkedInConversationConversionWorker`, `CalendarEventConversionWorker`
+- `EmailConversationConversionProcessor`, `LinkedInConversationConversionProcessor`, `CalendarEventConversionProcessor`
 
 ### Refinement
 
-Owns stage-three refinement on top of the derived graph.
+Owns refinement on top of the derived graph.
 
 Worker types own eligibility and persistence. Processor types own the prompt/parse logic that turns one work item into a structured result.
 
@@ -85,7 +102,7 @@ Attribution and rollup are orchestrated together in that order because attributi
 
 Owns the stage entry points and long-running coordinators.
 
-- `ConversionService` rebuilds the derived graph from the raw snapshot.
+- `ConversionService` rebuilds the derived graph by orchestrating the stage-two conversion workers.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` imports downloaded export data into `raw.db`.
 - `DownloadService` drives Microsoft Graph and LinkedIn export downloads.

@@ -5,7 +5,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
-/// Runs the stage-three pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
+/// Runs the refinement pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
 public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
 {
@@ -29,7 +29,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         // The source reference tells us which raw record to reload and which source-specific prompt path to use.
         // If it is malformed, the worker cannot recover enough context to continue.
-        var sourceReference = SourceReferenceParser.TryParse(interaction.SourceKind, interaction.SourceReference);
+        var sourceReference = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
         if (sourceReference is null)
         {
             logger.LogDebug("Skipping interaction {InteractionId} because its source reference could not be parsed.", interaction.Id);

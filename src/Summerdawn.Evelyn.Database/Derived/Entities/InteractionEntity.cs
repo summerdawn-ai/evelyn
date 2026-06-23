@@ -97,6 +97,11 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public required string SourceReference { get; set; }
 
     /// <summary>
+    /// Gets or sets the source version token used to decide whether conversion should update this interaction.
+    /// </summary>
+    public string? SourceVersion { get; set; }
+
+    /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
     /// </summary>
     [Required]

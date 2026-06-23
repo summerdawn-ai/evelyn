@@ -10,7 +10,7 @@ using Summerdawn.Evelyn.Refinement;
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
-/// Coordinates stage-three refinement by running per-item workers in parallel scopes.
+/// Coordinates refinement by running per-item workers in parallel scopes.
 /// </summary>
 public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options,
     ILogger<RefinementService> logger) : IDisposable
@@ -641,7 +641,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
-    /// Counts the interactions that still remain in the stage-three queue.
+    /// Counts the interactions that still remain in the refinement queue.
     /// </summary>
     private Task<int> CountRemainingInteractionsAsync(CancellationToken cancellationToken) =>
         dbContext.Interactions.CountAsync(
@@ -651,7 +651,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             cancellationToken);
 
     /// <summary>
-    /// Counts the contacts that still remain in the stage-three queue.
+    /// Counts the contacts that still remain in the refinement queue.
     /// </summary>
     private Task<int> CountRemainingContactsAsync(CancellationToken cancellationToken) =>
         dbContext.Contacts.CountAsync(contact => contact.NeedsEnrichment, cancellationToken);

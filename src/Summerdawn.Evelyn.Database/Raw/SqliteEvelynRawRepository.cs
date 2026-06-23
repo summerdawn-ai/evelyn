@@ -10,16 +10,11 @@ namespace Summerdawn.Evelyn.Database.Raw;
 public sealed class SqliteEvelynRawRepository(string databasePath)
     : SqliteManifestRepository(databasePath), IEvelynRawRepository
 {
-    /// <summary>
-    /// Loads the raw snapshot used by convert and enrich workflows.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels snapshot loading.</param>
-    /// <returns>The raw snapshot used by the convert and enrich workflows.</returns>
-    public async Task<EnrichmentSnapshot> LoadRawEnrichmentSnapshotAsync(CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
-
-        var contacts = await ReadAllAsync(
+        return await ReadAllAsync(
             connection,
             """
             SELECT
@@ -41,24 +36,15 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM Contact
             ORDER BY COALESCE(LastModifiedAtUtc, CreatedAtUtc, ContactId)
             """,
-            static reader => new ContactRecord(reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                GetStringOrNull(reader, 14)),
+            MapContactRecord,
             cancellationToken);
+    }
 
-        var linkedInConnections = await ReadAllAsync(
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        return await ReadAllAsync(
             connection,
             """
             SELECT
@@ -73,48 +59,15 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM LinkedInConnection
             ORDER BY COALESCE(ConnectedOn, ProfileUrl)
             """,
-            static reader => new LinkedInConnectionRecord(reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7)),
+            MapLinkedInConnectionRecord,
             cancellationToken);
+    }
 
-        var linkedInMessages = await ReadAllAsync(
-            connection,
-            """
-            SELECT
-                Id,
-                ConversationId,
-                SentAtUtc,
-                Subject,
-                ConversationTitle,
-                Folder,
-                FromName,
-                ToName,
-                SenderProfileUrl,
-                RecipientProfileUrlsJson,
-                Content
-            FROM LinkedInMessage
-            ORDER BY ConversationId, SentAtUtc, Id
-            """,
-            static reader => new LinkedInMessageRecord(reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10)),
-            cancellationToken);
-
-        var emailMessages = await ReadAllAsync(
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        return await ReadAllAsync(
             connection,
             """
             SELECT
@@ -137,24 +90,41 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             WHERE ConversationId IS NOT NULL
             ORDER BY ConversationId, COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc), MessageId
             """,
-            static reader => new EmailMessageRecord(reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14)),
+            MapEmailMessageRecord,
             cancellationToken);
+    }
 
-        var calendarEvents = await ReadAllAsync(
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        return await ReadAllAsync(
+            connection,
+            """
+            SELECT
+                Id,
+                ConversationId,
+                SentAtUtc,
+                Subject,
+                ConversationTitle,
+                Folder,
+                FromName,
+                ToName,
+                SenderProfileUrl,
+                RecipientProfileUrlsJson,
+                Content
+            FROM LinkedInMessage
+            ORDER BY ConversationId, SentAtUtc, Id
+            """,
+            MapLinkedInMessageRecord,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = OpenConnection();
+        return await ReadAllAsync(
             connection,
             """
             SELECT
@@ -177,25 +147,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM CalendarEvent
             ORDER BY COALESCE(StartAtUtc, CreatedAtUtc, EventId)
             """,
-            static reader => new CalendarEventRecord(reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetBoolean(reader, 9),
-                GetBoolean(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                GetStringOrNull(reader, 14),
-                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15)),
+            MapCalendarEventRecord,
             cancellationToken);
-
-        return new EnrichmentSnapshot(contacts, linkedInConnections, linkedInMessages, emailMessages, calendarEvents);
     }
 
     /// <inheritdoc />
@@ -227,22 +180,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
               AND (@lastUtc IS NULL OR COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc) <= @lastUtc)
             ORDER BY COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc), MessageId
             """,
-            static reader => new EmailMessageRecord(
-                reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14)),
+            MapEmailMessageRecord,
             cancellationToken,
             ("@conversationId", conversationId),
             ("@firstUtc", firstUtc),
@@ -274,18 +212,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
               AND (@lastUtc IS NULL OR SentAtUtc <= @lastUtc)
             ORDER BY SentAtUtc, Id
             """,
-            static reader => new LinkedInMessageRecord(
-                reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10)),
+            MapLinkedInMessageRecord,
             cancellationToken,
             ("@conversationId", conversationId),
             ("@firstUtc", firstUtc),
@@ -319,23 +246,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM CalendarEvent
             WHERE EventId = @eventId
             """,
-            static reader => new CalendarEventRecord(
-                reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetBoolean(reader, 9),
-                GetBoolean(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                GetStringOrNull(reader, 14),
-                DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15)),
+            MapCalendarEventRecord,
             cancellationToken,
             ("@eventId", eventId));
     }
@@ -366,22 +277,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM Contact
             WHERE ContactId = @contactId
             """,
-            static reader => new ContactRecord(
-                reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7),
-                GetStringOrNull(reader, 8),
-                GetStringOrNull(reader, 9),
-                GetStringOrNull(reader, 10),
-                GetStringOrNull(reader, 11),
-                GetStringOrNull(reader, 12),
-                GetStringOrNull(reader, 13),
-                GetStringOrNull(reader, 14)),
+            MapContactRecord,
             cancellationToken,
             ("@contactId", contactId));
     }
@@ -405,15 +301,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             FROM LinkedInConnection
             WHERE ProfileUrl = @profileUrl COLLATE NOCASE
             """,
-            static reader => new LinkedInConnectionRecord(
-                reader.GetString(0),
-                GetStringOrNull(reader, 1),
-                GetStringOrNull(reader, 2),
-                GetStringOrNull(reader, 3),
-                GetStringOrNull(reader, 4),
-                GetStringOrNull(reader, 5),
-                GetStringOrNull(reader, 6),
-                GetStringOrNull(reader, 7)),
+            MapLinkedInConnectionRecord,
             cancellationToken,
             ("@profileUrl", profileUrl));
     }
@@ -451,6 +339,81 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
 
         return command;
     }
+
+    private static ContactRecord MapContactRecord(SqliteDataReader reader) => new(
+        reader.GetString(0),
+        GetStringOrNull(reader, 1),
+        GetStringOrNull(reader, 2),
+        GetStringOrNull(reader, 3),
+        GetStringOrNull(reader, 4),
+        GetStringOrNull(reader, 5),
+        GetStringOrNull(reader, 6),
+        GetStringOrNull(reader, 7),
+        GetStringOrNull(reader, 8),
+        GetStringOrNull(reader, 9),
+        GetStringOrNull(reader, 10),
+        GetStringOrNull(reader, 11),
+        GetStringOrNull(reader, 12),
+        GetStringOrNull(reader, 13),
+        GetStringOrNull(reader, 14));
+
+    private static LinkedInConnectionRecord MapLinkedInConnectionRecord(SqliteDataReader reader) => new(
+        reader.GetString(0),
+        GetStringOrNull(reader, 1),
+        GetStringOrNull(reader, 2),
+        GetStringOrNull(reader, 3),
+        GetStringOrNull(reader, 4),
+        GetStringOrNull(reader, 5),
+        GetStringOrNull(reader, 6),
+        GetStringOrNull(reader, 7));
+
+    private static EmailMessageRecord MapEmailMessageRecord(SqliteDataReader reader) => new(
+        reader.GetString(0),
+        GetStringOrNull(reader, 1),
+        GetStringOrNull(reader, 2),
+        GetStringOrNull(reader, 3),
+        GetStringOrNull(reader, 4),
+        GetStringOrNull(reader, 5),
+        GetStringOrNull(reader, 6),
+        GetStringOrNull(reader, 7),
+        GetStringOrNull(reader, 8),
+        GetStringOrNull(reader, 9),
+        GetStringOrNull(reader, 10),
+        GetStringOrNull(reader, 11),
+        GetStringOrNull(reader, 12),
+        GetStringOrNull(reader, 13),
+        DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14));
+
+    private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
+        reader.GetInt64(0),
+        reader.GetString(1),
+        reader.GetString(2),
+        GetStringOrNull(reader, 3),
+        GetStringOrNull(reader, 4),
+        GetStringOrNull(reader, 5),
+        GetStringOrNull(reader, 6),
+        GetStringOrNull(reader, 7),
+        GetStringOrNull(reader, 8),
+        GetStringOrNull(reader, 9),
+        GetStringOrNull(reader, 10));
+
+    private static CalendarEventRecord MapCalendarEventRecord(SqliteDataReader reader) => new(
+        reader.GetString(0),
+        GetStringOrNull(reader, 1),
+        GetStringOrNull(reader, 2),
+        GetStringOrNull(reader, 3),
+        GetStringOrNull(reader, 4),
+        GetStringOrNull(reader, 5),
+        GetStringOrNull(reader, 6),
+        GetStringOrNull(reader, 7),
+        GetStringOrNull(reader, 8),
+        GetBoolean(reader, 9),
+        GetBoolean(reader, 10),
+        GetStringOrNull(reader, 11),
+        GetStringOrNull(reader, 12),
+        GetStringOrNull(reader, 13),
+        GetStringOrNull(reader, 14),
+        DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

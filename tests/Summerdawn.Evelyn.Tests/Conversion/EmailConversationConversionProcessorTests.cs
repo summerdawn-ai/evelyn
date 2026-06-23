@@ -3,20 +3,20 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EmailInteractionConverterTests
+public sealed class EmailConversationConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithResolvedParticipants_ReturnsInteractionWithParticipations()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new EmailInteractionConverter(contactManager);
+        var converter = new EmailConversationConversionProcessor(contactManager);
 
         SplitEmailConversation[] conversations =
         [
             new(
                 "conversation-1",
                 0,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T09:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T09:00:00Z"),
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T09:00:00Z",
                 [
@@ -60,13 +60,13 @@ public sealed class EmailInteractionConverterTests
             ("four@example.com", "Four Example", "contact-4"),
             ("five@example.com", "Five Example", "contact-5"),
             ("six@example.com", "Six Example", "contact-6"));
-        var converter = new EmailInteractionConverter(contactManager);
+        var converter = new EmailConversationConversionProcessor(contactManager);
 
         SplitEmailConversation[] conversations =
         [
             new(
                 "conversation-1", 0,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-01T08:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
                 "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
                 [
                     ConvertTestData.CreateMessage(

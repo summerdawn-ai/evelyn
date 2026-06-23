@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Conversion;
 /// <summary>
 /// Converts split LinkedIn conversation windows into derived interactions and participations.
 /// </summary>
-public sealed class LinkedInInteractionConverter(IContactManager contactManager)
+public sealed class LinkedInConversationConversionProcessor(IContactManager contactManager)
 {
     /// <summary>
     /// Converts LinkedIn conversation windows into interactions by resolving sender and recipient contacts and keeping the strongest match per contact.

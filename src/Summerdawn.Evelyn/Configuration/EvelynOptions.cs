@@ -28,7 +28,7 @@ public class EvelynOptions
     public ConnectorsOptions Connectors { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the stage-three refinement configuration.
+    /// Gets or sets the refinement configuration.
     /// </summary>
     public RefinementServiceOptions Refinement { get; set; } = new();
 }

@@ -8,7 +8,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Provides the normalization, matching, and small inference heuristics shared by convert and enrich.
+/// Provides the normalization, matching, and small inference heuristics shared by conversion and refinement.
 /// </summary>
 internal static class ConversionHeuristics
 {
@@ -168,7 +168,7 @@ internal static class ConversionHeuristics
         LooksLikeHumanDisplayName(value) && NormalizeName(value).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2;
 
     /// <summary>
-    /// Chooses the stored display name for a provisional dedup-needed contact created from stage-three evidence.
+    /// Chooses the stored display name for a provisional dedup-needed contact created from refinement evidence.
     /// </summary>
     public static string NormalizeDedupDisplayName(string? displayName)
     {
@@ -483,14 +483,53 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Extracts distinct email addresses from JSON arrays that may contain comma- or semicolon-separated values.
+    /// Extracts distinct email addresses from raw contact payloads.
     /// </summary>
-    public static string[] ParseEmailAddresses(string? json) => ParseStringArray(json)
-        .SelectMany(value => value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-        .Select(value => value.Trim('<', '>', '"', '\''))
-        .Where(value => value.Contains('@', StringComparison.Ordinal))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToArray();
+    /// <remarks>
+    /// Outlook contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
+    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
+    /// shapes so imported raw data and test fixtures convert consistently.
+    /// </remarks>
+    public static string[] ParseEmailAddresses(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, element.GetString());
+                    continue;
+                }
+
+                if (element.ValueKind == JsonValueKind.Object
+                    && element.TryGetProperty("address", out var addressProperty)
+                    && addressProperty.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, addressProperty.GetString());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+
+        return addresses.ToArray();
+    }
 
     /// <summary>
     /// Removes reply/forward prefixes and normalizes whitespace before subject comparison.
@@ -540,6 +579,22 @@ internal static class ConversionHeuristics
     /// </summary>
     private static bool IsPostNominalSuffix(string value) =>
         PostNominalSuffixes.Contains(Regex.Replace(StripAccents(value).ToLowerInvariant(), "[^a-z0-9]", string.Empty));
+
+    /// <summary>
+    /// Adds one or more normalized email-address segments to the stable result set.
+    /// </summary>
+    private static void AddEmailSegments(HashSet<string> addresses, string? value)
+    {
+        foreach (string segment in NormalizeWhitespace(value)
+                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                     .Select(part => part.Trim('<', '>', '"', '\'')))
+        {
+            if (segment.Contains('@', StringComparison.Ordinal))
+            {
+                addresses.Add(segment);
+            }
+        }
+    }
 
     /// <summary>
     /// Removes wrapping single or double quotes from a display name when the quotes are part of the source formatting.

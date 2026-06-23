@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
-/// Represents the aggregate result of a stage-three enrichment run.
+/// Represents the aggregate result of a refinement run.
 /// </summary>
 /// <param name="Processed">The number of interactions processed by the pipeline.</param>
 /// <param name="FilteredPrivate">The number of interactions filtered out as private.</param>

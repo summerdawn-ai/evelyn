@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents bounded-concurrency settings for stage-three refinement.
+/// Represents bounded-concurrency settings for refinement.
 /// </summary>
 public sealed class RefinementServiceOptions
 {

@@ -3,21 +3,21 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class LinkedInInteractionConverterTests
+public sealed class LinkedInConversationConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithSplitConversation_ReturnsLinkedInInteraction()
     {
         var contactManager = new StubContactManager(("https://www.linkedin.com/in/alice-example", "Alice Example", "contact-alice"),
             ("https://www.linkedin.com/in/bob-example", "Bob Example", "contact-bob"));
-        var converter = new LinkedInInteractionConverter(contactManager);
+        var converter = new LinkedInConversationConversionProcessor(contactManager);
 
         SplitLinkedInConversation[] conversations =
         [
             new(
                 "conversation-1",
                 1,
-                "ConversationId=conversation-1;First=2025-01-01T08:00:00Z;Last=2025-01-02T08:00:00Z",
+                SourceReferenceCodec.LinkedInConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T08:00:00Z"),
                 "2025-01-01T08:00:00Z",
                 "2025-01-02T08:00:00Z",
                 [

@@ -4,12 +4,12 @@ using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class ContactConverterTests
+public sealed class ContactConversionProcessorTests
 {
     [Fact]
     public void ConvertContacts_WithOutlookContact_PreservesOutlookSeedData()
     {
-        var converter = new ContactConverter();
+        var converter = new ContactConversionProcessor();
         ContactRecord[] contacts =
         [
             new(
@@ -42,56 +42,9 @@ public sealed class ContactConverterTests
     }
 
     [Fact]
-    public void ConvertLinkedInIdentities_WithLinkedInOnlyContact_CreatesStandaloneUnresolvedIdentity()
-    {
-        var converter = new ContactConverter();
-
-        var result = converter.ConvertLinkedInIdentities([new LinkedInConnectionRecord(
-            "https://www.linkedin.com/in/bob-example",
-            "Bob",
-            "Example",
-            "Bob Example",
-            "Example Ventures",
-            "Founder",
-            "2025-01-10",
-            null)]);
-
-        var identity = Assert.Single(result);
-        Assert.Null(identity.ContactId);
-        Assert.Equal("Bob Example", identity.DisplayName);
-        Assert.Equal(ContactIdentityType.LinkedInProfileUrl, identity.Type);
-        Assert.Equal("https://www.linkedin.com/in/bob-example", identity.Value);
-        Assert.Equal(DataSourceKind.LinkedInConnection, identity.SourceKind);
-    }
-
-    [Fact]
-    public void ConvertLinkedInIdentities_WithLinkedInCredentials_StripsPostNominalSuffixes()
-    {
-        var converter = new ContactConverter();
-
-        LinkedInConnectionRecord[] linkedInConnections =
-        [
-            new(
-                "https://www.linkedin.com/in/ella-dehghani",
-                "Ella",
-                "Dehghani, Dr. Sc.",
-                "Ella Dehghani, Dr. Sc.",
-                "EllaVates",
-                "Helvetia Preventive Initiative",
-                "2025-01-10",
-                null),
-        ];
-
-        var result = converter.ConvertLinkedInIdentities(linkedInConnections);
-
-        var identity = Assert.Single(result);
-        Assert.Equal("Ella Dehghani", identity.DisplayName);
-    }
-
-    [Fact]
     public void ConvertContacts_WithUppercaseEmailIdentity_StoresLowercaseEmail()
     {
-        var converter = new ContactConverter();
+        var converter = new ContactConversionProcessor();
         ContactRecord[] contacts =
         [
             new(
@@ -117,9 +70,37 @@ public sealed class ContactConverterTests
     }
 
     [Fact]
+    public void ConvertContacts_WithGraphEmailAddressObjects_CreatesEmailIdentity()
+    {
+        var converter = new ContactConversionProcessor();
+        ContactRecord[] contacts =
+        [
+            new(
+                "outlook-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                """[{"name":"Alice Example","address":"Alice.Example@Example.COM"}]""", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+        ];
+
+        var result = converter.ConvertContacts(contacts);
+
+        var contact = Assert.Single(result);
+        var identity = Assert.Single(contact.Identities, item => item.Type == ContactIdentityType.EmailAddress);
+        Assert.Equal("alice.example@example.com", identity.Value);
+        Assert.Equal("ContactId=outlook-1;EmailAddress=alice.example@example.com", identity.SourceReference);
+    }
+
+    [Fact]
     public void ConvertContacts_WithOutlookContact_PopulatesSourceCreatedUtcOnlyForOutlookContactIdentity()
     {
-        var converter = new ContactConverter();
+        var converter = new ContactConversionProcessor();
         ContactRecord[] contacts =
         [
             new(
@@ -145,22 +126,4 @@ public sealed class ContactConverterTests
         Assert.Null(emailIdentity.SourceCreatedUtc);
     }
 
-    [Fact]
-    public void ConvertLinkedInIdentities_WithLinkedInConnection_PopulatesSourceCreatedUtcOnStandaloneIdentity()
-    {
-        var converter = new ContactConverter();
-
-        var result = converter.ConvertLinkedInIdentities([new LinkedInConnectionRecord(
-            "https://www.linkedin.com/in/alice-example",
-            "Alice",
-            "Example",
-            "Alice Example",
-            "Example Ventures",
-            "Founder",
-            "2025-01-10",
-            "alice@example.com")]);
-
-        var identity = Assert.Single(result);
-        Assert.Equal("2025-01-10T00:00:00Z", identity.SourceCreatedUtc);
-    }
 }
