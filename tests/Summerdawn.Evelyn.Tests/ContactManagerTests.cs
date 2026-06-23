@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests;

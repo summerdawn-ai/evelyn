@@ -50,7 +50,7 @@ Contact conversion acts on one raw Outlook contact at a time and owns the source
 - **Criteria / Eligibility:** every raw Outlook contact row is considered during a conversion run
 - **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
 - **Loaded Context:** current source-backed contacts plus Outlook-owned identities and notes used to find existing rows by `SourceReference` or durable Outlook contact identity
-- **Work:** create or upsert one source-backed `Contact`, one `OutlookContactId` identity, zero or more Outlook-owned email identities, and an imported Outlook note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Work:** create or upsert one source-backed `Contact`, one `OutlookContactId` identity, zero or more Outlook-owned email identities, and an imported Outlook note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Outlook email addresses, including deleting a promoted non-Outlook contact when that identity had already been resolved there
 - **Output:** canonical contact fields, Outlook-owned identities, imported Outlook note rows, and any future Outlook-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
 
@@ -70,6 +70,8 @@ LinkedIn connection conversion acts on one raw LinkedIn connection at a time and
 ### Email Conversation Conversion
 
 Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Outlook-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
+
+Interaction conversion uses `ContactManager` to reuse an existing participant identity when one already matches the current source evidence, or to create a new interaction-scoped participant identity when the person has not been seen before.
 
 - **Worker:** `EmailConversationConversionWorker`
 - **Scope:** one split email conversation window
