@@ -180,6 +180,8 @@ This file is append-only. Existing entries are historical records and later chan
 ## Dev Harness
 
 - **The dev harness is intentionally a thin internal surface** — commands stay string-array based, live in `Program.cs` / `CommandHandler`, and adapt directly to core services.
+- **Command help should include the argument shape in the description** — the harness keeps using the built-in `System.CommandLine` help surface, so each command description now carries a short `Args:` signature instead of introducing a custom help formatter.
+- **Resource arguments should spell out the accepted values inline** — for download/import/resume commands, the help text and README now show `connections | inbox` or `contacts | email | calendar` directly instead of a generic resource placeholder.
 - **`run-agent` is a thin agent test hook** — the harness resolves a configured agent by key, creates a fresh session, and prints the model response text without adding a new agent abstraction in the harness.
 - **Create commands are create-only, not migrate commands** — `create-db-raw`, `create-db-derived`, and `create-db-shared` fail if the target file already exists.
 - **The harness calls services directly, not the API** — it validates core behavior in-process without needing an HTTP host.

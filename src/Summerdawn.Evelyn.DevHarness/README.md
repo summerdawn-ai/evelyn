@@ -94,20 +94,20 @@ evelyn-dev rollup-contact --arguments "contact-id"
 # download-linkedin
 # use `null` placeholders for skipped optional arguments
 
-evelyn-dev download-linkedin --arguments <resource> [output]
+evelyn-dev download-linkedin --arguments <connections|inbox> [output]
 
 # download-microsoft
 # use `null` placeholders for skipped optional arguments
 
-evelyn-dev download-microsoft --arguments <resource> [output] [filter] [select] [start] [end]
+evelyn-dev download-microsoft --arguments <contacts|email|calendar> [output] [filter] [select] [start] [end]
 
 # download-linkedin-resume
 
-evelyn-dev download-linkedin-resume --arguments <resource> [run-folder]
+evelyn-dev download-linkedin-resume --arguments <connections|inbox> [run-folder]
 
 # download-microsoft-resume
 
-evelyn-dev download-microsoft-resume --arguments <resource> [run-folder]
+evelyn-dev download-microsoft-resume --arguments <contacts|email|calendar> [run-folder]
 
 # `download-microsoft` defaults `output` to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\Export`
 # `download-linkedin` defaults `output` to `.\export\linkedin`
@@ -116,12 +116,12 @@ evelyn-dev download-microsoft-resume --arguments <resource> [run-folder]
 # import-linkedin
 # first argument is the resource type; second argument optionally overrides the export root; third argument optionally selects a run folder
 
-evelyn-dev import-linkedin --arguments <resource> [export-dir] [run-name]
+evelyn-dev import-linkedin --arguments <connections|inbox> [export-dir] [run-name]
 
 # import-microsoft
 # first argument is the resource type; second argument optionally overrides the export root; third argument optionally selects a run folder
 
-evelyn-dev import-microsoft --arguments <resource> [export-dir] [run-name]
+evelyn-dev import-microsoft --arguments <contacts|email|calendar> [export-dir] [run-name]
 
 # `export-dir` defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\Export`
 
@@ -130,11 +130,6 @@ evelyn-dev import-microsoft --arguments <resource> [export-dir] [run-name]
 
 evelyn-dev load-linkedin-profile --arguments "https://www.linkedin.com/in/joshuaashton"
 ```
-
-Resources:
-
-- LinkedIn: `Connections`, `Inbox`
-- Microsoft: `Contacts`, `Email`, `Calendar`
 
 ### Command Behavior
 
@@ -145,7 +140,6 @@ Resources:
 - `attribute-contact` is the single-item validation hook for the attribution worker when you want to inspect inferred first-meeting links without running full batch rollup.
 - `run-agent` resolves any configured agent by key, creates a fresh session, and prints the model response text for the supplied prompt.
 - `import-linkedin`, `import-microsoft`, `convert`, `enrich-interactions`, `enrich-interaction`, `enrich-contacts`, `enrich-contact`, `deduplicate-contacts`, `deduplicate-contact`, `attribute-contact`, `rollup-contacts`, and `rollup-contact` always use the database files resolved from `Evelyn:DataDirectory`; to point Evelyn at a different database set, change that configured data directory instead of passing a database-path argument to the command.
-- `import-linkedin` and `import-microsoft` require a resource argument first. LinkedIn accepts `Connections` or `Inbox`; Microsoft accepts `Contacts`, `Email`, or `Calendar`.
 - If no run name is provided, the import commands use the latest run folder under the selected resource. When a run name is provided, it must match the folder name to import.
 - Import only reads the configured connector account folder for that source system.
 - For positional optional arguments, pass `null` to skip a value in the middle of the list.
