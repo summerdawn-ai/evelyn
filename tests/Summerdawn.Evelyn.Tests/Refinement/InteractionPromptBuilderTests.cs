@@ -77,7 +77,7 @@ public sealed class InteractionPromptBuilderTests
         var interaction = CreateCalendarInteraction();
         string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
         var rawContent = new CalendarInteractionRawContent(new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
-            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, "Cafe Example", null,
+            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, false, "Cafe Example", null,
             "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
             [
                 new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
@@ -108,7 +108,7 @@ public sealed class InteractionPromptBuilderTests
             [
                 new EmailMessageRecord(
                     "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
-                    null, null, "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
+                    "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
                     "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z", null, "2025-01-01T08:00:00Z",
                     [
                         new EmailMessageRecord.Participant("To", "Alice Example", "alice@example.com", 1),
@@ -116,7 +116,7 @@ public sealed class InteractionPromptBuilderTests
                         new EmailMessageRecord.Participant("From", "Bjorn Jarisch", "maverick@elemental.ch", 0),
                     ]),
                 new EmailMessageRecord(
-                    "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.", null, null,
+                    "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.",
                     "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", "2025-01-01T09:00:00Z",
                     "2025-01-01T09:00:00Z", null, "2025-01-01T09:00:00Z",
                     [
@@ -175,6 +175,7 @@ public sealed class InteractionPromptBuilderTests
                 "event-1", "Coffee with Alice", "Meet for coffee", null, "Meet for coffee", "Bjorn Jarisch", "maverick@elemental.ch",
                 "2025-01-02T10:00:00Z",
                 "2025-01-02T11:00:00Z",
+                false,
                 false,
                 false,
                 "Cafe Example",

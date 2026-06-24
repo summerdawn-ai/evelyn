@@ -75,8 +75,6 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ConversationId,
                 Subject,
                 BodyPreview,
-                BodyContent,
-                BodyText,
                 FromName,
                 FromAddress,
                 SenderName,
@@ -139,6 +137,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 EndAtUtc,
                 IsAllDay,
                 IsCancelled,
+                IsOrganizer,
                 LocationDisplayName,
                 ChangeKey,
                 CreatedAtUtc,
@@ -163,8 +162,6 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ConversationId,
                 Subject,
                 BodyPreview,
-                BodyContent,
-                BodyText,
                 FromName,
                 FromAddress,
                 SenderName,
@@ -238,6 +235,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 EndAtUtc,
                 IsAllDay,
                 IsCancelled,
+                IsOrganizer,
                 LocationDisplayName,
                 ChangeKey,
                 CreatedAtUtc,
@@ -380,9 +378,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 9),
         GetStringOrNull(reader, 10),
         GetStringOrNull(reader, 11),
-        GetStringOrNull(reader, 12),
-        GetStringOrNull(reader, 13),
-        DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 14));
+        DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 12));
 
     private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
         reader.GetInt64(0),
@@ -409,11 +405,12 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 8),
         GetBoolean(reader, 9),
         GetBoolean(reader, 10),
-        GetStringOrNull(reader, 11),
+        GetBoolean(reader, 11),
         GetStringOrNull(reader, 12),
         GetStringOrNull(reader, 13),
         GetStringOrNull(reader, 14),
-        DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 15));
+        GetStringOrNull(reader, 15),
+        DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 16));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

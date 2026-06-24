@@ -11,7 +11,6 @@ CREATE TABLE IF NOT EXISTS Contact (
     HomePhonesJson     TEXT,
     EmailAddressesJson TEXT,
     CategoriesJson     TEXT,
-    ParentFolderId     TEXT,
     ChangeKey          TEXT,
     CreatedAtUtc       TEXT,
     LastModifiedAtUtc  TEXT,

@@ -170,19 +170,18 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     {
         const string defaultEmailSelect =
             "id,changeKey,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
-            "toRecipients,ccRecipients,bccRecipients,body,bodyPreview,sentDateTime," +
-            "receivedDateTime,createdDateTime,lastModifiedDateTime,parentFolderId," +
-            "hasAttachments,isRead,webLink";
+            "toRecipients,ccRecipients,bccRecipients,bodyPreview,sentDateTime," +
+            "receivedDateTime,createdDateTime,lastModifiedDateTime";
 
         const string defaultContactsSelect =
             "id,changeKey,displayName,givenName,surname,companyName,jobTitle,emailAddresses," +
             "businessPhones,homePhones,mobilePhone,categories,personalNotes," +
-            "createdDateTime,lastModifiedDateTime,parentFolderId";
+            "createdDateTime,lastModifiedDateTime";
 
         const string defaultCalendarSelect =
             "id,changeKey,seriesMasterId,type,subject,bodyPreview,body,importance," +
             "sensitivity,organizer,attendees,start,end,location,locations,isAllDay," +
-            "isCancelled,showAs,webLink,createdDateTime,lastModifiedDateTime,categories,iCalUId";
+            "isCancelled,isOrganizer,showAs,createdDateTime,lastModifiedDateTime,categories,iCalUId";
 
         return resource switch
         {

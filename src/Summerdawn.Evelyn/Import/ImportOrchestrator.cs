@@ -9,14 +9,14 @@ using Summerdawn.Evelyn.Refinement;
 namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
-/// Imports downloaded Microsoft and LinkedIn export data into the raw Evelyn SQLite database and rebuilds the search indexes afterwards.
+/// Imports downloaded Microsoft and LinkedIn export data into the raw Evelyn SQLite database.
 /// </summary>
 public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoot, string? microsoftUserId = null, string? linkedInUserId = null)
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
     /// <summary>
-    /// Imports Microsoft data first, then LinkedIn data, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// Imports Microsoft data first, then LinkedIn data, and prints a final raw-table summary.
     /// </summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -29,15 +29,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         Console.WriteLine("\nLinkedIn:");
         await ImportLinkedInCoreAsync(conn, ct);
 
-        Console.WriteLine("\nRebuilding full-text search indexes...");
-        await RebuildFtsAsync(conn, ct);
-
         Console.WriteLine();
         await PrintSummaryAsync(conn, ct);
     }
 
     /// <summary>
-    /// Imports only Microsoft export data, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// Imports only Microsoft export data and prints a final raw-table summary.
     /// </summary>
     public async Task RunMicrosoftAsync(CancellationToken ct = default)
     {
@@ -47,15 +44,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         Console.WriteLine("Microsoft:");
         await ImportMicrosoftCoreAsync(conn, ct);
 
-        Console.WriteLine("\nRebuilding full-text search indexes...");
-        await RebuildFtsAsync(conn, ct);
-
         Console.WriteLine();
         await PrintSummaryAsync(conn, ct);
     }
 
     /// <summary>
-    /// Imports one Microsoft export resource, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// Imports one Microsoft export resource and prints a final raw-table summary.
     /// </summary>
     public async Task RunMicrosoftAsync(MicrosoftDownloadResource resource, string? runName = null, CancellationToken ct = default)
     {
@@ -65,15 +59,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         Console.WriteLine("Microsoft:");
         await ImportMicrosoftCoreAsync(conn, ct, resource, runName);
 
-        Console.WriteLine("\nRebuilding full-text search indexes...");
-        await RebuildFtsAsync(conn, ct);
-
         Console.WriteLine();
         await PrintSummaryAsync(conn, ct);
     }
 
     /// <summary>
-    /// Imports only LinkedIn export data, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// Imports only LinkedIn export data and prints a final raw-table summary.
     /// </summary>
     public async Task RunLinkedInAsync(CancellationToken ct = default)
     {
@@ -83,15 +74,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         Console.WriteLine("LinkedIn:");
         await ImportLinkedInCoreAsync(conn, ct);
 
-        Console.WriteLine("\nRebuilding full-text search indexes...");
-        await RebuildFtsAsync(conn, ct);
-
         Console.WriteLine();
         await PrintSummaryAsync(conn, ct);
     }
 
     /// <summary>
-    /// Imports one LinkedIn export resource, rebuilds full-text indexes, and prints a final raw-table summary.
+    /// Imports one LinkedIn export resource and prints a final raw-table summary.
     /// </summary>
     public async Task RunLinkedInAsync(LinkedInDownloadResource resource, string? runName = null, CancellationToken ct = default)
     {
@@ -100,9 +88,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         Console.WriteLine("LinkedIn:");
         await ImportLinkedInCoreAsync(conn, ct, resource, runName);
-
-        Console.WriteLine("\nRebuilding full-text search indexes...");
-        await RebuildFtsAsync(conn, ct);
 
         Console.WriteLine();
         await PrintSummaryAsync(conn, ct);
@@ -277,23 +262,22 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         msgCmd.CommandText = """
             INSERT OR REPLACE INTO EmailMessage (
                 MessageId, ConversationId, InternetMessageId, Subject,
-                BodyPreview, BodyContentType, BodyContent, BodyText,
+                BodyPreview,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, ChangeKey, CreatedAtUtc,
-                LastModifiedAtUtc, ParentFolderId, HasAttachments, IsRead, WebLink, ParticipantsJson, SourceRunFolder, RawJson
+                LastModifiedAtUtc, ParticipantsJson, SourceRunFolder, RawJson
             )VALUES (
                 $message_id, $conversation_id, $internet_message_id, $subject,
-                $body_preview, $body_content_type, $body_content, $body_text,
+                $body_preview,
                 $from_name, $from_address, $sender_name, $sender_address,
                 $sent_at_utc, $received_at_utc, $change_key, $created_at_utc, $last_modified_at_utc,
-                $parent_folder_id, $has_attachments, $is_read, $web_link, $participants_json,
-                $source_run_folder, $raw_json
+                $participants_json, $source_run_folder, $raw_json
             )
             """;
         AddParams(msgCmd, "$message_id", "$conversation_id", "$internet_message_id", "$subject",
-            "$body_preview", "$body_content_type", "$body_content", "$body_text",
+            "$body_preview",
             "$from_name", "$from_address", "$sender_name", "$sender_address",
             "$sent_at_utc", "$received_at_utc", "$change_key", "$created_at_utc", "$last_modified_at_utc",
-            "$parent_folder_id", "$has_attachments", "$is_read", "$web_link", "$participants_json",
+            "$participants_json",
             "$source_run_folder", "$raw_json");
 
         int count = 0;
@@ -309,23 +293,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             GetEmailAddress(msg, "from", out string? fromName, out string? fromAddr);
             GetEmailAddress(msg, "sender", out string? senderName, out string? senderAddr);
 
-            string? bodyContentType = null, bodyContent = null;
-            if (msg.TryGetProperty("body", out var body))
-            {
-                bodyContentType = body.Str("contentType");
-                bodyContent = body.Str("content");
-            }
-            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
-
             SetParams(msgCmd,
                 "$message_id", messageId,
                 "$conversation_id", msg.Str("conversationId"),
                 "$internet_message_id", msg.Str("internetMessageId"),
                 "$subject", msg.Str("subject"),
                 "$body_preview", msg.Str("bodyPreview"),
-                "$body_content_type", bodyContentType,
-                "$body_content", bodyContent,
-                "$body_text", bodyText,
                 "$from_name", fromName,
                 "$from_address", fromAddr,
                 "$sender_name", senderName,
@@ -335,10 +308,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$change_key", msg.Str("changeKey"),
                 "$created_at_utc", msg.Str("createdDateTime"),
                 "$last_modified_at_utc", msg.Str("lastModifiedDateTime"),
-                "$parent_folder_id", msg.Str("parentFolderId"),
-                "$has_attachments", Bool(msg, "hasAttachments"),
-                "$is_read", Bool(msg, "isRead"),
-                "$web_link", msg.Str("webLink"),
                 "$participants_json", CreateEmailParticipantsJson(msg),
                 "$source_run_folder", runFolder,
                 "$raw_json", msg.GetRawText());
@@ -362,27 +331,30 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
             INSERT OR REPLACE INTO CalendarEvent (
-                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview, BodyContentType, BodyContent, BodyText,
+                EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview,
+                BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
-                IsCancelled, ShowAs, LocationDisplayName, WebLink, CategoriesJson, ChangeKey, CreatedAtUtc,
+                IsCancelled, IsOrganizer, ShowAs, LocationDisplayName, CategoriesJson, ChangeKey, CreatedAtUtc,
                 LastModifiedAtUtc, AttendeesJson, SourceRunFolder, RawJson) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
-                $subject, $body_preview, $body_content_type, $body_content, $body_text,
+                $subject, $body_preview,
+                $body_content_type, $body_content, $body_text,
                 $organizer_name, $organizer_address,
                 $start_at_utc, $end_at_utc, $start_timezone, $end_timezone,
-                $is_all_day, $is_cancelled, $show_as,
-                $location_display_name, $web_link, $categories_json,
+                $is_all_day, $is_cancelled, $is_organizer, $show_as,
+                $location_display_name, $categories_json,
                 $change_key, $created_at_utc, $last_modified_at_utc, $attendees_json,
                 $source_run_folder, $raw_json
             )
             """;
         AddParams(evCmd,
             "$event_id", "$ical_uid", "$series_master_id", "$type",
-            "$subject", "$body_preview", "$body_content_type", "$body_content", "$body_text",
+            "$subject", "$body_preview",
+            "$body_content_type", "$body_content", "$body_text",
             "$organizer_name", "$organizer_address",
             "$start_at_utc", "$end_at_utc", "$start_timezone", "$end_timezone",
-            "$is_all_day", "$is_cancelled", "$show_as",
-            "$location_display_name", "$web_link", "$categories_json",
+            "$is_all_day", "$is_cancelled", "$is_organizer", "$show_as",
+            "$location_display_name", "$categories_json",
             "$change_key", "$created_at_utc", "$last_modified_at_utc", "$attendees_json",
             "$source_run_folder", "$raw_json");
 
@@ -415,13 +387,15 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 locationName = loc.Str("displayName");
             }
 
-            string? bodyContentType = null, bodyContent = null;
+            string? bodyContentType = null;
+            string? bodyContent = null;
+            string? bodyText = null;
             if (ev.TryGetProperty("body", out var body))
             {
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
+                bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
             }
-            string? bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
 
             string? categoriesJson = ev.TryGetProperty("categories", out var cats)
                 ? cats.GetRawText()
@@ -445,9 +419,9 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$end_timezone", endTz,
                 "$is_all_day", Bool(ev, "isAllDay"),
                 "$is_cancelled", Bool(ev, "isCancelled"),
+                "$is_organizer", Bool(ev, "isOrganizer"),
                 "$show_as", ev.Str("showAs"),
                 "$location_display_name", locationName,
-                "$web_link", ev.Str("webLink"),
                 "$categories_json", categoriesJson,
                 "$change_key", ev.Str("changeKey"),
                 "$created_at_utc", ev.Str("createdDateTime"),
@@ -476,12 +450,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         cmd.CommandText = """
             INSERT OR REPLACE INTO Contact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
-                BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ParentFolderId, ChangeKey,
+                BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ChangeKey,
                 CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
-                $categories_json, $parent_folder_id, $change_key,
+                $categories_json, $change_key,
                 $created_at_utc, $last_modified_at_utc,
                 $source_run_folder, $raw_json
             )
@@ -490,7 +464,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             "$contact_id", "$display_name", "$given_name", "$surname",
             "$company_name", "$job_title", "$personal_notes", "$mobile_phone",
             "$business_phones_json", "$home_phones_json", "$email_addresses_json",
-            "$categories_json", "$parent_folder_id", "$change_key",
+            "$categories_json", "$change_key",
             "$created_at_utc", "$last_modified_at_utc",
             "$source_run_folder", "$raw_json");
 
@@ -516,7 +490,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 "$home_phones_json", RawOrNull(c, "homePhones"),
                 "$email_addresses_json", RawOrNull(c, "emailAddresses"),
                 "$categories_json", RawOrNull(c, "categories"),
-                "$parent_folder_id", c.Str("parentFolderId"),
                 "$change_key", c.Str("changeKey"),
                 "$created_at_utc", c.Str("createdDateTime"),
                 "$last_modified_at_utc", c.Str("lastModifiedDateTime"),
@@ -676,16 +649,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         }
 
         return count;
-    }
-
-    // ─── FTS & summary ─────────────────────────────────────────────────────────
-
-    private static async Task RebuildFtsAsync(SqliteConnection conn, CancellationToken ct)
-    {
-        await ExecAsync(conn, "INSERT INTO FtsEmailSearch(FtsEmailSearch) VALUES('rebuild');", ct);
-        Console.Write("  email_search ... done. ");
-        await ExecAsync(conn, "INSERT INTO FtsCalendarSearch(FtsCalendarSearch) VALUES('rebuild');", ct);
-        Console.WriteLine("calendar_search ... done.");
     }
 
     private static async Task PrintSummaryAsync(SqliteConnection conn, CancellationToken ct)
