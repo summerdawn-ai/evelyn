@@ -53,7 +53,7 @@ public sealed class EmailInteractionPromptBuilder
         }
 
         string preview = string.Join(" ", InteractionPromptHelper.SelectEmailMessagesForPrompt(messages)
-                .Select(message => ConversionHeuristics.BestNonEmpty(message.BodyPreview, message.BodyContent))
+                .Select(message => message.BodyPreview)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
                 .Take(3));
@@ -139,7 +139,7 @@ public sealed class EmailInteractionPromptBuilder
             foreach (var message in promptMessages)
             {
                 string sender = InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap);
-                string preview = (message.BodyPreview ?? message.BodyContent ?? string.Empty).Trim();
+                string preview = (message.BodyPreview ?? string.Empty).Trim();
                 if (preview.Length == 0)
                 {
                     continue;

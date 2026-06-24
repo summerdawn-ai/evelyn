@@ -152,6 +152,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Raw Outlook rows persist Microsoft Graph `ChangeKey` values** — `Contact`, `EmailMessage`, and `CalendarEvent` store the source `changeKey` in `raw.db` so future Outlook write-back or optimistic-concurrency flows can target the exact version that was imported.
 - **Import commands are resource-scoped** — `import-microsoft` and `import-linkedin` now require the same first-argument resource selection as the download commands, the orchestrator only touches the selected resource folder so a rerun cannot accidentally mix old exports from sibling resources, and the default import target is the latest run folder unless a run name is supplied explicitly.
 - **Download exports keep the source system in the path** — Microsoft and LinkedIn runs now write under `Export\Microsoft\...` and `Export\LinkedIn\...`, which matches the import traversal and keeps AppData exports easy to inspect by source system.
+- **Raw FTS tables were removed** — `raw.db` is not used as a search surface, so the raw full-text indexes were unnecessary complexity and were dropped instead of being kept in sync with import data.
 
 ### External Boundaries and Enrichment Writes
 
