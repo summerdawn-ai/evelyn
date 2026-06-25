@@ -110,8 +110,8 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        string normalizedTitle = ConversionHeuristics.NormalizeText(candidate.Title);
-        if (!TransactionalEmailSubjectMarkers.Any(marker => normalizedTitle.Contains(marker, StringComparison.OrdinalIgnoreCase)))
+        string? title = candidate.Title;
+        if (!TransactionalEmailSubjectMarkers.Any(marker => title?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true))
         {
             return null;
         }
@@ -186,8 +186,8 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        string title = ConversionHeuristics.NormalizeText(candidate.Title);
-        return title.Contains("sponsored conversation", StringComparison.OrdinalIgnoreCase)
+        string? title = candidate.Title;
+        return title?.Contains("sponsored conversation", StringComparison.OrdinalIgnoreCase) == true
             ? InteractionFilterResult.Filter("The LinkedIn conversation is marked as a sponsored conversation.")
             : null;
     }

@@ -53,13 +53,6 @@ internal static class ConversionHeuristics
     ];
 
     /// <summary>
-    /// Normalizes free text for loose phrase matching while preserving word
-    /// boundaries better than name normalization alone.
-    /// </summary>
-    public static string NormalizeText(string? value) =>
-        NormalizeName(value).Replace('\'', ' ');
-
-    /// <summary>
     /// Determines whether the supplied text looks like an email address rather than a person name.
     /// </summary>
     public static bool LooksLikeEmailAddress(string? value)
