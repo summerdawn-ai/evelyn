@@ -18,7 +18,7 @@ public sealed class EmailConversationConversionWorkerTests
 
         await using (var setupContext = fixture.CreateDbContext())
         {
-            await using var contactManager = new ContactManager(setupContext);
+            await using var contactManager = new ContactManager(setupContext, CreateIdentityHelper());
             var aliceParticipant = await contactManager.GetOrCreateInteractionParticipantIdentityAsync("alice@example.com", "Alice Example",
                 DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
 
@@ -55,7 +55,7 @@ public sealed class EmailConversationConversionWorkerTests
         }
 
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new EmailConversationConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -100,7 +100,7 @@ public sealed class EmailConversationConversionWorkerTests
         Assert.Equal(2, persisted.Participations.Count);
 
         await using var rerunContext = fixture.CreateDbContext();
-        await using var rerunContactManager = new ContactManager(rerunContext);
+        await using var rerunContactManager = new ContactManager(rerunContext, CreateIdentityHelper());
         var rerunWorker = new EmailConversationConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -142,7 +142,7 @@ public sealed class EmailConversationConversionWorkerTests
 
         await using (var setupContext = fixture.CreateDbContext())
         {
-            await using var contactManager = new ContactManager(setupContext);
+            await using var contactManager = new ContactManager(setupContext, CreateIdentityHelper());
             var aliceParticipant = await contactManager.GetOrCreateInteractionParticipantIdentityAsync("alice@example.com", "Alice Example",
                 DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
 
@@ -178,7 +178,7 @@ public sealed class EmailConversationConversionWorkerTests
         }
 
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new EmailConversationConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -236,4 +236,6 @@ public sealed class EmailConversationConversionWorkerTests
                         Names = ["Björn%"],
                     },
                 })));
+
+    private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions()));
 }

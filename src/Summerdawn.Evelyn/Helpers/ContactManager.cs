@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Serializes interaction-identity lookup and creation against the derived store.
 /// </summary>
-public sealed class ContactManager(EvelynDerivedDbContext dbContext) : IContactManager, IAsyncDisposable
+public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -16,9 +16,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext) : IContactM
         DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
         string? normalizedParticipantValue = NormalizeInteractionParticipantValue(participantValue);
-        if (normalizedParticipantValue is not null &&
-            (ConversionHeuristics.IsSelf(address: normalizedParticipantValue, displayName: displayName, profileUrl: normalizedParticipantValue) ||
-             ConversionHeuristics.LooksAutomated(normalizedParticipantValue, displayName)))
+        if (userIdentityHelper.IsUserIdentity(normalizedParticipantValue, displayName, normalizedParticipantValue) || ConversionHeuristics.LooksAutomated(normalizedParticipantValue, displayName))
         {
             return null;
         }

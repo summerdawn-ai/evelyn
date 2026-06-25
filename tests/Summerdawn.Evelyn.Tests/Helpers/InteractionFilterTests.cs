@@ -21,6 +21,10 @@ public sealed class InteractionFilterTests
                         [
                             "Björn%",
                         ],
+                        ProfileUrls =
+                        [
+                            "https://www.linkedin.com/in/singularitopian",
+                        ],
                     },
                 })));
 

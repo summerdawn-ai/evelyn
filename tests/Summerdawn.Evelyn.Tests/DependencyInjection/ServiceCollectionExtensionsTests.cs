@@ -73,6 +73,7 @@ public sealed class ServiceCollectionExtensionsTests
                 {
                     ["Evelyn:User:EmailAddresses:0"] = "%@summerdawn.ai",
                     ["Evelyn:User:Names:0"] = "Björn%",
+                    ["Evelyn:User:ProfileUrls:0"] = "https://www.linkedin.com/in/singularitopian",
                 })
             .Build();
 
@@ -85,6 +86,7 @@ public sealed class ServiceCollectionExtensionsTests
         var options = provider.GetRequiredService<IOptions<UserIdentityHelperOptions>>().Value;
         Assert.Equal(["%@summerdawn.ai"], options.User.EmailAddresses);
         Assert.Equal(["Björn%"], options.User.Names);
+        Assert.Equal(["https://www.linkedin.com/in/singularitopian"], options.User.ProfileUrls);
         Assert.IsType<UserIdentityHelper>(provider.GetRequiredService<IUserIdentityHelper>());
     }
 

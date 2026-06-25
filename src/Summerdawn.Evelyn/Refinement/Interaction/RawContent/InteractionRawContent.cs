@@ -13,7 +13,7 @@ public abstract record InteractionRawContent
     /// <summary>
     /// Adds one participant candidate unless it is empty, self, automated, or already seen.
     /// </summary>
-    protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, string? address, string? name, string? linkedInProfileUrl)
+    protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, IUserIdentityHelper userIdentityHelper, string? address, string? name, string? linkedInProfileUrl)
     {
         string normalizedAddress = ConversionHeuristics.NormalizeWhitespace(address) ?? string.Empty;
         string normalizedName = ConversionHeuristics.NormalizeWhitespace(name) ?? string.Empty;
@@ -23,7 +23,7 @@ public abstract record InteractionRawContent
             return;
         }
 
-        if (ConversionHeuristics.IsSelf(normalizedAddress, normalizedName, normalizedUrl) || ConversionHeuristics.LooksAutomated(normalizedAddress, normalizedName))
+        if (userIdentityHelper.IsUserIdentity(normalizedAddress, normalizedName, normalizedUrl) || ConversionHeuristics.LooksAutomated(normalizedAddress, normalizedName))
         {
             return;
         }

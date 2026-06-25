@@ -122,6 +122,7 @@ All settings live under the `Evelyn` key.
 | `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
 | `Evelyn:User:EmailAddresses` | `[]` | Global self-email filters used by helper-based conversion and refinement logic |
 | `Evelyn:User:Names` | `[]` | Global self-name filters used to suppress user-owned mention candidates |
+| `Evelyn:User:ProfileUrls` | `[]` | Global self-LinkedIn-profile filters used to suppress user-owned participants |
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
 | `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
 | `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |

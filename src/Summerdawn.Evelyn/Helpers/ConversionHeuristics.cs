@@ -13,28 +13,6 @@ namespace Summerdawn.Evelyn;
 /// </summary>
 internal static class ConversionHeuristics
 {
-    private static readonly HashSet<string> SelfEmails = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "me@singularitopian.com",
-        "maverick@elemental.ch",
-    };
-
-    private static readonly HashSet<string> SelfLinkedInUrls = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "https://www.linkedin.com/in/singularitopian",
-    };
-
-    private static readonly HashSet<string> SelfNameKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "bjorn",
-        "bjorn jarisch",
-        "bjoern",
-        "bjoern jarisch",
-        "bjorn oliver jarisch",
-        "bjoern oliver jarisch",
-        "singularitopian",
-    };
-
     internal static readonly HashSet<string> NameStopwords = new(StringComparer.OrdinalIgnoreCase)
     {
         "ai",
@@ -236,24 +214,6 @@ internal static class ConversionHeuristics
         return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
             ? text.ToLowerInvariant()
             : text;
-    }
-
-    /// <summary>
-    /// Detects whether a participant reference points back to the user rather than an external contact.
-    /// </summary>
-    public static bool IsSelf(string? address = null, string? displayName = null, string? profileUrl = null)
-    {
-        if (!string.IsNullOrWhiteSpace(address) && SelfEmails.Contains(address.Trim()))
-        {
-            return true;
-        }
-
-        if (!string.IsNullOrWhiteSpace(profileUrl) && SelfLinkedInUrls.Contains(profileUrl.Trim()))
-        {
-            return true;
-        }
-
-        return !string.IsNullOrWhiteSpace(displayName) && SelfNameKeys.Contains(NormalizeName(displayName));
     }
 
     /// <summary>

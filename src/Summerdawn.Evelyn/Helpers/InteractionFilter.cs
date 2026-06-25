@@ -199,12 +199,10 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
         && (ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0;
 
     /// <summary>
-    /// Detects configured self aliases and the one hard-coded LinkedIn self URL that is not yet configurable.
+    /// Detects configured self aliases across email, display name, and LinkedIn profile URL.
     /// </summary>
     private bool IsUserParticipant(InteractionFilterParticipant participant) =>
-        userIdentityHelper.IsUserEmail(participant.Address)
-        || userIdentityHelper.IsUserName(participant.Name)
-        || (!string.IsNullOrWhiteSpace(participant.LinkedInProfileUrl) && ConversionHeuristics.IsSelf(profileUrl: participant.LinkedInProfileUrl));
+        userIdentityHelper.IsUserIdentity(participant.Address, participant.Name, participant.LinkedInProfileUrl);
 
     /// <summary>
     /// Detects obviously automated email identities so they do not become contacts or interaction evidence.

@@ -14,4 +14,9 @@ public class UserOptions
     /// Gets or sets the known user names or simple wildcard patterns.
     /// </summary>
     public string[] Names { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the known user LinkedIn profile URLs or simple wildcard patterns.
+    /// </summary>
+    public string[] ProfileUrls { get; set; } = [];
 }
