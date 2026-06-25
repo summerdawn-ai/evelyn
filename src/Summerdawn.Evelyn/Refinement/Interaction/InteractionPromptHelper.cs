@@ -110,7 +110,7 @@ internal static class InteractionPromptHelper
     /// </summary>
     internal static string BuildCalendarBodyWindow(string? bodyText)
     {
-        string normalized = ConversionHeuristics.NormalizeWhitespace(bodyText);
+        string normalized = ConversionHeuristics.NormalizeWhitespace(bodyText) ?? string.Empty;
         if (normalized.Length <= MaxCalendarBodyCharacters)
         {
             return normalized;

@@ -102,7 +102,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
     /// Builds the sorted participant name list used in the deterministic description text.
     /// </summary>
     private static IReadOnlyList<string> SelectDisplayNames(IReadOnlyList<InteractionFilterParticipant> meaningfulParticipants) => meaningfulParticipants
-        .Select(participant => ConversionHeuristics.BestNonEmpty(participant.Name))
+        .Select(participant => ConversionHeuristics.NormalizeWhitespace(participant.Name))
         .Where(name => !string.IsNullOrWhiteSpace(name))
         .Select(name => name!)
         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -161,7 +161,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string url = ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl).ToLowerInvariant();
+        string url = (ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
         if (url.Length > 0)
         {
             return $"linkedin:{url}";

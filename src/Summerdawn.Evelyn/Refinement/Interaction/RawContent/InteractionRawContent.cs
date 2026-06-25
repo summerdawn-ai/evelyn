@@ -15,9 +15,9 @@ public abstract record InteractionRawContent
     /// </summary>
     protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, string? address, string? name, string? linkedInProfileUrl)
     {
-        string normalizedAddress = ConversionHeuristics.NormalizeWhitespace(address);
-        string normalizedName = ConversionHeuristics.NormalizeWhitespace(name);
-        string normalizedUrl = ConversionHeuristics.NormalizeWhitespace(linkedInProfileUrl);
+        string normalizedAddress = ConversionHeuristics.NormalizeWhitespace(address) ?? string.Empty;
+        string normalizedName = ConversionHeuristics.NormalizeWhitespace(name) ?? string.Empty;
+        string normalizedUrl = ConversionHeuristics.NormalizeWhitespace(linkedInProfileUrl) ?? string.Empty;
         if (normalizedAddress.Length == 0 && normalizedName.Length == 0 && normalizedUrl.Length == 0)
         {
             return;
@@ -28,8 +28,7 @@ public abstract record InteractionRawContent
             return;
         }
 
-        string normalizedNameKey = ConversionHeuristics.NormalizeName(normalizedName);
-        string key = $"{normalizedAddress.ToLowerInvariant()}|{normalizedNameKey}|{normalizedUrl.ToLowerInvariant()}";
+        string key = $"{normalizedAddress.ToLowerInvariant()}|{ConversionHeuristics.NormalizeName(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
         if (!seen.Add(key))
         {
             return;

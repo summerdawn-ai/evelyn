@@ -272,8 +272,8 @@ internal static class ContactResponseParser
     private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
-        $"{type}|{ConversionHeuristics.NormalizeWhitespace(relation).ToLowerInvariant()}|{ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant()}";
+        $"{type}|{(ConversionHeuristics.NormalizeWhitespace(relation) ?? string.Empty).ToLowerInvariant()}|{(ConversionHeuristics.NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant()}";
 
     private static string BuildNoteKey(NoteType type, string text) =>
-        $"{type}|{ConversionHeuristics.NormalizeWhitespace(text).ToLowerInvariant()}";
+        $"{type}|{(ConversionHeuristics.NormalizeWhitespace(text) ?? string.Empty).ToLowerInvariant()}";
 }

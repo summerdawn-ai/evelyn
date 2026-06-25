@@ -173,7 +173,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
 
     private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
     {
-        string key = ConversionHeuristics.BestNonEmpty(sourceEvidence) ?? "Filtered deterministically during conversion.";
+        string key = ConversionHeuristics.NormalizeWhitespace(sourceEvidence) ?? "Filtered deterministically during conversion.";
         filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
     }
 

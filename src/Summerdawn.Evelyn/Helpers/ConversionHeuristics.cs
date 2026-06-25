@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -72,26 +73,12 @@ internal static class ConversionHeuristics
         "newsletter",
     ];
 
-    private static readonly HashSet<string> PostNominalSuffixes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ba",
-        "bsc",
-        "cfa",
-        "drsc",
-        "ica",
-        "ma",
-        "mba",
-        "md",
-        "mrics",
-        "msc",
-        "phd",
-    };
-
     /// <summary>
     /// Collapses repeated whitespace and trims the result for stable text comparisons.
     /// </summary>
-    public static string NormalizeWhitespace(string? value) =>
-        value is null ? string.Empty : Regex.Replace(value, @"\s+", " ").Trim();
+    [return: NotNullIfNotNull(nameof(value))]
+    public static string? NormalizeWhitespace(string? value) =>
+        value is null ? null : Regex.Replace(value, @"\s+", " ").Trim();
 
     /// <summary>
     /// Normalizes free text for loose phrase matching while preserving word
@@ -105,7 +92,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static bool LooksLikeEmailAddress(string? value)
     {
-        string normalized = NormalizeWhitespace(value);
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
         return normalized.Length > 0 &&
             normalized.Contains('@', StringComparison.Ordinal) &&
             !normalized.Contains(' ', StringComparison.Ordinal);
@@ -116,7 +103,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static bool LooksLikeUrl(string? value)
     {
-        string normalized = NormalizeWhitespace(value);
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
         return normalized.Length > 0 &&
             Uri.TryCreate(normalized, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
@@ -151,7 +138,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static bool LooksLikeHumanDisplayName(string? value)
     {
-        string normalized = NormalizeWhitespace(value);
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
         if (normalized.Length == 0 || LooksLikeEmailAddress(normalized) || LooksLikeUrl(normalized))
         {
             return false;
@@ -173,7 +160,7 @@ internal static class ConversionHeuristics
     public static string NormalizeDedupDisplayName(string? displayName)
     {
         string? candidate = TrimWrappingQuotes(displayName);
-        return LooksLikeHumanDisplayName(candidate) ? NormalizeWhitespace(candidate) : string.Empty;
+        return LooksLikeHumanDisplayName(candidate) ? NormalizeWhitespace(candidate) ?? string.Empty : string.Empty;
     }
 
     /// <summary>
@@ -181,7 +168,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static bool LooksLikeWeakSuggestedContactName(string? value)
     {
-        string normalized = NormalizeWhitespace(value);
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
         if (!LooksLikeHumanDisplayName(normalized))
         {
             return true;
@@ -240,7 +227,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static string? IdentityLookupKey(ContactIdentityType identityType, string? value)
     {
-        string text = NormalizeWhitespace(value);
+        string text = NormalizeWhitespace(value) ?? string.Empty;
         if (text.Length == 0)
         {
             return null;
@@ -365,8 +352,8 @@ internal static class ConversionHeuristics
     public static string? BestNonEmpty(params string?[] values)
     {
         string[] cleaned = values
-            .Select(NormalizeWhitespace)
-            .Where(value => value.Length > 0)
+            .Select(value => NormalizeWhitespace(value) ?? string.Empty)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
             .ToArray();
 
         return cleaned.Length == 0 ? null : cleaned.OrderByDescending(value => value.Length).First();
@@ -377,7 +364,7 @@ internal static class ConversionHeuristics
     /// </summary>
     public static (string? GivenName, string? FamilyName) SplitDisplayName(string? displayName)
     {
-        string normalized = NormalizeWhitespace(TrimWrappingQuotes(displayName));
+        string normalized = NormalizeWhitespace(TrimWrappingQuotes(displayName)) ?? string.Empty;
         if (!LooksLikeHumanDisplayName(normalized))
         {
             return (null, null);
@@ -437,7 +424,8 @@ internal static class ConversionHeuristics
             return JsonSerializer.Deserialize<string[]>(json) is { Length: > 0 } values
                 ? values
                     .Select(NormalizeWhitespace)
-                    .Where(value => value.Length > 0)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value!)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray()
                 : [];
@@ -519,7 +507,7 @@ internal static class ConversionHeuristics
             result = updated.Trim();
         }
 
-        return NormalizeWhitespace(result);
+        return NormalizeWhitespace(result) ?? string.Empty;
     }
 
     /// <summary>
@@ -541,17 +529,12 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Determines whether a comma-delimited trailing segment is a credential rather than part of the actual family name.
-    /// </summary>
-    private static bool IsPostNominalSuffix(string value) =>
-        PostNominalSuffixes.Contains(Regex.Replace(StripAccents(value).ToLowerInvariant(), "[^a-z0-9]", string.Empty));
-
-    /// <summary>
     /// Adds one or more normalized email-address segments to the stable result set.
     /// </summary>
     private static void AddEmailSegments(HashSet<string> addresses, string? value)
     {
-        foreach (string segment in NormalizeWhitespace(value)
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
+        foreach (string segment in normalized
                      .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                      .Select(part => part.Trim('<', '>', '"', '\'')))
         {

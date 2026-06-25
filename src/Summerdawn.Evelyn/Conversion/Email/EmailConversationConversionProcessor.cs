@@ -96,8 +96,8 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
                 {
                     Participant = representative with
                     {
-                        Name = group.Select(participant => ConversionHeuristics.BestNonEmpty(participant.Name)).FirstOrDefault(name => name is not null),
-                        Address = group.Select(participant => ConversionHeuristics.BestNonEmpty(participant.Address)).FirstOrDefault(address => address is not null),
+                        Name = group.Select(participant => ConversionHeuristics.NormalizeWhitespace(participant.Name)).FirstOrDefault(name => name is not null),
+                        Address = group.Select(participant => ConversionHeuristics.NormalizeWhitespace(participant.Address)).FirstOrDefault(address => address is not null),
                     },
                     Count = group.Count(),
                     HasSender = group.Any(participant => participant.IsSender),
@@ -159,7 +159,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string address = ConversionHeuristics.NormalizeWhitespace(participant.Address).ToLowerInvariant();
+        string address = (ConversionHeuristics.NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
         if (address.Length > 0)
         {
             return $"email:{address}";

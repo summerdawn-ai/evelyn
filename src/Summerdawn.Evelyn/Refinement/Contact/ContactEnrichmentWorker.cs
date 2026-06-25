@@ -276,7 +276,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     /// Normalizes nullable text for stable comparisons.
     /// </summary>
     private static string NormalizeComparisonValue(string? value) =>
-        ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant();
+        (ConversionHeuristics.NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant();
 
     /// <summary>
     /// Trims a text value and converts blank strings into <see langword="null"/>.

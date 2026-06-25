@@ -39,11 +39,11 @@ public sealed class ContactConversionProcessor
                 SourceReference = contactSourceReference,
                 SourceVersion = sourceVersion,
                 DisplayName = displayName,
-                GivenName = ConversionHeuristics.BestNonEmpty(row.GivenName),
-                FamilyName = ConversionHeuristics.BestNonEmpty(row.Surname),
-                PrimaryCompany = ConversionHeuristics.BestNonEmpty(row.CompanyName),
-                PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.JobTitle),
-                NoteText = ConversionHeuristics.BestNonEmpty(row.PersonalNotes),
+                GivenName = ConversionHeuristics.NormalizeWhitespace(row.GivenName),
+                FamilyName = ConversionHeuristics.NormalizeWhitespace(row.Surname),
+                PrimaryCompany = ConversionHeuristics.NormalizeWhitespace(row.CompanyName),
+                PrimaryTitle = ConversionHeuristics.NormalizeWhitespace(row.JobTitle),
+                NoteText = ConversionHeuristics.NormalizeWhitespace(row.PersonalNotes),
                 NeedsEnrichment = true,
             };
 

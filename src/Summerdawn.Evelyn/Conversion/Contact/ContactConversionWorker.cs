@@ -444,7 +444,7 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
         $"{attribute.Type}|{NormalizeComparisonValue(attribute.Relation)}|{NormalizeComparisonValue(attribute.Value)}";
 
     private static string NormalizeComparisonValue(string? value) =>
-        ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant();
+        (ConversionHeuristics.NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant();
 
     private sealed record OutlookEmailNormalizationTarget(ContactEntity Contact, IReadOnlyList<string> EmailAddresses);
 }

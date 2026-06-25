@@ -139,7 +139,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Title: {calendarEvent.Subject}");
             }
 
-            string? location = ConversionHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName);
+            string? location = ConversionHeuristics.NormalizeWhitespace(calendarEvent.LocationDisplayName);
             if (!string.IsNullOrWhiteSpace(location))
             {
                 builder.AppendLine($"Location: {location}");
