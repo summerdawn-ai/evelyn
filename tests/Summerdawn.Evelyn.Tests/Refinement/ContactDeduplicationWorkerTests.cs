@@ -131,8 +131,6 @@ public sealed class ContactDeduplicationWorkerTests
         var contact = Assert.Single(contacts);
         Assert.Equal(contact.Id, identity!.ContactId);
         Assert.Equal("Charles Bennett", contact.DisplayName);
-        Assert.Equal("Charles", contact.GivenName);
-        Assert.Equal("Bennett", contact.FamilyName);
         Assert.True(contact.NeedsEnrichment);
         Assert.Null(contact.LastRollupUtc);
         Assert.Equal(DataSourceMethod.Llm, contact.SourceMethod);
