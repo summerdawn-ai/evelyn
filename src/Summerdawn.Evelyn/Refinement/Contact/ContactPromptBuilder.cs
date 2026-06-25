@@ -3,6 +3,7 @@ using System.Text;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Refinement;
@@ -67,7 +68,7 @@ public sealed class ContactPromptBuilder
             AppendIfPresent(builder, "Family name", context.RawOutlookContact.Surname);
             AppendIfPresent(builder, "Company", context.RawOutlookContact.CompanyName);
             AppendIfPresent(builder, "Job title", context.RawOutlookContact.JobTitle);
-            AppendIfPresent(builder, "Categories", JoinValues(ConversionHeuristics.ParseStringArray(context.RawOutlookContact.CategoriesJson)));
+            AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawOutlookContact.CategoriesJson)));
             AppendIfPresent(builder, "Created at UTC", context.RawOutlookContact.CreatedAtUtc);
             AppendIfPresent(builder, "Last modified at UTC", context.RawOutlookContact.LastModifiedAtUtc);
             AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawOutlookContact.PersonalNotes));

@@ -1,5 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -73,7 +74,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
         {
             participants.Add(new InteractionFilterParticipant(null, message.FromName, message.SenderProfileUrl, true, sortOrder++));
 
-            string[] recipientUrls = ConversionHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
+            string[] recipientUrls = ParseAndCleanStringArray(message.RecipientProfileUrlsJson);
             if (recipientUrls.Length == 0)
             {
                 participants.Add(new InteractionFilterParticipant(null, message.ToName, null, false, sortOrder++));

@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.JsonHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -22,7 +24,7 @@ public sealed record LinkedInInteractionRawContent(IReadOnlyList<LinkedInMessage
             {
                 AddParticipant(participants, seen, UserIdentityHelper, null, message.FromName, message.SenderProfileUrl);
 
-                string[] urls = ConversionHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
+                string[] urls = ParseAndCleanStringArray(message.RecipientProfileUrlsJson);
                 if (urls.Length == 0)
                 {
                     AddParticipant(participants, seen, UserIdentityHelper, null, message.ToName, null);

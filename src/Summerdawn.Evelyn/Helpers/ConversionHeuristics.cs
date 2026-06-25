@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Summerdawn.Evelyn.Database.Derived;
@@ -295,33 +294,6 @@ internal static class ConversionHeuristics
 
         var parsed = ParseUtcish(value);
         return parsed?.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-    }
-
-    /// <summary>
-    /// Parses a JSON string array and returns distinct non-empty normalized entries.
-    /// </summary>
-    public static string[] ParseStringArray(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<string[]>(json) is { Length: > 0 } values
-                ? values
-                    .Select(NormalizeWhitespace)
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => value!)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray()
-                : [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
     }
 
     /// <summary>
