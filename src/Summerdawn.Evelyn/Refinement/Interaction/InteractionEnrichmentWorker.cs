@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// <summary>
 /// Runs the refinement pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
-public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, ILogger<InteractionEnrichmentWorker> logger)
+public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, IUserIdentityHelper userIdentityHelper, ILogger<InteractionEnrichmentWorker> logger)
 {
     /// <summary>
     /// Processes one interaction work item and returns whether it was enriched, filtered, skipped, or failed.
@@ -126,11 +126,21 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
         foreach (var suggestedMention in suggestedMentions)
         {
+            // Skip obviously weak names before we spend time creating identities for them.
             if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
             {
                 continue;
             }
 
+            // The agent may suggest the configured user identity as a mention; filter those out so enrichment
+            // does not create mention identities for the owner/self.
+            if (userIdentityHelper.IsUserName(suggestedMention.DisplayName))
+            {
+                continue;
+            }
+
+            // Avoid adding duplicates when the mention overlaps names already known from raw participants or
+            // existing linked contacts.
             if (NameOverlaps(suggestedMention.DisplayName, knownNames))
             {
                 continue;
