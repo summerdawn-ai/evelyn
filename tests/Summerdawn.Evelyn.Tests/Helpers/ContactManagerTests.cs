@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests;
+namespace Summerdawn.Evelyn.Tests.Helpers;
 
 public sealed class ContactManagerTests
 {

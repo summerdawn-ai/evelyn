@@ -94,7 +94,9 @@ public sealed class CalendarEventConversionWorker(IEvelynRawRepository rawReposi
         existing.Description = converted.Description;
         existing.StartedAtUtc = converted.StartedAtUtc;
         existing.EndedAtUtc = converted.EndedAtUtc;
-        existing.NeedsEnrichment = true;
+        existing.IsConfidential = converted.IsConfidential;
+        existing.IsIrrelevant = converted.IsIrrelevant;
+        existing.NeedsEnrichment = converted.NeedsEnrichment;
         existing.SourceMethod = converted.SourceMethod;
         existing.SourceKind = converted.SourceKind;
         existing.SourceConfidence = converted.SourceConfidence;

@@ -26,6 +26,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         int createdCount = 0;
         int updatedCount = 0;
         int skippedCount = 0;
+        var filteredReasons = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var conversation in linkedInConversations)
         {
@@ -45,6 +46,11 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             }
 
             var converted = convertedInteractions[0];
+            if (converted.IsIrrelevant)
+            {
+                IncrementReason(filteredReasons, converted.SourceEvidence);
+            }
+
             if (plan.Target is null)
             {
                 await dbContext.Interactions.AddAsync(converted, cancellationToken);
@@ -71,10 +77,12 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         dbContext.ChangeTracker.Clear();
 
         logger.LogInformation(
-            "Finished LinkedIn conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}.",
+            "Finished LinkedIn conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, filtered {FilteredCount}. {FilteredReasonSummary}",
             createdCount,
             updatedCount,
-            skippedCount);
+            skippedCount,
+            filteredReasons.Values.Sum(),
+            DescribeReasons(filteredReasons));
 
         return (linkedInMessages.Count, linkedInConversations.Count, createdCount, updatedCount, skippedCount);
     }
@@ -98,7 +106,9 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         existing.StartedAtUtc = window.StartedAtUtc;
         existing.EndedAtUtc = window.EndedAtUtc;
         existing.SourceReference = window.SourceReference;
-        existing.NeedsEnrichment = true;
+        existing.IsConfidential = converted.IsConfidential;
+        existing.IsIrrelevant = converted.IsIrrelevant;
+        existing.NeedsEnrichment = converted.NeedsEnrichment;
         existing.SourceMethod = converted.SourceMethod;
         existing.SourceKind = converted.SourceKind;
         existing.SourceConfidence = converted.SourceConfidence;
@@ -118,6 +128,17 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(participation => participation.ContactIdentityId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.OrderBy(participation => participation.CreatedUtc).ToList(), StringComparer.Ordinal);
+        var desiredIdentityIds = desiredParticipations
+            .Select(participation => participation.ContactIdentityId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var stale in existing.Participations
+                     .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
+                     .Where(participation => !desiredIdentityIds.Contains(participation.ContactIdentityId))
+                     .ToList())
+        {
+            dbContext.Participations.Remove(stale);
+        }
 
         foreach (var desired in desiredParticipations)
         {
@@ -139,4 +160,14 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         }
     }
 
+    private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
+    {
+        string key = ConversionHeuristics.BestNonEmpty(sourceEvidence) ?? "Filtered deterministically during conversion.";
+        filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
+    }
+
+    private static string DescribeReasons(IReadOnlyDictionary<string, int> filteredReasons) =>
+        filteredReasons.Count == 0
+            ? "No deterministic conversion filters matched."
+            : "Reasons: " + string.Join("; ", filteredReasons.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Value} x {pair.Key}"));
 }

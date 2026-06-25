@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -41,7 +42,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             },
             workerContext,
             new LinkedInConversationSplitter(),
-            new LinkedInConversationConversionProcessor(workerContactManager),
+            new LinkedInConversationConversionProcessor(workerContactManager, CreateFilter()),
             NullLogger<LinkedInConversationConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
@@ -51,4 +52,15 @@ public sealed class LinkedInConversationConversionWorkerTests
         await using var verifyContext = fixture.CreateDbContext();
         Assert.Equal(1, await verifyContext.Interactions.CountAsync());
     }
+
+    private static IInteractionFilter CreateFilter() => new InteractionFilter(
+        new UserIdentityHelper(
+            Options.Create(
+                new UserIdentityHelperOptions
+                {
+                    User = new UserOptions
+                    {
+                        Names = ["Björn%"],
+                    },
+                })));
 }

@@ -167,6 +167,7 @@ public static class ServiceCollectionExtensions
         // --- Register the conversion, refinement, and query pipeline services. ---
         services.AddScoped<QueryService>();
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
+        services.AddSingleton<IInteractionFilter, InteractionFilter>();
         services.AddScoped<IContactManager, ContactManager>();
         services.AddScoped<ContactConversionProcessor>();
         services.AddScoped<ContactConversionWorker>();

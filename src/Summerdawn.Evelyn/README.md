@@ -62,6 +62,8 @@ Worker update policy differs by source type:
 
 Conversion updates deterministic source-owned output and re-marks the affected contact or interaction for refinement, but it preserves refinement-owned summaries, filtering flags, and rollups until the relevant refinement worker reruns.
 
+Before conversion creates participant identities, the processors now run a provider-neutral deterministic filter over the converted interaction shape. Self-only email threads, fully automated or transactional system mail, large-audience broadcast email, anonymous `LinkedIn Member` threads, and sponsored LinkedIn inbox threads are stored as irrelevant immediately instead of consuming refinement work or creating dangling participant identities. Email conversation conversion also caps deterministic participant resolution at five meaningful external people so ordinary group threads are kept without exploding the participant graph.
+
 Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
 
 Key helpers:

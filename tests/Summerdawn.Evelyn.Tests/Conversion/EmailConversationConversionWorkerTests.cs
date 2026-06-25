@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -78,7 +79,7 @@ public sealed class EmailConversationConversionWorkerTests
             },
             workerContext,
             new EmailConversationSplitter(),
-            new EmailConversationConversionProcessor(workerContactManager),
+            new EmailConversationConversionProcessor(workerContactManager, CreateFilter()),
             NullLogger<EmailConversationConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
@@ -123,11 +124,113 @@ public sealed class EmailConversationConversionWorkerTests
             },
             rerunContext,
             new EmailConversationSplitter(),
-            new EmailConversationConversionProcessor(rerunContactManager),
+            new EmailConversationConversionProcessor(rerunContactManager, CreateFilter()),
             NullLogger<EmailConversationConversionWorker>.Instance);
 
         var rerunResult = await rerunWorker.RunAsync();
 
         Assert.Equal((1, 1, 0, 0, 1), rerunResult);
     }
+
+    [Fact]
+    public async Task RunAsync_WithSelfOnlyConversation_UpdatesExistingInteractionToIrrelevantAndRemovesDeterministicParticipations()
+    {
+        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var seedContext = fixture.CreateDbContext();
+        await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
+        await seedContext.SaveChangesAsync();
+
+        await using (var setupContext = fixture.CreateDbContext())
+        {
+            await using var contactManager = new ContactManager(setupContext);
+            var aliceParticipant = await contactManager.GetOrCreateInteractionParticipantIdentityAsync("alice@example.com", "Alice Example",
+                DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+
+            await using var interactionContext = fixture.CreateDbContext();
+            await interactionContext.Interactions.AddAsync(
+                new InteractionEntity
+                {
+                    Id = "interaction-1",
+                    Type = InteractionType.EmailConversation,
+                    Title = "Existing thread",
+                    Description = "Keep deterministic text.",
+                    StartedAtUtc = "2025-01-21T10:00:00Z",
+                    EndedAtUtc = "2025-01-23T10:00:00Z",
+                    NeedsEnrichment = true,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceKind = DataSourceKind.EmailConversation,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "seed",
+                    SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-21T10:00:00Z", "2025-01-23T10:00:00Z"),
+                    Participations =
+                    [
+                        new ParticipationEntity
+                        {
+                            Id = "p-alice",
+                            InteractionId = "interaction-1",
+                            ContactIdentityId = aliceParticipant!.Id,
+                            SourceMethod = DataSourceMethod.Deterministic,
+                            SourceKind = DataSourceKind.EmailConversation,
+                        },
+                    ],
+                });
+            await interactionContext.SaveChangesAsync();
+        }
+
+        await using var workerContext = fixture.CreateDbContext();
+        await using var workerContactManager = new ContactManager(workerContext);
+        var worker = new EmailConversationConversionWorker(
+            new ConversionWorkerTestSupport.FakeRawRepository
+            {
+                EmailMessages =
+                [
+                    new EmailMessageRecord(
+                        "message-1",
+                        "conversation-1",
+                        "Forward to alias",
+                        null,
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
+                        "2025-01-25T10:00:00Z",
+                        null,
+                        null,
+                        "2025-01-25T10:00:00Z",
+                        [new EmailMessageRecord.Participant("To", "Björn Jarisch", "me@singularitopian.com", 0)]),
+                ],
+            },
+            workerContext,
+            new EmailConversationSplitter(),
+            new EmailConversationConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<EmailConversationConversionWorker>.Instance);
+
+        var result = await worker.RunAsync();
+
+        Assert.Equal((1, 1, 0, 1, 0), result);
+
+        await using var verifyContext = fixture.CreateDbContext();
+        var persisted = await verifyContext.Interactions
+            .Include(interaction => interaction.Participations)
+            .SingleAsync();
+        Assert.True(persisted.IsIrrelevant);
+        Assert.False(persisted.NeedsEnrichment);
+        Assert.Empty(persisted.Participations);
+    }
+
+    private static IInteractionFilter CreateFilter() => new InteractionFilter(
+        new UserIdentityHelper(
+            Options.Create(
+                new UserIdentityHelperOptions
+                {
+                    User = new UserOptions
+                    {
+                        EmailAddresses =
+                        [
+                            "maverick@elemental.ch",
+                            "me@singularitopian.com",
+                        ],
+                        Names = ["Björn%"],
+                    },
+                })));
 }

@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
@@ -9,7 +10,7 @@ public sealed class CalendarEventConversionProcessorTests
     public async Task ConvertAsync_WithOrganizerAndAttendee_ReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new CalendarEventConversionProcessor(contactManager);
+        var converter = new CalendarEventConversionProcessor(contactManager, CreateFilter());
 
         var events = new[]
         {
@@ -35,7 +36,7 @@ public sealed class CalendarEventConversionProcessorTests
     public async Task ConvertAsync_WithUnresolvedParticipants_StillReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager();
-        var converter = new CalendarEventConversionProcessor(contactManager);
+        var converter = new CalendarEventConversionProcessor(contactManager, CreateFilter());
 
         var events = new[]
         {
@@ -55,6 +56,18 @@ public sealed class CalendarEventConversionProcessorTests
         Assert.Equal("GenAI Zürich 2026", interaction.Title);
         Assert.Empty(interaction.Participations);
     }
+
+    private static IInteractionFilter CreateFilter() => new InteractionFilter(
+        new UserIdentityHelper(
+            Options.Create(
+                new UserIdentityHelperOptions
+                {
+                    User = new UserOptions
+                    {
+                        Names = ["Björn%"],
+                        EmailAddresses = ["maverick@elemental.ch"],
+                    },
+                })));
 
     private sealed class StubContactManager(params (string EmailAddress, string DisplayName, string ContactId)[] knownContacts) : IContactManager
     {
