@@ -20,11 +20,7 @@ public sealed class ContactConversionProcessor
         // Outlook contacts are authoritative enough to seed first-class contacts immediately.
         foreach (var row in contacts)
         {
-            string? displayName = ConversionHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
-            if (displayName is null)
-            {
-                continue;
-            }
+            string? displayName = ConversionHeuristics.NormalizeWhitespace(row.DisplayName);
 
             // Outlook-backed rows use the Graph change key as the only deterministic freshness token.
             string contactSourceReference = SourceReferenceCodec.Contact(row.ContactId);
@@ -69,7 +65,7 @@ public sealed class ContactConversionProcessor
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(MutableContact contact, string displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
+    private static void AddIdentity(MutableContact contact, string? displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
         DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, string? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
@@ -84,7 +80,7 @@ public sealed class ContactConversionProcessor
         {
             // Repeated raw evidence should strengthen one durable identity rather than create sibling rows with the same business meaning.
             existing.SourceConfidence = Math.Max(existing.SourceConfidence, confidence);
-            existing.DisplayName = ConversionHeuristics.BestNonEmpty(existing.DisplayName, displayName) ?? displayName;
+            existing.DisplayName = displayName ?? existing.DisplayName;
             existing.SourceReference = sourceReference;
             existing.SourceVersion = sourceVersion;
             return;
@@ -215,7 +211,7 @@ public sealed class ContactConversionProcessor
 
         public required string ContactId { get; init; }
 
-        public required string DisplayName { get; set; }
+        public required string? DisplayName { get; set; }
 
         public required ContactIdentityType Type { get; init; }
 
