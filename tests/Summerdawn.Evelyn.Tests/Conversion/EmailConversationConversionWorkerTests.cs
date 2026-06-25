@@ -133,7 +133,7 @@ public sealed class EmailConversationConversionWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_WithSelfOnlyConversation_UpdatesExistingInteractionToIrrelevantAndRemovesDeterministicParticipations()
+    public async Task RunAsync_WithFilteredConversation_SkipsPersistingInteractionAndLeavesExistingRowUntouched()
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
@@ -207,15 +207,18 @@ public sealed class EmailConversationConversionWorkerTests
 
         var result = await worker.RunAsync();
 
-        Assert.Equal((1, 1, 0, 1, 0), result);
+        Assert.Equal((1, 1, 0, 0, 1), result);
 
         await using var verifyContext = fixture.CreateDbContext();
         var persisted = await verifyContext.Interactions
             .Include(interaction => interaction.Participations)
             .SingleAsync();
-        Assert.True(persisted.IsIrrelevant);
-        Assert.False(persisted.NeedsEnrichment);
-        Assert.Empty(persisted.Participations);
+        Assert.False(persisted.IsIrrelevant);
+        Assert.True(persisted.NeedsEnrichment);
+        Assert.Equal("Existing thread", persisted.Title);
+        Assert.Equal("Keep deterministic text.", persisted.Description);
+        Assert.Equal("seed", persisted.SourceEvidence);
+        Assert.Single(persisted.Participations);
     }
 
     private static IInteractionFilter CreateFilter() => new InteractionFilter(

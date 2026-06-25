@@ -33,6 +33,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             var plan = EmailConversationExtender.PlanConversation(conversation, existingInteractions);
             if (plan.Status == EmailConversationExtender.ConversationPlanStatus.Skip)
             {
+                logger.LogDebug("Skipping email conversation {SourceReference} because the extender requested a skip.", conversation.SourceReference);
                 skippedCount++;
                 continue;
             }
@@ -41,6 +42,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             var convertedInteractions = await emailConversationConversionProcessor.ConvertAsync([window], cancellationToken);
             if (convertedInteractions.Count == 0)
             {
+                logger.LogDebug("Skipping email conversation {SourceReference} because conversion produced no interaction.", window.SourceReference);
                 skippedCount++;
                 continue;
             }
@@ -49,10 +51,18 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             if (converted.IsIrrelevant)
             {
                 IncrementReason(filteredReasons, converted.SourceEvidence);
+                logger.LogDebug(
+                    "Skipping email interaction {InteractionId} from source {SourceReference} because deterministic conversion filtered it: {Reason}",
+                    converted.Id,
+                    converted.SourceReference,
+                    converted.SourceEvidence);
+                skippedCount++;
+                continue;
             }
 
             if (plan.Target is null)
             {
+                logger.LogDebug("Creating email interaction {InteractionId} from source {SourceReference}.", converted.Id, converted.SourceReference);
                 await dbContext.Interactions.AddAsync(converted, cancellationToken);
                 var createdWindow = EmailConversationExtender.TryCreateExistingWindow(converted);
                 if (createdWindow is not null)
@@ -66,6 +76,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             var trackedExisting = await dbContext.Interactions
                 .Include(interaction => interaction.Participations)
                 .SingleAsync(interaction => interaction.Id == plan.Target.InteractionId, cancellationToken);
+            logger.LogDebug("Updating email interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
             plan.Target.StartedAtUtc = ConversionHeuristics.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
