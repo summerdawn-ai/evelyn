@@ -29,6 +29,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Microsoft contacts include `personalNotes` by default** — handwritten notes need to survive into raw export and SQLite ingest.
 - **Calendar uses `calendarView` for bounded history windows** — it expands recurring series within the requested window, which fits interaction-history backfills better than `/events`.
 - **Calendar windows are caller-controlled** — `calendarView` requires `--start` and `--end`, Graph rejects spans above 1825 days, and chunking remains the caller's responsibility for now.
+- **Raw Microsoft email rows do not reliably reveal sent-vs-received direction** — current findings from the imported mailbox are that neither the stored Graph mail fields nor `SentAtUtc` versus `ReceivedAtUtc` ordering cleanly determines whether one message was sent or received, because the mailbox contains self-addressed and cross-alias mail and some older rows have anomalous timestamp data.
 
 ### LinkedIn Downloader
 
