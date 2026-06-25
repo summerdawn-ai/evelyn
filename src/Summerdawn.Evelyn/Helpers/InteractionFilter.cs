@@ -30,9 +30,9 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     {
         var result = candidate.InteractionType switch
         {
-            InteractionType.EmailConversation => DetectSelfOnlyEmailConversation(candidate)
+            InteractionType.EmailConversation => DetectAutomatedEmailConversation(candidate)
+                ?? DetectSelfOnlyEmailConversation(candidate)
                 ?? DetectTransactionalEmailConversation(candidate)
-                ?? DetectAutomatedEmailConversation(candidate)
                 ?? DetectLargeAudienceEmailConversation(candidate),
             InteractionType.LinkedInConversation => DetectSponsoredLinkedInConversation(candidate)
                 ?? DetectAnonymousLinkedInConversation(candidate),
@@ -74,7 +74,7 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     }
 
     /// <summary>
-    /// Detects email threads that only contain automated senders or recipients once self aliases are removed.
+    /// Detects email threads whose sender is obviously automated so they can be skipped immediately.
     /// </summary>
     private InteractionFilterResult? DetectAutomatedEmailConversation(InteractionFilterCandidate candidate)
     {
@@ -83,17 +83,17 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        var nonSelfParticipants = candidate.Participants
+        var senderParticipants = candidate.Participants
+            .Where(participant => participant.IsSender)
             .Where(participant => !IsBlankParticipant(participant))
-            .Where(participant => !IsUserParticipant(participant))
             .ToArray();
-        if (nonSelfParticipants.Length == 0)
+        if (senderParticipants.Length == 0)
         {
             return null;
         }
 
-        return nonSelfParticipants.All(IsAutomatedParticipant)
-            ? InteractionFilterResult.Filter("The email conversation only contains automated participants after removing the configured user identities.")
+        return senderParticipants.Any(IsAutomatedParticipant)
+            ? InteractionFilterResult.Filter("The email conversation has an automated sender.")
             : null;
     }
 
