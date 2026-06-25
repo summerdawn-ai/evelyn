@@ -45,7 +45,7 @@ public sealed class EmailInteractionPromptBuilder
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
-        string? subject = ConversionHeuristics.SummarizeSubjects(messages.Select(message => message.Subject))
+        string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.Subject))
             ?? interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {
@@ -124,7 +124,7 @@ public sealed class EmailInteractionPromptBuilder
             builder.AppendLine($"Direction: {direction}");
         }
 
-        string? subject = ConversionHeuristics.SummarizeSubjects(messages.Select(message => message.Subject))
+        string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.Subject))
             ?? interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {

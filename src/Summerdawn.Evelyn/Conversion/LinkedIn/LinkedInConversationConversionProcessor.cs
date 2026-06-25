@@ -22,8 +22,8 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
-            string? sourceTitle = ConversionHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
-            string durationText = ConversionHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
+            string? sourceTitle = InteractionHelper.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
+            string durationText = InteractionHelper.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
             string messageText = $"{conversation.Messages.Count} {ConversionHeuristics.Pluralize(conversation.Messages.Count, "message")}";
             var candidate = BuildCandidate(conversation, sourceTitle, durationText, messageText);
             var filterResult = interactionFilter.Evaluate(candidate);

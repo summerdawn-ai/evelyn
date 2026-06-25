@@ -45,7 +45,7 @@ public sealed class LinkedInInteractionPromptBuilder
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
-        string? subject = ConversionHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {
@@ -122,7 +122,7 @@ public sealed class LinkedInInteractionPromptBuilder
             builder.AppendLine($"Direction: {direction}");
         }
 
-        string? subject = ConversionHeuristics.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
+        string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? interaction.Title;
         if (!string.IsNullOrWhiteSpace(subject))
         {
