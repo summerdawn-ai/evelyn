@@ -9,6 +9,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 {
     private readonly string[] userEmailPatterns = GetPatterns(options.Value.User.EmailAddresses);
     private readonly string[] userNamePatterns = GetPatterns(options.Value.User.Names);
+    private readonly string[] userProfileUrlPatterns = GetPatterns(options.Value.User.ProfileUrls);
 
     /// <inheritdoc />
     public bool IsUserEmail(string? value) =>
@@ -25,6 +26,14 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     /// <inheritdoc />
     public string[] RemoveUserNames(IEnumerable<string?> values) =>
         RemoveMatches(values, IsUserName);
+
+    /// <inheritdoc />
+    public bool IsUserProfileUrl(string? value) =>
+        MatchesAny(value, userProfileUrlPatterns, NormalizeForProfileUrl);
+
+    /// <inheritdoc />
+    public bool IsUserIdentity(string? address, string? name, string? profileUrl) =>
+        IsUserEmail(address) || IsUserName(name) || IsUserProfileUrl(profileUrl);
 
     /// <summary>
     /// Removes null, blank, and whitespace-only entries and trims the remaining patterns once up front.
@@ -112,6 +121,12 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     /// </summary>
     private static string NormalizeForName(string? value) =>
         ConversionHeuristics.NormalizeName(value);
+
+    /// <summary>
+    /// Trims and lower-cases profile URLs for stable matching.
+    /// </summary>
+    private static string NormalizeForProfileUrl(string? value) =>
+        ConversionHeuristics.NormalizeWhitespace(value)?.Trim().ToLowerInvariant() ?? string.Empty;
 
     private static string NormalizePattern(string pattern, Func<string?, string> normalize)
     {
