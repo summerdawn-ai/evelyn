@@ -1,10 +1,11 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Summerdawn.Evelyn.Database.Derived;
+
+using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn;
 
@@ -50,13 +51,6 @@ internal static class ConversionHeuristics
         "notify",
         "newsletter",
     ];
-
-    /// <summary>
-    /// Collapses repeated whitespace and trims the result for stable text comparisons.
-    /// </summary>
-    [return: NotNullIfNotNull(nameof(value))]
-    public static string? NormalizeWhitespace(string? value) =>
-        value is null ? null : Regex.Replace(value, @"\s+", " ").Trim();
 
     /// <summary>
     /// Normalizes free text for loose phrase matching while preserving word

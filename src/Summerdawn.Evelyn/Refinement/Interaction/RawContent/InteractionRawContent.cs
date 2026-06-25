@@ -1,3 +1,5 @@
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -15,9 +17,9 @@ public abstract record InteractionRawContent
     /// </summary>
     protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, IUserIdentityHelper userIdentityHelper, string? address, string? name, string? linkedInProfileUrl)
     {
-        string normalizedAddress = ConversionHeuristics.NormalizeWhitespace(address) ?? string.Empty;
-        string normalizedName = ConversionHeuristics.NormalizeWhitespace(name) ?? string.Empty;
-        string normalizedUrl = ConversionHeuristics.NormalizeWhitespace(linkedInProfileUrl) ?? string.Empty;
+        string normalizedAddress = NormalizeWhitespace(address) ?? string.Empty;
+        string normalizedName = NormalizeWhitespace(name) ?? string.Empty;
+        string normalizedUrl = NormalizeWhitespace(linkedInProfileUrl) ?? string.Empty;
         if (normalizedAddress.Length == 0 && normalizedName.Length == 0 && normalizedUrl.Length == 0)
         {
             return;

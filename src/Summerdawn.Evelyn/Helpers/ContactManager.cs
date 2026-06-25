@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -21,7 +23,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
             return null;
         }
 
-        string? storedDisplayName = ConversionHeuristics.NormalizeWhitespace(displayName);
+        string? storedDisplayName = NormalizeWhitespace(displayName);
         string normalizedDisplayName = NormalizeInteractionDisplayName(storedDisplayName);
 
         await gate.WaitAsync(cancellationToken);
@@ -85,7 +87,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
     public async Task<ContactIdentityEntity?> GetOrCreateInteractionMentionIdentityAsync(string interactionId, string? displayName, string? evidence,
         DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
-        string? storedDisplayName = ConversionHeuristics.NormalizeWhitespace(displayName);
+        string? storedDisplayName = NormalizeWhitespace(displayName);
         if (storedDisplayName is null || ConversionHeuristics.LooksLikeWeakSuggestedContactName(storedDisplayName))
         {
             return null;
@@ -143,7 +145,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
     /// </summary>
     private static string NormalizeInteractionDisplayName(string? displayName)
     {
-        string normalized = ConversionHeuristics.NormalizeWhitespace(displayName) ?? string.Empty;
+        string normalized = NormalizeWhitespace(displayName) ?? string.Empty;
         if (normalized.Length == 0)
         {
             return string.Empty;
@@ -159,7 +161,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
     /// </summary>
     private static string? NormalizeInteractionParticipantValue(string? participantValue)
     {
-        string normalized = ConversionHeuristics.NormalizeWhitespace(participantValue) ?? string.Empty;
+        string normalized = NormalizeWhitespace(participantValue) ?? string.Empty;
         if (normalized.Length == 0)
         {
             return null;
@@ -192,7 +194,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
     /// </summary>
     private static string BuildInteractionMentionEvidence(string displayName, string? evidence)
     {
-        string? normalizedEvidence = ConversionHeuristics.NormalizeWhitespace(evidence);
+        string? normalizedEvidence = NormalizeWhitespace(evidence);
         return normalizedEvidence is null
             ? $"Created interaction mention identity for '{displayName}'."
             : $"Created interaction mention identity for '{displayName}' from evidence '{normalizedEvidence}'.";

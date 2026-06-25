@@ -1,6 +1,8 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -20,7 +22,7 @@ public sealed class LinkedInConnectionConversionProcessor
         // LinkedIn connections currently seed only identities so later deduplication can attach them to contacts.
         foreach (var row in linkedInConnections)
         {
-            string profileUrl = ConversionHeuristics.NormalizeWhitespace(row.ProfileUrl);
+            string profileUrl = NormalizeWhitespace(row.ProfileUrl);
             if (profileUrl.Length == 0)
             {
                 continue;

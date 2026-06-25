@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -173,7 +175,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
 
     private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
     {
-        string key = ConversionHeuristics.NormalizeWhitespace(sourceEvidence) ?? "Filtered deterministically during conversion.";
+        string key = NormalizeWhitespace(sourceEvidence) ?? "Filtered deterministically during conversion.";
         filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
     }
 

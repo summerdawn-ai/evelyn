@@ -1,6 +1,8 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -110,7 +112,7 @@ internal static class InteractionPromptHelper
     /// </summary>
     internal static string BuildCalendarBodyWindow(string? bodyText)
     {
-        string normalized = ConversionHeuristics.NormalizeWhitespace(bodyText) ?? string.Empty;
+        string normalized = NormalizeWhitespace(bodyText) ?? string.Empty;
         if (normalized.Length <= MaxCalendarBodyCharacters)
         {
             return normalized;

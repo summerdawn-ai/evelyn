@@ -1,6 +1,9 @@
 using System.Text;
 
 using Summerdawn.Evelyn.Database.Derived;
+
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -139,7 +142,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Title: {calendarEvent.Subject}");
             }
 
-            string? location = ConversionHeuristics.NormalizeWhitespace(calendarEvent.LocationDisplayName);
+            string? location = NormalizeWhitespace(calendarEvent.LocationDisplayName);
             if (!string.IsNullOrWhiteSpace(location))
             {
                 builder.AppendLine($"Location: {location}");

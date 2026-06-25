@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -194,9 +196,9 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// Detects blank participant shells so they never count as meaningful evidence.
     /// </summary>
     private static bool IsBlankParticipant(InteractionFilterParticipant participant) =>
-        (ConversionHeuristics.NormalizeWhitespace(participant.Address) ?? string.Empty).Length == 0
-        && (ConversionHeuristics.NormalizeWhitespace(participant.Name) ?? string.Empty).Length == 0
-        && (ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0;
+        (NormalizeWhitespace(participant.Address) ?? string.Empty).Length == 0
+        && (NormalizeWhitespace(participant.Name) ?? string.Empty).Length == 0
+        && (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0;
 
     /// <summary>
     /// Detects configured self aliases across email, display name, and LinkedIn profile URL.
@@ -215,7 +217,7 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// </summary>
     private static bool IsAnonymousLinkedInParticipant(InteractionType interactionType, InteractionFilterParticipant participant) =>
         interactionType == InteractionType.LinkedInConversation
-        && (ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0
+        && (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0
         && string.Equals(ConversionHeuristics.NormalizeName(participant.Name), "linkedin member", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -238,8 +240,8 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string address = (ConversionHeuristics.NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
-        string url = (ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
+        string address = (NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
+        string url = (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
         string name = ConversionHeuristics.NormalizeName(participant.Name);
 
         if (address.Length > 0)

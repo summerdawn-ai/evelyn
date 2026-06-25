@@ -1,6 +1,8 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -20,7 +22,7 @@ public sealed class ContactConversionProcessor
         // Outlook contacts are authoritative enough to seed first-class contacts immediately.
         foreach (var row in contacts)
         {
-            string? displayName = ConversionHeuristics.NormalizeWhitespace(row.DisplayName);
+            string? displayName = NormalizeWhitespace(row.DisplayName);
 
             // Outlook-backed rows use the Graph change key as the only deterministic freshness token.
             string contactSourceReference = SourceReferenceCodec.Contact(row.ContactId);
@@ -35,11 +37,11 @@ public sealed class ContactConversionProcessor
                 SourceReference = contactSourceReference,
                 SourceVersion = sourceVersion,
                 DisplayName = displayName,
-                GivenName = ConversionHeuristics.NormalizeWhitespace(row.GivenName),
-                FamilyName = ConversionHeuristics.NormalizeWhitespace(row.Surname),
-                PrimaryCompany = ConversionHeuristics.NormalizeWhitespace(row.CompanyName),
-                PrimaryTitle = ConversionHeuristics.NormalizeWhitespace(row.JobTitle),
-                NoteText = ConversionHeuristics.NormalizeWhitespace(row.PersonalNotes),
+                GivenName = NormalizeWhitespace(row.GivenName),
+                FamilyName = NormalizeWhitespace(row.Surname),
+                PrimaryCompany = NormalizeWhitespace(row.CompanyName),
+                PrimaryTitle = NormalizeWhitespace(row.JobTitle),
+                NoteText = NormalizeWhitespace(row.PersonalNotes),
                 NeedsEnrichment = true,
             };
 
@@ -93,8 +95,8 @@ public sealed class ContactConversionProcessor
             DisplayName = displayName,
             Type = type,
             Value = type == ContactIdentityType.EmailAddress
-                ? ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant()
-                : ConversionHeuristics.NormalizeWhitespace(value),
+                ? NormalizeWhitespace(value).ToLowerInvariant()
+                : NormalizeWhitespace(value),
             SourceCreatedUtc = sourceCreatedUtc,
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,

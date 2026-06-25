@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -272,8 +274,8 @@ internal static class ContactResponseParser
     private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
-        $"{type}|{(ConversionHeuristics.NormalizeWhitespace(relation) ?? string.Empty).ToLowerInvariant()}|{(ConversionHeuristics.NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant()}";
+        $"{type}|{(NormalizeWhitespace(relation) ?? string.Empty).ToLowerInvariant()}|{(NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant()}";
 
     private static string BuildNoteKey(NoteType type, string text) =>
-        $"{type}|{(ConversionHeuristics.NormalizeWhitespace(text) ?? string.Empty).ToLowerInvariant()}";
+        $"{type}|{(NormalizeWhitespace(text) ?? string.Empty).ToLowerInvariant()}";
 }

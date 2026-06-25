@@ -3,6 +3,8 @@ using System.Text;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -329,8 +331,8 @@ public sealed class ContactPromptBuilder
             string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
             builder.AppendLine(
                 timeframe is null
-                    ? $"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}"
-                    : $"- {interaction.Type} ({timeframe}): {ConversionHeuristics.NormalizeWhitespace(label)}");
+                    ? $"- {interaction.Type}: {NormalizeWhitespace(label)}"
+                    : $"- {interaction.Type} ({timeframe}): {NormalizeWhitespace(label)}");
         }
     }
 

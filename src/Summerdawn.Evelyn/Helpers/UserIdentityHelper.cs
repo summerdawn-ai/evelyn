@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Configuration;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -126,7 +128,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     /// Trims and lower-cases profile URLs for stable matching.
     /// </summary>
     private static string NormalizeForProfileUrl(string? value) =>
-        ConversionHeuristics.NormalizeWhitespace(value)?.Trim().ToLowerInvariant() ?? string.Empty;
+        NormalizeWhitespace(value)?.Trim().ToLowerInvariant() ?? string.Empty;
 
     private static string NormalizePattern(string pattern, Func<string?, string> normalize)
     {
