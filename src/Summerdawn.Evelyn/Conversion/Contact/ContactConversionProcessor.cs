@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -49,7 +50,7 @@ public sealed class ContactConversionProcessor
                 "Immutable Outlook contact id.", SourceReferenceCodec.OutlookContactIdentity(row.ContactId), sourceVersion, row.CreatedAtUtc);
 
             // Outlook-owned email identities inherit the same source version because the contact row is the only source snapshot we can reconcile against.
-            foreach (string address in ConversionHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
+            foreach (string address in ParseEmailAddresses(row.EmailAddressesJson))
             {
                 AddIdentity(contact, displayName, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 0.95,
                     "Email address from Outlook contact.", SourceReferenceCodec.OutlookEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
@@ -105,6 +106,72 @@ public sealed class ContactConversionProcessor
             SourceReference = sourceReference,
             SourceVersion = sourceVersion,
         };
+    }
+
+    /// <summary>
+    /// Parses raw Outlook email address payloads into distinct normalized addresses.
+    /// </summary>
+    /// <remarks>
+    /// Outlook contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
+    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
+    /// shapes so imported raw data and test fixtures convert consistently.
+    /// </remarks>
+    private static string[] ParseEmailAddresses(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, element.GetString());
+                    continue;
+                }
+
+                if (element.ValueKind == JsonValueKind.Object
+                    && element.TryGetProperty("address", out var addressProperty)
+                    && addressProperty.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, addressProperty.GetString());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+
+        return addresses.ToArray();
+    }
+
+    /// <summary>
+    /// Adds one or more normalized email-address segments to the stable result set.
+    /// </summary>
+    private static void AddEmailSegments(HashSet<string> addresses, string? value)
+    {
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
+        foreach (string segment in normalized
+                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                     .Select(part => part.Trim('<', '>', '"', '\'')))
+        {
+            if (segment.Contains('@', StringComparison.Ordinal))
+            {
+                addresses.Add(segment);
+            }
+        }
     }
 
     private sealed class MutableContact

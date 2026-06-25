@@ -325,55 +325,6 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Extracts distinct email addresses from raw contact payloads.
-    /// </summary>
-    /// <remarks>
-    /// Outlook contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
-    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
-    /// shapes so imported raw data and test fixtures convert consistently.
-    /// </remarks>
-    public static string[] ParseEmailAddresses(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
-        var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                return [];
-            }
-
-            foreach (var element in document.RootElement.EnumerateArray())
-            {
-                if (element.ValueKind == JsonValueKind.String)
-                {
-                    AddEmailSegments(addresses, element.GetString());
-                    continue;
-                }
-
-                if (element.ValueKind == JsonValueKind.Object
-                    && element.TryGetProperty("address", out var addressProperty)
-                    && addressProperty.ValueKind == JsonValueKind.String)
-                {
-                    AddEmailSegments(addresses, addressProperty.GetString());
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-
-        return addresses.ToArray();
-    }
-
-    /// <summary>
     /// Removes reply/forward prefixes and normalizes whitespace before subject comparison.
     /// </summary>
     private static string CleanSubject(string? value)
@@ -414,23 +365,6 @@ internal static class ConversionHeuristics
         }
 
         return builder.ToString().Normalize(NormalizationForm.FormC);
-    }
-
-    /// <summary>
-    /// Adds one or more normalized email-address segments to the stable result set.
-    /// </summary>
-    private static void AddEmailSegments(HashSet<string> addresses, string? value)
-    {
-        string normalized = NormalizeWhitespace(value) ?? string.Empty;
-        foreach (string segment in normalized
-                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                     .Select(part => part.Trim('<', '>', '"', '\'')))
-        {
-            if (segment.Contains('@', StringComparison.Ordinal))
-            {
-                addresses.Add(segment);
-            }
-        }
     }
 
 }
