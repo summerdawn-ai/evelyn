@@ -73,7 +73,7 @@ public sealed class ContactConversionProcessor
         DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, string? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
-        string? lookupKey = ConversionHeuristics.IdentityLookupKey(type, value);
+        string? lookupKey = GetLookupKey(type, value);
         if (lookupKey is null)
         {
             return;
@@ -107,6 +107,22 @@ public sealed class ContactConversionProcessor
             SourceReference = sourceReference,
             SourceVersion = sourceVersion,
         };
+    }
+
+    /// <summary>
+    /// Produces the normalized value used to index deterministic contact identities by kind.
+    /// </summary>
+    private static string? GetLookupKey(ContactIdentityType identityType, string? value)
+    {
+        string text = NormalizeWhitespace(value) ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
+            ? text.ToLowerInvariant()
+            : text;
     }
 
     /// <summary>

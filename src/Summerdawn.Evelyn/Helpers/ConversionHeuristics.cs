@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-using Summerdawn.Evelyn.Database.Derived;
-
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn;
@@ -101,22 +99,6 @@ internal static class ConversionHeuristics
         }
 
         return keys.ToArray();
-    }
-
-    /// <summary>
-    /// Produces the normalized value used to index deterministic contact identities by kind.
-    /// </summary>
-    public static string? IdentityLookupKey(ContactIdentityType identityType, string? value)
-    {
-        string text = NormalizeWhitespace(value) ?? string.Empty;
-        if (text.Length == 0)
-        {
-            return null;
-        }
-
-        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
-            ? text.ToLowerInvariant()
-            : text;
     }
 
     /// <summary>
