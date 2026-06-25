@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -229,7 +231,7 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
     /// Normalizes nullable text for stable comparisons.
     /// </summary>
     private static string NormalizeComparisonValue(string? value) =>
-        ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant();
+        (NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant();
 
     /// <summary>
     /// Trims a text value and converts blank strings into <see langword="null"/>.

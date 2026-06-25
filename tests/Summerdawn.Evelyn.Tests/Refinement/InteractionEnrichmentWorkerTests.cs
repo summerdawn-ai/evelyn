@@ -14,7 +14,7 @@ public sealed class InteractionEnrichmentWorkerTests
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
-        await using var contactManager = new ContactManager(dbContext);
+        await using var contactManager = new ContactManager(dbContext, CreateIdentityHelper());
         var worker = new InteractionEnrichmentWorker(
             dbContext,
             null!,
@@ -59,4 +59,14 @@ public sealed class InteractionEnrichmentWorkerTests
         Assert.Equal("Bob Example", identities[0].DisplayName);
         Assert.Equal(identities[0].Id, participations[0].ContactIdentityId);
     }
+
+    private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(
+        Options.Create(
+            new UserIdentityHelperOptions
+            {
+                User = new UserOptions
+                {
+                    Names = ["Alice Example"],
+                },
+            }));
 }

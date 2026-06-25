@@ -1,6 +1,8 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -110,7 +112,7 @@ internal static class InteractionPromptHelper
     /// </summary>
     internal static string BuildCalendarBodyWindow(string? bodyText)
     {
-        string normalized = ConversionHeuristics.NormalizeWhitespace(bodyText);
+        string normalized = NormalizeWhitespace(bodyText) ?? string.Empty;
         if (normalized.Length <= MaxCalendarBodyCharacters)
         {
             return normalized;
@@ -137,7 +139,7 @@ internal static class InteractionPromptHelper
                 continue;
             }
 
-            if (NamesOverlap(senderName, participantNames))
+            if (IdentityHelper.IsOverlappingName(senderName, participantNames))
             {
                 participantSent = true;
             }
@@ -162,7 +164,7 @@ internal static class InteractionPromptHelper
     internal static string? InferCalendarUserRole(string? organizerName, IReadOnlyList<string> participantNames) =>
         string.IsNullOrWhiteSpace(organizerName)
             ? null
-            : NamesOverlap(organizerName, participantNames)
+            : IdentityHelper.IsOverlappingName(organizerName, participantNames)
                 ? "invitee"
                 : "organizer";
 
@@ -183,7 +185,7 @@ internal static class InteractionPromptHelper
                 continue;
             }
 
-            string normalized = NormalizeName(clean);
+            string normalized = IdentityHelper.GetNameKey(clean);
             if (!seen.Add(normalized))
             {
                 continue;
@@ -204,7 +206,7 @@ internal static class InteractionPromptHelper
             string display = firstName.Length == 0 || firstNameCounts.GetValueOrDefault(firstName, 0) > 1
                 ? name
                 : firstName;
-            map[NormalizeName(name)] = display;
+            map[IdentityHelper.GetNameKey(name)] = display;
         }
 
         return map;
@@ -221,53 +223,11 @@ internal static class InteractionPromptHelper
             return string.Empty;
         }
 
-        return displayNameMap.TryGetValue(NormalizeName(clean), out string? preferred)
+        return displayNameMap.TryGetValue(IdentityHelper.GetNameKey(clean), out string? preferred)
             ? preferred
             : ExtractFirstName(clean) is { Length: > 0 } firstName
                 ? firstName
                 : clean;
-    }
-
-    /// <summary>
-    /// Compares names by normalized full, first, and last-name keys to catch abbreviated duplicates.
-    /// </summary>
-    private static bool NamesOverlap(string? name, IEnumerable<string> candidateNames)
-    {
-        var nameKeys = BuildNameKeys(name);
-        if (nameKeys.Count == 0)
-        {
-            return false;
-        }
-
-        var candidateKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string candidate in candidateNames)
-        {
-            candidateKeys.UnionWith(BuildNameKeys(candidate));
-        }
-
-        return nameKeys.Overlaps(candidateKeys);
-    }
-
-    /// <summary>
-    /// Expands a single name into the keys used by prompt-level overlap checks.
-    /// </summary>
-    private static HashSet<string> BuildNameKeys(string? name)
-    {
-        string normalized = NormalizeName(name);
-        if (normalized.Length == 0)
-        {
-            return [];
-        }
-
-        string[] tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { normalized };
-        if (tokens.Length > 0)
-        {
-            keys.Add(tokens[0]);
-            keys.Add(tokens[^1]);
-        }
-
-        return keys;
     }
 
     /// <summary>
@@ -293,11 +253,4 @@ internal static class InteractionPromptHelper
         return compact.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
     }
 
-    /// <summary>
-    /// Normalizes a name for fuzzy prompt comparisons by lowercasing and collapsing punctuation and whitespace.
-    /// </summary>
-    private static string NormalizeName(string? value) =>
-        value is null
-            ? string.Empty
-            : string.Join(" ", value.Replace(",", " ", StringComparison.Ordinal).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
 }

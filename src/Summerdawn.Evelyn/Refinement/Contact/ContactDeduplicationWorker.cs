@@ -127,17 +127,12 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
     /// </summary>
     private async Task<ContactDeduplicationWorkResult> PromoteAsync(ContactIdentityEntity identity, string? reason, CancellationToken cancellationToken)
     {
-        string displayName = ConversionHeuristics.NormalizeDedupDisplayName(identity.DisplayName)
-            ?? ConversionHeuristics.BestNonEmpty(identity.DisplayName, identity.Value)
-            ?? identity.Type.ToString();
-        (string? givenName, string? familyName) = ConversionHeuristics.SplitDisplayName(identity.DisplayName);
-
         var contact = new ContactEntity
         {
             Id = Guid.NewGuid().ToString("D"),
-            DisplayName = displayName,
-            GivenName = givenName,
-            FamilyName = familyName,
+            DisplayName = identity.DisplayName,
+            GivenName = null,
+            FamilyName = null,
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Llm,
             SourceKind = identity.SourceKind,

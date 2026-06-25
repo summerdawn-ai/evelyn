@@ -1,3 +1,5 @@
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -13,23 +15,22 @@ public abstract record InteractionRawContent
     /// <summary>
     /// Adds one participant candidate unless it is empty, self, automated, or already seen.
     /// </summary>
-    protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, string? address, string? name, string? linkedInProfileUrl)
+    protected static void AddParticipant(ICollection<(string? Address, string? Name, string? LinkedInProfileUrl)> participants, ISet<string> seen, IUserIdentityHelper userIdentityHelper, string? address, string? name, string? linkedInProfileUrl)
     {
-        string normalizedAddress = ConversionHeuristics.NormalizeWhitespace(address);
-        string normalizedName = ConversionHeuristics.NormalizeWhitespace(name);
-        string normalizedUrl = ConversionHeuristics.NormalizeWhitespace(linkedInProfileUrl);
+        string normalizedAddress = NormalizeWhitespace(address) ?? string.Empty;
+        string normalizedName = NormalizeWhitespace(name) ?? string.Empty;
+        string normalizedUrl = NormalizeWhitespace(linkedInProfileUrl) ?? string.Empty;
         if (normalizedAddress.Length == 0 && normalizedName.Length == 0 && normalizedUrl.Length == 0)
         {
             return;
         }
 
-        if (ConversionHeuristics.IsSelf(normalizedAddress, normalizedName, normalizedUrl) || ConversionHeuristics.LooksAutomated(normalizedAddress, normalizedName))
+        if (userIdentityHelper.IsUserIdentity(normalizedAddress, normalizedName, normalizedUrl) || IdentityHeuristics.LooksAutomated(normalizedAddress, normalizedName))
         {
             return;
         }
 
-        string normalizedNameKey = ConversionHeuristics.NormalizeName(normalizedName);
-        string key = $"{normalizedAddress.ToLowerInvariant()}|{normalizedNameKey}|{normalizedUrl.ToLowerInvariant()}";
+        string key = $"{normalizedAddress.ToLowerInvariant()}|{IdentityHelper.GetNameKey(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
         if (!seen.Add(key))
         {
             return;

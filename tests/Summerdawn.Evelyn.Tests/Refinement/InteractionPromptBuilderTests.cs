@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
@@ -6,6 +7,17 @@ namespace Summerdawn.Evelyn.Tests.Refinement;
 
 public sealed class InteractionPromptBuilderTests
 {
+    private readonly IUserIdentityHelper userIdentityHelper = new UserIdentityHelper(
+        Options.Create(
+            new UserIdentityHelperOptions
+            {
+                User = new UserOptions
+                {
+                    EmailAddresses = ["maverick@elemental.ch"],
+                    Names = ["Bjorn Jarisch"],
+                },
+            }));
+
     private readonly InteractionPromptBuilder builder = new(new EmailInteractionPromptBuilder(),
         new LinkedInInteractionPromptBuilder(),
         new EventInteractionPromptBuilder());
@@ -106,12 +118,14 @@ public sealed class InteractionPromptBuilderTests
     {
         var interaction = CreateCalendarInteraction();
         string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
-        var rawContent = new CalendarInteractionRawContent(new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
-            "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, false, "Cafe Example", null,
-            "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
-            [
-                new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-            ]));
+        var rawContent = new CalendarInteractionRawContent(
+            new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
+                "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, false, "Cafe Example", null,
+                "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
+                [
+                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                ]),
+            userIdentityHelper);
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
@@ -133,7 +147,7 @@ public sealed class InteractionPromptBuilderTests
         Assert.Contains(participants, participant => participant.Name == "Bob Example");
     }
 
-    private static EmailInteractionRawContent CreateEmailRawContent() =>
+    private EmailInteractionRawContent CreateEmailRawContent() =>
         new(
             [
                 new EmailMessageRecord(
@@ -152,7 +166,8 @@ public sealed class InteractionPromptBuilderTests
                     [
                         new EmailMessageRecord.Participant("From", "Alice Example", "alice@example.com", 0),
                     ]),
-            ]);
+            ],
+            userIdentityHelper);
 
     private static InteractionEntity CreateInteraction() =>
         new()
@@ -199,7 +214,7 @@ public sealed class InteractionPromptBuilderTests
             ],
         };
 
-    private static CalendarInteractionRawContent CreateCalendarRawContent() =>
+    private CalendarInteractionRawContent CreateCalendarRawContent() =>
         new(
             new CalendarEventRecord(
                 "event-1", "Coffee with Alice", "Meet for coffee", null, "Meet for coffee", "Bjorn Jarisch", "maverick@elemental.ch",
@@ -215,7 +230,8 @@ public sealed class InteractionPromptBuilderTests
                 [
                     new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
                     new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
-                ]));
+                ]),
+            userIdentityHelper);
 
     private static InteractionEntity CreateCalendarInteraction() =>
         new()

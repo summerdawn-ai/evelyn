@@ -19,7 +19,7 @@ public sealed class CalendarEventConversionWorkerTests
 
         await using (var identityContext = fixture.CreateDbContext())
         {
-            await using var contactManager = new ContactManager(identityContext);
+            await using var contactManager = new ContactManager(identityContext, CreateIdentityHelper());
             var aliceParticipant = await contactManager.GetOrCreateInteractionParticipantIdentityAsync("alice@example.com", "Alice Example",
                 DataSourceKind.CalendarEvent, DataSourceMethod.Deterministic);
             var bobParticipant = await contactManager.GetOrCreateInteractionParticipantIdentityAsync("bob@example.com", "Bob Example",
@@ -69,7 +69,7 @@ public sealed class CalendarEventConversionWorkerTests
         }
 
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new CalendarEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -133,7 +133,7 @@ public sealed class CalendarEventConversionWorkerTests
         }
 
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new CalendarEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -169,4 +169,6 @@ public sealed class CalendarEventConversionWorkerTests
                         EmailAddresses = ["maverick@elemental.ch"],
                     },
                 })));
+
+    private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions()));
 }

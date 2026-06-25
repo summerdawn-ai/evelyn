@@ -36,7 +36,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
                 return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
             }
 
-            var connectionDayStartUtc = ParseSourceTimestamp(linkedInIdentity.SourceCreatedUtc)
+            var connectionDayStartUtc = DateTimeOffset.ParseUtcish(linkedInIdentity.SourceCreatedUtc).ToMidnight()
                 ?? throw new InvalidOperationException($"Contact '{contact.Id}' has an unparsable LinkedIn source-created timestamp '{linkedInIdentity.SourceCreatedUtc}'.");
             connectionDayStartUtc = new DateTimeOffset(connectionDayStartUtc.UtcDateTime.Date, TimeSpan.Zero);
             var windowStartUtc = connectionDayStartUtc.AddDays(-AttributionWindowDays);
@@ -138,7 +138,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     private static bool HasEarlierIdentity(ContactEntity contact, string linkedInIdentityId, DateTimeOffset connectionDayStartUtc) =>
         contact.Identities
             .Where(identity => identity.Id != linkedInIdentityId)
-            .Select(identity => ParseSourceTimestamp(identity.SourceCreatedUtc))
+            .Select(identity => DateTimeOffset.ParseUtcish(identity.SourceCreatedUtc).ToMidnight())
             .Any(parsed => parsed is not null && parsed.Value < connectionDayStartUtc);
 
     /// <summary>
@@ -166,19 +166,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
         timestamp.Value < windowEndExclusiveUtc;
 
     /// <summary>
-    /// Parses a source-created identity timestamp into UTC.
-    /// </summary>
-    private static DateTimeOffset? ParseSourceTimestamp(string? value)
-    {
-        string? normalized = ConversionHeuristics.NormalizeDateToUtcMidnight(value);
-        return ConversionHeuristics.ParseUtcish(normalized ?? value);
-    }
-
-    /// <summary>
     /// Parses the best available interaction timestamp into UTC.
     /// </summary>
     private static DateTimeOffset? ParseInteractionTimestamp(InteractionEntity interaction) =>
-        ConversionHeuristics.ParseUtcish(interaction.StartedAtUtc ?? interaction.EndedAtUtc);
+        DateTimeOffset.ParseUtcish(interaction.StartedAtUtc ?? interaction.EndedAtUtc);
 
     /// <summary>
     /// Removes stale inferred participations for the chosen LinkedIn identity, optionally preserving one target interaction.

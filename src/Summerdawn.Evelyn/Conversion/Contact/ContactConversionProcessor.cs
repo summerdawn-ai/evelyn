@@ -1,5 +1,9 @@
+using System.Text.Json;
+
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
+
+using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -20,11 +24,7 @@ public sealed class ContactConversionProcessor
         // Outlook contacts are authoritative enough to seed first-class contacts immediately.
         foreach (var row in contacts)
         {
-            string? displayName = ConversionHeuristics.BestNonEmpty(row.DisplayName, $"{row.GivenName ?? string.Empty} {row.Surname ?? string.Empty}");
-            if (displayName is null)
-            {
-                continue;
-            }
+            string? displayName = NormalizeWhitespace(row.DisplayName);
 
             // Outlook-backed rows use the Graph change key as the only deterministic freshness token.
             string contactSourceReference = SourceReferenceCodec.Contact(row.ContactId);
@@ -39,11 +39,11 @@ public sealed class ContactConversionProcessor
                 SourceReference = contactSourceReference,
                 SourceVersion = sourceVersion,
                 DisplayName = displayName,
-                GivenName = ConversionHeuristics.BestNonEmpty(row.GivenName),
-                FamilyName = ConversionHeuristics.BestNonEmpty(row.Surname),
-                PrimaryCompany = ConversionHeuristics.BestNonEmpty(row.CompanyName),
-                PrimaryTitle = ConversionHeuristics.BestNonEmpty(row.JobTitle),
-                NoteText = ConversionHeuristics.BestNonEmpty(row.PersonalNotes),
+                GivenName = NormalizeWhitespace(row.GivenName),
+                FamilyName = NormalizeWhitespace(row.Surname),
+                PrimaryCompany = NormalizeWhitespace(row.CompanyName),
+                PrimaryTitle = NormalizeWhitespace(row.JobTitle),
+                NoteText = NormalizeWhitespace(row.PersonalNotes),
                 NeedsEnrichment = true,
             };
 
@@ -51,7 +51,7 @@ public sealed class ContactConversionProcessor
                 "Immutable Outlook contact id.", SourceReferenceCodec.OutlookContactIdentity(row.ContactId), sourceVersion, row.CreatedAtUtc);
 
             // Outlook-owned email identities inherit the same source version because the contact row is the only source snapshot we can reconcile against.
-            foreach (string address in ConversionHeuristics.ParseEmailAddresses(row.EmailAddressesJson))
+            foreach (string address in ParseEmailAddresses(row.EmailAddressesJson))
             {
                 AddIdentity(contact, displayName, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 0.95,
                     "Email address from Outlook contact.", SourceReferenceCodec.OutlookEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
@@ -69,11 +69,11 @@ public sealed class ContactConversionProcessor
     /// <summary>
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
-    private static void AddIdentity(MutableContact contact, string displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
+    private static void AddIdentity(MutableContact contact, string? displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
         DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, string? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
-        string? lookupKey = ConversionHeuristics.IdentityLookupKey(type, value);
+        string? lookupKey = GetLookupKey(type, value);
         if (lookupKey is null)
         {
             return;
@@ -84,7 +84,7 @@ public sealed class ContactConversionProcessor
         {
             // Repeated raw evidence should strengthen one durable identity rather than create sibling rows with the same business meaning.
             existing.SourceConfidence = Math.Max(existing.SourceConfidence, confidence);
-            existing.DisplayName = ConversionHeuristics.BestNonEmpty(existing.DisplayName, displayName) ?? displayName;
+            existing.DisplayName = displayName ?? existing.DisplayName;
             existing.SourceReference = sourceReference;
             existing.SourceVersion = sourceVersion;
             return;
@@ -97,8 +97,8 @@ public sealed class ContactConversionProcessor
             DisplayName = displayName,
             Type = type,
             Value = type == ContactIdentityType.EmailAddress
-                ? ConversionHeuristics.NormalizeWhitespace(value).ToLowerInvariant()
-                : ConversionHeuristics.NormalizeWhitespace(value),
+                ? NormalizeWhitespace(value).ToLowerInvariant()
+                : NormalizeWhitespace(value),
             SourceCreatedUtc = sourceCreatedUtc,
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
@@ -107,6 +107,88 @@ public sealed class ContactConversionProcessor
             SourceReference = sourceReference,
             SourceVersion = sourceVersion,
         };
+    }
+
+    /// <summary>
+    /// Produces the normalized value used to index deterministic contact identities by kind.
+    /// </summary>
+    private static string? GetLookupKey(ContactIdentityType identityType, string? value)
+    {
+        string text = NormalizeWhitespace(value) ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
+            ? text.ToLowerInvariant()
+            : text;
+    }
+
+    /// <summary>
+    /// Parses raw Outlook email address payloads into distinct normalized addresses.
+    /// </summary>
+    /// <remarks>
+    /// Outlook contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
+    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
+    /// shapes so imported raw data and test fixtures convert consistently.
+    /// </remarks>
+    private static string[] ParseEmailAddresses(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        var addresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, element.GetString());
+                    continue;
+                }
+
+                if (element.ValueKind == JsonValueKind.Object
+                    && element.TryGetProperty("address", out var addressProperty)
+                    && addressProperty.ValueKind == JsonValueKind.String)
+                {
+                    AddEmailSegments(addresses, addressProperty.GetString());
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+
+        return addresses.ToArray();
+    }
+
+    /// <summary>
+    /// Adds one or more normalized email-address segments to the stable result set.
+    /// </summary>
+    private static void AddEmailSegments(HashSet<string> addresses, string? value)
+    {
+        string normalized = NormalizeWhitespace(value) ?? string.Empty;
+        foreach (string segment in normalized
+                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                     .Select(part => part.Trim('<', '>', '"', '\'')))
+        {
+            if (segment.Contains('@', StringComparison.Ordinal))
+            {
+                addresses.Add(segment);
+            }
+        }
     }
 
     private sealed class MutableContact
@@ -215,7 +297,7 @@ public sealed class ContactConversionProcessor
 
         public required string ContactId { get; init; }
 
-        public required string DisplayName { get; set; }
+        public required string? DisplayName { get; set; }
 
         public required ContactIdentityType Type { get; init; }
 

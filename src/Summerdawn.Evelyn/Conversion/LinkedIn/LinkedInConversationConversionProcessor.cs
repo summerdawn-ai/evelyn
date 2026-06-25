@@ -1,5 +1,8 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.JsonHelper;
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -19,9 +22,9 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
-            string? sourceTitle = ConversionHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
-            string durationText = ConversionHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConversionHeuristics.Pluralize(conversation.Messages.Count, "message")}";
+            string? sourceTitle = InteractionHelper.SummarizeSubjects(conversation.Messages.Select(message => message.ConversationTitle ?? message.Subject));
+            string durationText = InteractionHelper.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
+            string messageText = $"{conversation.Messages.Count} {Pluralize(conversation.Messages.Count, "message")}";
             var candidate = BuildCandidate(conversation, sourceTitle, durationText, messageText);
             var filterResult = interactionFilter.Evaluate(candidate);
             if (filterResult.IsIrrelevant)
@@ -71,7 +74,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
         {
             participants.Add(new InteractionFilterParticipant(null, message.FromName, message.SenderProfileUrl, true, sortOrder++));
 
-            string[] recipientUrls = ConversionHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
+            string[] recipientUrls = ParseAndCleanStringArray(message.RecipientProfileUrlsJson);
             if (recipientUrls.Length == 0)
             {
                 participants.Add(new InteractionFilterParticipant(null, message.ToName, null, false, sortOrder++));
@@ -102,7 +105,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
     /// Builds the sorted participant name list used in the deterministic description text.
     /// </summary>
     private static IReadOnlyList<string> SelectDisplayNames(IReadOnlyList<InteractionFilterParticipant> meaningfulParticipants) => meaningfulParticipants
-        .Select(participant => ConversionHeuristics.BestNonEmpty(participant.Name))
+        .Select(participant => NormalizeWhitespace(participant.Name))
         .Where(name => !string.IsNullOrWhiteSpace(name))
         .Select(name => name!)
         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -161,13 +164,13 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string url = ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl).ToLowerInvariant();
+        string url = (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
         if (url.Length > 0)
         {
             return $"linkedin:{url}";
         }
 
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string name = IdentityHelper.GetNameKey(participant.Name);
         return name.Length == 0 ? string.Empty : $"name:{name}";
     }
 }

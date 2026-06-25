@@ -6,6 +6,8 @@ using Microsoft.Data.Sqlite;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
+using static Summerdawn.Evelyn.HtmlHelper;
+
 namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
@@ -394,7 +396,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             {
                 bodyContentType = body.Str("contentType");
                 bodyContent = body.Str("content");
-                bodyText = HtmlHelper.ExtractPlainText(bodyContentType, bodyContent);
+                bodyText = ExtractPlainText(bodyContentType, bodyContent);
             }
 
             string? categoriesJson = ev.TryGetProperty("categories", out var cats)

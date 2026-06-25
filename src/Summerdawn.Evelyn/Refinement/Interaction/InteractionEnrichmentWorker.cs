@@ -127,7 +127,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         foreach (var suggestedMention in suggestedMentions)
         {
             // Skip obviously weak names before we spend time creating identities for them.
-            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
+            if (IdentityHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
             {
                 continue;
             }
@@ -141,7 +141,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
 
             // Avoid adding duplicates when the mention overlaps names already known from raw participants or
             // existing linked contacts.
-            if (NameOverlaps(suggestedMention.DisplayName, knownNames))
+            if (IdentityHelper.IsOverlappingName(suggestedMention.DisplayName, knownNames))
             {
                 continue;
             }
@@ -167,7 +167,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     SourceMethod = DataSourceMethod.Llm,
                     SourceKind = sourceKind,
                     SourceConfidence = identity.SourceConfidence,
-                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedMention.Evidence, $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'."),
+                    SourceEvidence = suggestedMention.Evidence ?? $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'.",
                 });
         }
 
@@ -265,46 +265,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         dbContext.ChangeTracker.Clear();
-    }
-
-    /// <summary>
-    /// Checks whether a suggested name overlaps an already known participant by normalized full name, or by first/last token when one side is single-part.
-    /// </summary>
-    private static bool NameOverlaps(string? suggestedName, IReadOnlyList<string> knownNames)
-    {
-        if (string.IsNullOrWhiteSpace(suggestedName))
-        {
-            return false;
-        }
-
-        foreach (string knownName in knownNames)
-        {
-            string suggestedNormalized = ConversionHeuristics.NormalizeName(suggestedName);
-            string knownNormalized = ConversionHeuristics.NormalizeName(knownName);
-            if (suggestedNormalized.Length == 0 || knownNormalized.Length == 0)
-            {
-                continue;
-            }
-
-            if (string.Equals(suggestedNormalized, knownNormalized, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            string[] suggestedTokens = suggestedNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            string[] knownTokens = knownNormalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (suggestedTokens.Length == 1 && knownTokens.Contains(suggestedTokens[0], StringComparer.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (knownTokens.Length == 1 && suggestedTokens.Contains(knownTokens[0], StringComparer.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>

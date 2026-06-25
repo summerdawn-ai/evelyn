@@ -1,6 +1,9 @@
 using System.Text;
 
 using Summerdawn.Evelyn.Database.Derived;
+
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -57,7 +60,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {calendarEvent.LocationDisplayName}");
             }
 
-            string preview = ConversionHeuristics.BestNonEmpty(calendarEvent.BodyText, calendarEvent.BodyPreview) ?? string.Empty;
+            string preview = calendarEvent.BodyText ?? calendarEvent.BodyPreview ?? string.Empty;
             if (preview.Length > 0)
             {
                 builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
@@ -139,7 +142,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Title: {calendarEvent.Subject}");
             }
 
-            string? location = ConversionHeuristics.BestNonEmpty(calendarEvent.LocationDisplayName);
+            string? location = NormalizeWhitespace(calendarEvent.LocationDisplayName);
             if (!string.IsNullOrWhiteSpace(location))
             {
                 builder.AppendLine($"Location: {location}");

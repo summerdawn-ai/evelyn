@@ -30,7 +30,7 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = ConversionHeuristics.ParseUtcish(message.SentAtUtc);
+                var currentTimestamp = DateTimeOffset.ParseUtcish(message.SentAtUtc);
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&

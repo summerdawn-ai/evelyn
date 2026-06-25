@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -30,9 +32,9 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     {
         var result = candidate.InteractionType switch
         {
-            InteractionType.EmailConversation => DetectSelfOnlyEmailConversation(candidate)
+            InteractionType.EmailConversation => DetectAutomatedEmailConversation(candidate)
+                ?? DetectSelfOnlyEmailConversation(candidate)
                 ?? DetectTransactionalEmailConversation(candidate)
-                ?? DetectAutomatedEmailConversation(candidate)
                 ?? DetectLargeAudienceEmailConversation(candidate),
             InteractionType.LinkedInConversation => DetectSponsoredLinkedInConversation(candidate)
                 ?? DetectAnonymousLinkedInConversation(candidate),
@@ -74,7 +76,7 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     }
 
     /// <summary>
-    /// Detects email threads that only contain automated senders or recipients once self aliases are removed.
+    /// Detects email threads whose sender is obviously automated so they can be skipped immediately.
     /// </summary>
     private InteractionFilterResult? DetectAutomatedEmailConversation(InteractionFilterCandidate candidate)
     {
@@ -83,17 +85,17 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        var nonSelfParticipants = candidate.Participants
+        var senderParticipants = candidate.Participants
+            .Where(participant => participant.IsSender)
             .Where(participant => !IsBlankParticipant(participant))
-            .Where(participant => !IsUserParticipant(participant))
             .ToArray();
-        if (nonSelfParticipants.Length == 0)
+        if (senderParticipants.Length == 0)
         {
             return null;
         }
 
-        return nonSelfParticipants.All(IsAutomatedParticipant)
-            ? InteractionFilterResult.Filter("The email conversation only contains automated participants after removing the configured user identities.")
+        return senderParticipants.Any(IsAutomatedParticipant)
+            ? InteractionFilterResult.Filter("The email conversation has an automated sender.")
             : null;
     }
 
@@ -108,8 +110,8 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        string normalizedTitle = ConversionHeuristics.NormalizeText(candidate.Title);
-        if (!TransactionalEmailSubjectMarkers.Any(marker => normalizedTitle.Contains(marker, StringComparison.OrdinalIgnoreCase)))
+        string? title = candidate.Title;
+        if (!TransactionalEmailSubjectMarkers.Any(marker => title?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true))
         {
             return null;
         }
@@ -184,8 +186,8 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
             return null;
         }
 
-        string title = ConversionHeuristics.NormalizeText(candidate.Title);
-        return title.Contains("sponsored conversation", StringComparison.OrdinalIgnoreCase)
+        string? title = candidate.Title;
+        return title?.Contains("sponsored conversation", StringComparison.OrdinalIgnoreCase) == true
             ? InteractionFilterResult.Filter("The LinkedIn conversation is marked as a sponsored conversation.")
             : null;
     }
@@ -194,38 +196,36 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// Detects blank participant shells so they never count as meaningful evidence.
     /// </summary>
     private static bool IsBlankParticipant(InteractionFilterParticipant participant) =>
-        ConversionHeuristics.NormalizeWhitespace(participant.Address).Length == 0
-        && ConversionHeuristics.NormalizeWhitespace(participant.Name).Length == 0
-        && ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl).Length == 0;
+        (NormalizeWhitespace(participant.Address) ?? string.Empty).Length == 0
+        && (NormalizeWhitespace(participant.Name) ?? string.Empty).Length == 0
+        && (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0;
 
     /// <summary>
-    /// Detects configured self aliases and the one hard-coded LinkedIn self URL that is not yet configurable.
+    /// Detects configured self aliases across email, display name, and LinkedIn profile URL.
     /// </summary>
     private bool IsUserParticipant(InteractionFilterParticipant participant) =>
-        userIdentityHelper.IsUserEmail(participant.Address)
-        || userIdentityHelper.IsUserName(participant.Name)
-        || (!string.IsNullOrWhiteSpace(participant.LinkedInProfileUrl) && ConversionHeuristics.IsSelf(profileUrl: participant.LinkedInProfileUrl));
+        userIdentityHelper.IsUserIdentity(participant.Address, participant.Name, participant.LinkedInProfileUrl);
 
     /// <summary>
     /// Detects obviously automated email identities so they do not become contacts or interaction evidence.
     /// </summary>
     private static bool IsAutomatedParticipant(InteractionFilterParticipant participant) =>
-        ConversionHeuristics.LooksAutomated(participant.Address, participant.Name);
+        IdentityHeuristics.LooksAutomated(participant.Address, participant.Name);
 
     /// <summary>
     /// Detects the LinkedIn placeholder identity that has no stable profile URL and no usable human name.
     /// </summary>
     private static bool IsAnonymousLinkedInParticipant(InteractionType interactionType, InteractionFilterParticipant participant) =>
         interactionType == InteractionType.LinkedInConversation
-        && ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl).Length == 0
-        && string.Equals(ConversionHeuristics.NormalizeName(participant.Name), "linkedin member", StringComparison.OrdinalIgnoreCase);
+        && (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0
+        && string.Equals(IdentityHelper.GetNameKey(participant.Name), "linkedin member", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Detects a single-token brand-like label such as GitHub or Temu rather than a full personal name.
     /// </summary>
     private static bool LooksLikeSingleTokenBrandLabel(string? value)
     {
-        string normalizedName = ConversionHeuristics.NormalizeName(value);
+        string normalizedName = IdentityHelper.GetNameKey(value);
         if (normalizedName.Length == 0)
         {
             return false;
@@ -240,9 +240,9 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string address = ConversionHeuristics.NormalizeWhitespace(participant.Address).ToLowerInvariant();
-        string url = ConversionHeuristics.NormalizeWhitespace(participant.LinkedInProfileUrl).ToLowerInvariant();
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string address = (NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
+        string url = (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
+        string name = IdentityHelper.GetNameKey(participant.Name);
 
         if (address.Length > 0)
         {

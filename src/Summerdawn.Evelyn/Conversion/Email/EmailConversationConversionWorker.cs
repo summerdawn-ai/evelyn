@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -79,8 +81,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             logger.LogDebug("Updating email interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
-            plan.Target.StartedAtUtc = ConversionHeuristics.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
-            plan.Target.EndedAtUtc = ConversionHeuristics.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
+            plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
+            plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
             updatedCount++;
         }
 
@@ -173,7 +175,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
 
     private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
     {
-        string key = ConversionHeuristics.BestNonEmpty(sourceEvidence) ?? "Filtered deterministically during conversion.";
+        string key = NormalizeWhitespace(sourceEvidence) ?? "Filtered deterministically during conversion.";
         filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
     }
 

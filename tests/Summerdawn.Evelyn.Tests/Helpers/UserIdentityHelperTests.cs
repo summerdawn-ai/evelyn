@@ -22,6 +22,11 @@ public sealed class UserIdentityHelperTests
                         "Björn%",
                         "% Maverick",
                     ],
+                    ProfileUrls =
+                    [
+                        "https://www.linkedin.com/in/singularitopian",
+                        "https://www.linkedin.com/in/bjorn%",
+                    ],
                 },
             }));
 
@@ -85,6 +90,17 @@ public sealed class UserIdentityHelperTests
         ]);
 
         Assert.Equal(["Alice Example", "Bob Example"], result);
+    }
+
+    [Theory]
+    [InlineData("https://www.linkedin.com/in/singularitopian", true)]
+    [InlineData("https://www.linkedin.com/in/bjorn-jarisch", true)]
+    [InlineData("https://www.linkedin.com/in/alice-example", false)]
+    public void IsUserProfileUrl_MatchesConfiguredPatterns(string value, bool expected)
+    {
+        bool result = helper.IsUserProfileUrl(value);
+
+        Assert.Equal(expected, result);
     }
 
     [Fact]

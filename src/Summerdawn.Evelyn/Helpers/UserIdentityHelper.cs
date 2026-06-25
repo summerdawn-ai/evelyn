@@ -9,10 +9,11 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 {
     private readonly string[] userEmailPatterns = GetPatterns(options.Value.User.EmailAddresses);
     private readonly string[] userNamePatterns = GetPatterns(options.Value.User.Names);
+    private readonly string[] userProfileUrlPatterns = GetPatterns(options.Value.User.ProfileUrls);
 
     /// <inheritdoc />
     public bool IsUserEmail(string? value) =>
-        MatchesAny(value, userEmailPatterns, NormalizeForEmail);
+        MatchesAny(value, userEmailPatterns, IdentityHelper.NormalizeEmail);
 
     /// <inheritdoc />
     public string[] RemoveUserEmails(IEnumerable<string?> values) =>
@@ -20,11 +21,19 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserName(string? value) =>
-        MatchesAny(value, userNamePatterns, NormalizeForName);
+        MatchesAny(value, userNamePatterns, IdentityHelper.GetNameKey);
 
     /// <inheritdoc />
     public string[] RemoveUserNames(IEnumerable<string?> values) =>
         RemoveMatches(values, IsUserName);
+
+    /// <inheritdoc />
+    public bool IsUserProfileUrl(string? value) =>
+        MatchesAny(value, userProfileUrlPatterns, IdentityHelper.NormalizeProfileUrl);
+
+    /// <inheritdoc />
+    public bool IsUserIdentity(string? address, string? name, string? profileUrl) =>
+        IsUserEmail(address) || IsUserName(name) || IsUserProfileUrl(profileUrl);
 
     /// <summary>
     /// Removes null, blank, and whitespace-only entries and trims the remaining patterns once up front.
@@ -100,18 +109,6 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
             value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
             value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
     }
-
-    /// <summary>
-    /// Trims and lower-cases email addresses for stable matching.
-    /// </summary>
-    private static string NormalizeForEmail(string? value) =>
-        value?.Trim().ToLowerInvariant() ?? string.Empty;
-
-    /// <summary>
-    /// Applies the repository's broader name normalization so configured names match common variants.
-    /// </summary>
-    private static string NormalizeForName(string? value) =>
-        ConversionHeuristics.NormalizeName(value);
 
     private static string NormalizePattern(string pattern, Func<string?, string> normalize)
     {

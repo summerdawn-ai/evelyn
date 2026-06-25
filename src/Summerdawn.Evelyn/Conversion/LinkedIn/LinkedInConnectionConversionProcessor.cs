@@ -1,5 +1,9 @@
+using System.Globalization;
+
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
+
+using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
@@ -20,14 +24,13 @@ public sealed class LinkedInConnectionConversionProcessor
         // LinkedIn connections currently seed only identities so later deduplication can attach them to contacts.
         foreach (var row in linkedInConnections)
         {
-            string profileUrl = ConversionHeuristics.NormalizeWhitespace(row.ProfileUrl);
+            string profileUrl = NormalizeWhitespace(row.ProfileUrl);
             if (profileUrl.Length == 0)
             {
                 continue;
             }
 
-            string? displayName = ConversionHeuristics.CleanLinkedInDisplayName(
-                ConversionHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}"));
+            string? displayName = row.FullName;
 
             identities.Add(
                 new ContactIdentityEntity
@@ -36,7 +39,7 @@ public sealed class LinkedInConnectionConversionProcessor
                     DisplayName = displayName,
                     Type = ContactIdentityType.LinkedInProfileUrl,
                     Value = profileUrl,
-                    SourceCreatedUtc = ConversionHeuristics.NormalizeDateToUtcMidnight(row.ConnectedOn),
+                    SourceCreatedUtc = BuildUtcMidnightTimestamp(row.ConnectedOn),
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConnection,
                     SourceConfidence = 1.0,
@@ -50,4 +53,14 @@ public sealed class LinkedInConnectionConversionProcessor
             .ThenBy(identity => identity.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
+
+    /// <summary>
+    /// Converts a LinkedIn connection date into a UTC-midnight timestamp string.
+    /// </summary>
+    private static string? BuildUtcMidnightTimestamp(string? connectedOn) =>
+        string.IsNullOrWhiteSpace(connectedOn)
+            ? null
+            : DateOnly.Parse(connectedOn, CultureInfo.InvariantCulture)
+            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+            .ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 }

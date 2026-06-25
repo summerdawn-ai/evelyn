@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -168,11 +170,11 @@ public static class SourceReferenceCodec
             return string.Empty;
         }
 
-        var parsed = ConversionHeuristics.ParseUtcish(value);
+        var parsed = DateTimeOffset.ParseUtcish(value);
         return parsed?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
     }
 
-    private static string NormalizePrimarySegment(string value) => ConversionHeuristics.NormalizeWhitespace(value);
+    private static string NormalizePrimarySegment(string value) => NormalizeWhitespace(value);
 
     private static string NormalizeEmailSegment(string value) => NormalizePrimarySegment(value).ToLowerInvariant();
 }

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS Contact (
     Id              TEXT NOT NULL PRIMARY KEY,
-    DisplayName     TEXT NOT NULL,
+    DisplayName     TEXT,
     GivenName       TEXT,
     FamilyName      TEXT,
     PrimaryCompany  TEXT,

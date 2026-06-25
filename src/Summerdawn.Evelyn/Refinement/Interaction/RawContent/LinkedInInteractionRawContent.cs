@@ -1,12 +1,15 @@
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.JsonHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
 /// Represents the raw LinkedIn messages loaded for one LinkedIn interaction.
 /// </summary>
 /// <param name="Messages">The raw LinkedIn messages in the interaction window.</param>
-public sealed record LinkedInInteractionRawContent(IReadOnlyList<LinkedInMessageRecord> Messages)
+/// <param name="UserIdentityHelper">The configured user identity helper.</param>
+public sealed record LinkedInInteractionRawContent(IReadOnlyList<LinkedInMessageRecord> Messages, IUserIdentityHelper UserIdentityHelper)
     : InteractionRawContent
 {
     /// <inheritdoc />
@@ -19,18 +22,18 @@ public sealed record LinkedInInteractionRawContent(IReadOnlyList<LinkedInMessage
 
             foreach (var message in Messages)
             {
-                AddParticipant(participants, seen, null, message.FromName, message.SenderProfileUrl);
+                AddParticipant(participants, seen, UserIdentityHelper, null, message.FromName, message.SenderProfileUrl);
 
-                string[] urls = ConversionHeuristics.ParseStringArray(message.RecipientProfileUrlsJson);
+                string[] urls = ParseAndCleanStringArray(message.RecipientProfileUrlsJson);
                 if (urls.Length == 0)
                 {
-                    AddParticipant(participants, seen, null, message.ToName, null);
+                    AddParticipant(participants, seen, UserIdentityHelper, null, message.ToName, null);
                     continue;
                 }
 
                 foreach (string url in urls)
                 {
-                    AddParticipant(participants, seen, null, message.ToName, url);
+                    AddParticipant(participants, seen, UserIdentityHelper, null, message.ToName, url);
                 }
             }
 

@@ -1,9 +1,22 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Helpers;
 
 public sealed class ContactManagerTests
 {
+    private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions()));
+
+    private static IUserIdentityHelper CreateConfiguredIdentityHelper() => new UserIdentityHelper(
+        Options.Create(
+            new UserIdentityHelperOptions
+            {
+                User = new UserOptions
+                {
+                    ProfileUrls = ["https://www.linkedin.com/in/singularitopian"],
+                },
+            }));
+
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithExistingMatchingParticipantIdentity_ReusesIt()
     {
@@ -49,7 +62,7 @@ public sealed class ContactManagerTests
                 ],
             });
 
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             "Alice@Example.com",
             "Alice Example",
@@ -96,7 +109,7 @@ public sealed class ContactManagerTests
                 ],
             });
 
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             "alice@example.com",
             "Alice Maiden",
@@ -117,7 +130,7 @@ public sealed class ContactManagerTests
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNoExistingNullValue_CreatesUnresolvedIdentity()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
 
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             null,
@@ -139,7 +152,7 @@ public sealed class ContactManagerTests
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithUppercaseEmail_StoresLowercaseIdentity()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
 
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             "Bob.Example@Example.COM",
@@ -183,7 +196,7 @@ public sealed class ContactManagerTests
                 ],
             });
 
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             null,
             "Alice Example",
@@ -229,7 +242,7 @@ public sealed class ContactManagerTests
                 ],
             });
 
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
             null,
             "Alice Maiden",
@@ -295,7 +308,7 @@ public sealed class ContactManagerTests
 
         await dbContext.SaveChangesAsync();
 
-        await using var manager = new ContactManager(fixture.CreateDbContext());
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionMentionIdentityAsync(
             "interaction-1",
             "Charles Bennett",
@@ -314,8 +327,7 @@ public sealed class ContactManagerTests
     public async Task GetOrCreateInteractionMentionIdentityAsync_WithNoExistingMention_CreatesUnresolvedIdentity()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await using var manager = new ContactManager(fixture.CreateDbContext());
-
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionMentionIdentityAsync(
             "interaction-1",
             "Charles Bennett",
@@ -332,6 +344,24 @@ public sealed class ContactManagerTests
         Assert.Equal("Charles Bennett", identity.DisplayName);
         Assert.Contains("mentioned in dinner note", identity.SourceEvidence);
         Assert.Single(identities, candidate => candidate.Type == ContactIdentityType.InteractionMention);
+    }
+
+    [Fact]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithConfiguredProfileUrl_ReturnsNull()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateConfiguredIdentityHelper());
+
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            "https://www.linkedin.com/in/singularitopian",
+            "Björn Jarisch",
+            DataSourceKind.LinkedInConversation,
+            DataSourceMethod.Deterministic);
+
+        var identities = await fixture.LoadContactIdentitiesAsync();
+
+        Assert.Null(identity);
+        Assert.Empty(identities);
     }
 
     private sealed class DerivedDatabaseFixture : IAsyncDisposable

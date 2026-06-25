@@ -3,6 +3,9 @@ using System.Text;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.JsonHelper;
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -65,7 +68,7 @@ public sealed class ContactPromptBuilder
             AppendIfPresent(builder, "Family name", context.RawOutlookContact.Surname);
             AppendIfPresent(builder, "Company", context.RawOutlookContact.CompanyName);
             AppendIfPresent(builder, "Job title", context.RawOutlookContact.JobTitle);
-            AppendIfPresent(builder, "Categories", JoinValues(ConversionHeuristics.ParseStringArray(context.RawOutlookContact.CategoriesJson)));
+            AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawOutlookContact.CategoriesJson)));
             AppendIfPresent(builder, "Created at UTC", context.RawOutlookContact.CreatedAtUtc);
             AppendIfPresent(builder, "Last modified at UTC", context.RawOutlookContact.LastModifiedAtUtc);
             AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawOutlookContact.PersonalNotes));
@@ -288,7 +291,7 @@ public sealed class ContactPromptBuilder
         builder.AppendLine("Employment history:");
         foreach (var position in profile.Positions)
         {
-            string role = ConversionHeuristics.BestNonEmpty(position.Title, position.CompanyName) ?? "Unspecified role";
+            string role = position.Title ?? "Unspecified role";
             string companySuffix = !string.IsNullOrWhiteSpace(position.CompanyName) &&
                 !string.Equals(position.CompanyName, position.Title, StringComparison.OrdinalIgnoreCase)
                 ? $" @ {position.CompanyName}"
@@ -325,12 +328,12 @@ public sealed class ContactPromptBuilder
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
             .Take(6))
         {
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? interaction.Type.ToString();
+            string label = GetLabel(interaction);
             string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
             builder.AppendLine(
                 timeframe is null
-                    ? $"- {interaction.Type}: {ConversionHeuristics.NormalizeWhitespace(label)}"
-                    : $"- {interaction.Type} ({timeframe}): {ConversionHeuristics.NormalizeWhitespace(label)}");
+                    ? $"- {interaction.Type}: {NormalizeWhitespace(label)}"
+                    : $"- {interaction.Type} ({timeframe}): {NormalizeWhitespace(label)}");
         }
     }
 
@@ -370,7 +373,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in candidateEvents)
         {
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            string label = GetLabel(interaction);
             builder.AppendLine($"- Event id: {interaction.Id}");
             builder.AppendLine($"  When: {interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown"}");
             builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
@@ -500,8 +503,8 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in interactions)
         {
-            string when = ConversionHeuristics.BestNonEmpty(interaction.StartedAtUtc, interaction.EndedAtUtc) ?? "unknown";
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            string when = interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown";
+            string label = GetLabel(interaction);
             builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
@@ -549,6 +552,12 @@ public sealed class ContactPromptBuilder
             }
         }
     }
+
+    /// <summary>
+    /// Chooses the best available interaction label using the preferred description, summary, then title order.
+    /// </summary>
+    private static string GetLabel(InteractionEntity interaction) =>
+        interaction.Description ?? interaction.Summary ?? interaction.Title ?? "(no title/summary)";
 
     /// <summary>
     /// Gets the earliest source-created timestamp across the supplied identities, optionally filtered by type.

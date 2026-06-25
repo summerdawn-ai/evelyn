@@ -32,7 +32,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = ConversionHeuristics.ParseUtcish(GetSortTimestamp(message));
+                var currentTimestamp = DateTimeOffset.ParseUtcish(GetSortTimestamp(message));
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&

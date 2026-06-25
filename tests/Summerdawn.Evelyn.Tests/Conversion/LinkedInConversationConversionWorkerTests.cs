@@ -31,7 +31,7 @@ public sealed class LinkedInConversationConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new LinkedInConversationConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -58,7 +58,7 @@ public sealed class LinkedInConversationConversionWorkerTests
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var workerContext = fixture.CreateDbContext();
-        await using var workerContactManager = new ContactManager(workerContext);
+        await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new LinkedInConversationConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
@@ -90,4 +90,6 @@ public sealed class LinkedInConversationConversionWorkerTests
                         Names = ["Björn%"],
                     },
                 })));
+
+    private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions()));
 }

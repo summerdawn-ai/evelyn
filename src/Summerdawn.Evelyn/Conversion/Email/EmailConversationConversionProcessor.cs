@@ -1,5 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 
+using static Summerdawn.Evelyn.StringHelper;
+
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -21,9 +23,9 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
 
         foreach (var conversation in conversations.OrderBy(item => item.SourceReference, StringComparer.OrdinalIgnoreCase))
         {
-            string? title = ConversionHeuristics.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
-            string durationText = ConversionHeuristics.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConversionHeuristics.Pluralize(conversation.Messages.Count, "message")}";
+            string? title = InteractionHelper.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
+            string durationText = InteractionHelper.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
+            string messageText = $"{conversation.Messages.Count} {Pluralize(conversation.Messages.Count, "message")}";
             string description = title is null
                 ? $"Email conversation across {durationText} and {messageText}"
                 : $"Email thread '{title}' across {durationText} and {messageText}";
@@ -96,8 +98,8 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
                 {
                     Participant = representative with
                     {
-                        Name = group.Select(participant => ConversionHeuristics.BestNonEmpty(participant.Name)).FirstOrDefault(name => name is not null),
-                        Address = group.Select(participant => ConversionHeuristics.BestNonEmpty(participant.Address)).FirstOrDefault(address => address is not null),
+                        Name = group.Select(participant => NormalizeWhitespace(participant.Name)).FirstOrDefault(name => name is not null),
+                        Address = group.Select(participant => NormalizeWhitespace(participant.Address)).FirstOrDefault(address => address is not null),
                     },
                     Count = group.Count(),
                     HasSender = group.Any(participant => participant.IsSender),
@@ -159,13 +161,13 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
     /// </summary>
     private static string GetParticipantKey(InteractionFilterParticipant participant)
     {
-        string address = ConversionHeuristics.NormalizeWhitespace(participant.Address).ToLowerInvariant();
+        string address = (NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
         if (address.Length > 0)
         {
             return $"email:{address}";
         }
 
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string name = IdentityHelper.GetNameKey(participant.Name);
         return name.Length == 0 ? string.Empty : $"name:{name}";
     }
 }

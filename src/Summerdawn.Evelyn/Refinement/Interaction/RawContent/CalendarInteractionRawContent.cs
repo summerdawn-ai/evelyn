@@ -6,7 +6,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// Represents the raw calendar event loaded for one calendar interaction.
 /// </summary>
 /// <param name="CalendarEvent">The raw calendar event row, when one exists.</param>
-public sealed record CalendarInteractionRawContent(CalendarEventRecord? CalendarEvent) : InteractionRawContent
+/// <param name="UserIdentityHelper">The configured user identity helper.</param>
+public sealed record CalendarInteractionRawContent(CalendarEventRecord? CalendarEvent, IUserIdentityHelper UserIdentityHelper) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates
@@ -18,12 +19,12 @@ public sealed record CalendarInteractionRawContent(CalendarEventRecord? Calendar
 
             if (CalendarEvent is not null)
             {
-                AddParticipant(participants, seen, CalendarEvent.OrganizerAddress, CalendarEvent.OrganizerName, null);
+                AddParticipant(participants, seen, UserIdentityHelper, CalendarEvent.OrganizerAddress, CalendarEvent.OrganizerName, null);
             }
 
             foreach (var attendee in CalendarEvent?.Attendees ?? [])
             {
-                AddParticipant(participants, seen, attendee.Address, attendee.DisplayName, null);
+                AddParticipant(participants, seen, UserIdentityHelper, attendee.Address, attendee.DisplayName, null);
             }
 
             return participants;

@@ -21,6 +21,10 @@ public sealed class InteractionFilterTests
                         [
                             "Björn%",
                         ],
+                        ProfileUrls =
+                        [
+                            "https://www.linkedin.com/in/singularitopian",
+                        ],
                     },
                 })));
 
@@ -45,7 +49,7 @@ public sealed class InteractionFilterTests
 
     [Theory]
     [InlineData("Temu", "temu@orders.temu.com", "Your Temu order confirmation (#PO-192-01249861038630631)", "The email conversation looks like transactional system mail based on its subject and non-person sender labels.")]
-    [InlineData("GitHub", "notifications@github.com", "[summerdawn-ai/kagami] Investigating CLI interface and sync architecture", "The email conversation only contains automated participants after removing the configured user identities.")]
+    [InlineData("GitHub", "notifications@github.com", "[summerdawn-ai/kagami] Investigating CLI interface and sync architecture", "The email conversation has an automated sender.")]
     public void Evaluate_WithAutomatedEmailConversation_FiltersAsIrrelevant(string senderName, string senderAddress, string subject, string expectedReason)
     {
         var candidate = new InteractionFilterCandidate(
