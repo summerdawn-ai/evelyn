@@ -17,7 +17,7 @@ public sealed class LinkedInInteractionPromptBuilder
     public string BuildFilterPrompt(InteractionEntity interaction, LinkedInInteractionRawContent rawContent)
     {
         var messages = rawContent.Messages;
-        string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
+        string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
         var builder = new StringBuilder();
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
@@ -34,7 +34,7 @@ public sealed class LinkedInInteractionPromptBuilder
 
         string[] participantNames = rawContent.ParticipantCandidates
             .Select(participant => participant.Name)
-            .Concat(linkedContactNames)
+            .Concat(existingParticipantNames)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -75,16 +75,16 @@ public sealed class LinkedInInteractionPromptBuilder
     {
         var messages = rawContent.Messages;
         var rawParticipants = rawContent.ParticipantCandidates;
-        string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
-        string?[] promptNames = linkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
+        string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
+        string?[] promptNames = existingParticipantNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
-        string[] fullParticipantNames = linkedContactNames
+        string[] fullParticipantNames = existingParticipantNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        string[] displayParticipants = linkedContactNames
+        string[] displayParticipants = existingParticipantNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => InteractionPromptHelper.PreferredDisplayName(name, displayNameMap))
@@ -116,7 +116,7 @@ public sealed class LinkedInInteractionPromptBuilder
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionPromptHelper.InferDirection(messages, linkedContactNames, static message => message.FromName);
+        string? direction = InteractionPromptHelper.InferDirection(messages, existingParticipantNames, static message => message.FromName);
         if (direction is not null)
         {
             builder.AppendLine($"Direction: {direction}");

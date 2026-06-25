@@ -63,10 +63,10 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // participants. The later agent suggestions are compared against this set so we do not create
             // duplicate participations for the same person under slightly different names.
             var rawParticipants = rawContent.ParticipantCandidates;
-            string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
+            string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
             string[] knownNames =
             [
-                .. linkedContactNames,
+                .. existingParticipantNames,
                 .. rawParticipants
                     .Select(participant => participant.Name)
                     .Where(name => !string.IsNullOrWhiteSpace(name))

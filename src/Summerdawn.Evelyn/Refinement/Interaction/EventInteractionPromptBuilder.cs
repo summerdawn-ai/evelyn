@@ -17,7 +17,7 @@ public sealed class EventInteractionPromptBuilder
     public string BuildFilterPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
         var calendarEvent = rawContent.CalendarEvent;
-        string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
+        string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
         var builder = new StringBuilder();
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
@@ -34,7 +34,7 @@ public sealed class EventInteractionPromptBuilder
 
         string[] participantNames = rawContent.ParticipantCandidates
             .Select(participant => participant.Name)
-            .Concat(linkedContactNames)
+            .Concat(existingParticipantNames)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -77,16 +77,16 @@ public sealed class EventInteractionPromptBuilder
     {
         var calendarEvent = rawContent.CalendarEvent;
         var rawParticipants = rawContent.ParticipantCandidates;
-        string[] linkedContactNames = InteractionPromptHelper.GetLinkedContactNames(interaction);
-        string?[] promptNames = linkedContactNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
+        string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
+        string?[] promptNames = existingParticipantNames.Concat(rawParticipants.Select(participant => participant.Name)).ToArray();
         var displayNameMap = InteractionPromptHelper.BuildDisplayNameMap(promptNames);
-        string[] fullParticipantNames = linkedContactNames
+        string[] fullParticipantNames = existingParticipantNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        string[] displayParticipants = linkedContactNames
+        string[] displayParticipants = existingParticipantNames
             .Concat(rawParticipants.Select(participant => participant.Name))
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => InteractionPromptHelper.PreferredDisplayName(name, displayNameMap))
@@ -123,7 +123,7 @@ public sealed class EventInteractionPromptBuilder
         if (calendarEvent is not null)
         {
             string organizer = InteractionPromptHelper.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
-            string? userRole = InteractionPromptHelper.InferCalendarUserRole(calendarEvent.OrganizerName, linkedContactNames);
+            string? userRole = InteractionPromptHelper.InferCalendarUserRole(calendarEvent.OrganizerName, existingParticipantNames);
             if (userRole is not null)
             {
                 builder.AppendLine($"User role: {userRole}");
