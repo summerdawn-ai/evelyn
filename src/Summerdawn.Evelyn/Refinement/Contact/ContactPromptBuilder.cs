@@ -327,7 +327,7 @@ public sealed class ContactPromptBuilder
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
             .Take(6))
         {
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? interaction.Type.ToString();
+            string label = GetLabel(interaction);
             string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
             builder.AppendLine(
                 timeframe is null
@@ -372,7 +372,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in candidateEvents)
         {
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            string label = GetLabel(interaction);
             builder.AppendLine($"- Event id: {interaction.Id}");
             builder.AppendLine($"  When: {interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown"}");
             builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
@@ -503,7 +503,7 @@ public sealed class ContactPromptBuilder
         foreach (var interaction in interactions)
         {
             string when = interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown";
-            string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
+            string label = GetLabel(interaction);
             builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
@@ -551,6 +551,12 @@ public sealed class ContactPromptBuilder
             }
         }
     }
+
+    /// <summary>
+    /// Chooses the best available interaction label using the preferred description, summary, then title order.
+    /// </summary>
+    private static string GetLabel(InteractionEntity interaction) =>
+        interaction.Description ?? interaction.Summary ?? interaction.Title ?? "(no title/summary)";
 
     /// <summary>
     /// Gets the earliest source-created timestamp across the supplied identities, optionally filtered by type.

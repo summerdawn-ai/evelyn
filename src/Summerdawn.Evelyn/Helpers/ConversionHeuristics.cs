@@ -279,19 +279,6 @@ internal static class ConversionHeuristics
         count == 1 ? singular : plural ?? $"{singular}s";
 
     /// <summary>
-    /// Returns the longest non-empty normalized string from a set of candidates.
-    /// </summary>
-    public static string? BestNonEmpty(params string?[] values)
-    {
-        string[] cleaned = values
-            .Select(value => NormalizeWhitespace(value) ?? string.Empty)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .ToArray();
-
-        return cleaned.Length == 0 ? null : cleaned.OrderByDescending(value => value.Length).First();
-    }
-
-    /// <summary>
     /// Normalizes a date-only or date-time string to a UTC-midnight timestamp when possible.
     /// </summary>
     public static string? NormalizeDateToUtcMidnight(string? value)
