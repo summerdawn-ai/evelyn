@@ -290,7 +290,7 @@ public sealed class ContactPromptBuilder
         builder.AppendLine("Employment history:");
         foreach (var position in profile.Positions)
         {
-            string role = ConversionHeuristics.BestNonEmpty(position.Title, position.CompanyName) ?? "Unspecified role";
+            string role = position.Title ?? "Unspecified role";
             string companySuffix = !string.IsNullOrWhiteSpace(position.CompanyName) &&
                 !string.Equals(position.CompanyName, position.Title, StringComparison.OrdinalIgnoreCase)
                 ? $" @ {position.CompanyName}"
@@ -502,7 +502,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in interactions)
         {
-            string when = ConversionHeuristics.BestNonEmpty(interaction.StartedAtUtc, interaction.EndedAtUtc) ?? "unknown";
+            string when = interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown";
             string label = ConversionHeuristics.BestNonEmpty(interaction.Title, interaction.Summary, interaction.Description) ?? "(no title/summary)";
             builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
 

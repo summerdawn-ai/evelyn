@@ -60,7 +60,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {calendarEvent.LocationDisplayName}");
             }
 
-            string preview = ConversionHeuristics.BestNonEmpty(calendarEvent.BodyText, calendarEvent.BodyPreview) ?? string.Empty;
+            string preview = calendarEvent.BodyText ?? calendarEvent.BodyPreview ?? string.Empty;
             if (preview.Length > 0)
             {
                 builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");

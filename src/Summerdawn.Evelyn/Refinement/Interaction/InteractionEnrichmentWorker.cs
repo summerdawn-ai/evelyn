@@ -167,7 +167,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     SourceMethod = DataSourceMethod.Llm,
                     SourceKind = sourceKind,
                     SourceConfidence = identity.SourceConfidence,
-                    SourceEvidence = ConversionHeuristics.BestNonEmpty(suggestedMention.Evidence, $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'."),
+                    SourceEvidence = suggestedMention.Evidence ?? $"Suggested by interaction enrichment for '{suggestedMention.DisplayName}'.",
                 });
         }
 
