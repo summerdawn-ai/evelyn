@@ -67,8 +67,8 @@ public static class EmailConversationExtender
             return null;
         }
 
-        var startedAtUtc = ConversionHeuristics.ParseUtcish(parsed.First ?? interaction.StartedAtUtc);
-        var endedAtUtc = ConversionHeuristics.ParseUtcish(parsed.Last ?? interaction.EndedAtUtc);
+        var startedAtUtc = DateTimeOffset.ParseUtcish(parsed.First ?? interaction.StartedAtUtc);
+        var endedAtUtc = DateTimeOffset.ParseUtcish(parsed.Last ?? interaction.EndedAtUtc);
         if (startedAtUtc is null || endedAtUtc is null)
         {
             return null;
@@ -82,8 +82,8 @@ public static class EmailConversationExtender
     /// </summary>
     public static ExistingConversationWindow CreateExistingWindow(InteractionEntity interaction)
     {
-        var startedAtUtc = ConversionHeuristics.ParseUtcish(interaction.StartedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include a start timestamp.");
-        var endedAtUtc = ConversionHeuristics.ParseUtcish(interaction.EndedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include an end timestamp.");
+        var startedAtUtc = DateTimeOffset.ParseUtcish(interaction.StartedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include a start timestamp.");
+        var endedAtUtc = DateTimeOffset.ParseUtcish(interaction.EndedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include an end timestamp.");
         var parsed = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
         string conversationId = parsed?.ConversationId ?? throw new InvalidOperationException("Converted email conversations must include a conversation id in the source reference.");
 
@@ -96,8 +96,8 @@ public static class EmailConversationExtender
     public static ConversationPlan PlanConversation(SplitEmailConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
     {
         var effectiveMaximumGap = maximumGap ?? DefaultMaximumGap;
-        var newStart = ConversionHeuristics.ParseUtcish(conversation.StartedAtUtc);
-        var newEnd = ConversionHeuristics.ParseUtcish(conversation.EndedAtUtc);
+        var newStart = DateTimeOffset.ParseUtcish(conversation.StartedAtUtc);
+        var newEnd = DateTimeOffset.ParseUtcish(conversation.EndedAtUtc);
         if (newStart is null || newEnd is null)
         {
             // If the incoming window bounds are unparsable, pass the window through unchanged instead of trying to guess how it should merge.
@@ -139,8 +139,8 @@ public static class EmailConversationExtender
         }
 
         var adjustedWindow = RebuildWindow(conversation, adjustedStart, adjustedEnd);
-        if (target is not null && adjustedWindow is not null && target.StartedAtUtc == ConversionHeuristics.ParseUtcish(adjustedWindow.StartedAtUtc)
-            && target.EndedAtUtc == ConversionHeuristics.ParseUtcish(adjustedWindow.EndedAtUtc))
+        if (target is not null && adjustedWindow is not null && target.StartedAtUtc == DateTimeOffset.ParseUtcish(adjustedWindow.StartedAtUtc)
+            && target.EndedAtUtc == DateTimeOffset.ParseUtcish(adjustedWindow.EndedAtUtc))
         {
             return new ConversationPlan(ConversationPlanStatus.Skip, null, null);
         }
@@ -161,7 +161,7 @@ public static class EmailConversationExtender
             .Where(
                 message =>
                 {
-                    var timestamp = ConversionHeuristics.ParseUtcish(GetSortTimestamp(message));
+                    var timestamp = DateTimeOffset.ParseUtcish(GetSortTimestamp(message));
                     return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
                 })
             .ToArray();

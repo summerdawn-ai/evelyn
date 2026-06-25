@@ -81,8 +81,8 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             logger.LogDebug("Updating LinkedIn interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
-            plan.Target.StartedAtUtc = ConversionHeuristics.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
-            plan.Target.EndedAtUtc = ConversionHeuristics.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
+            plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
+            plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
             updatedCount++;
         }
 

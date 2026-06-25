@@ -171,14 +171,14 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     private static DateTimeOffset? ParseSourceTimestamp(string? value)
     {
         string? normalized = ConversionHeuristics.NormalizeDateToUtcMidnight(value);
-        return ConversionHeuristics.ParseUtcish(normalized ?? value);
+        return DateTimeOffset.ParseUtcish(normalized ?? value);
     }
 
     /// <summary>
     /// Parses the best available interaction timestamp into UTC.
     /// </summary>
     private static DateTimeOffset? ParseInteractionTimestamp(InteractionEntity interaction) =>
-        ConversionHeuristics.ParseUtcish(interaction.StartedAtUtc ?? interaction.EndedAtUtc);
+        DateTimeOffset.ParseUtcish(interaction.StartedAtUtc ?? interaction.EndedAtUtc);
 
     /// <summary>
     /// Removes stale inferred participations for the chosen LinkedIn identity, optionally preserving one target interaction.

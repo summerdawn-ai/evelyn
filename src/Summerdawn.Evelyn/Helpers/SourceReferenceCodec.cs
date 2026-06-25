@@ -170,7 +170,7 @@ public static class SourceReferenceCodec
             return string.Empty;
         }
 
-        var parsed = ConversionHeuristics.ParseUtcish(value);
+        var parsed = DateTimeOffset.ParseUtcish(value);
         return parsed?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
     }
 

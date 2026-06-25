@@ -235,27 +235,12 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Parses loose UTC-like timestamps used throughout the raw exports and normalizes them to UTC.
-    /// </summary>
-    public static DateTimeOffset? ParseUtcish(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return DateTimeOffset.TryParse(value.Replace("Z", "+00:00", StringComparison.Ordinal), out var parsed)
-            ? parsed.ToUniversalTime()
-            : null;
-    }
-
-    /// <summary>
     /// Converts an interaction date range into a short human-readable span in days.
     /// </summary>
     public static string DescribeDaySpan(string? startedAtUtc, string? endedAtUtc)
     {
-        var started = ParseUtcish(startedAtUtc);
-        var ended = ParseUtcish(endedAtUtc);
+        var started = DateTimeOffset.ParseUtcish(startedAtUtc);
+        var ended = DateTimeOffset.ParseUtcish(endedAtUtc);
 
         if (started is null)
         {
@@ -292,7 +277,7 @@ internal static class ConversionHeuristics
             return dateOnly.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
         }
 
-        var parsed = ParseUtcish(value);
+        var parsed = DateTimeOffset.ParseUtcish(value);
         return parsed?.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
     }
 
