@@ -26,12 +26,14 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
         int createdCount = 0;
         int updatedCount = 0;
         int skippedCount = 0;
+        var filteredReasons = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var conversation in emailConversations)
         {
             var plan = EmailConversationExtender.PlanConversation(conversation, existingInteractions);
             if (plan.Status == EmailConversationExtender.ConversationPlanStatus.Skip)
             {
+                logger.LogDebug("Skipping email conversation {SourceReference} because the extender requested a skip.", conversation.SourceReference);
                 skippedCount++;
                 continue;
             }
@@ -40,13 +42,27 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             var convertedInteractions = await emailConversationConversionProcessor.ConvertAsync([window], cancellationToken);
             if (convertedInteractions.Count == 0)
             {
+                logger.LogDebug("Skipping email conversation {SourceReference} because conversion produced no interaction.", window.SourceReference);
                 skippedCount++;
                 continue;
             }
 
             var converted = convertedInteractions[0];
+            if (converted.IsIrrelevant)
+            {
+                IncrementReason(filteredReasons, converted.SourceEvidence);
+                logger.LogDebug(
+                    "Skipping email interaction {InteractionId} from source {SourceReference} because deterministic conversion filtered it: {Reason}",
+                    converted.Id,
+                    converted.SourceReference,
+                    converted.SourceEvidence);
+                skippedCount++;
+                continue;
+            }
+
             if (plan.Target is null)
             {
+                logger.LogDebug("Creating email interaction {InteractionId} from source {SourceReference}.", converted.Id, converted.SourceReference);
                 await dbContext.Interactions.AddAsync(converted, cancellationToken);
                 var createdWindow = EmailConversationExtender.TryCreateExistingWindow(converted);
                 if (createdWindow is not null)
@@ -60,6 +76,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             var trackedExisting = await dbContext.Interactions
                 .Include(interaction => interaction.Participations)
                 .SingleAsync(interaction => interaction.Id == plan.Target.InteractionId, cancellationToken);
+            logger.LogDebug("Updating email interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
             plan.Target.StartedAtUtc = ConversionHeuristics.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
@@ -71,10 +88,12 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
         dbContext.ChangeTracker.Clear();
 
         logger.LogInformation(
-            "Finished email conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}.",
+            "Finished email conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, filtered {FilteredCount}. {FilteredReasonSummary}",
             createdCount,
             updatedCount,
-            skippedCount);
+            skippedCount,
+            filteredReasons.Values.Sum(),
+            DescribeReasons(filteredReasons));
 
         return (emailMessages.Count, emailConversations.Count, createdCount, updatedCount, skippedCount);
     }
@@ -98,7 +117,9 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
         existing.StartedAtUtc = window.StartedAtUtc;
         existing.EndedAtUtc = window.EndedAtUtc;
         existing.SourceReference = window.SourceReference;
-        existing.NeedsEnrichment = true;
+        existing.IsConfidential = converted.IsConfidential;
+        existing.IsIrrelevant = converted.IsIrrelevant;
+        existing.NeedsEnrichment = converted.NeedsEnrichment;
         existing.SourceMethod = converted.SourceMethod;
         existing.SourceKind = converted.SourceKind;
         existing.SourceConfidence = converted.SourceConfidence;
@@ -118,6 +139,17 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(participation => participation.ContactIdentityId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.OrderBy(participation => participation.CreatedUtc).ToList(), StringComparer.Ordinal);
+        var desiredIdentityIds = desiredParticipations
+            .Select(participation => participation.ContactIdentityId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var stale in existing.Participations
+                     .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
+                     .Where(participation => !desiredIdentityIds.Contains(participation.ContactIdentityId))
+                     .ToList())
+        {
+            dbContext.Participations.Remove(stale);
+        }
 
         foreach (var desired in desiredParticipations)
         {
@@ -138,4 +170,15 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             existing.Participations.Add(desired);
         }
     }
+
+    private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
+    {
+        string key = ConversionHeuristics.BestNonEmpty(sourceEvidence) ?? "Filtered deterministically during conversion.";
+        filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
+    }
+
+    private static string DescribeReasons(IReadOnlyDictionary<string, int> filteredReasons) =>
+        filteredReasons.Count == 0
+            ? "No deterministic conversion filters matched."
+            : "Reasons: " + string.Join("; ", filteredReasons.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Value} x {pair.Key}"));
 }

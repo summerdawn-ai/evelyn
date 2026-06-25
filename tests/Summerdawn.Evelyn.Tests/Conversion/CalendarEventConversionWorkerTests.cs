@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -80,7 +81,7 @@ public sealed class CalendarEventConversionWorkerTests
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager),
+            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
             NullLogger<CalendarEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
@@ -143,7 +144,7 @@ public sealed class CalendarEventConversionWorkerTests
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager),
+            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
             NullLogger<CalendarEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
@@ -156,4 +157,16 @@ public sealed class CalendarEventConversionWorkerTests
         Assert.Equal("Keep this summary.", persisted.Summary);
         Assert.Null(persisted.SourceVersion);
     }
+
+    private static IInteractionFilter CreateFilter() => new InteractionFilter(
+        new UserIdentityHelper(
+            Options.Create(
+                new UserIdentityHelperOptions
+                {
+                    User = new UserOptions
+                    {
+                        Names = ["Björn%"],
+                        EmailAddresses = ["maverick@elemental.ch"],
+                    },
+                })));
 }

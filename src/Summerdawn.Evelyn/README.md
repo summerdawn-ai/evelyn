@@ -62,6 +62,8 @@ Worker update policy differs by source type:
 
 Conversion updates deterministic source-owned output and re-marks the affected contact or interaction for refinement, but it preserves refinement-owned summaries, filtering flags, and rollups until the relevant refinement worker reruns.
 
+Before conversion creates participant identities, the processors now run a provider-neutral deterministic filter over the converted interaction shape. Self-only email threads, fully automated or transactional system mail, large-audience broadcast email, anonymous `LinkedIn Member` threads, and sponsored LinkedIn inbox threads are stored as irrelevant immediately instead of consuming refinement work or creating dangling participant identities. Email conversation conversion also caps deterministic participant resolution at five meaningful external people so ordinary group threads are kept without exploding the participant graph.
+
 Calendar-event conversion is intentionally permissive: it keeps even zero-participant events in the derived graph and leaves relevance/privacy filtering to refinement, where the agent has enough context to avoid dropping useful public events too early.
 
 Key helpers:
@@ -118,6 +120,8 @@ All settings live under the `Evelyn` key.
 | `Evelyn:Refinement:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact refinement workers while derived-db writes stay serialized |
 | `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
 | `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
+| `Evelyn:User:EmailAddresses` | `[]` | Global self-email filters used by helper-based conversion and refinement logic |
+| `Evelyn:User:Names` | `[]` | Global self-name filters used to suppress user-owned mention candidates |
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
 | `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
 | `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |

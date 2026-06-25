@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -41,7 +42,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             },
             workerContext,
             new LinkedInConversationSplitter(),
-            new LinkedInConversationConversionProcessor(workerContactManager),
+            new LinkedInConversationConversionProcessor(workerContactManager, CreateFilter()),
             NullLogger<LinkedInConversationConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
@@ -51,4 +52,42 @@ public sealed class LinkedInConversationConversionWorkerTests
         await using var verifyContext = fixture.CreateDbContext();
         Assert.Equal(1, await verifyContext.Interactions.CountAsync());
     }
+
+    [Fact]
+    public async Task RunAsync_WithFilteredConversation_SkipsPersistingInteraction()
+    {
+        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var workerContext = fixture.CreateDbContext();
+        await using var workerContactManager = new ContactManager(workerContext);
+        var worker = new LinkedInConversationConversionWorker(
+            new ConversionWorkerTestSupport.FakeRawRepository
+            {
+                LinkedInMessages =
+                [
+                    new LinkedInMessageRecord(1, "conversation-1", "2025-01-01T10:00:00Z", "Hello", "Hello", null, "Björn Jarisch", "LinkedIn Member", null, null, "Hi"),
+                ],
+            },
+            workerContext,
+            new LinkedInConversationSplitter(),
+            new LinkedInConversationConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<LinkedInConversationConversionWorker>.Instance);
+
+        var result = await worker.RunAsync();
+
+        Assert.Equal((1, 1, 0, 0, 1), result);
+
+        await using var verifyContext = fixture.CreateDbContext();
+        Assert.Empty(await verifyContext.Interactions.ToListAsync());
+    }
+
+    private static IInteractionFilter CreateFilter() => new InteractionFilter(
+        new UserIdentityHelper(
+            Options.Create(
+                new UserIdentityHelperOptions
+                {
+                    User = new UserOptions
+                    {
+                        Names = ["Björn%"],
+                    },
+                })));
 }

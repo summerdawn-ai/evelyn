@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Conversion;
 /// <summary>
 /// Converts raw calendar events into derived interactions and participations.
 /// </summary>
-public sealed class CalendarEventConversionProcessor(IContactManager contactManager)
+public sealed class CalendarEventConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
 {
     /// <summary>
     /// Converts calendar events into interactions by resolving organizer and attendee contacts first.
@@ -28,24 +28,13 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
             // Conversion still resolves explicit participants when it can, because that deterministic evidence is stronger than any later inference.
             // But the interaction itself is always kept, even when nobody resolves yet, so enrichment can still decide whether the event matters.
             var resolvedParticipantIdentities = new Dictionary<string, ContactIdentityEntity>(StringComparer.OrdinalIgnoreCase);
+            var candidate = BuildCandidate(calendarEvent);
 
-            var organizerIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
-                calendarEvent.OrganizerAddress,
-                calendarEvent.OrganizerName,
-                DataSourceKind.CalendarEvent,
-                DataSourceMethod.Deterministic,
-                cancellationToken);
-
-            if (organizerIdentity is not null)
-            {
-                resolvedParticipantIdentities[organizerIdentity.Id] = organizerIdentity;
-            }
-
-            foreach (var attendee in calendarEvent.Attendees.OrderBy(attendee => attendee.Ordinal))
+            foreach (var participant in interactionFilter.GetMeaningfulParticipants(candidate))
             {
                 var attendeeIdentity = await contactManager.GetOrCreateInteractionParticipantIdentityAsync(
-                    attendee.Address,
-                    attendee.DisplayName,
+                    participant.Address,
+                    participant.Name,
                     DataSourceKind.CalendarEvent,
                     DataSourceMethod.Deterministic,
                     cancellationToken);
@@ -95,5 +84,24 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Builds the provider-neutral candidate inspected by deterministic conversion filters.
+    /// </summary>
+    private static InteractionFilterCandidate BuildCandidate(CalendarEventRecord calendarEvent)
+    {
+        var participants = new List<InteractionFilterParticipant>
+        {
+            new(calendarEvent.OrganizerAddress, calendarEvent.OrganizerName, null, true, 0),
+        };
+
+        participants.AddRange(
+            calendarEvent.Attendees
+                .OrderBy(attendee => attendee.Ordinal)
+                .Select(attendee => new InteractionFilterParticipant(attendee.Address, attendee.DisplayName, null, false, attendee.Ordinal + 1)));
+
+        string description = calendarEvent.Subject is null ? "Event" : $"Event '{calendarEvent.Subject}'";
+        return new InteractionFilterCandidate(InteractionType.CalendarEvent, DataSourceKind.CalendarEvent, calendarEvent.Subject, description, participants);
     }
 }

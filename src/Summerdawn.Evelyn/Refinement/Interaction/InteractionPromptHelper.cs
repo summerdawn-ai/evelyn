@@ -17,25 +17,14 @@ internal static class InteractionPromptHelper
     internal const int MaxLinkedInCharactersPerMessage = 300;
 
     /// <summary>
-    /// Extracts the display names of contacts already linked to the interaction.
+    /// Extracts display names of people already linked to the interaction.
     /// </summary>
-    internal static string[] GetLinkedContactNames(InteractionEntity interaction) =>
+    internal static string[] GetExistingParticipantNames(InteractionEntity interaction) =>
         interaction.Participations
-            .Select(participation => participation.ContactIdentity.Contact?.DisplayName)
+            .Select(participation => participation.ContactIdentity.DisplayName ?? participation.ContactIdentity.Contact?.DisplayName)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-    /// <summary>
-    /// Extracts the identifiers of contacts already linked to the interaction.
-    /// </summary>
-    internal static string[] GetLinkedContactIds(InteractionEntity interaction) =>
-        interaction.Participations
-            .Select(participation => participation.ContactIdentity.ContactId)
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id!)
-            .Distinct(StringComparer.Ordinal)
             .ToArray();
 
     /// <summary>

@@ -28,6 +28,11 @@ public class EvelynOptions
     public ConnectorsOptions Connectors { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets the known user-identity configuration.
+    /// </summary>
+    public UserOptions User { get; set; } = new();
+
+    /// <summary>
     /// Gets or sets the refinement configuration.
     /// </summary>
     public RefinementServiceOptions Refinement { get; set; } = new();

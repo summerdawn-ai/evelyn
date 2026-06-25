@@ -72,6 +72,36 @@ public sealed class InteractionPromptBuilderTests
     }
 
     [Fact]
+    public void BuildEnrichmentPrompt_CalendarEvent_UsesIdentityDisplayNameWhenContactDisplayNameMissing()
+    {
+        var interaction = CreateCalendarInteraction();
+        interaction.Participations.Add(
+            new ParticipationEntity
+            {
+                Id = "participation-identity-only",
+                InteractionId = interaction.Id,
+                ContactIdentityId = "identity-charles-mention",
+                SourceMethod = DataSourceMethod.Llm,
+                SourceKind = DataSourceKind.CalendarEvent,
+                ContactIdentity = new ContactIdentityEntity
+                {
+                    Id = "identity-charles-mention",
+                    ContactId = null,
+                    DisplayName = "Charles Bennett",
+                    SourceMethod = DataSourceMethod.Llm,
+                    SourceKind = DataSourceKind.CalendarEvent,
+                    Type = ContactIdentityType.InteractionMention,
+                },
+            });
+        var rawContent = CreateCalendarRawContent();
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.Contains("Participants: Charles, Alice, Bob", prompt);
+        Assert.Contains("Participant full names: Charles Bennett, Alice Example, Bob Example", prompt);
+    }
+
+    [Fact]
     public void BuildEnrichmentPrompt_CalendarEvent_UsesBodyTextWindow()
     {
         var interaction = CreateCalendarInteraction();

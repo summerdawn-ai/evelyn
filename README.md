@@ -7,7 +7,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 ### Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
-- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement; event filtering is deferred to refinement so broad zero-attendee events are not dropped too early
+- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement; obviously worthless mail and anonymous/sponsored LinkedIn inbox noise are now filtered before refinement so they do not create dangling identities or consume agent work, while event filtering stays permissive enough to avoid dropping useful public events too early
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine in `raw.db`
 - **Shared cache boundary** — reusable public-profile cache entries live in `shared.db` rather than in the raw import database or the main graph tables
@@ -59,6 +59,8 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 | `appsettings.json` | Local configuration overrides |
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
+
+Global self-identity filters can be configured with `Evelyn:User:EmailAddresses` and `Evelyn:User:Names`.
 
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 
