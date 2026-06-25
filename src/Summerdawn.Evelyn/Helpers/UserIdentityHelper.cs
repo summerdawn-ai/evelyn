@@ -12,7 +12,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserEmail(string? value) =>
-        MatchesAny(value, userEmailPatterns);
+        MatchesAny(value, userEmailPatterns, NormalizeForEmail);
 
     /// <inheritdoc />
     public string[] RemoveUserEmails(IEnumerable<string?> values) =>
@@ -20,7 +20,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserName(string? value) =>
-        MatchesAny(value, userNamePatterns);
+        MatchesAny(value, userNamePatterns, NormalizeForName);
 
     /// <inheritdoc />
     public string[] RemoveUserNames(IEnumerable<string?> values) =>
@@ -37,15 +37,15 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     /// <summary>
     /// Determines whether one trimmed candidate matches any configured pattern.
     /// </summary>
-    private static bool MatchesAny(string? value, IReadOnlyList<string> patterns)
+    private static bool MatchesAny(string? value, IReadOnlyList<string> patterns, Func<string?, string> normalize)
     {
-        string normalizedValue = Normalize(value);
+        string normalizedValue = normalize(value);
         if (normalizedValue.Length == 0)
         {
             return false;
         }
 
-        return patterns.Any(pattern => MatchesPattern(normalizedValue, pattern));
+        return patterns.Any(pattern => MatchesPattern(normalizedValue, pattern, normalize, NormalizePattern(pattern, normalize)));
     }
 
     /// <summary>
@@ -60,9 +60,8 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     /// <summary>
     /// Applies exact matching or one-percent wildcard matching using simple starts-with and ends-with rules.
     /// </summary>
-    private static bool MatchesPattern(string value, string pattern)
+    private static bool MatchesPattern(string value, string pattern, Func<string?, string> normalize, string normalizedPattern)
     {
-        string normalizedPattern = Normalize(pattern);
         if (normalizedPattern.Length == 0)
         {
             return false;
@@ -103,8 +102,35 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
     }
 
     /// <summary>
-    /// Trims and collapses whitespace for stable matching without applying broader name heuristics.
+    /// Trims and lower-cases email addresses for stable matching.
     /// </summary>
-    private static string Normalize(string? value) =>
-        ConversionHeuristics.NormalizeWhitespace(value);
+    private static string NormalizeForEmail(string? value) =>
+        value?.Trim().ToLowerInvariant() ?? string.Empty;
+
+    /// <summary>
+    /// Applies the repository's broader name normalization so configured names match common variants.
+    /// </summary>
+    private static string NormalizeForName(string? value) =>
+        ConversionHeuristics.NormalizeName(value);
+
+    private static string NormalizePattern(string pattern, Func<string?, string> normalize)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            return string.Empty;
+        }
+
+        if (pattern.IndexOf('%', StringComparison.Ordinal) < 0)
+        {
+            return normalize(pattern);
+        }
+
+        if (pattern.LastIndexOf('%') != pattern.IndexOf('%', StringComparison.Ordinal))
+        {
+            return normalize(pattern);
+        }
+
+        string[] parts = pattern.Split('%', 2);
+        return string.Concat(normalize(parts[0]), "%", normalize(parts[1]));
+    }
 }
