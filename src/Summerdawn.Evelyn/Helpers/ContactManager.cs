@@ -152,7 +152,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
         }
 
         return IdentityHeuristics.LooksLikeHumanDisplayName(normalized)
-            ? ConversionHeuristics.NormalizeName(normalized)
+            ? IdentityHelper.GetNameKey(normalized)
             : normalized.ToLowerInvariant();
     }
 

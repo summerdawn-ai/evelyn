@@ -218,14 +218,14 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     private static bool IsAnonymousLinkedInParticipant(InteractionType interactionType, InteractionFilterParticipant participant) =>
         interactionType == InteractionType.LinkedInConversation
         && (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).Length == 0
-        && string.Equals(ConversionHeuristics.NormalizeName(participant.Name), "linkedin member", StringComparison.OrdinalIgnoreCase);
+        && string.Equals(IdentityHelper.GetNameKey(participant.Name), "linkedin member", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Detects a single-token brand-like label such as GitHub or Temu rather than a full personal name.
     /// </summary>
     private static bool LooksLikeSingleTokenBrandLabel(string? value)
     {
-        string normalizedName = ConversionHeuristics.NormalizeName(value);
+        string normalizedName = IdentityHelper.GetNameKey(value);
         if (normalizedName.Length == 0)
         {
             return false;
@@ -242,7 +242,7 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     {
         string address = (NormalizeWhitespace(participant.Address) ?? string.Empty).ToLowerInvariant();
         string url = (NormalizeWhitespace(participant.LinkedInProfileUrl) ?? string.Empty).ToLowerInvariant();
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string name = IdentityHelper.GetNameKey(participant.Name);
 
         if (address.Length > 0)
         {

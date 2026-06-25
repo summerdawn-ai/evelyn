@@ -170,7 +170,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
             return $"linkedin:{url}";
         }
 
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string name = IdentityHelper.GetNameKey(participant.Name);
         return name.Length == 0 ? string.Empty : $"name:{name}";
     }
 }

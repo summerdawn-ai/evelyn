@@ -30,7 +30,7 @@ public abstract record InteractionRawContent
             return;
         }
 
-        string key = $"{normalizedAddress.ToLowerInvariant()}|{ConversionHeuristics.NormalizeName(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
+        string key = $"{normalizedAddress.ToLowerInvariant()}|{IdentityHelper.GetNameKey(normalizedName)}|{normalizedUrl.ToLowerInvariant()}";
         if (!seen.Add(key))
         {
             return;

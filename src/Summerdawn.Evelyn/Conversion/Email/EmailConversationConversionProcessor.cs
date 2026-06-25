@@ -167,7 +167,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
             return $"email:{address}";
         }
 
-        string name = ConversionHeuristics.NormalizeName(participant.Name);
+        string name = IdentityHelper.GetNameKey(participant.Name);
         return name.Length == 0 ? string.Empty : $"name:{name}";
     }
 }

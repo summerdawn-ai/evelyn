@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 using static Summerdawn.Evelyn.StringHelper;
@@ -11,96 +10,6 @@ namespace Summerdawn.Evelyn;
 /// </summary>
 internal static class ConversionHeuristics
 {
-    internal static readonly HashSet<string> NameStopwords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ai",
-        "atelier",
-        "birthday",
-        "brunch",
-        "burn",
-        "call",
-        "coaching",
-        "coffee",
-        "conversation",
-        "dinner",
-        "drinks",
-        "event",
-        "intro",
-        "lunch",
-        "meeting",
-        "party",
-        "pride",
-        "talk",
-        "video",
-        "wedding",
-        "work",
-        "zurich",
-        "zuerich",
-    };
-
-    /// <summary>
-    /// Normalizes a human name by removing accents, titles, punctuation noise, and inconsistent whitespace.
-    /// </summary>
-    public static string NormalizeName(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        string cleaned = StripAccents(value);
-        cleaned = Regex.Replace(cleaned, @"\([^)]*\)", " ");
-        cleaned = cleaned.Replace("&", " and ", StringComparison.Ordinal);
-        cleaned = cleaned.Replace("’", "'", StringComparison.Ordinal);
-        cleaned = cleaned.ToLowerInvariant();
-
-        string[] tokens = Regex.Matches(cleaned, "[a-z0-9']+")
-            .Select(match => match.Value)
-            .Where(token => token is not ("mr" or "mrs" or "ms" or "dr" or "prof" or "phd" or "mba" or "msc" or "bsc"))
-            .ToArray();
-
-        return string.Join(" ", tokens);
-    }
-
-    /// <summary>
-    /// Expands candidate names into normalized lookup keys, including reversed comma-separated forms.
-    /// </summary>
-    public static string[] NameKeys(params string?[] values)
-    {
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (string? value in values)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                continue;
-            }
-
-            string direct = NormalizeName(value);
-            if (direct.Length > 0)
-            {
-                keys.Add(direct);
-            }
-
-            if (!value.Contains(',', StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string[] parts = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2)
-            {
-                string reversed = NormalizeName($"{parts[1]} {parts[0]}");
-                if (reversed.Length > 0)
-                {
-                    keys.Add(reversed);
-                }
-            }
-        }
-
-        return keys.ToArray();
-    }
-
     /// <summary>
     /// Picks the dominant cleaned subject line across a thread-like set of source records.
     /// </summary>
@@ -195,24 +104,6 @@ internal static class ConversionHeuristics
         }
 
         return NormalizeWhitespace(result) ?? string.Empty;
-    }
-
-    /// <summary>
-    /// Removes diacritics so name matching remains stable across export variants.
-    /// </summary>
-    private static string StripAccents(string value)
-    {
-        string normalized = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(normalized.Length);
-        foreach (char character in normalized)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
-            {
-                builder.Append(character);
-            }
-        }
-
-        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
 }

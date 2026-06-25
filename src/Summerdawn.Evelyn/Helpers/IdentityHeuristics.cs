@@ -42,7 +42,7 @@ public static class IdentityHeuristics
             return false;
         }
 
-        string normalizedName = ConversionHeuristics.NormalizeName(normalized);
+        string normalizedName = IdentityHelper.GetNameKey(normalized);
         return normalizedName.Length > 0 && Regex.IsMatch(normalizedName, "[a-z]");
     }
 
@@ -57,7 +57,7 @@ public static class IdentityHeuristics
             return true;
         }
 
-        string normalizedName = ConversionHeuristics.NormalizeName(normalized);
+        string normalizedName = IdentityHelper.GetNameKey(normalized);
         if (normalizedName.Length <= 1)
         {
             return true;
@@ -72,7 +72,7 @@ public static class IdentityHeuristics
     public static bool LooksAutomated(string? address, string? displayName)
     {
         string normalizedAddress = address?.Trim().ToLowerInvariant() ?? string.Empty;
-        string displayNameKey = ConversionHeuristics.NormalizeName(displayName);
+        string displayNameKey = IdentityHelper.GetNameKey(displayName);
 
         if (normalizedAddress.Length > 0)
         {

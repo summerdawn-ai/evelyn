@@ -1,7 +1,5 @@
 using Summerdawn.Evelyn.Configuration;
 
-using static Summerdawn.Evelyn.StringHelper;
-
 namespace Summerdawn.Evelyn;
 
 /// <summary>
@@ -15,7 +13,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserEmail(string? value) =>
-        MatchesAny(value, userEmailPatterns, NormalizeForEmail);
+        MatchesAny(value, userEmailPatterns, IdentityHelper.NormalizeEmail);
 
     /// <inheritdoc />
     public string[] RemoveUserEmails(IEnumerable<string?> values) =>
@@ -23,7 +21,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserName(string? value) =>
-        MatchesAny(value, userNamePatterns, NormalizeForName);
+        MatchesAny(value, userNamePatterns, IdentityHelper.GetNameKey);
 
     /// <inheritdoc />
     public string[] RemoveUserNames(IEnumerable<string?> values) =>
@@ -31,7 +29,7 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
 
     /// <inheritdoc />
     public bool IsUserProfileUrl(string? value) =>
-        MatchesAny(value, userProfileUrlPatterns, NormalizeForProfileUrl);
+        MatchesAny(value, userProfileUrlPatterns, IdentityHelper.NormalizeProfileUrl);
 
     /// <inheritdoc />
     public bool IsUserIdentity(string? address, string? name, string? profileUrl) =>
@@ -111,24 +109,6 @@ public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> optio
             value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
             value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
     }
-
-    /// <summary>
-    /// Trims and lower-cases email addresses for stable matching.
-    /// </summary>
-    private static string NormalizeForEmail(string? value) =>
-        value?.Trim().ToLowerInvariant() ?? string.Empty;
-
-    /// <summary>
-    /// Applies the repository's broader name normalization so configured names match common variants.
-    /// </summary>
-    private static string NormalizeForName(string? value) =>
-        ConversionHeuristics.NormalizeName(value);
-
-    /// <summary>
-    /// Trims and lower-cases profile URLs for stable matching.
-    /// </summary>
-    private static string NormalizeForProfileUrl(string? value) =>
-        NormalizeWhitespace(value)?.Trim().ToLowerInvariant() ?? string.Empty;
 
     private static string NormalizePattern(string pattern, Func<string?, string> normalize)
     {
