@@ -46,6 +46,10 @@ public static class ServiceCollectionExtensions
         {
             refinementOptions.MaxConcurrentWorkers = options.Refinement.MaxConcurrentWorkers;
         });
+        services.Configure<UserIdentityHelperOptions>(userIdentityOptions =>
+        {
+            userIdentityOptions.User = options.User;
+        });
         services.Configure<LinkedInConnectorOptions>(linkedInOptions =>
         {
             linkedInOptions.UserId = options.Connectors.LinkedIn.UserId;
@@ -162,6 +166,7 @@ public static class ServiceCollectionExtensions
 
         // --- Register the conversion, refinement, and query pipeline services. ---
         services.AddScoped<QueryService>();
+        services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddScoped<IContactManager, ContactManager>();
         services.AddScoped<ContactConversionProcessor>();
         services.AddScoped<ContactConversionWorker>();

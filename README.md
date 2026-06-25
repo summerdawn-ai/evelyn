@@ -60,6 +60,8 @@ By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
 
 Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
 
+Global self-identity filters can be configured with `Evelyn:User:EmailAddresses` and `Evelyn:User:Names`.
+
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 
 ## Running

@@ -118,6 +118,8 @@ All settings live under the `Evelyn` key.
 | `Evelyn:Refinement:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact refinement workers while derived-db writes stay serialized |
 | `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
 | `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
+| `Evelyn:User:EmailAddresses` | `[]` | Global self-email filters used by helper-based conversion and refinement logic |
+| `Evelyn:User:Names` | `[]` | Global self-name filters used to suppress user-owned mention candidates |
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
 | `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
 | `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |

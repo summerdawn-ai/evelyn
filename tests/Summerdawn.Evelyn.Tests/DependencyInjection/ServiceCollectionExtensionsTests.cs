@@ -1,5 +1,6 @@
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.DependencyInjection;
 
@@ -61,6 +62,30 @@ public sealed class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_BindsUserIdentityHelperOptionsAndRegistersHelper()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Evelyn:User:EmailAddresses:0"] = "%@summerdawn.ai",
+                    ["Evelyn:User:Names:0"] = "Björn%",
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptions<UserIdentityHelperOptions>>().Value;
+        Assert.Equal(["%@summerdawn.ai"], options.User.EmailAddresses);
+        Assert.Equal(["Björn%"], options.User.Names);
+        Assert.IsType<UserIdentityHelper>(provider.GetRequiredService<IUserIdentityHelper>());
     }
 
     [Fact]
