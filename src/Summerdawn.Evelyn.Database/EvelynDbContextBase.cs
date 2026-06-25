@@ -19,6 +19,7 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     {
         base.ConfigureConventions(configurationBuilder);
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
     }
 
     /// <inheritdoc />
@@ -59,6 +60,7 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     public sealed override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SetAuditTimestamps();
+        NormalizeUtcDateTimeProperties();
         OnSavingChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -71,6 +73,7 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     public sealed override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         SetAuditTimestamps();
+        NormalizeUtcDateTimeProperties();
         OnSavingChanges();
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -109,6 +112,33 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
             if (entry.Entity is IHasLastUpdatedUtc)
             {
                 entry.Property(nameof(IHasLastUpdatedUtc.LastUpdatedUtc)).CurrentValue = utcNow;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Normalizes settable UTC date/time properties before EF Core persists tracked entities.
+    /// </summary>
+    private void NormalizeUtcDateTimeProperties()
+    {
+        var entries = ChangeTracker
+            .Entries()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified);
+
+        foreach (var entry in entries)
+        {
+            foreach (var property in entry.Properties.Where(property => property.Metadata.Name.EndsWith("Utc", StringComparison.Ordinal)))
+            {
+                if (property.Metadata.ClrType == typeof(DateTime) && property.CurrentValue is DateTime dateTimeValue)
+                {
+                    property.CurrentValue = UtcDateTimeConverter.NormalizeUtc(dateTimeValue);
+                    continue;
+                }
+
+                if (property.Metadata.ClrType == typeof(DateTime?) && property.CurrentValue is DateTime nullableDateTimeValue)
+                {
+                    property.CurrentValue = UtcDateTimeConverter.NormalizeUtc(nullableDateTimeValue);
+                }
             }
         }
     }

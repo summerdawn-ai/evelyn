@@ -77,6 +77,8 @@ Key helpers:
 - `EmailConversationConversionWorker`, `LinkedInConversationConversionWorker`, `CalendarEventConversionWorker`
 - `EmailConversationConversionProcessor`, `LinkedInConversationConversionProcessor`, `CalendarEventConversionProcessor`
 
+Internal app-owned UTC timestamps are standardized on `DateTime` / `DateTime?` in conversion, import run models, and EF-backed entities; `DateTimeOffset` is no longer used for these UTC-only values.
+
 ### Refinement
 
 Owns refinement on top of the derived graph.

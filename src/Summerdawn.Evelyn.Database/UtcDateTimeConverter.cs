@@ -10,7 +10,10 @@ public sealed class UtcDateTimeConverter()
         value => NormalizeUtc(value),
         value => NormalizeUtc(value))
 {
-    private static DateTime NormalizeUtc(DateTime value) =>
+    /// <summary>
+    /// Normalizes a date/time value to UTC.
+    /// </summary>
+    public static DateTime NormalizeUtc(DateTime value) =>
         value.Kind switch
         {
             DateTimeKind.Utc => value,

@@ -81,8 +81,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             logger.LogDebug("Updating email interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
-            plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
-            plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
+            plan.Target.StartedAtUtc = DateTime.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
+            plan.Target.EndedAtUtc = DateTime.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
             updatedCount++;
         }
 
@@ -116,8 +116,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
 
     private void UpdateExistingInteraction(InteractionEntity existing, InteractionEntity converted, SplitEmailConversation window)
     {
-        existing.StartedAtUtc = window.StartedAtUtc;
-        existing.EndedAtUtc = window.EndedAtUtc;
+        existing.StartedAtUtc = DateTime.ParseUtcish(window.StartedAtUtc);
+        existing.EndedAtUtc = DateTime.ParseUtcish(window.EndedAtUtc);
         existing.SourceReference = window.SourceReference;
         existing.IsConfidential = converted.IsConfidential;
         existing.IsIrrelevant = converted.IsIrrelevant;

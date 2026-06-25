@@ -44,7 +44,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
                 run.LastCompletedPageNumber = nextPageNumber;
                 run.NextLink = nextLink;
                 run.Status = nextLink is null ? "done" : "running";
-                run.CompletedAtUtc = nextLink is null ? DateTimeOffset.UtcNow : null;
+                run.CompletedAtUtc = nextLink is null ? DateTime.UtcNow : null;
 
                 await PersistRunAsync(run, runJsonPath, cancellationToken);
 

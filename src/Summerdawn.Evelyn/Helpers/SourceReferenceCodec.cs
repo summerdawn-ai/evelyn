@@ -170,8 +170,8 @@ public static class SourceReferenceCodec
             return string.Empty;
         }
 
-        var parsed = DateTimeOffset.ParseUtcish(value);
-        return parsed?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
+        var parsed = DateTime.ParseUtcish(value);
+        return parsed?.ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
     }
 
     private static string NormalizePrimarySegment(string value) => NormalizeWhitespace(value);

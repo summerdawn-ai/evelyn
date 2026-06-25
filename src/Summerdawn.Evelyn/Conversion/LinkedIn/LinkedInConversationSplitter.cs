@@ -26,11 +26,11 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
 
             var windows = new List<List<LinkedInMessageRecord>>();
             var currentWindow = new List<LinkedInMessageRecord>();
-            DateTimeOffset? previousTimestamp = null;
+            DateTime? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = DateTimeOffset.ParseUtcish(message.SentAtUtc);
+                var currentTimestamp = DateTime.ParseUtcish(message.SentAtUtc);
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&

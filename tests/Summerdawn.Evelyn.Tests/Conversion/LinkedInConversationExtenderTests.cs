@@ -39,8 +39,8 @@ public sealed class LinkedInConversationExtenderTests
         new(
             interactionId,
             conversationId,
-            DateTimeOffset.Parse(startedAtUtc),
-            DateTimeOffset.Parse(endedAtUtc),
+            DateTime.Parse(startedAtUtc),
+            DateTime.Parse(endedAtUtc),
             SourceReferenceCodec.LinkedInConversation(conversationId, startedAtUtc, endedAtUtc));
 
     private static TheoryData<PlanCase> BuildCases()

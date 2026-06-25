@@ -76,9 +76,9 @@ It currently owns:
 
 `EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases.
 
-It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive UTC `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`.
+It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive UTC `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`, and normalizes settable `*Utc` `DateTime` / `DateTime?` properties before persistence.
 
-Those audit properties are modeled as `DateTime` in C#, while SQLite continues to store them in its normal text-compatible date/time representation through EF Core's SQLite mapping.
+EF-backed derived/shared entities model app-owned UTC timestamps as `DateTime` (or nullable `DateTime?`), not `DateTimeOffset`, while SQLite continues to store them in its normal text-compatible date/time representation through EF Core's SQLite mapping.
 
 It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 

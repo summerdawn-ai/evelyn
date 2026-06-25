@@ -44,19 +44,20 @@ internal static class InteractionPromptHelper
     /// <summary>
     /// Builds a short prompt-friendly date range from the stored UTC bounds.
     /// </summary>
-    internal static string FormatDateRange(string? startedAtUtc, string? endedAtUtc)
+    internal static string FormatDateRange(DateTime? startedAtUtc, DateTime? endedAtUtc)
     {
-        if (string.IsNullOrWhiteSpace(startedAtUtc))
+        if (startedAtUtc is null)
         {
             return "unknown date";
         }
 
-        if (string.IsNullOrWhiteSpace(endedAtUtc) || endedAtUtc == startedAtUtc)
+        string startedText = startedAtUtc.Value.ToString("yyyy-MM-dd");
+        if (endedAtUtc is null || endedAtUtc == startedAtUtc)
         {
-            return startedAtUtc[..Math.Min(10, startedAtUtc.Length)];
+            return startedText;
         }
 
-        return $"{startedAtUtc[..Math.Min(10, startedAtUtc.Length)]} to {endedAtUtc[..Math.Min(10, endedAtUtc.Length)]}";
+        return $"{startedText} to {endedAtUtc.Value:yyyy-MM-dd}";
     }
 
     /// <summary>

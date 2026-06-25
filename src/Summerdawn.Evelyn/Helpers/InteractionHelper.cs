@@ -38,8 +38,8 @@ public static class InteractionHelper
     /// </summary>
     public static string DescribeDaySpan(string? startedAtUtc, string? endedAtUtc)
     {
-        var started = DateTimeOffset.ParseUtcish(startedAtUtc);
-        var ended = DateTimeOffset.ParseUtcish(endedAtUtc);
+        var started = DateTime.ParseUtcish(startedAtUtc);
+        var ended = DateTime.ParseUtcish(endedAtUtc);
 
         if (started is null)
         {

@@ -21,6 +21,8 @@ namespace Summerdawn.Evelyn.Database.Derived;
 [Table("ContactIdentity")]
 public sealed class ContactIdentityEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
+    private DateTime? sourceCreatedUtc;
+
     /// <summary>
     /// Gets or sets the unique identifier of the contact identity.
     /// </summary>
@@ -53,7 +55,11 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets when this identity was created in the source system (not row lifetime).
     /// </summary>
-    public string? SourceCreatedUtc { get; set; }
+    public DateTime? SourceCreatedUtc
+    {
+        get => sourceCreatedUtc;
+        set => sourceCreatedUtc = value is null ? null : UtcDateTimeConverter.NormalizeUtc(value.Value);
+    }
 
     /// <summary>
     /// Gets or sets the method that produced the identity.

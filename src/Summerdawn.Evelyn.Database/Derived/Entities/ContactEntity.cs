@@ -9,6 +9,8 @@ namespace Summerdawn.Evelyn.Database.Derived;
 [Table("Contact")]
 public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
+    private DateTime? lastRollupUtc;
+
     /// <summary>
     /// Gets or sets the unique identifier of the contact.
     /// </summary>
@@ -75,7 +77,11 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the UTC timestamp of the most recent completed contact rollup.
     /// </summary>
-    public DateTime? LastRollupUtc { get; set; }
+    public DateTime? LastRollupUtc
+    {
+        get => lastRollupUtc;
+        set => lastRollupUtc = value is null ? null : UtcDateTimeConverter.NormalizeUtc(value.Value);
+    }
 
     /// <summary>
     /// Gets or sets the method that produced the contact.

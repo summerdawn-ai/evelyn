@@ -87,7 +87,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             run.LastCompletedPageNumber = nextPageNumber;
             run.NextStart = isDone ? null : computedNextStart;
             run.Status = isDone ? "done" : "running";
-            run.CompletedAtUtc = isDone ? DateTimeOffset.UtcNow : null;
+            run.CompletedAtUtc = isDone ? DateTime.UtcNow : null;
 
             await PersistRunAsync(run, runJsonPath, cancellationToken);
 

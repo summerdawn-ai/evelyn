@@ -55,12 +55,11 @@ public sealed class LinkedInConnectionConversionProcessor
     }
 
     /// <summary>
-    /// Converts a LinkedIn connection date into a UTC-midnight timestamp string.
+    /// Converts a LinkedIn connection date into a UTC-midnight timestamp.
     /// </summary>
-    private static string? BuildUtcMidnightTimestamp(string? connectedOn) =>
+    private static DateTime? BuildUtcMidnightTimestamp(string? connectedOn) =>
         string.IsNullOrWhiteSpace(connectedOn)
             ? null
             : DateOnly.Parse(connectedOn, CultureInfo.InvariantCulture)
-            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
-            .ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 }

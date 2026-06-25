@@ -18,12 +18,12 @@ public sealed class MicrosoftRunFactoryTests
                 status: "done",
                 filter: "isRead eq false",
                 select: "id,subject",
-                startedAtUtc: new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero),
+                startedAtUtc: DateTime.Parse("2026-06-01T10:00:00Z"),
                 pageSize: 321);
 
             var incrementalRun = factory.CreateIncremental(sourceRun);
 
-            string expectedCutoff = sourceRun.StartedAtUtc.ToUniversalTime().ToString("O");
+            string expectedCutoff = sourceRun.StartedAtUtc.ToString("O");
             Assert.Equal(sourceRun.OutputRoot, incrementalRun.OutputRoot);
             Assert.Equal(sourceRun.Select, incrementalRun.Select);
             Assert.Equal(sourceRun.PageSize, incrementalRun.PageSize);
@@ -51,12 +51,12 @@ public sealed class MicrosoftRunFactoryTests
                 tempRoot,
                 status: "done",
                 select: "id,changeKey,subject",
-                startedAtUtc: new DateTimeOffset(2026, 6, 10, 8, 30, 0, TimeSpan.Zero));
+                startedAtUtc: DateTime.Parse("2026-06-10T08:30:00Z"));
 
             var now = new DateTimeOffset(2026, 6, 23, 15, 0, 0, TimeSpan.Zero);
             var incrementalRun = factory.CreateIncremental(sourceRun, now);
 
-            string expectedStart = sourceRun.StartedAtUtc.AddDays(-30).ToUniversalTime().ToString("O");
+            string expectedStart = sourceRun.StartedAtUtc.AddDays(-30).ToString("O");
             string expectedEnd = new DateTimeOffset(now.UtcDateTime.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero).ToString("O");
 
             Assert.Null(incrementalRun.Filter);
@@ -105,10 +105,10 @@ public sealed class MicrosoftRunFactoryTests
         string status,
         string? filter = null,
         string? select = null,
-        DateTimeOffset? startedAtUtc = null,
+        DateTime? startedAtUtc = null,
         int pageSize = 200)
     {
-        startedAtUtc ??= new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
+        startedAtUtc ??= DateTime.Parse("2026-06-01T10:00:00Z");
 
         string resourceRoot = Path.Combine(outputRoot, "Microsoft", "user@example.com", resource);
         string runFolder = Path.Combine(resourceRoot, "20260601T100000Z");
@@ -137,7 +137,7 @@ public sealed class MicrosoftRunFactoryTests
             NextLink = null,
             LastCompletedPageNumber = 0,
             StartedAtUtc = startedAtUtc.Value,
-            CompletedAtUtc = status == "done" ? startedAtUtc : null,
+            CompletedAtUtc = status == "done" ? startedAtUtc.Value : null,
             PageSize = pageSize,
         };
     }

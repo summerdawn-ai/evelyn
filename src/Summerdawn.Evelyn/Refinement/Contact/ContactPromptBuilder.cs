@@ -202,7 +202,7 @@ public sealed class ContactPromptBuilder
         var ordered = identities
             .Where(IsContactProfileIdentity)
             .OrderBy(identity => identity.Type)
-            .ThenBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .ThenBy(identity => identity.SourceCreatedUtc)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (ordered.Length == 0)
@@ -324,7 +324,7 @@ public sealed class ContactPromptBuilder
 
         builder.AppendLine($"Visible interactions: {interactions.Count}");
         foreach (var interaction in interactions
-            .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
+            .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc ?? DateTime.MinValue)
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
             .Take(6))
         {
@@ -375,7 +375,7 @@ public sealed class ContactPromptBuilder
         {
             string label = GetLabel(interaction);
             builder.AppendLine($"- Event id: {interaction.Id}");
-            builder.AppendLine($"  When: {interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown"}");
+            builder.AppendLine($"  When: {FormatUtc(interaction.StartedAtUtc ?? interaction.EndedAtUtc) ?? "unknown"}");
             builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
@@ -410,8 +410,8 @@ public sealed class ContactPromptBuilder
     private static void AppendIdentityTimeline(StringBuilder builder, IEnumerable<ContactIdentityEntity> identities)
     {
         var datedIdentities = identities
-            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
-            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .Where(identity => identity.SourceCreatedUtc is not null)
+            .OrderBy(identity => identity.SourceCreatedUtc)
             .ThenBy(identity => identity.Type)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -424,7 +424,7 @@ public sealed class ContactPromptBuilder
         foreach (var identity in datedIdentities)
         {
             string detail = JoinValues(identity.DisplayName, identity.Value) ?? "Unspecified";
-            builder.AppendLine($"- {identity.SourceCreatedUtc}: {identity.Type} / {detail}");
+            builder.AppendLine($"- {FormatUtc(identity.SourceCreatedUtc)}: {identity.Type} / {detail}");
         }
     }
 
@@ -503,7 +503,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in interactions)
         {
-            string when = interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown";
+            string when = FormatUtc(interaction.StartedAtUtc ?? interaction.EndedAtUtc) ?? "unknown";
             string label = GetLabel(interaction);
             builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
 
@@ -565,9 +565,9 @@ public sealed class ContactPromptBuilder
     private static string? GetEarliestIdentityTimestamp(IEnumerable<ContactIdentityEntity> identities, ContactIdentityType? type = null) =>
         identities
             .Where(identity => type is null || identity.Type == type)
-            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
-            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
-            .Select(identity => identity.SourceCreatedUtc)
+            .Where(identity => identity.SourceCreatedUtc is not null)
+            .OrderBy(identity => identity.SourceCreatedUtc)
+            .Select(identity => FormatUtc(identity.SourceCreatedUtc))
             .FirstOrDefault();
 
     /// <summary>
@@ -582,6 +582,24 @@ public sealed class ContactPromptBuilder
 
         return $"{startedOn ?? "?"} - {endedOn ?? "present"}";
     }
+
+    /// <summary>
+    /// Formats a compact date range for one UTC timestamp span.
+    /// </summary>
+    private static string? BuildDateRange(DateTime? startedOn, DateTime? endedOn)
+    {
+        if (startedOn is null && endedOn is null)
+        {
+            return null;
+        }
+
+        return $"{startedOn:yyyy-MM-dd} - {(endedOn is null ? "present" : endedOn.Value.ToString("yyyy-MM-dd"))}";
+    }
+
+    /// <summary>
+    /// Formats a UTC timestamp for prompts.
+    /// </summary>
+    private static string? FormatUtc(DateTime? value) => value?.ToString("O");
 
     /// <summary>
     /// Appends a single labeled line when a value is present.

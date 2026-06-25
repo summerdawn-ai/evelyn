@@ -48,7 +48,7 @@ public sealed class ContactConversionProcessor
             };
 
             AddIdentity(contact, displayName, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 1.0,
-                "Immutable Outlook contact id.", SourceReferenceCodec.OutlookContactIdentity(row.ContactId), sourceVersion, row.CreatedAtUtc);
+            "Immutable Outlook contact id.", SourceReferenceCodec.OutlookContactIdentity(row.ContactId), sourceVersion, DateTime.ParseUtcish(row.CreatedAtUtc));
 
             // Outlook-owned email identities inherit the same source version because the contact row is the only source snapshot we can reconcile against.
             foreach (string address in ParseEmailAddresses(row.EmailAddressesJson))
@@ -70,7 +70,7 @@ public sealed class ContactConversionProcessor
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
     private static void AddIdentity(MutableContact contact, string? displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
-        DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, string? sourceCreatedUtc = null)
+        DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, DateTime? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
         string? lookupKey = GetLookupKey(type, value);
@@ -303,7 +303,7 @@ public sealed class ContactConversionProcessor
 
         public required string Value { get; init; }
 
-        public string? SourceCreatedUtc { get; init; }
+        public DateTime? SourceCreatedUtc { get; init; }
 
         public required DataSourceMethod SourceMethod { get; init; }
 

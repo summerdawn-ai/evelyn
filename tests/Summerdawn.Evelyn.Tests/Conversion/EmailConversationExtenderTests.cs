@@ -39,8 +39,8 @@ public sealed class EmailConversationExtenderTests
         new(
             interactionId,
             conversationId,
-            DateTimeOffset.Parse(startedAtUtc),
-            DateTimeOffset.Parse(endedAtUtc),
+            DateTime.Parse(startedAtUtc),
+            DateTime.Parse(endedAtUtc),
             SourceReferenceCodec.EmailConversation(conversationId, startedAtUtc, endedAtUtc));
 
     private static TheoryData<PlanCase> BuildCases()

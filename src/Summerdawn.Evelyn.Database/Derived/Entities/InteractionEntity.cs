@@ -9,6 +9,9 @@ namespace Summerdawn.Evelyn.Database.Derived;
 [Table("Interaction")]
 public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
+    private DateTime? startedAtUtc;
+    private DateTime? endedAtUtc;
+
     /// <summary>
     /// Gets or sets the unique identifier of the interaction.
     /// </summary>
@@ -50,12 +53,20 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the UTC timestamp when the interaction started.
     /// </summary>
-    public string? StartedAtUtc { get; set; }
+    public DateTime? StartedAtUtc
+    {
+        get => startedAtUtc;
+        set => startedAtUtc = value is null ? null : UtcDateTimeConverter.NormalizeUtc(value.Value);
+    }
 
     /// <summary>
     /// Gets or sets the UTC timestamp when the interaction ended.
     /// </summary>
-    public string? EndedAtUtc { get; set; }
+    public DateTime? EndedAtUtc
+    {
+        get => endedAtUtc;
+        set => endedAtUtc = value is null ? null : UtcDateTimeConverter.NormalizeUtc(value.Value);
+    }
 
     /// <summary>
     /// Gets the user-facing derived state of the interaction.

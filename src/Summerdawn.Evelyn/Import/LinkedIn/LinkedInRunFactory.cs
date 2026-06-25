@@ -41,7 +41,7 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
             RunFolder = runFolder,
             NextStart = 0,
             LastCompletedPageNumber = 0,
-            StartedAtUtc = DateTimeOffset.UtcNow,
+            StartedAtUtc = DateTime.UtcNow,
         };
     }
 

@@ -91,7 +91,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             Select = actualSelect,
             NextLink = BuildMicrosoftUrl(userId, resourceDefinition.ManifestName, resourceDefinition.EndpointSegment, actualSelect, normalizedFilter, sliceStartIso, sliceEndIso, pageSize),
             LastCompletedPageNumber = 0,
-            StartedAtUtc = DateTimeOffset.UtcNow,
+            StartedAtUtc = DateTime.UtcNow,
             PageSize = pageSize,
         };
     }
@@ -126,7 +126,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         {
             var currentUtc = (now ?? DateTimeOffset.UtcNow).ToUniversalTime();
             end = GetEndOfDayUtc(currentUtc);
-            start = sourceRun.StartedAtUtc.ToUniversalTime().AddDays(-30);
+            start = sourceRun.StartedAtUtc.AddDays(-30);
         }
 
         return Create(resource, sourceRun.OutputRoot, filter, sourceRun.Select, start, end, sourceRun.PageSize);
@@ -238,9 +238,9 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     private static DateTimeOffset GetEndOfDayUtc(DateTimeOffset value) =>
         new(value.UtcDateTime.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
 
-    private static string BuildIncrementalFilter(string? existingFilter, DateTimeOffset sourceRunStartedAtUtc)
+    private static string BuildIncrementalFilter(string? existingFilter, DateTime sourceRunStartedAtUtc)
     {
-        string modifiedSinceFilter = $"lastModifiedDateTime ge {sourceRunStartedAtUtc.ToUniversalTime():O}";
+        string modifiedSinceFilter = $"lastModifiedDateTime ge {sourceRunStartedAtUtc:O}";
         if (string.IsNullOrWhiteSpace(existingFilter))
         {
             return modifiedSinceFilter;
