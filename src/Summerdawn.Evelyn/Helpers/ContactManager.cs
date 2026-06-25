@@ -18,7 +18,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
         DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
         string? normalizedParticipantValue = NormalizeInteractionParticipantValue(participantValue);
-        if (userIdentityHelper.IsUserIdentity(normalizedParticipantValue, displayName, normalizedParticipantValue) || ConversionHeuristics.LooksAutomated(normalizedParticipantValue, displayName))
+        if (userIdentityHelper.IsUserIdentity(normalizedParticipantValue, displayName, normalizedParticipantValue) || IdentityHeuristics.LooksAutomated(normalizedParticipantValue, displayName))
         {
             return null;
         }
@@ -88,7 +88,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
         DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
         string? storedDisplayName = NormalizeWhitespace(displayName);
-        if (storedDisplayName is null || ConversionHeuristics.LooksLikeWeakSuggestedContactName(storedDisplayName))
+        if (storedDisplayName is null || IdentityHeuristics.LooksLikeWeakSuggestedContactName(storedDisplayName))
         {
             return null;
         }
@@ -151,7 +151,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
             return string.Empty;
         }
 
-        return ConversionHeuristics.LooksLikeHumanDisplayName(normalized)
+        return IdentityHeuristics.LooksLikeHumanDisplayName(normalized)
             ? ConversionHeuristics.NormalizeName(normalized)
             : normalized.ToLowerInvariant();
     }
@@ -167,7 +167,7 @@ public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdenti
             return null;
         }
 
-        return ConversionHeuristics.LooksLikeEmailAddress(normalized) || ConversionHeuristics.LooksLikeUrl(normalized)
+        return IdentityHeuristics.LooksLikeEmailAddress(normalized) || IdentityHeuristics.LooksLikeUrl(normalized)
             ? normalized.ToLowerInvariant()
             : normalized;
     }

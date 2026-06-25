@@ -25,7 +25,7 @@ public abstract record InteractionRawContent
             return;
         }
 
-        if (userIdentityHelper.IsUserIdentity(normalizedAddress, normalizedName, normalizedUrl) || ConversionHeuristics.LooksAutomated(normalizedAddress, normalizedName))
+        if (userIdentityHelper.IsUserIdentity(normalizedAddress, normalizedName, normalizedUrl) || IdentityHeuristics.LooksAutomated(normalizedAddress, normalizedName))
         {
             return;
         }

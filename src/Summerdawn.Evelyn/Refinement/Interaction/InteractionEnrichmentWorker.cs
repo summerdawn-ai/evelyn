@@ -127,7 +127,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         foreach (var suggestedMention in suggestedMentions)
         {
             // Skip obviously weak names before we spend time creating identities for them.
-            if (ConversionHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
+            if (IdentityHeuristics.LooksLikeWeakSuggestedContactName(suggestedMention.DisplayName))
             {
                 continue;
             }

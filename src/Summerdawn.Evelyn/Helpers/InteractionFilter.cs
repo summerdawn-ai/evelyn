@@ -210,7 +210,7 @@ public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : 
     /// Detects obviously automated email identities so they do not become contacts or interaction evidence.
     /// </summary>
     private static bool IsAutomatedParticipant(InteractionFilterParticipant participant) =>
-        ConversionHeuristics.LooksAutomated(participant.Address, participant.Name);
+        IdentityHeuristics.LooksAutomated(participant.Address, participant.Name);
 
     /// <summary>
     /// Detects the LinkedIn placeholder identity that has no stable profile URL and no usable human name.
