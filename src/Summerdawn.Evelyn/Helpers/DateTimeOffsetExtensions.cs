@@ -22,4 +22,15 @@ public static class DateTimeOffsetExtensions
                 : null;
         }
     }
+
+    extension(DateTimeOffset? dto)
+    {
+        /// <summary>
+        /// Truncates a parsed timestamp to local midnight while preserving its offset.
+        /// </summary>
+        public DateTimeOffset? ToMidnight() =>
+            dto is null
+                ? null
+                : new DateTimeOffset(dto.Value.Date, dto.Value.Offset);
+    }
 }
