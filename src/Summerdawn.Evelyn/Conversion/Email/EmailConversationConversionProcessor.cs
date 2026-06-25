@@ -25,7 +25,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
         {
             string? title = InteractionHelper.SummarizeSubjects(conversation.Messages.Select(message => message.Subject));
             string durationText = InteractionHelper.DescribeDaySpan(conversation.StartedAtUtc, conversation.EndedAtUtc);
-            string messageText = $"{conversation.Messages.Count} {ConversionHeuristics.Pluralize(conversation.Messages.Count, "message")}";
+            string messageText = $"{conversation.Messages.Count} {Pluralize(conversation.Messages.Count, "message")}";
             string description = title is null
                 ? $"Email conversation across {durationText} and {messageText}"
                 : $"Email thread '{title}' across {durationText} and {messageText}";

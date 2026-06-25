@@ -52,7 +52,7 @@ public static class InteractionHelper
         }
 
         int dayCount = (ended.Value.Date - started.Value.Date).Days + 1;
-        return $"{dayCount} {ConversionHeuristics.Pluralize(dayCount, "day")}";
+        return $"{dayCount} {Pluralize(dayCount, "day")}";
     }
 
     /// <summary>
