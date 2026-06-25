@@ -19,8 +19,7 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the preferred display name of the contact.
     /// </summary>
-    [Required]
-    public required string DisplayName { get; set; }
+    public string? DisplayName { get; set; }
 
     /// <summary>
     /// Gets or sets the given name of the contact.

@@ -114,21 +114,6 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Determines whether the supplied display text looks like a multi-part human name suitable for deterministic matching.
-    /// </summary>
-    public static bool LooksLikeFullName(string? value) =>
-        LooksLikeHumanDisplayName(value) && NormalizeName(value).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 2;
-
-    /// <summary>
-    /// Chooses the stored display name for a provisional dedup-needed contact created from refinement evidence.
-    /// </summary>
-    public static string NormalizeDedupDisplayName(string? displayName)
-    {
-        string? candidate = TrimWrappingQuotes(displayName);
-        return LooksLikeHumanDisplayName(candidate) ? NormalizeWhitespace(candidate) ?? string.Empty : string.Empty;
-    }
-
-    /// <summary>
     /// Determines whether the supplied LLM-suggested contact name is too weak to create a durable contact candidate.
     /// </summary>
     public static bool LooksLikeWeakSuggestedContactName(string? value)
@@ -307,37 +292,6 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Splits a display name into a first token and remaining tail for provisional contact seeding.
-    /// </summary>
-    public static (string? GivenName, string? FamilyName) SplitDisplayName(string? displayName)
-    {
-        string normalized = NormalizeWhitespace(TrimWrappingQuotes(displayName)) ?? string.Empty;
-        if (!LooksLikeHumanDisplayName(normalized))
-        {
-            return (null, null);
-        }
-
-        if (normalized.Contains(',', StringComparison.Ordinal))
-        {
-            string[] commaParts = normalized.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (commaParts.Length == 2 && commaParts[0].Length > 0 && commaParts[1].Length > 0)
-            {
-                return (commaParts[1], commaParts[0]);
-            }
-
-            return (null, null);
-        }
-
-        string[] parts = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 1)
-        {
-            return (parts[0], null);
-        }
-
-        return (parts[0], string.Join(' ', parts.Skip(1)));
-    }
-
-    /// <summary>
     /// Normalizes a date-only or date-time string to a UTC-midnight timestamp when possible.
     /// </summary>
     public static string? NormalizeDateToUtcMidnight(string? value)
@@ -492,20 +446,4 @@ internal static class ConversionHeuristics
         }
     }
 
-    /// <summary>
-    /// Removes wrapping single or double quotes from a display name when the quotes are part of the source formatting.
-    /// </summary>
-    private static string? TrimWrappingQuotes(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return value;
-        }
-
-        string trimmed = value.Trim();
-        return trimmed.Length >= 2 &&
-            ((trimmed[0] == '\'' && trimmed[^1] == '\'') || (trimmed[0] == '"' && trimmed[^1] == '"'))
-            ? trimmed[1..^1].Trim()
-            : trimmed;
-    }
 }
