@@ -177,40 +177,6 @@ internal static class ConversionHeuristics
     }
 
     /// <summary>
-    /// Removes common trailing credentials from LinkedIn-export display names while preserving real surname commas.
-    /// </summary>
-    public static string? CleanLinkedInDisplayName(string? value)
-    {
-        string normalized = NormalizeWhitespace(value);
-        if (normalized.Length == 0)
-        {
-            return null;
-        }
-
-        normalized = NormalizeWhitespace(Regex.Replace(normalized, @"\([^)]*\)", " "));
-        string[] segments = normalized
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length == 0)
-        {
-            return null;
-        }
-
-        var keptSegments = new List<string> { segments[0] };
-        foreach (string segment in segments.Skip(1))
-        {
-            if (IsPostNominalSuffix(segment))
-            {
-                continue;
-            }
-
-            keptSegments.Add(segment);
-        }
-
-        string cleaned = NormalizeWhitespace(string.Join(", ", keptSegments).Trim(',', ' '));
-        return cleaned.Length == 0 ? null : cleaned;
-    }
-
-    /// <summary>
     /// Determines whether the supplied LLM-suggested contact name is too weak to create a durable contact candidate.
     /// </summary>
     public static bool LooksLikeWeakSuggestedContactName(string? value)

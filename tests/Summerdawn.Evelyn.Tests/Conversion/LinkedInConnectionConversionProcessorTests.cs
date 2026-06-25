@@ -30,30 +30,6 @@ public sealed class LinkedInConnectionConversionProcessorTests
     }
 
     [Fact]
-    public void ConvertLinkedInConnections_WithLinkedInCredentials_StripsPostNominalSuffixes()
-    {
-        var processor = new LinkedInConnectionConversionProcessor();
-
-        LinkedInConnectionRecord[] linkedInConnections =
-        [
-            new(
-                "https://www.linkedin.com/in/ella-dehghani",
-                "Ella",
-                "Dehghani, Dr. Sc.",
-                "Ella Dehghani, Dr. Sc.",
-                "EllaVates",
-                "Helvetia Preventive Initiative",
-                "2025-01-10",
-                null),
-        ];
-
-        var result = processor.ConvertLinkedInConnections(linkedInConnections);
-
-        var identity = Assert.Single(result);
-        Assert.Equal("Ella Dehghani", identity.DisplayName);
-    }
-
-    [Fact]
     public void ConvertLinkedInConnections_WithLinkedInConnection_PopulatesSourceCreatedUtcOnStandaloneIdentity()
     {
         var processor = new LinkedInConnectionConversionProcessor();

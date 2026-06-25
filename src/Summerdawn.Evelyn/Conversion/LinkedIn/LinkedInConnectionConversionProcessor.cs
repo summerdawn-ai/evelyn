@@ -26,8 +26,7 @@ public sealed class LinkedInConnectionConversionProcessor
                 continue;
             }
 
-            string? displayName = ConversionHeuristics.CleanLinkedInDisplayName(
-                ConversionHeuristics.BestNonEmpty(row.FullName, $"{row.FirstName ?? string.Empty} {row.LastName ?? string.Empty}"));
+            string? displayName = row.FullName;
 
             identities.Add(
                 new ContactIdentityEntity
