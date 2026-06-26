@@ -1,14 +1,8 @@
 # Summerdawn.Evelyn.Database
 
+SQLite persistence layer for Evelyn, containing the raw import repository, the EF Core models for the derived and shared databases, and the shared manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
+
 ## Overview
-
-Owns Evelyn's SQLite persistence layer. The project contains the raw import repository, the EF Core models for the derived and shared databases, and the shared manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
-
-For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
-
-## Architecture
-
-### Databases
 
 Evelyn currently uses three local SQLite databases:
 
@@ -18,7 +12,11 @@ Evelyn currently uses three local SQLite databases:
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 
-### Structure
+The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived and shared databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+
+For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
+
+### Project Structure
 
 ```text
 Summerdawn.Evelyn.Database/
@@ -28,6 +26,13 @@ Summerdawn.Evelyn.Database/
 ├── Derived/  # EF Core derived entities, DbContext, and source SQL files
 └── Shared/   # EF Core shared-cache entities, DbContext, and source SQL files
 ```
+
+### Key Technologies
+
+- **.NET 10** — target framework
+- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and shared models
+- **Microsoft.EntityFrameworkCore.Sqlite** — EF Core SQLite provider
+- **Microsoft.Data.Sqlite** — raw SQLite access and low-level connection handling
 
 ## Repositories
 
@@ -118,10 +123,3 @@ The database project itself does not own user-facing configuration. The host pro
 3. Expose the set on `EvelynSharedDbContext`.
 4. Update `Shared\schema.json`.
 5. Update `Shared\migrations.json` only when you are explicitly asked to add a production migration.
-
-## Dependencies
-
-- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and shared models
-- **Microsoft.EntityFrameworkCore.Sqlite** — EF Core SQLite provider
-- **Microsoft.Data.Sqlite** — raw SQLite access and low-level connection handling
-- **Microsoft.Extensions.Logging.Abstractions** — logging abstractions used by the repository layer

@@ -1,16 +1,16 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine in `raw.db`; the derived graph lives in `derived.db`; reusable cache data such as public LinkedIn profiles lives in `shared.db`.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine.
 
 ## Overview
 
 ### Features
 
 - **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
-- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement; obviously worthless mail and anonymous/sponsored LinkedIn inbox noise are now filtered before refinement so they do not create dangling identities or consume agent work, while event filtering stays permissive enough to avoid dropping useful public events too early
+- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
-- **Local-first architecture** — sensitive source data stays on the machine in `raw.db`
-- **Shared cache boundary** — reusable public-profile cache entries live in `shared.db` rather than in the raw import database or the main graph tables
+- **Local-first architecture** — sensitive source data stays on the machine
+- **Shared cache boundary** — reusable public-profile cache entries live in a separate cache rather than in the raw import database or the main graph tables
 
 ### Documentation
 
@@ -48,19 +48,6 @@ dotnet build src/
 ```
 
 ## Configuration
-
-By default, runtime data lives in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\`:
-
-| File | Purpose |
-|---|---|
-| `raw.db` | Raw import database |
-| `derived.db` | Active relationship graph used by conversion, refinement, and query |
-| `shared.db` | Shared cache database |
-| `appsettings.json` | Local configuration overrides |
-
-Both the API and the dev harness load `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` by default.
-
-Global self-identity filters can be configured with `Evelyn:User:EmailAddresses`, `Evelyn:User:Names`, and `Evelyn:User:ProfileUrls`.
 
 The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
 

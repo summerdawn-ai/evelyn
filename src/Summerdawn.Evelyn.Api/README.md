@@ -1,14 +1,22 @@
 # Summerdawn.Evelyn.Api
 
+Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
+
 ## Overview
 
-Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
+The API is a single-endpoint composition root: it loads configuration, registers Evelyn services, and maps `POST /api/query` to the core `QueryService`. It contains no business logic of its own. Requests carry a natural-language question; responses carry the agent's answer.
+
+### Key Technologies
+
+- **.NET 10** — target framework
+- **ASP.NET Core** — web host and endpoint mapping
+- **Summerdawn.Evelyn** — all query and service logic
 
 ## Configuration
 
 Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
 
-## Running
+## Usage
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Api
@@ -38,10 +46,6 @@ curl -s -X POST http://localhost:5000/api/query \
   -H "Content-Type: application/json" \
   -d '{"question":"Who did I email last week?"}'
 ```
-
-## Dependencies
-
-- **Summerdawn.Evelyn** — all query and service logic; the API project contains no business logic of its own.
 
 ## Development
 
