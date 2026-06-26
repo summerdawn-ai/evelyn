@@ -74,7 +74,7 @@ Owns refinement on top of the derived graph. See the Refinement stage in [docs/P
 
 Owns the stage entry points and long-running coordinators.
 
-- `ConversionService` rebuilds the derived graph by orchestrating the stage-two conversion workers.
+- `ConversionService` rebuilds the derived graph by orchestrating the conversion workers.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` imports downloaded export data into `raw.db`.
 - `DownloadService` drives Microsoft Graph and LinkedIn export downloads.

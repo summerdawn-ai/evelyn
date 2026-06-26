@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-using static Summerdawn.Evelyn.StringHelper;
-
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
@@ -17,6 +15,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
     public async Task<(int SourceMessageCount, int ConversationCount, int CreatedInteractionCount, int UpdatedInteractionCount, int SkippedInteractionCount)> RunAsync(
         CancellationToken cancellationToken = default)
     {
+        // Load raw LinkedIn messages and split them into inactivity-bounded conversation windows.
         var linkedInMessages = await rawRepository.LoadLinkedInMessagesAsync(cancellationToken);
         var linkedInConversations = linkedInConversationSplitter.Split(linkedInMessages);
         logger.LogInformation(
@@ -24,14 +23,15 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             linkedInConversations.Count,
             linkedInMessages.Count);
 
+        // Load existing derived interactions so the extender can decide skip, extend, or insert per conversation.
         var existingInteractions = await LoadExistingInteractionsAsync(cancellationToken);
         int createdCount = 0;
         int updatedCount = 0;
         int skippedCount = 0;
-        var filteredReasons = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var conversation in linkedInConversations)
         {
+            // Ask the extender whether this conversation should be skipped, merged into an earlier window, or inserted as new.
             var plan = LinkedInConversationExtender.PlanConversation(conversation, existingInteractions);
             if (plan.Status == LinkedInConversationExtender.ConversationPlanStatus.Skip)
             {
@@ -40,6 +40,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
                 continue;
             }
 
+            // The extender may return an adjusted window that extends an earlier stored interaction; otherwise convert the incoming conversation as-is.
             var window = plan.Window ?? conversation;
             var convertedInteractions = await linkedInConversationConversionProcessor.ConvertAsync([window], cancellationToken);
             if (convertedInteractions.Count == 0)
@@ -50,9 +51,10 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             }
 
             var converted = convertedInteractions[0];
+
+            // Deterministic filtering removes noise such as anonymous or sponsored LinkedIn inbox threads before it can create dangling identities.
             if (converted.IsIrrelevant)
             {
-                IncrementReason(filteredReasons, converted.SourceEvidence);
                 logger.LogDebug(
                     "Skipping LinkedIn interaction {InteractionId} from source {SourceReference} because deterministic conversion filtered it: {Reason}",
                     converted.Id,
@@ -62,6 +64,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
                 continue;
             }
 
+            // No target means this is a new conversation window; persist it and register it so later iterations can see it.
             if (plan.Target is null)
             {
                 logger.LogDebug("Creating LinkedIn interaction {InteractionId} from source {SourceReference}.", converted.Id, converted.SourceReference);
@@ -75,11 +78,14 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
                 continue;
             }
 
+            // Update path: load the tracked existing interaction and refresh its conversion-owned state while preserving refinement output.
             var trackedExisting = await dbContext.Interactions
                 .Include(interaction => interaction.Participations)
                 .SingleAsync(interaction => interaction.Id == plan.Target.InteractionId, cancellationToken);
             logger.LogDebug("Updating LinkedIn interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
+
+            // Keep the in-memory extender window in sync with the persisted source reference and bounds so subsequent iterations see the updated state.
             plan.Target.SourceReference = trackedExisting.SourceReference;
             plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
             plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
@@ -90,16 +96,17 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         dbContext.ChangeTracker.Clear();
 
         logger.LogInformation(
-            "Finished LinkedIn conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, filtered {FilteredCount}. {FilteredReasonSummary}",
+            "Finished LinkedIn conversation conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}.",
             createdCount,
             updatedCount,
-            skippedCount,
-            filteredReasons.Values.Sum(),
-            DescribeReasons(filteredReasons));
+            skippedCount);
 
         return (linkedInMessages.Count, linkedInConversations.Count, createdCount, updatedCount, skippedCount);
     }
 
+    /// <summary>
+    /// Loads existing LinkedIn-conversation interactions and parses their stored window bounds for the extender.
+    /// </summary>
     private async Task<List<LinkedInConversationExtender.ExistingConversationWindow>> LoadExistingInteractionsAsync(CancellationToken cancellationToken)
     {
         var interactions = await dbContext.Interactions
@@ -114,6 +121,9 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             .ToList();
     }
 
+    /// <summary>
+    /// Replaces conversion-owned deterministic state on an existing interaction while preserving refinement-owned summaries and filtering flags.
+    /// </summary>
     private void UpdateExistingInteraction(InteractionEntity existing, InteractionEntity converted, SplitLinkedInConversation window)
     {
         existing.StartedAtUtc = window.StartedAtUtc;
@@ -135,6 +145,9 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
         MergeDeterministicParticipations(existing, converted.Participations);
     }
 
+    /// <summary>
+    /// Reconciles deterministic participations against the desired set: removes stale identities, updates kept identities, and adds new ones.
+    /// </summary>
     private void MergeDeterministicParticipations(InteractionEntity existing, ICollection<ParticipationEntity> desiredParticipations)
     {
         var existingByIdentityId = existing.Participations
@@ -172,15 +185,4 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             existing.Participations.Add(desired);
         }
     }
-
-    private static void IncrementReason(IDictionary<string, int> filteredReasons, string? sourceEvidence)
-    {
-        string key = NormalizeWhitespace(sourceEvidence) ?? "Filtered deterministically during conversion.";
-        filteredReasons[key] = filteredReasons.TryGetValue(key, out int existingCount) ? existingCount + 1 : 1;
-    }
-
-    private static string DescribeReasons(IReadOnlyDictionary<string, int> filteredReasons) =>
-        filteredReasons.Count == 0
-            ? "No deterministic conversion filters matched."
-            : "Reasons: " + string.Join("; ", filteredReasons.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Value} x {pair.Key}"));
 }

@@ -31,7 +31,7 @@ During this stage, source exports are written into `raw.db` and the derived grap
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and `ConversionService` runs the stage-two workers over the configured raw and derived databases.
+During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and `ConversionService` runs the conversion workers over the configured raw and derived databases.
 
 Conversion owns deterministic fields, source-backed identities, deterministic participations, and imported notes. The workers below each operate on one source-shaped work item and preserve refinement-owned output when they update an existing derived row.
 
