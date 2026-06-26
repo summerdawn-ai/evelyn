@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -39,7 +37,7 @@ public sealed class LinkedInConnectionConversionProcessor
                     DisplayName = displayName,
                     Type = ContactIdentityType.LinkedInProfileUrl,
                     Value = profileUrl,
-                    SourceCreatedUtc = BuildUtcMidnightTimestamp(row.ConnectedOn),
+                    SourceCreatedUtc = GetUtcMidnight(row.ConnectedOn),
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.LinkedInConnection,
                     SourceConfidence = 1.0,
@@ -55,12 +53,7 @@ public sealed class LinkedInConnectionConversionProcessor
     }
 
     /// <summary>
-    /// Converts a LinkedIn connection date into a UTC-midnight timestamp string.
+    /// Converts a LinkedIn connection date into a UTC-midnight timestamp.
     /// </summary>
-    private static string? BuildUtcMidnightTimestamp(string? connectedOn) =>
-        string.IsNullOrWhiteSpace(connectedOn)
-            ? null
-            : DateOnly.Parse(connectedOn, CultureInfo.InvariantCulture)
-            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
-            .ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    private static DateTime? GetUtcMidnight(string? connectedOn) => DateTime.ParseNullableAsUtc(connectedOn)?.Date;
 }

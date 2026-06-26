@@ -153,7 +153,7 @@ public sealed class ContactAttributionWorkerTests
         Assert.Equal(DataSourceMethod.Llm, participation.SourceMethod);
         Assert.Equal(DataSourceKind.LinkedInConnection, participation.SourceKind);
         Assert.Equal(0.82, participation.SourceConfidence);
-        Assert.Contains("2026-06-20T00:00:00Z", participation.SourceEvidence);
+        Assert.Contains("2026-06-20T00:00:00.0000000Z", participation.SourceEvidence);
         Assert.Contains("Large public meetup", participation.SourceEvidence);
     }
 
@@ -176,7 +176,7 @@ public sealed class ContactAttributionWorkerTests
             DisplayName = "Alice Example",
             Type = type,
             Value = value,
-            SourceCreatedUtc = sourceCreatedUtc,
+            SourceCreatedUtc = DateTime.ParseNullableAsUtc(sourceCreatedUtc),
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = type == ContactIdentityType.LinkedInProfileUrl ? DataSourceKind.LinkedInConnection : DataSourceKind.OutlookContact,
             SourceConfidence = 1.0,
@@ -189,8 +189,8 @@ public sealed class ContactAttributionWorkerTests
             Id = id,
             Type = type,
             Title = title,
-            StartedAtUtc = startedAtUtc,
-            EndedAtUtc = startedAtUtc,
+            StartedAtUtc = DateTime.ParseAsUtc(startedAtUtc),
+            EndedAtUtc = DateTime.ParseAsUtc(startedAtUtc),
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = type == InteractionType.CalendarEvent ? DataSourceKind.CalendarEvent : DataSourceKind.EmailConversation,

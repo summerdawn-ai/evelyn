@@ -18,9 +18,9 @@ public sealed class LinkedInConversationConversionProcessorTests
             new(
                 "conversation-1",
                 1,
-                SourceReferenceCodec.LinkedInConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T08:00:00Z"),
-                "2025-01-01T08:00:00Z",
-                "2025-01-02T08:00:00Z",
+                SourceReferenceCodec.LinkedInConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-02T08:00:00Z")),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-02T08:00:00Z"),
                 [
                     ConvertTestData.CreateLinkedInMessage(
                         1, "conversation-1", "2025-01-01T08:00:00Z", "Founder intro", "Alice Example", "Bob Example",
@@ -47,9 +47,9 @@ public sealed class LinkedInConversationConversionProcessorTests
             new(
                 "conversation-1",
                 0,
-                SourceReferenceCodec.LinkedInConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
+                SourceReferenceCodec.LinkedInConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T08:00:00Z")),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
                 [
                     ConvertTestData.CreateLinkedInMessage(
                         1,

@@ -43,7 +43,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // for confidential or irrelevant items.
             var rawContent = await rawContentLoader.LoadAsync(sourceReference, cancellationToken);
             var filterResult = await filteringProcessor.FilterAsync(interaction, rawContent, interaction.Type, cancellationToken);
-            var now = DateTimeOffset.UtcNow;
 
             if (filterResult.IsPrivate || filterResult.IsIrrelevant)
             {

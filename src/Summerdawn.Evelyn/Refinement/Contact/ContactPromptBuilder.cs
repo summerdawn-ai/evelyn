@@ -167,9 +167,9 @@ public sealed class ContactPromptBuilder
         builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "null"}");
         builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
         builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
-        AppendIfPresent(builder, "Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities));
-        AppendIfPresent(builder, "Earliest Outlook identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.OutlookContactId));
-        AppendIfPresent(builder, "Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl));
+        AppendIfPresent(builder, "Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities)?.ToString("O"));
+        AppendIfPresent(builder, "Earliest Outlook identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.OutlookContactId)?.ToString("O"));
+        AppendIfPresent(builder, "Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl)?.ToString("O"));
 
         builder.AppendLine();
         builder.AppendLine("Identity timeline");
@@ -202,7 +202,7 @@ public sealed class ContactPromptBuilder
         var ordered = identities
             .Where(IsContactProfileIdentity)
             .OrderBy(identity => identity.Type)
-            .ThenBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .ThenBy(identity => identity.SourceCreatedUtc)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (ordered.Length == 0)
@@ -324,7 +324,7 @@ public sealed class ContactPromptBuilder
 
         builder.AppendLine($"Visible interactions: {interactions.Count}");
         foreach (var interaction in interactions
-            .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
+            .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc)
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
             .Take(6))
         {
@@ -375,7 +375,7 @@ public sealed class ContactPromptBuilder
         {
             string label = GetLabel(interaction);
             builder.AppendLine($"- Event id: {interaction.Id}");
-            builder.AppendLine($"  When: {interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown"}");
+            builder.AppendLine($"  When: {(interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "unknown"}");
             builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
@@ -410,8 +410,8 @@ public sealed class ContactPromptBuilder
     private static void AppendIdentityTimeline(StringBuilder builder, IEnumerable<ContactIdentityEntity> identities)
     {
         var datedIdentities = identities
-            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
-            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .Where(identity => identity.SourceCreatedUtc is not null)
+            .OrderBy(identity => identity.SourceCreatedUtc)
             .ThenBy(identity => identity.Type)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -503,7 +503,7 @@ public sealed class ContactPromptBuilder
 
         foreach (var interaction in interactions)
         {
-            string when = interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? "unknown";
+            string when = (interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "unknown";
             string label = GetLabel(interaction);
             builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
 
@@ -562,13 +562,24 @@ public sealed class ContactPromptBuilder
     /// <summary>
     /// Gets the earliest source-created timestamp across the supplied identities, optionally filtered by type.
     /// </summary>
-    private static string? GetEarliestIdentityTimestamp(IEnumerable<ContactIdentityEntity> identities, ContactIdentityType? type = null) =>
+    private static DateTime? GetEarliestIdentityTimestamp(IEnumerable<ContactIdentityEntity> identities, ContactIdentityType? type = null) =>
         identities
             .Where(identity => type is null || identity.Type == type)
-            .Where(identity => !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
-            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
-            .Select(identity => identity.SourceCreatedUtc)
-            .FirstOrDefault();
+            .Where(identity => identity.SourceCreatedUtc is not null)
+            .Min(identity => identity.SourceCreatedUtc);
+
+    /// <summary>
+    /// Formats a compact date range for one interaction.
+    /// </summary>
+    private static string? BuildDateRange(DateTime? startedOnUtc, DateTime? endedOnUtc)
+    {
+        if (startedOnUtc is null && endedOnUtc is null)
+        {
+            return null;
+        }
+
+        return $"{startedOnUtc?.ToString("O") ?? "?"} - {endedOnUtc?.ToString("O") ?? "present"}";
+    }
 
     /// <summary>
     /// Formats a compact date range for one employment-history item.

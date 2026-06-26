@@ -176,14 +176,14 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.EmailConversation,
             Title = "Coffee next week",
             Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
-            StartedAtUtc = "2025-01-01T08:00:00Z",
-            EndedAtUtc = "2025-01-01T09:00:00Z",
+            StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+            EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z"),
+            SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T09:00:00Z")),
             Participations =
             [
                 new ParticipationEntity
@@ -240,8 +240,8 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.CalendarEvent,
             Title = "Coffee with Alice",
             Description = "Calendar event 'Coffee with Alice'",
-            StartedAtUtc = "2025-01-02T10:00:00Z",
-            EndedAtUtc = "2025-01-02T11:00:00Z",
+            StartedAtUtc = DateTime.ParseAsUtc("2025-01-02T10:00:00Z"),
+            EndedAtUtc = DateTime.ParseAsUtc("2025-01-02T11:00:00Z"),
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.CalendarEvent,

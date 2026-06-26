@@ -24,24 +24,29 @@ public sealed class EmailConversationExtenderTests
     private static PlanCase CreateCase(string name, string startedAtUtc, string endedAtUtc, string expectedStartedAtUtc, string expectedEndedAtUtc,
         EmailConversationExtender.ConversationPlanStatus expectedStatus, params EmailConversationExtender.ExistingConversationWindow[] existingWindows)
     {
+        var parsedStartedAtUtc = DateTime.ParseAsUtc(startedAtUtc);
+        var parsedEndedAtUtc = DateTime.ParseAsUtc(endedAtUtc);
+        var parsedExpectedStartedAtUtc = DateTime.ParseAsUtc(expectedStartedAtUtc);
+        var parsedExpectedEndedAtUtc = DateTime.ParseAsUtc(expectedEndedAtUtc);
+
         var conversation = new SplitEmailConversation(
             "conversation-1",
             0,
-            SourceReferenceCodec.EmailConversation("conversation-1", startedAtUtc, endedAtUtc),
-            startedAtUtc,
-            endedAtUtc,
+            SourceReferenceCodec.EmailConversation("conversation-1", parsedStartedAtUtc, parsedEndedAtUtc),
+            parsedStartedAtUtc,
+            parsedEndedAtUtc,
             [ConvertTestData.CreateMessage("message-1", "conversation-1", "Coffee?", startedAtUtc, endedAtUtc)]);
 
-        return new PlanCase(name, conversation, existingWindows, expectedStatus, expectedStartedAtUtc, expectedEndedAtUtc);
+        return new PlanCase(name, conversation, existingWindows, expectedStatus, parsedExpectedStartedAtUtc, parsedExpectedEndedAtUtc);
     }
 
     private static EmailConversationExtender.ExistingConversationWindow CreateExistingWindow(string interactionId, string conversationId, string startedAtUtc, string endedAtUtc) =>
         new(
             interactionId,
             conversationId,
-            DateTimeOffset.Parse(startedAtUtc),
-            DateTimeOffset.Parse(endedAtUtc),
-            SourceReferenceCodec.EmailConversation(conversationId, startedAtUtc, endedAtUtc));
+            DateTime.ParseAsUtc(startedAtUtc),
+            DateTime.ParseAsUtc(endedAtUtc),
+            SourceReferenceCodec.EmailConversation(conversationId, DateTime.ParseAsUtc(startedAtUtc), DateTime.ParseAsUtc(endedAtUtc)));
 
     private static TheoryData<PlanCase> BuildCases()
     {
@@ -50,46 +55,46 @@ public sealed class EmailConversationExtenderTests
             "No existing windows creates a new window",
             "2025-01-01T08:00:00Z",
             "2025-01-01T09:00:00Z",
-            "2025-01-01T08:00:00.0000000Z",
-            "2025-01-01T09:00:00.0000000Z",
+            "2025-01-01T08:00:00Z",
+            "2025-01-01T09:00:00Z",
             EmailConversationExtender.ConversationPlanStatus.Create));
         cases.Add(CreateCase(
             "Overlapping existing window extends the window",
             "2025-01-01T08:30:00Z",
             "2025-01-01T10:00:00Z",
-            "2025-01-01T08:00:00.0000000Z",
-            "2025-01-01T10:00:00.0000000Z",
+            "2025-01-01T08:00:00Z",
+            "2025-01-01T10:00:00Z",
             EmailConversationExtender.ConversationPlanStatus.Update,
             CreateExistingWindow("email-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
         cases.Add(CreateCase(
             "Window within seven days after an existing one merges back",
             "2025-01-06T08:00:00Z",
             "2025-01-06T09:00:00Z",
-            "2025-01-01T08:00:00.0000000Z",
-            "2025-01-06T09:00:00.0000000Z",
+            "2025-01-01T08:00:00Z",
+            "2025-01-06T09:00:00Z",
             EmailConversationExtender.ConversationPlanStatus.Update,
             CreateExistingWindow("email-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
         cases.Add(CreateCase(
             "Window more than seven days later creates a new window",
             "2025-01-09T08:00:00Z",
             "2025-01-09T09:00:00Z",
-            "2025-01-09T08:00:00.0000000Z",
-            "2025-01-09T09:00:00.0000000Z",
+            "2025-01-09T08:00:00Z",
+            "2025-01-09T09:00:00Z",
             EmailConversationExtender.ConversationPlanStatus.Create,
             CreateExistingWindow("email-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z")));
         cases.Add(CreateCase(
             "Window before existing windows creates a new window",
             "2025-01-01T08:00:00Z",
             "2025-01-01T09:00:00Z",
-            "2025-01-01T08:00:00.0000000Z",
-            "2025-01-01T09:00:00.0000000Z",
+            "2025-01-01T08:00:00Z",
+            "2025-01-01T09:00:00Z",
             EmailConversationExtender.ConversationPlanStatus.Create,
             CreateExistingWindow("email-1", "conversation-1", "2025-01-10T08:00:00Z", "2025-01-10T09:00:00Z")));
         cases.Add(CreateCase(
             "Window spanning multiple existing windows trims before the next one",
             "2025-01-01T12:00:00Z",
             "2025-01-08T12:00:00Z",
-            "2025-01-01T08:00:00.0000000Z",
+            "2025-01-01T08:00:00Z",
             "2025-01-04T07:59:59.9999999Z",
             EmailConversationExtender.ConversationPlanStatus.Update,
             CreateExistingWindow("email-1", "conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z"),
@@ -103,6 +108,6 @@ public sealed class EmailConversationExtenderTests
         SplitEmailConversation Conversation,
         EmailConversationExtender.ExistingConversationWindow[] ExistingWindows,
         EmailConversationExtender.ConversationPlanStatus ExpectedStatus,
-        string ExpectedStartedAtUtc,
-        string ExpectedEndedAtUtc);
+        DateTime? ExpectedStartedAtUtc,
+        DateTime? ExpectedEndedAtUtc);
 }

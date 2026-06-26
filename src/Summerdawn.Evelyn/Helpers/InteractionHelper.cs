@@ -36,10 +36,10 @@ public static class InteractionHelper
     /// <summary>
     /// Converts an interaction date range into a short human-readable span in days.
     /// </summary>
-    public static string DescribeDaySpan(string? startedAtUtc, string? endedAtUtc)
+    public static string DescribeDaySpan(DateTime? startedAtUtc, DateTime? endedAtUtc)
     {
-        var started = DateTimeOffset.ParseUtcish(startedAtUtc);
-        var ended = DateTimeOffset.ParseUtcish(endedAtUtc);
+        var started = startedAtUtc;
+        var ended = endedAtUtc;
 
         if (started is null)
         {

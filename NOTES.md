@@ -175,6 +175,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Raw email and calendar participant collections now live on the parent rows as JSON** — the earlier normalized helper tables were based on an expected query surface that we do not actually use, so `EmailMessage.ParticipantsJson` and `CalendarEvent.AttendeesJson` now keep those source-owned child collections embedded with the parent record instead.
 - **Interaction participation is anchored to identities, not aggregate contacts** — `Participation` now links to `ContactIdentity` so interaction provenance stays attached to the specific identity that appeared in the source data. This keeps contact deduplication reversible: reassigning an identity to a different contact automatically carries its participations with it, while unresolved identities can stay out of the query-facing graph until they are assigned.
 - **Identity deduplication eligibility is `ContactId IS NULL`, not a separate flag** — unresolved `ContactIdentity` rows now queue directly for deduplication, and the dedup worker resolves them by attaching them to an existing contact, promoting them into a new contact, or deleting them. Changing identity ownership must mark the affected contact for enrichment and rollup because interaction evidence now flows through identities.
+- **SQLite timestamp columns stay text, database code uses `DateTime`** — the SQLite tables still persist timestamps as strings, but the database project reads them back as `DateTime` and normalizes them to UTC at the EF boundary.
 
 ## API
 

@@ -122,7 +122,7 @@ public sealed class ContactConversionProcessorTests
         var contact = Assert.Single(result);
         var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
         var emailIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.EmailAddress);
-        Assert.Equal("2025-01-01T00:00:00Z", outlookIdentity.SourceCreatedUtc);
+        Assert.Equal(DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), outlookIdentity.SourceCreatedUtc);
         Assert.Null(emailIdentity.SourceCreatedUtc);
     }
 

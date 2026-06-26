@@ -45,6 +45,6 @@ public sealed class LinkedInConnectionConversionProcessorTests
             "alice@example.com")]);
 
         var identity = Assert.Single(result);
-        Assert.Equal("2025-01-10T00:00:00Z", identity.SourceCreatedUtc);
+        Assert.Equal(DateTime.ParseAsUtc("2025-01-10T00:00:00Z"), identity.SourceCreatedUtc);
     }
 }

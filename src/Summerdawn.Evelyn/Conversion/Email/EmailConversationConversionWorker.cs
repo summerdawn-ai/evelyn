@@ -81,8 +81,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             logger.LogDebug("Updating email interaction {InteractionId} from source {SourceReference}.", trackedExisting.Id, trackedExisting.SourceReference);
             UpdateExistingInteraction(trackedExisting, converted, window);
             plan.Target.SourceReference = trackedExisting.SourceReference;
-            plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
-            plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
+            plan.Target.StartedAtUtc = window.StartedAtUtc ?? plan.Target.StartedAtUtc;
+            plan.Target.EndedAtUtc = window.EndedAtUtc ?? plan.Target.EndedAtUtc;
             updatedCount++;
         }
 

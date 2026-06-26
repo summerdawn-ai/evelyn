@@ -17,9 +17,9 @@ public sealed class EmailConversationConversionProcessorTests
             new(
                 "conversation-1",
                 0,
-                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-02T09:00:00Z"),
-                "2025-01-01T08:00:00Z",
-                "2025-01-02T09:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-02T09:00:00Z")),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-02T09:00:00Z"),
                 [
                     ConvertTestData.CreateMessage(
                         "message-1",
@@ -67,8 +67,8 @@ public sealed class EmailConversationConversionProcessorTests
         [
             new(
                 "conversation-1", 0,
-                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
-                "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T08:00:00Z")),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
                 [
                     ConvertTestData.CreateMessage(
                         "message-1",
@@ -106,9 +106,9 @@ public sealed class EmailConversationConversionProcessorTests
             new(
                 "conversation-1",
                 0,
-                SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z"),
-                "2025-01-01T08:00:00Z",
-                "2025-01-01T08:00:00Z",
+                SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T08:00:00Z")),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
                 [
                     ConvertTestData.CreateMessage(
                         "message-1",

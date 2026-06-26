@@ -37,13 +37,13 @@ public static class SourceReferenceCodec
     /// <summary>
     /// Builds the source reference for one email conversation window.
     /// </summary>
-    public static string EmailConversation(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
+    public static string EmailConversation(string conversationId, DateTime? startedAtUtc, DateTime? endedAtUtc) =>
         $"ConversationId={NormalizePrimarySegment(conversationId)};First={CanonicalizeTimestamp(startedAtUtc)};Last={CanonicalizeTimestamp(endedAtUtc)}";
 
     /// <summary>
     /// Builds the source reference for one LinkedIn conversation window.
     /// </summary>
-    public static string LinkedInConversation(string conversationId, string? startedAtUtc, string? endedAtUtc) =>
+    public static string LinkedInConversation(string conversationId, DateTime? startedAtUtc, DateTime? endedAtUtc) =>
         $"ConversationId={NormalizePrimarySegment(conversationId)};First={CanonicalizeTimestamp(startedAtUtc)};Last={CanonicalizeTimestamp(endedAtUtc)}";
 
     /// <summary>
@@ -61,9 +61,9 @@ public static class SourceReferenceCodec
             DataSourceKind.CalendarEvent =>
                 CalendarEvent(sourceReference.Primary),
             DataSourceKind.EmailConversation =>
-                EmailConversation(sourceReference.Primary, sourceReference.First, sourceReference.Last),
+                EmailConversation(sourceReference.Primary, DateTime.ParseNullableAsUtc(sourceReference.First), DateTime.ParseNullableAsUtc(sourceReference.Last)),
             DataSourceKind.LinkedInConversation =>
-                LinkedInConversation(sourceReference.Primary, sourceReference.First, sourceReference.Last),
+                LinkedInConversation(sourceReference.Primary, DateTime.ParseNullableAsUtc(sourceReference.First), DateTime.ParseNullableAsUtc(sourceReference.Last)),
             _ => throw new ArgumentOutOfRangeException(nameof(sourceReference), sourceReference.SourceKind, "Unsupported source-reference kind."),
         };
 
@@ -163,17 +163,9 @@ public static class SourceReferenceCodec
         return values.Count == 0 ? null : values;
     }
 
-    private static string CanonicalizeTimestamp(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var parsed = DateTimeOffset.ParseUtcish(value);
-        return parsed?.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ") ?? value;
-    }
-
+    private static string CanonicalizeTimestamp(DateTime? valueUtc) => 
+        valueUtc is null ? string.Empty : valueUtc.Value.ToUniversalTime().ToString("O");
+    
     private static string NormalizePrimarySegment(string value) => NormalizeWhitespace(value);
 
     private static string NormalizeEmailSegment(string value) => NormalizePrimarySegment(value).ToLowerInvariant();

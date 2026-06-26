@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests.Helpers;
+namespace Summerdawn.Evelyn.Tests;
 
 public sealed class InteractionFilterTests
 {

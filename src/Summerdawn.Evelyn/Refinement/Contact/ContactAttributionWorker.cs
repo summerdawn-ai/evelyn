@@ -36,9 +36,8 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
                 return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
             }
 
-            var connectionDayStartUtc = DateTimeOffset.ParseUtcish(linkedInIdentity.SourceCreatedUtc).ToMidnight()
+            var connectionDayStartUtc = linkedInIdentity.SourceCreatedUtc?.Date
                 ?? throw new InvalidOperationException($"Contact '{contact.Id}' has an unparsable LinkedIn source-created timestamp '{linkedInIdentity.SourceCreatedUtc}'.");
-            connectionDayStartUtc = new DateTimeOffset(connectionDayStartUtc.UtcDateTime.Date, TimeSpan.Zero);
             var windowStartUtc = connectionDayStartUtc.AddDays(-AttributionWindowDays);
             var windowEndExclusiveUtc = connectionDayStartUtc.AddDays(1);
 
@@ -128,23 +127,23 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// </summary>
     private static ContactIdentityEntity? GetLinkedInIdentity(ContactEntity contact) =>
         contact.Identities
-            .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl && !string.IsNullOrWhiteSpace(identity.SourceCreatedUtc))
-            .OrderBy(identity => identity.SourceCreatedUtc, StringComparer.Ordinal)
+            .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl && identity.SourceCreatedUtc is not null)
+            .OrderBy(identity => identity.SourceCreatedUtc)
             .FirstOrDefault();
 
     /// <summary>
     /// Determines whether the contact has any non-selected identity dated before the LinkedIn connection day.
     /// </summary>
-    private static bool HasEarlierIdentity(ContactEntity contact, string linkedInIdentityId, DateTimeOffset connectionDayStartUtc) =>
+    private static bool HasEarlierIdentity(ContactEntity contact, string linkedInIdentityId, DateTime connectionDayStartUtc) =>
         contact.Identities
             .Where(identity => identity.Id != linkedInIdentityId)
-            .Select(identity => DateTimeOffset.ParseUtcish(identity.SourceCreatedUtc).ToMidnight())
+            .Select(identity => identity.SourceCreatedUtc?.Date)
             .Any(parsed => parsed is not null && parsed.Value < connectionDayStartUtc);
 
     /// <summary>
     /// Determines whether the contact already has an interaction dated before the LinkedIn connection day.
     /// </summary>
-    private static bool HasEarlierInteraction(IEnumerable<InteractionEntity> interactions, DateTimeOffset connectionDayStartUtc) =>
+    private static bool HasEarlierInteraction(IEnumerable<InteractionEntity> interactions, DateTime connectionDayStartUtc) =>
         interactions
             .Select(ParseInteractionTimestamp)
             .Any(parsed => parsed is not null && parsed.Value < connectionDayStartUtc);
@@ -168,8 +167,8 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// <summary>
     /// Parses the best available interaction timestamp into UTC.
     /// </summary>
-    private static DateTimeOffset? ParseInteractionTimestamp(InteractionEntity interaction) =>
-        DateTimeOffset.ParseUtcish(interaction.StartedAtUtc ?? interaction.EndedAtUtc);
+    private static DateTime? ParseInteractionTimestamp(InteractionEntity interaction) =>
+        interaction.StartedAtUtc ?? interaction.EndedAtUtc;
 
     /// <summary>
     /// Removes stale inferred participations for the chosen LinkedIn identity, optionally preserving one target interaction.
@@ -240,11 +239,11 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// <summary>
     /// Builds a durable evidence string for one inferred participation.
     /// </summary>
-    private static string BuildAttributionEvidence(string? linkedInConnectionDateUtc, string? evidence)
+    private static string BuildAttributionEvidence(DateTime? linkedInConnectionDateUtc, string? evidence)
     {
-        string prefix = string.IsNullOrWhiteSpace(linkedInConnectionDateUtc)
+        string prefix = linkedInConnectionDateUtc is null
             ? "Inferred from LinkedIn-timed contact attribution"
-            : $"Inferred from LinkedIn connection timing ({linkedInConnectionDateUtc.Trim()})";
+            : $"Inferred from LinkedIn connection timing ({linkedInConnectionDateUtc?.ToString("O")})";
         return string.IsNullOrWhiteSpace(evidence) ? prefix : $"{prefix}: {evidence.Trim()}";
     }
 

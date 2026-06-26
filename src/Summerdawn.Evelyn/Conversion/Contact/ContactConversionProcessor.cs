@@ -99,7 +99,7 @@ public sealed class ContactConversionProcessor
             Value = type == ContactIdentityType.EmailAddress
                 ? NormalizeWhitespace(value).ToLowerInvariant()
                 : NormalizeWhitespace(value),
-            SourceCreatedUtc = sourceCreatedUtc,
+            SourceCreatedUtc = DateTime.ParseNullableAsUtc(sourceCreatedUtc),
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
             SourceConfidence = confidence,
@@ -303,7 +303,7 @@ public sealed class ContactConversionProcessor
 
         public required string Value { get; init; }
 
-        public string? SourceCreatedUtc { get; init; }
+        public DateTime? SourceCreatedUtc { get; init; }
 
         public required DataSourceMethod SourceMethod { get; init; }
 

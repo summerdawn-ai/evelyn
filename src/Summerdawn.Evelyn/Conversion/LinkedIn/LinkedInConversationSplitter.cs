@@ -26,11 +26,11 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
 
             var windows = new List<List<LinkedInMessageRecord>>();
             var currentWindow = new List<LinkedInMessageRecord>();
-            DateTimeOffset? previousTimestamp = null;
+            DateTime? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = DateTimeOffset.ParseUtcish(message.SentAtUtc);
+                var currentTimestamp = DateTime.ParseNullableAsUtc(message.SentAtUtc);
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&
@@ -54,13 +54,11 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
             for (int index = 0; index < windows.Count; index++)
             {
                 IReadOnlyList<LinkedInMessageRecord> window = windows[index];
-                string startedAtUtc = window[0].SentAtUtc;
-                string endedAtUtc = window[^1].SentAtUtc;
+                var startedAtUtc = DateTime.ParseAsUtc(window[0].SentAtUtc);
+                var endedAtUtc = DateTime.ParseAsUtc(window[^1].SentAtUtc);
 
                 results.Add(new SplitLinkedInConversation(group.Key, index, SourceReferenceCodec.LinkedInConversation(group.Key, startedAtUtc, endedAtUtc),
-                        startedAtUtc,
-                        endedAtUtc,
-                        window));
+                    startedAtUtc, endedAtUtc, window));
             }
         }
 
