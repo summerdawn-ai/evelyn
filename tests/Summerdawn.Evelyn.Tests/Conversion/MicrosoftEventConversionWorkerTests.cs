@@ -1,11 +1,12 @@
-using Summerdawn.Evelyn.Configuration;
+﻿using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class CalendarEventConversionWorkerTests
+
+public sealed class MicrosoftEventConversionWorkerTests
 {
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_ReplacesDeterministicParticipationsAndPreservesSummary()
@@ -70,7 +71,7 @@ public sealed class CalendarEventConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new CalendarEventConversionWorker(
+        var worker = new MicrosoftEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 CalendarEvents =
@@ -81,8 +82,8 @@ public sealed class CalendarEventConversionWorkerTests
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<CalendarEventConversionWorker>.Instance);
+            new MicrosoftEventConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -134,7 +135,7 @@ public sealed class CalendarEventConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new CalendarEventConversionWorker(
+        var worker = new MicrosoftEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 CalendarEvents =
@@ -144,8 +145,8 @@ public sealed class CalendarEventConversionWorkerTests
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<CalendarEventConversionWorker>.Instance);
+            new MicrosoftEventConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 

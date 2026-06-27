@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -7,10 +7,11 @@ using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
 /// Converts raw Microsoft contacts into their initial derived contact and identity rows.
 /// </summary>
-public sealed class ContactConversionProcessor
+public sealed class MicrosoftContactConversionProcessor
 {
     /// <summary>
     /// Converts raw Microsoft contacts into derived contacts with attached seed identities and imported notes.

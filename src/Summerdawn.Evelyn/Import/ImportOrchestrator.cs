@@ -262,7 +262,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
-            INSERT OR REPLACE INTO EmailMessage (
+            INSERT OR REPLACE INTO MicrosoftEmail (
                 MessageId, ConversationId, InternetMessageId, Subject,
                 BodyPreview,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, ChangeKey, CreatedAtUtc,
@@ -332,7 +332,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
-            INSERT OR REPLACE INTO CalendarEvent (
+            INSERT OR REPLACE INTO MicrosoftEvent (
                 EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview,
                 BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
@@ -450,7 +450,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR REPLACE INTO Contact (
+            INSERT OR REPLACE INTO MicrosoftContact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
                 BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ChangeKey,
                 CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
@@ -507,7 +507,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     private static async Task ReplaceContactsAsync(SqliteConnection conn, CancellationToken ct)
     {
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM Contact;";
+        cmd.CommandText = "DELETE FROM MicrosoftContact;";
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

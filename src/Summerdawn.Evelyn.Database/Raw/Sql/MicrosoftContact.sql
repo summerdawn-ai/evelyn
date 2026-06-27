@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS Contact (
+CREATE TABLE IF NOT EXISTS MicrosoftContact (
     ContactId          TEXT NOT NULL PRIMARY KEY,
     DisplayName        TEXT,
     GivenName          TEXT,
@@ -17,6 +17,6 @@ CREATE TABLE IF NOT EXISTS Contact (
     SourceRunFolder    TEXT NOT NULL,
     RawJson            TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS IX_Contact_DisplayName ON Contact (DisplayName);
-CREATE INDEX IF NOT EXISTS IX_Contact_Surname_GivenName ON Contact (Surname, GivenName);
-CREATE INDEX IF NOT EXISTS IX_Contact_CompanyName ON Contact (CompanyName);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_DisplayName ON MicrosoftContact (DisplayName);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_Surname_GivenName ON MicrosoftContact (Surname, GivenName);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_CompanyName ON MicrosoftContact (CompanyName);

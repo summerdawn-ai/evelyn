@@ -4,15 +4,16 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EmailConversationConversionProcessorTests
+
+public sealed class MicrosoftEmailConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithResolvedParticipants_ReturnsInteractionWithParticipations()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new EmailConversationConversionProcessor(contactManager, CreateFilter());
+        var converter = new MicrosoftEmailConversionProcessor(contactManager, CreateFilter());
 
-        SplitEmailConversation[] conversations =
+        MicrosoftSplitEmailConversation[] conversations =
         [
             new(
                 "conversation-1",
@@ -61,9 +62,9 @@ public sealed class EmailConversationConversionProcessorTests
             ("four@example.com", "Four Example", "contact-4"),
             ("five@example.com", "Five Example", "contact-5"),
             ("six@example.com", "Six Example", "contact-6"));
-        var converter = new EmailConversationConversionProcessor(contactManager, CreateFilter());
+        var converter = new MicrosoftEmailConversionProcessor(contactManager, CreateFilter());
 
-        SplitEmailConversation[] conversations =
+        MicrosoftSplitEmailConversation[] conversations =
         [
             new(
                 "conversation-1", 0,
@@ -99,9 +100,9 @@ public sealed class EmailConversationConversionProcessorTests
     public async Task ConvertAsync_WithSelfOnlyConversation_StoresIrrelevantInteractionWithoutCreatingParticipants()
     {
         var contactManager = new StubContactManager();
-        var converter = new EmailConversationConversionProcessor(contactManager, CreateFilter());
+        var converter = new MicrosoftEmailConversionProcessor(contactManager, CreateFilter());
 
-        SplitEmailConversation[] conversations =
+        MicrosoftSplitEmailConversation[] conversations =
         [
             new(
                 "conversation-1",

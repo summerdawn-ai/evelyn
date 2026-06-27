@@ -1,17 +1,17 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
-
 namespace Summerdawn.Evelyn.Conversion;
+
 
 /// <summary>
 /// Loads raw Microsoft contacts and upserts their deterministic derived contact state.
 /// </summary>
-public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConversionProcessor contactConversionProcessor,
-    ILogger<ContactConversionWorker> logger)
+public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, MicrosoftContactConversionProcessor contactConversionProcessor,
+    ILogger<MicrosoftContactConversionWorker> logger)
 {
     public async Task<(int SourceContactCount, int CreatedContactCount, int UpdatedContactCount, int SkippedContactCount, int SourceNoteCount)> RunAsync(
         CancellationToken cancellationToken = default)

@@ -1,16 +1,16 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Conversion;
 
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
 /// Coordinates conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactConversionWorker contactConversionWorker,
-    LinkedInConnectionConversionWorker linkedInConnectionWorker, EmailConversationConversionWorker emailConversationWorker,
-    LinkedInConversationConversionWorker linkedInConversationWorker, CalendarEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
+public sealed class ConversionService(EvelynDerivedDbContext dbContext, MicrosoftContactConversionWorker contactConversionWorker,
+    LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker emailConversationWorker,
+    LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Incrementally updates the derived graph from the current raw data by converting contacts first and interactions afterwards.

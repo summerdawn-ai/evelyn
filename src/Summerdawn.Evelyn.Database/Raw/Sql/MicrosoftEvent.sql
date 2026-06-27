@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS CalendarEvent (
+CREATE TABLE IF NOT EXISTS MicrosoftEvent (
     EventId             TEXT NOT NULL PRIMARY KEY,
     IcalUid             TEXT,
     SeriesMasterId      TEXT,
@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS CalendarEvent (
     SourceRunFolder     TEXT NOT NULL,
     RawJson             TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS IX_CalendarEvent_StartAtUtc ON CalendarEvent (StartAtUtc);
-CREATE INDEX IF NOT EXISTS IX_CalendarEvent_EndAtUtc ON CalendarEvent (EndAtUtc);
-CREATE INDEX IF NOT EXISTS IX_CalendarEvent_IcalUid ON CalendarEvent (IcalUid);
-CREATE INDEX IF NOT EXISTS IX_CalendarEvent_OrganizerAddress ON CalendarEvent (OrganizerAddress);
-CREATE INDEX IF NOT EXISTS IX_CalendarEvent_SeriesMasterId ON CalendarEvent (SeriesMasterId);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_StartAtUtc ON MicrosoftEvent (StartAtUtc);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_EndAtUtc ON MicrosoftEvent (EndAtUtc);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_IcalUid ON MicrosoftEvent (IcalUid);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_OrganizerAddress ON MicrosoftEvent (OrganizerAddress);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_SeriesMasterId ON MicrosoftEvent (SeriesMasterId);

@@ -33,7 +33,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc
-            FROM Contact
+            FROM MicrosoftContact
             ORDER BY COALESCE(LastModifiedAtUtc, CreatedAtUtc, ContactId)
             """,
             MapContactRecord,
@@ -84,7 +84,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ChangeKey,
                 CreatedAtUtc,
                 ParticipantsJson
-            FROM EmailMessage
+            FROM MicrosoftEmail
             WHERE ConversationId IS NOT NULL
             ORDER BY ConversationId, COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc), MessageId
             """,
@@ -143,7 +143,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 CreatedAtUtc,
                 LastModifiedAtUtc,
                 AttendeesJson
-            FROM CalendarEvent
+            FROM MicrosoftEvent
             ORDER BY COALESCE(StartAtUtc, CreatedAtUtc, EventId)
             """,
             MapCalendarEventRecord,
@@ -171,7 +171,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ChangeKey,
                 CreatedAtUtc,
                 ParticipantsJson
-            FROM EmailMessage
+            FROM MicrosoftEmail
             WHERE ConversationId = @conversationId
               AND (@firstUtc IS NULL OR COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc) >= @firstUtc)
               AND (@lastUtc IS NULL OR COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc) <= @lastUtc)
@@ -241,7 +241,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 CreatedAtUtc,
                 LastModifiedAtUtc,
                 AttendeesJson
-            FROM CalendarEvent
+            FROM MicrosoftEvent
             WHERE EventId = @eventId
             """,
             MapCalendarEventRecord,
@@ -272,7 +272,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
                 ChangeKey,
                 CreatedAtUtc,
                 LastModifiedAtUtc
-            FROM Contact
+            FROM MicrosoftContact
             WHERE ContactId = @contactId
             """,
             MapContactRecord,

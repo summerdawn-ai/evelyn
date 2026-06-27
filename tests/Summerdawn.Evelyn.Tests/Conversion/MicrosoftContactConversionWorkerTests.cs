@@ -1,10 +1,11 @@
-using Summerdawn.Evelyn.Conversion;
+﻿using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class ContactConversionWorkerTests
+
+public sealed class MicrosoftContactConversionWorkerTests
 {
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_UpdatesContactAndPreservesRefinementFields()
@@ -75,7 +76,7 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
@@ -85,8 +86,8 @@ public sealed class ContactConversionWorkerTests
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -147,7 +148,7 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
@@ -157,8 +158,8 @@ public sealed class ContactConversionWorkerTests
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -298,7 +299,7 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
@@ -311,8 +312,8 @@ public sealed class ContactConversionWorkerTests
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -361,7 +362,7 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
@@ -371,8 +372,8 @@ public sealed class ContactConversionWorkerTests
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -431,7 +432,7 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
@@ -441,8 +442,8 @@ public sealed class ContactConversionWorkerTests
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 

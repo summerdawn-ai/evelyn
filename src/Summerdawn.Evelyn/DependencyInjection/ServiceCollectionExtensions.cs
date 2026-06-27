@@ -1,4 +1,4 @@
-using System.ClientModel;
+﻿using System.ClientModel;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -169,18 +169,18 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddSingleton<IInteractionFilter, InteractionFilter>();
         services.AddScoped<IContactManager, ContactManager>();
-        services.AddScoped<ContactConversionProcessor>();
-        services.AddScoped<ContactConversionWorker>();
+        services.AddScoped<MicrosoftContactConversionProcessor>();
+        services.AddScoped<MicrosoftContactConversionWorker>();
         services.AddScoped<LinkedInConnectionConversionProcessor>();
         services.AddScoped<LinkedInConnectionConversionWorker>();
-        services.AddScoped<EmailConversationSplitter>();
-        services.AddScoped<EmailConversationConversionProcessor>();
-        services.AddScoped<EmailConversationConversionWorker>();
+        services.AddScoped<MicrosoftEmailConversationSplitter>();
+        services.AddScoped<MicrosoftEmailConversionProcessor>();
+        services.AddScoped<MicrosoftEmailConversionWorker>();
         services.AddScoped<LinkedInConversationSplitter>();
         services.AddScoped<LinkedInConversationConversionProcessor>();
         services.AddScoped<LinkedInConversationConversionWorker>();
-        services.AddScoped<CalendarEventConversionProcessor>();
-        services.AddScoped<CalendarEventConversionWorker>();
+        services.AddScoped<MicrosoftEventConversionProcessor>();
+        services.AddScoped<MicrosoftEventConversionWorker>();
         services.AddScoped<ConversionService>();
         services.AddScoped<InteractionFilteringProcessor>();
         services.AddScoped<EmailInteractionPromptBuilder>();

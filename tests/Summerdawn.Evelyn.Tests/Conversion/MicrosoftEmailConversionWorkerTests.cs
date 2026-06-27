@@ -5,7 +5,8 @@ using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EmailConversationConversionWorkerTests
+
+public sealed class MicrosoftEmailConversionWorkerTests
 {
     [Fact]
     public async Task RunAsync_WithLaterWindow_ExtendsExistingInteractionAndKeepsSummary()
@@ -56,7 +57,7 @@ public sealed class EmailConversationConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new EmailConversationConversionWorker(
+        var worker = new MicrosoftEmailConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 EmailMessages =
@@ -78,9 +79,9 @@ public sealed class EmailConversationConversionWorkerTests
                 ],
             },
             workerContext,
-            new EmailConversationSplitter(),
-            new EmailConversationConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<EmailConversationConversionWorker>.Instance);
+            new MicrosoftEmailConversationSplitter(),
+            new MicrosoftEmailConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEmailConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -101,7 +102,7 @@ public sealed class EmailConversationConversionWorkerTests
 
         await using var rerunContext = fixture.CreateDbContext();
         await using var rerunContactManager = new ContactManager(rerunContext, CreateIdentityHelper());
-        var rerunWorker = new EmailConversationConversionWorker(
+        var rerunWorker = new MicrosoftEmailConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 EmailMessages =
@@ -123,9 +124,9 @@ public sealed class EmailConversationConversionWorkerTests
                 ],
             },
             rerunContext,
-            new EmailConversationSplitter(),
-            new EmailConversationConversionProcessor(rerunContactManager, CreateFilter()),
-            NullLogger<EmailConversationConversionWorker>.Instance);
+            new MicrosoftEmailConversationSplitter(),
+            new MicrosoftEmailConversionProcessor(rerunContactManager, CreateFilter()),
+            NullLogger<MicrosoftEmailConversionWorker>.Instance);
 
         var rerunResult = await rerunWorker.RunAsync();
 
@@ -179,7 +180,7 @@ public sealed class EmailConversationConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new EmailConversationConversionWorker(
+        var worker = new MicrosoftEmailConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 EmailMessages =
@@ -201,9 +202,9 @@ public sealed class EmailConversationConversionWorkerTests
                 ],
             },
             workerContext,
-            new EmailConversationSplitter(),
-            new EmailConversationConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<EmailConversationConversionWorker>.Instance);
+            new MicrosoftEmailConversationSplitter(),
+            new MicrosoftEmailConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEmailConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 

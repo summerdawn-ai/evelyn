@@ -1,11 +1,12 @@
-using Summerdawn.Evelyn.Database.Raw;
+﻿using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
+
 
 /// <summary>
 /// Splits raw email messages into conversation windows using conversation id and an inactivity gap.
 /// </summary>
-public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
+public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = null)
 {
     private readonly TimeSpan maximumGap = maximumGap ?? TimeSpan.FromDays(7);
 
@@ -14,9 +15,9 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// </summary>
     /// <param name="messages">The raw email messages to split.</param>
     /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
-    public IReadOnlyList<SplitEmailConversation> Split(IReadOnlyCollection<MicrosoftEmailRecord> messages)
+    public IReadOnlyList<MicrosoftSplitEmailConversation> Split(IReadOnlyCollection<MicrosoftEmailRecord> messages)
     {
-        var results = new List<SplitEmailConversation>();
+        var results = new List<MicrosoftSplitEmailConversation>();
 
         foreach (var group in messages
             .Where(message => !string.IsNullOrWhiteSpace(message.ConversationId))
@@ -59,7 +60,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
                 var startedAtUtc = GetSortTimestamp(window[0]);
                 var endedAtUtc = GetSortTimestamp(window[^1]);
 
-                results.Add(new SplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
+                results.Add(new MicrosoftSplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
             }
         }
 

@@ -97,7 +97,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         {
             case MicrosoftDownloadResource.Contacts:
             {
-                var result = await services.GetRequiredService<ContactConversionWorker>().RunAsync(cancellationToken);
+                var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
                 WriteKeyValue("source_contacts_total", result.SourceContactCount);
                 WriteKeyValue("contacts_created", result.CreatedContactCount);
                 WriteKeyValue("contacts_updated", result.UpdatedContactCount);
@@ -108,7 +108,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
             case MicrosoftDownloadResource.Email:
             {
-                var result = await services.GetRequiredService<EmailConversationConversionWorker>().RunAsync(cancellationToken);
+                var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
                 WriteKeyValue("source_messages_total", result.SourceMessageCount);
                 WriteKeyValue("conversations_total", result.ConversationCount);
                 WriteKeyValue("interactions_created", result.CreatedInteractionCount);
@@ -119,7 +119,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
             case MicrosoftDownloadResource.Calendar:
             {
-                var result = await services.GetRequiredService<CalendarEventConversionWorker>().RunAsync(cancellationToken);
+                var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
                 WriteKeyValue("source_events_total", result.SourceEventCount);
                 WriteKeyValue("interactions_created", result.CreatedInteractionCount);
                 WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
