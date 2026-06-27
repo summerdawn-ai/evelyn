@@ -1,4 +1,4 @@
-﻿using System.ClientModel;
+using System.ClientModel;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -121,6 +121,9 @@ public static class ServiceCollectionExtensions
         services.AddTransient<MicrosoftRunFactory>();
         services.AddTransient<LinkedInRunFactory>();
         services.AddTransient<ImportService>();
+        services.AddTransient<DirectImportService>();
+        services.AddTransient<MicrosoftDirectImportWorker>();
+        services.AddTransient<LinkedInDirectImportWorker>();
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDownloader>(client =>
             {

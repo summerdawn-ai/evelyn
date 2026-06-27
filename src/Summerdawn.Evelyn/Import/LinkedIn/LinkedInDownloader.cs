@@ -77,7 +77,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             Console.WriteLine($"Downloading page {nextPageNumber} (start={currentStart})...");
 
             var (responseJson, isDone, itemCount, computedNextStart) =
-                await SendRequestAsync(run.Domain, currentStart, cancellationToken);
+                await DownloadPageAsync(run.Domain, currentStart, cancellationToken);
 
             string pageTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
             string pageFilePath = Path.Combine(run.RunFolder, $"page-{nextPageNumber:D6}-{pageTimestamp}.json");
@@ -98,7 +98,10 @@ public sealed class LinkedInDownloader(HttpClient client)
         Console.WriteLine($"Run complete. Pages: {run.LastCompletedPageNumber}, status: {run.Status}");
     }
 
-    private async Task<(string json, bool done, int itemCount, int? nextStart)> SendRequestAsync(string domain, int start, CancellationToken cancellationToken)
+    /// <summary>
+    /// Downloads one LinkedIn member snapshot page and returns page data plus paging state.
+    /// </summary>
+    internal async Task<(string Json, bool IsDone, int ItemCount, int? NextStart)> DownloadPageAsync(string domain, int start, CancellationToken cancellationToken = default)
     {
         string url = $"{BaseUrl}?q=criteria&domain={Uri.EscapeDataString(domain)}&start={start}";
 

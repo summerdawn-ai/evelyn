@@ -1,5 +1,6 @@
 [
   "Sql/Pragmas.sql",
+  "Sql/Run.sql",
   "Sql/ImportRun.sql",
   "Sql/MicrosoftEmail.sql",
   "Sql/MicrosoftEvent.sql",

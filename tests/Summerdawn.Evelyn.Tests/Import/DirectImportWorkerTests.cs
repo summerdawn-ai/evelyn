@@ -1,0 +1,343 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Import;
+using Summerdawn.Evelyn.Orchestration;
+
+namespace Summerdawn.Evelyn.Tests.Import;
+
+public sealed class DirectImportWorkerTests
+{
+    [Fact]
+    public async Task MicrosoftDirectWorker_HappyPath_CompletesRunAndWritesData()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
+            out _);
+
+        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+
+        var run = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(run);
+        Assert.Equal("Completed", run.State);
+        Assert.Null(run.LastErrorResponseJson);
+        Assert.Equal(1, await fixture.CountAsync("MicrosoftContact"));
+    }
+
+    [Fact]
+    public async Task MicrosoftDirectWorker_FaultPath_MarksRunFaultedAndStopsProcessing()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
+                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")),
+            out _);
+
+        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+
+        var run = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(run);
+        Assert.Equal("Faulted", run.State);
+        Assert.NotNull(run.LastErrorResponseJson);
+        Assert.Equal(1, await fixture.CountAsync("MicrosoftContact"));
+    }
+
+    [Fact]
+    public async Task MicrosoftDirectWorker_ResumeMode_ContinuesStoredPayload()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var firstWorker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
+                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")),
+            out _);
+
+        var runId = await firstWorker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+        var firstRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(firstRun);
+        Assert.Equal("Faulted", firstRun.State);
+
+        var resumeWorker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))),
+            out _);
+
+        var resumedRunId = await resumeWorker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Resume, resumeRunId: runId);
+
+        Assert.Equal(runId, resumedRunId);
+        var resumedRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(resumedRun);
+        Assert.Equal("Completed", resumedRun.State);
+        Assert.Equal(2, await fixture.CountAsync("MicrosoftContact"));
+    }
+
+    [Fact]
+    public async Task MicrosoftDirectWorker_IncrementalMode_UsesProvidedTimestampCutoff()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var fromTimestampUtc = DateTime.ParseAsUtc("2026-06-01T10:00:00Z");
+        var worker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
+            out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
+
+        Assert.Single(recorder.RequestUris);
+        string requestedUri = Uri.UnescapeDataString(recorder.RequestUris[0]);
+        Assert.Contains($"lastModifiedDateTime ge {fromTimestampUtc:O}", requestedUri);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var payload = JsonSerializer.Deserialize<MicrosoftRun>(run.PayloadJson, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+        });
+        Assert.NotNull(payload);
+        Assert.Equal($"lastModifiedDateTime ge {fromTimestampUtc:O}", payload.Filter);
+    }
+
+    [Fact]
+    public async Task LinkedInDirectWorker_HappyPath_CompletesRunAndWritesData()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateLinkedInWorker(
+            fixture.Repository,
+            CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateLinkedInConnectionsPage("https://www.linkedin.com/in/alice")),
+                (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+
+        var runId = await worker.RunAsync(LinkedInDownloadResource.Connections, DirectImportMode.Full);
+
+        var run = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(run);
+        Assert.Equal("Completed", run.State);
+        Assert.Equal(1, await fixture.CountAsync("LinkedInConnection"));
+    }
+
+    [Fact]
+    public async Task LegacyImportService_ContactsPathUsesUpsertWithoutClearingTable()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        string exportRoot = Path.Combine(fixture.DirectoryPath, "export");
+        string userFolder = "user@example.com";
+        string runOne = "20260601T000000Z";
+        string runTwo = "20260602T000000Z";
+        string contactsResourceDir = Path.Combine(exportRoot, "Microsoft", userFolder, "contacts");
+        Directory.CreateDirectory(Path.Combine(contactsResourceDir, runOne));
+        Directory.CreateDirectory(Path.Combine(contactsResourceDir, runTwo));
+
+        await File.WriteAllTextAsync(Path.Combine(contactsResourceDir, runOne, "page-000001.json"), CreateMicrosoftContactsPage("contact-a"));
+        await File.WriteAllTextAsync(Path.Combine(contactsResourceDir, runTwo, "page-000001.json"), CreateMicrosoftContactsPage("contact-b"));
+
+        var service = new ImportService(
+            fixture.Repository,
+            Options.Create(new MicrosoftConnectorOptions
+            {
+                UserId = userFolder,
+                TenantId = "tenant",
+            }),
+            Options.Create(new LinkedInConnectorOptions
+            {
+                UserId = "linkedin-user",
+            }));
+
+        await Assert.ThrowsAsync<SqliteException>(() => service.ImportMicrosoftAsync(MicrosoftDownloadResource.Contacts, exportRoot, runOne));
+        await Assert.ThrowsAsync<SqliteException>(() => service.ImportMicrosoftAsync(MicrosoftDownloadResource.Contacts, exportRoot, runTwo));
+
+        Assert.Equal(2, await fixture.CountAsync("MicrosoftContact"));
+        Assert.Equal(2, await fixture.CountAsync("ImportRun"));
+    }
+
+    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepository repository, HttpMessageHandler handler, out RequestRecorder recorder)
+    {
+        recorder = new RequestRecorder();
+        var client = new HttpClient(new RecordingHandler(handler, recorder));
+        var downloader = new MicrosoftDownloader(client);
+        return new MicrosoftDirectImportWorker(
+            repository,
+            downloader,
+            Options.Create(new MicrosoftConnectorOptions
+            {
+                TenantId = "tenant-id",
+                UserId = "user@example.com",
+            }));
+    }
+
+    private static LinkedInDirectImportWorker CreateLinkedInWorker(SqliteEvelynRawRepository repository, HttpMessageHandler handler)
+    {
+        var client = new HttpClient(handler);
+        var downloader = new LinkedInDownloader(client);
+        return new LinkedInDirectImportWorker(
+            repository,
+            downloader,
+            Options.Create(new LinkedInConnectorOptions
+            {
+                UserId = "linkedin-user",
+            }));
+    }
+
+    private static string CreateMicrosoftContactsPage(string contactId, string? nextLink = null)
+    {
+        var contacts = new[]
+        {
+            new Dictionary<string, object?>
+            {
+                ["id"] = contactId,
+                ["displayName"] = $"Display {contactId}",
+                ["changeKey"] = "ck",
+                ["createdDateTime"] = "2026-06-01T00:00:00Z",
+                ["lastModifiedDateTime"] = "2026-06-01T00:00:00Z",
+            },
+        };
+
+        var payload = new Dictionary<string, object?>
+        {
+            ["value"] = contacts,
+        };
+
+        if (nextLink is not null)
+        {
+            payload["@odata.nextLink"] = nextLink;
+        }
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static string CreateLinkedInConnectionsPage(string profileUrl)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["elements"] = new[]
+            {
+                new Dictionary<string, object?>
+                {
+                    ["snapshotData"] = new[]
+                    {
+                        new Dictionary<string, object?>
+                        {
+                            ["URL"] = profileUrl,
+                            ["First Name"] = "Alice",
+                            ["Last Name"] = "Example",
+                            ["Connected On"] = "20 May 2026",
+                        },
+                    },
+                },
+            },
+            ["paging"] = new Dictionary<string, object?>
+            {
+                ["links"] = Array.Empty<object>(),
+            },
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static HttpMessageHandler CreateSequenceHandler(params (HttpStatusCode StatusCode, string Content)[] responses) =>
+        new SequenceHandler(responses);
+
+    private sealed class SequenceHandler((HttpStatusCode StatusCode, string Content)[] responses) : HttpMessageHandler
+    {
+        private readonly Queue<(HttpStatusCode StatusCode, string Content)> queue = new(responses);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (queue.Count == 0)
+            {
+                throw new InvalidOperationException("No queued response is available.");
+            }
+
+            var next = queue.Dequeue();
+            return Task.FromResult(new HttpResponseMessage(next.StatusCode)
+            {
+                Content = new StringContent(next.Content, Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    private sealed class RecordingHandler(HttpMessageHandler innerHandler, RequestRecorder recorder) : DelegatingHandler(innerHandler)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            recorder.RequestUris.Add(request.RequestUri?.ToString() ?? string.Empty);
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed class RequestRecorder
+    {
+        public List<string> RequestUris { get; } = [];
+    }
+
+    private sealed class RawDatabaseFixture : IAsyncDisposable
+    {
+        private RawDatabaseFixture(string directoryPath, SqliteEvelynRawRepository repository)
+        {
+            DirectoryPath = directoryPath;
+            Repository = repository;
+        }
+
+        public string DirectoryPath { get; }
+
+        public SqliteEvelynRawRepository Repository { get; }
+
+        public static async Task<RawDatabaseFixture> CreateAsync()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), $"evelyn-raw-tests-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(directory);
+
+            var repo = new SqliteEvelynRawRepository(Path.Combine(directory, "raw.db"));
+            await repo.CreateAsync();
+            await repo.MigrateAsync();
+            return new RawDatabaseFixture(directory, repo);
+        }
+
+        public async Task<RunRecord> LoadRunAsync(Guid runId)
+        {
+            await using var connection = Repository.OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT Id, Type, State, PayloadJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+                FROM Run
+                WHERE Id = $id
+                """;
+            command.Parameters.AddWithValue("$id", runId.ToString("D"));
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.True(await reader.ReadAsync());
+
+            return new RunRecord(
+                Guid.Parse(reader.GetString(0)),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                DateTime.ParseAsUtc(reader.GetString(5)),
+                DateTime.ParseAsUtc(reader.GetString(6)));
+        }
+
+        public async Task<int> CountAsync(string tableName)
+        {
+            await using var connection = Repository.OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"SELECT COUNT(*) FROM {tableName}";
+            return Convert.ToInt32(await command.ExecuteScalarAsync());
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            if (Directory.Exists(DirectoryPath))
+            {
+                Directory.Delete(DirectoryPath, recursive: true);
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
+}

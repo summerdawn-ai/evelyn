@@ -32,7 +32,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
                 int nextPageNumber = run.LastCompletedPageNumber + 1;
                 Console.WriteLine($"Downloading page {nextPageNumber}...");
 
-                string responseJson = await SendRequestAsync(requestUrl, run.PageSize, cancellationToken);
+                string responseJson = await DownloadPageAsync(requestUrl, cancellationToken);
                 int itemCount = CountItems(responseJson);
                 string? nextLink = ReadNextLink(responseJson);
                 string pageTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
@@ -65,7 +65,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
         }
     }
 
-    private static bool TryAdvanceCalendarSlice(MicrosoftRun run, out string? nextSliceUrl)
+    internal static bool TryAdvanceCalendarSlice(MicrosoftRun run, out string? nextSliceUrl)
     {
         nextSliceUrl = null;
 
@@ -113,7 +113,10 @@ public sealed class MicrosoftDownloader(HttpClient client)
         return true;
     }
 
-    private async Task<string> SendRequestAsync(string requestUrl, int pageSize, CancellationToken cancellationToken)
+    /// <summary>
+    /// Downloads one Microsoft Graph page and returns the raw response JSON.
+    /// </summary>
+    internal async Task<string> DownloadPageAsync(string requestUrl, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         // Keep Graph object identifiers stable across reruns and follow-up processing.
@@ -149,7 +152,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
         File.Move(temporaryPath, path, overwrite: true);
     }
 
-    private static string? ReadNextLink(string json)
+    internal static string? ReadNextLink(string json)
     {
         using var document = JsonDocument.Parse(json);
         return document.RootElement.TryGetProperty("@odata.nextLink", out var nextLinkElement)
@@ -157,7 +160,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
             : null;
     }
 
-    private static int CountItems(string json)
+    internal static int CountItems(string json)
     {
         using var document = JsonDocument.Parse(json);
 

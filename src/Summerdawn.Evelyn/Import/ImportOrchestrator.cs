@@ -106,13 +106,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
-        // Replace contacts once up front so reruns remove deleted contacts before page imports refill the table.
-        if ((resource is null || resource == MicrosoftDownloadResource.Contacts) &&
-            Directory.Exists(Path.Combine(accountDir, "contacts")))
-        {
-            await ReplaceContactsAsync(conn, ct);
-        }
-
         string account = Path.GetFileName(accountDir);
         if (resource is null || resource == MicrosoftDownloadResource.Email)
         {
@@ -250,6 +243,27 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         return runDirs.OrderBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase).Last();
     }
+
+    /// <summary>
+    /// Imports one Microsoft page payload for the selected resource into raw tables.
+    /// </summary>
+    internal static Task<int> ImportMicrosoftPageAsync(SqliteConnection conn, string sourceRunFolder, MicrosoftDownloadResource resource, JsonElement root, CancellationToken ct) =>
+        resource switch
+        {
+            MicrosoftDownloadResource.Email => ImportEmailPageAsync(conn, sourceRunFolder, root, ct),
+            MicrosoftDownloadResource.Calendar => ImportCalendarPageAsync(conn, sourceRunFolder, root, ct),
+            _ => ImportContactsPageAsync(conn, sourceRunFolder, root, ct),
+        };
+
+    /// <summary>
+    /// Imports one LinkedIn page payload for the selected resource into raw tables.
+    /// </summary>
+    internal static Task<int> ImportLinkedInPageAsync(SqliteConnection conn, string sourceRunFolder, LinkedInDownloadResource resource, JsonElement root, CancellationToken ct) =>
+        resource switch
+        {
+            LinkedInDownloadResource.Inbox => ImportInboxPageAsync(conn, sourceRunFolder, root, ct),
+            _ => ImportConnectionsPageAsync(conn, sourceRunFolder, root, ct),
+        };
 
     // ─── Email ─────────────────────────────────────────────────────────────────
 
@@ -504,13 +518,6 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         return count;
     }
 
-    private static async Task ReplaceContactsAsync(SqliteConnection conn, CancellationToken ct)
-    {
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM MicrosoftContact;";
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
     // ─── LinkedIn connections ───────────────────────────────────────────────────
 
     private static async Task<int> ImportConnectionsPageAsync(SqliteConnection conn, string runFolder, JsonElement root, CancellationToken ct)
@@ -588,7 +595,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR IGNORE INTO LinkedInMessage (
+            INSERT INTO LinkedInMessage (
                 ConversationId, SentAtUtc, Subject, ConversationTitle, Folder, FromName, ToName,
                 SenderProfileUrl, RecipientProfileUrlsJson, AttachmentsJson, Content, SourceRunFolder, RawJson
             )VALUES (
@@ -597,6 +604,16 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                 $recipient_profile_urls_json, $attachments_json, $content,
                 $source_run_folder, $raw_json
             )
+            ON CONFLICT (ConversationId, SentAtUtc, SenderProfileUrl, FromName) DO UPDATE SET
+                Subject = excluded.Subject,
+                ConversationTitle = excluded.ConversationTitle,
+                Folder = excluded.Folder,
+                ToName = excluded.ToName,
+                RecipientProfileUrlsJson = excluded.RecipientProfileUrlsJson,
+                AttachmentsJson = excluded.AttachmentsJson,
+                Content = excluded.Content,
+                SourceRunFolder = excluded.SourceRunFolder,
+                RawJson = excluded.RawJson
             """;
         AddParams(cmd,
             "$conversation_id", "$sent_at_utc", "$subject", "$conversation_title", "$folder",
@@ -780,7 +797,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     // LinkedIn message "DATE" format: "2018-06-14 12:35:41 UTC"
-    private static string? ParseLinkedInMessageDate(string? raw)
+    internal static string? ParseLinkedInMessageDate(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {

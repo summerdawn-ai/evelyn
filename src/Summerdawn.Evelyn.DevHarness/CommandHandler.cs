@@ -96,36 +96,36 @@ internal sealed class CommandHandler(IServiceProvider services)
         switch (GetTypedArgument<MicrosoftDownloadResource>(arguments, 0))
         {
             case MicrosoftDownloadResource.Contacts:
-            {
-                var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
-                WriteKeyValue("source_contacts_total", result.SourceContactCount);
-                WriteKeyValue("contacts_created", result.CreatedContactCount);
-                WriteKeyValue("contacts_updated", result.UpdatedContactCount);
-                WriteKeyValue("contacts_skipped", result.SkippedContactCount);
-                WriteKeyValue("source_notes_total", result.SourceNoteCount);
-                return;
-            }
+                {
+                    var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
+                    WriteKeyValue("source_contacts_total", result.SourceContactCount);
+                    WriteKeyValue("contacts_created", result.CreatedContactCount);
+                    WriteKeyValue("contacts_updated", result.UpdatedContactCount);
+                    WriteKeyValue("contacts_skipped", result.SkippedContactCount);
+                    WriteKeyValue("source_notes_total", result.SourceNoteCount);
+                    return;
+                }
 
             case MicrosoftDownloadResource.Email:
-            {
-                var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
-                WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                WriteKeyValue("conversations_total", result.ConversationCount);
-                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                return;
-            }
+                {
+                    var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
+                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
+                    WriteKeyValue("conversations_total", result.ConversationCount);
+                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                    return;
+                }
 
             case MicrosoftDownloadResource.Calendar:
-            {
-                var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
-                WriteKeyValue("source_events_total", result.SourceEventCount);
-                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                return;
-            }
+                {
+                    var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
+                    WriteKeyValue("source_events_total", result.SourceEventCount);
+                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                    return;
+                }
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported Microsoft conversion resource.");
@@ -142,25 +142,25 @@ internal sealed class CommandHandler(IServiceProvider services)
         switch (GetTypedArgument<LinkedInDownloadResource>(arguments, 0))
         {
             case LinkedInDownloadResource.Connections:
-            {
-                var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
-                WriteKeyValue("source_connections_total", result.SourceConnectionCount);
-                WriteKeyValue("identities_created", result.CreatedIdentityCount);
-                WriteKeyValue("identities_updated", result.UpdatedIdentityCount);
-                WriteKeyValue("identities_skipped", result.SkippedIdentityCount);
-                return;
-            }
+                {
+                    var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
+                    WriteKeyValue("source_connections_total", result.SourceConnectionCount);
+                    WriteKeyValue("identities_created", result.CreatedIdentityCount);
+                    WriteKeyValue("identities_updated", result.UpdatedIdentityCount);
+                    WriteKeyValue("identities_skipped", result.SkippedIdentityCount);
+                    return;
+                }
 
             case LinkedInDownloadResource.Inbox:
-            {
-                var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
-                WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                WriteKeyValue("conversations_total", result.ConversationCount);
-                WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                return;
-            }
+                {
+                    var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
+                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
+                    WriteKeyValue("conversations_total", result.ConversationCount);
+                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
+                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
+                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
+                    return;
+                }
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported LinkedIn conversion resource.");
@@ -480,6 +480,44 @@ internal sealed class CommandHandler(IServiceProvider services)
             cancellationToken);
     }
 
+    /// <summary>
+    /// Imports one Microsoft resource directly into raw tables without filesystem artifacts.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task ImportDirectMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<DirectImportService>();
+        var mode = ParseDirectImportMode(GetOptionalStringArgument(arguments, 1));
+        var runId = await service.ImportMicrosoftAsync(
+            GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            mode,
+            GetOptionalGuidArgument(arguments, 2),
+            GetOptionalDateTimeArgument(arguments, 3),
+            cancellationToken);
+
+        WriteKeyValue("run-id", runId);
+    }
+
+    /// <summary>
+    /// Imports one LinkedIn resource directly into raw tables without filesystem artifacts.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task ImportDirectLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<DirectImportService>();
+        var mode = ParseDirectImportMode(GetOptionalStringArgument(arguments, 1));
+        var runId = await service.ImportLinkedInAsync(
+            GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
+            mode,
+            GetOptionalGuidArgument(arguments, 2),
+            GetOptionalDateTimeArgument(arguments, 3),
+            cancellationToken);
+
+        WriteKeyValue("run-id", runId);
+    }
+
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {
         if (arguments.Length <= index)
@@ -522,6 +560,26 @@ internal sealed class CommandHandler(IServiceProvider services)
         return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
             ? null
             : DateTime.ParseAsUtc(arguments[index]);
+    }
+
+    private static Guid? GetOptionalGuidArgument(string[] arguments, int index)
+    {
+        if (arguments.Length <= index || arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return Guid.Parse(arguments[index]);
+    }
+
+    private static DirectImportMode ParseDirectImportMode(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return DirectImportMode.Full;
+        }
+
+        return Enum.Parse<DirectImportMode>(value, ignoreCase: true);
     }
 
     private static T ConvertArgument<T>(string value)
