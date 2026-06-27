@@ -175,6 +175,6 @@ public static class EmailConversationExtender
         return new SplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
     }
 
-    private static string? GetSortTimestamp(EmailMessageRecord message) =>
+    private static string? GetSortTimestamp(MicrosoftEmailRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 }

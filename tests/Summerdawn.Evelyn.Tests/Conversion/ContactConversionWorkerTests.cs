@@ -21,7 +21,7 @@ public sealed class ContactConversionWorkerTests
             RelationshipStrength = RelationshipStrength.Strong,
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
             SourceReference = SourceReferenceCodec.Contact("outlook-1"),
@@ -33,13 +33,13 @@ public sealed class ContactConversionWorkerTests
                     Id = "identity-outlook",
                     ContactId = "contact-1",
                     DisplayName = "Alice Example",
-                    Type = ContactIdentityType.OutlookContactId,
+                    Type = ContactIdentityType.MicrosoftContactId,
                     Value = "outlook-1",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                    SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("outlook-1"),
                     SourceVersion = "old-change-key",
                 },
                 new ContactIdentityEntity
@@ -50,10 +50,10 @@ public sealed class ContactConversionWorkerTests
                     Type = ContactIdentityType.EmailAddress,
                     Value = "old@example.com",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 0.95,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookEmailIdentity("outlook-1", "old@example.com"),
+                    SourceReference = SourceReferenceCodec.MicrosoftEmailIdentity("outlook-1", "old@example.com"),
                     SourceVersion = "old-change-key",
                 },
             ],
@@ -66,7 +66,7 @@ public sealed class ContactConversionWorkerTests
                     Type = NoteType.ImportedNote,
                     Text = "Old note",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                 },
             ],
         };
@@ -80,7 +80,7 @@ public sealed class ContactConversionWorkerTests
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", "Updated Co", "Director", "New imported note", null, null, null,
+                    new MicrosoftContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", "Updated Co", "Director", "New imported note", null, null, null,
                         "[\"new@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
                 ],
             },
@@ -119,7 +119,7 @@ public sealed class ContactConversionWorkerTests
             Summary = "Keep this summary.",
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
             SourceReference = SourceReferenceCodec.Contact("outlook-1"),
@@ -131,13 +131,13 @@ public sealed class ContactConversionWorkerTests
                     Id = "identity-outlook",
                     ContactId = "contact-1",
                     DisplayName = "Alice Example",
-                    Type = ContactIdentityType.OutlookContactId,
+                    Type = ContactIdentityType.MicrosoftContactId,
                     Value = "outlook-1",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                    SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("outlook-1"),
                     SourceVersion = "old-change-key",
                 },
             ],
@@ -152,7 +152,7 @@ public sealed class ContactConversionWorkerTests
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
                         "[\"alice.updated@example.com\"]", null, null, "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
                 ],
             },
@@ -192,7 +192,7 @@ public sealed class ContactConversionWorkerTests
                     Summary = "Keep this summary.",
                     NeedsEnrichment = false,
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
                     SourceReference = SourceReferenceCodec.Contact("outlook-1"),
@@ -204,13 +204,13 @@ public sealed class ContactConversionWorkerTests
                             Id = "identity-outlook",
                             ContactId = "contact-outlook",
                             DisplayName = "Alice Outlook",
-                            Type = ContactIdentityType.OutlookContactId,
+                            Type = ContactIdentityType.MicrosoftContactId,
                             Value = "outlook-1",
                             SourceMethod = DataSourceMethod.Deterministic,
-                            SourceKind = DataSourceKind.OutlookContact,
+                            SourceKind = DataSourceKind.MicrosoftContact,
                             SourceConfidence = 1.0,
                             SourceEvidence = "seed",
-                            SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                            SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("outlook-1"),
                             SourceVersion = "old-change-key",
                         },
                         new ContactIdentityEntity
@@ -221,10 +221,10 @@ public sealed class ContactConversionWorkerTests
                             Type = ContactIdentityType.EmailAddress,
                             Value = "old@example.com",
                             SourceMethod = DataSourceMethod.Deterministic,
-                            SourceKind = DataSourceKind.OutlookContact,
+                            SourceKind = DataSourceKind.MicrosoftContact,
                             SourceConfidence = 0.95,
                             SourceEvidence = "seed",
-                            SourceReference = SourceReferenceCodec.OutlookEmailIdentity("outlook-1", "old@example.com"),
+                            SourceReference = SourceReferenceCodec.MicrosoftEmailIdentity("outlook-1", "old@example.com"),
                             SourceVersion = "old-change-key",
                         },
                     ],
@@ -278,7 +278,7 @@ public sealed class ContactConversionWorkerTests
                         Type = NoteType.ImportedNote,
                         Text = "Discard me",
                         SourceMethod = DataSourceMethod.Manual,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                     },
                 ],
                 Attributes =
@@ -291,7 +291,7 @@ public sealed class ContactConversionWorkerTests
                         Value = "Berlin",
                         Stability = AttributeStability.Durable,
                         SourceMethod = DataSourceMethod.Manual,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                     },
                 ],
             });
@@ -304,9 +304,9 @@ public sealed class ContactConversionWorkerTests
                 Contacts =
                 [
                     updateExistingOutlookContact
-                        ? new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
+                        ? new MicrosoftContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
                             "[\"old@example.com\",\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z")
-                        : new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
+                        : new MicrosoftContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
                             "[\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
                 ],
             },
@@ -331,9 +331,9 @@ public sealed class ContactConversionWorkerTests
             Assert.Equal("contact-outlook", survivor.Id);
         }
 
-        Assert.Contains("Absorbed non-Outlook contact 'contact-promoted'", survivor.SourceEvidence);
+        Assert.Contains("Absorbed non-Microsoft contact 'contact-promoted'", survivor.SourceEvidence);
         Assert.Equal(updateExistingOutlookContact ? "Keep this summary." : null, survivor.Summary);
-        Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId && identity.Value == "outlook-1");
+        Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId && identity.Value == "outlook-1");
         Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.EmailAddress && identity.Value == "alice@example.com");
         Assert.Contains(survivor.Identities, identity => identity.Id == "identity-promoted-participant" && identity.ContactId == survivor.Id);
         Assert.Contains(survivor.Identities, identity => identity.Id == "identity-promoted-linkedin" && identity.ContactId == survivor.Id);
@@ -366,7 +366,7 @@ public sealed class ContactConversionWorkerTests
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
                         "[\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
                 ],
             },
@@ -395,7 +395,7 @@ public sealed class ContactConversionWorkerTests
                 DisplayName = "Existing Outlook Contact",
                 NeedsEnrichment = false,
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 SourceReference = SourceReferenceCodec.Contact("outlook-existing"),
@@ -406,13 +406,13 @@ public sealed class ContactConversionWorkerTests
                         Id = "identity-outlook-existing",
                         ContactId = "contact-outlook-existing",
                         DisplayName = "Existing Outlook Contact",
-                        Type = ContactIdentityType.OutlookContactId,
+                        Type = ContactIdentityType.MicrosoftContactId,
                         Value = "outlook-existing",
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
-                        SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-existing"),
+                        SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("outlook-existing"),
                     },
                     new ContactIdentityEntity
                     {
@@ -436,7 +436,7 @@ public sealed class ContactConversionWorkerTests
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "New Outlook Contact", "New", "Contact", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("outlook-1", "New Outlook Contact", "New", "Contact", null, null, null, null, null, null,
                         "[\"shared@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
                 ],
             },

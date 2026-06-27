@@ -14,7 +14,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// </summary>
     /// <param name="messages">The raw email messages to split.</param>
     /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
-    public IReadOnlyList<SplitEmailConversation> Split(IReadOnlyCollection<EmailMessageRecord> messages)
+    public IReadOnlyList<SplitEmailConversation> Split(IReadOnlyCollection<MicrosoftEmailRecord> messages)
     {
         var results = new List<SplitEmailConversation>();
 
@@ -26,8 +26,8 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
                 .OrderBy(message => GetSortTimestamp(message), StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            var windows = new List<List<EmailMessageRecord>>();
-            var currentWindow = new List<EmailMessageRecord>();
+            var windows = new List<List<MicrosoftEmailRecord>>();
+            var currentWindow = new List<MicrosoftEmailRecord>();
             DateTimeOffset? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
@@ -55,7 +55,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
 
             for (int index = 0; index < windows.Count; index++)
             {
-                IReadOnlyList<EmailMessageRecord> window = windows[index];
+                IReadOnlyList<MicrosoftEmailRecord> window = windows[index];
                 string? startedAtUtc = GetSortTimestamp(window[0]);
                 string? endedAtUtc = GetSortTimestamp(window[^1]);
 
@@ -74,7 +74,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Chooses the best available timestamp for ordering and windowing raw email messages.
     /// </summary>
-    private static string? GetSortTimestamp(EmailMessageRecord message) =>
+    private static string? GetSortTimestamp(MicrosoftEmailRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
 }

@@ -82,7 +82,7 @@ public sealed class MicrosoftRunFactoryTests
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             factory.Create(
-                MicrosoftDownloadResource.Calendar,
+                MicrosoftDownloadResource.CalendarView,
                 output: Path.GetTempPath(),
                 filter: "isCancelled eq false",
                 select: "id,subject",

@@ -13,20 +13,20 @@ public sealed class ContactEnrichmentWorkerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example (Recruiter)", summary: "Old summary", needsEnrichment: true),
-            CreateIdentity("identity-outlook", "contact-1", ContactIdentityType.OutlookContactId, "outlook-1", DataSourceKind.OutlookContact),
+            CreateIdentity("identity-outlook", "contact-1", ContactIdentityType.MicrosoftContactId, "outlook-1", DataSourceKind.MicrosoftContact),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example", DataSourceKind.LinkedInConnection),
             CreateAttribute("attribute-keep", "contact-1", AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable, DataSourceKind.ContactEnrichment),
             CreateAttribute("attribute-stale", "contact-1", AttributeType.Topic, "Old topic", "about", AttributeStability.Durable, DataSourceKind.ContactEnrichment),
-            CreateAttribute("attribute-other", "contact-1", AttributeType.Organization, "Example Ventures", "works-at", AttributeStability.Durable, DataSourceKind.OutlookContact),
+            CreateAttribute("attribute-other", "contact-1", AttributeType.Organization, "Example Ventures", "works-at", AttributeStability.Durable, DataSourceKind.MicrosoftContact),
             CreateNote("note-keep", "contact-1", NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work.", DataSourceKind.ContactEnrichment),
             CreateNote("note-stale", "contact-1", NoteType.ProfileExcerpt, "Old excerpt.", DataSourceKind.ContactEnrichment),
-            CreateNote("note-other", "contact-1", NoteType.ImportedNote, "Met at the local meetup.", DataSourceKind.OutlookContact));
+            CreateNote("note-other", "contact-1", NoteType.ImportedNote, "Met at the local meetup.", DataSourceKind.MicrosoftContact));
         await using var dbContext = fixture.CreateDbContext();
 
         var worker = new ContactEnrichmentWorker(
             dbContext,
             new FakeRawRepository(
-                new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null, null),
+                new MicrosoftContactRecord("outlook-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null, null),
                 new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", "2024-03-04", null)),
             new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(
@@ -58,13 +58,13 @@ public sealed class ContactEnrichmentWorkerTests
         var keptAttribute = Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "AI");
         Assert.Equal("attribute-keep", keptAttribute.Id);
         Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "Zurich");
-        Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.OutlookContact && attribute.Value == "Example Ventures");
+        Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.MicrosoftContact && attribute.Value == "Example Ventures");
 
         Assert.Equal(2, contact.Notes.Count);
         var keptNote = Assert.Single(contact.Notes, note => note.SourceKind == DataSourceKind.ContactEnrichment);
         Assert.Equal("note-keep", keptNote.Id);
         Assert.Equal("Public profile highlights AI recruiting work.", keptNote.Text);
-        Assert.Single(contact.Notes, note => note.SourceKind == DataSourceKind.OutlookContact && note.Text == "Met at the local meetup.");
+        Assert.Single(contact.Notes, note => note.SourceKind == DataSourceKind.MicrosoftContact && note.Text == "Met at the local meetup.");
     }
 
     [Fact]
@@ -73,14 +73,14 @@ public sealed class ContactEnrichmentWorkerTests
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example", summary: "Old summary", needsEnrichment: true),
-            CreateIdentity("identity-outlook", "contact-1", ContactIdentityType.OutlookContactId, "outlook-1", DataSourceKind.OutlookContact),
+            CreateIdentity("identity-outlook", "contact-1", ContactIdentityType.MicrosoftContactId, "outlook-1", DataSourceKind.MicrosoftContact),
             CreateAttribute("attribute-1", "contact-1", AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable, DataSourceKind.ContactEnrichment),
             CreateNote("note-1", "contact-1", NoteType.ProfileExcerpt, "Old excerpt.", DataSourceKind.ContactEnrichment));
         await using var dbContext = fixture.CreateDbContext();
 
         var worker = new ContactEnrichmentWorker(
             dbContext,
-            new FakeRawRepository(new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null), null),
+            new FakeRawRepository(new MicrosoftContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null), null),
             new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(new ContactEnrichmentResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], [])),
             NullLogger<ContactEnrichmentWorker>.Instance);
@@ -104,7 +104,7 @@ public sealed class ContactEnrichmentWorkerTests
             Summary = summary,
             NeedsEnrichment = needsEnrichment,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };
@@ -152,7 +152,7 @@ public sealed class ContactEnrichmentWorkerTests
             SourceEvidence = "seed",
         };
 
-    private sealed class FakeRawRepository(ContactRecord? contact, LinkedInConnectionRecord? linkedInConnection) : IEvelynRawRepository
+    private sealed class FakeRawRepository(MicrosoftContactRecord? contact, LinkedInConnectionRecord? linkedInConnection) : IEvelynRawRepository
     {
         public SqliteConnection OpenConnection() => throw new NotSupportedException();
 
@@ -160,28 +160,28 @@ public sealed class ContactEnrichmentWorkerTests
 
         public Task MigrateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<CalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) =>
+        public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<ContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => Task.FromResult(contact);
+        public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => Task.FromResult(contact);
 
         public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default) =>
             Task.FromResult(linkedInConnection);

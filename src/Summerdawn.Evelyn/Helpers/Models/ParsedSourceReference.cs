@@ -26,9 +26,9 @@ public sealed record ParsedSourceReference(DataSourceKind SourceKind, string Pri
     public string? EventId => SourceKind == DataSourceKind.CalendarEvent ? Primary : null;
 
     /// <summary>
-    /// Gets the source contact identifier for Outlook-contact derived rows.
+    /// Gets the source contact identifier for Microsoft-contact derived rows.
     /// </summary>
-    public string? ContactId => SourceKind == DataSourceKind.OutlookContact ? Primary : null;
+    public string? ContactId => SourceKind == DataSourceKind.MicrosoftContact ? Primary : null;
 
     /// <summary>
     /// Gets the source profile URL for LinkedIn-connection derived rows.
@@ -36,7 +36,7 @@ public sealed record ParsedSourceReference(DataSourceKind SourceKind, string Pri
     public string? ProfileUrl => SourceKind == DataSourceKind.LinkedInConnection ? Primary : null;
 
     /// <summary>
-    /// Gets the secondary contact-identity value encoded in one Outlook-contact identity reference.
+    /// Gets the secondary contact-identity value encoded in one Microsoft-contact identity reference.
     /// </summary>
     public string? SecondaryValue => Value;
 }

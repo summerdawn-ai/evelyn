@@ -31,9 +31,9 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 flowchart LR
   subgraph RAW["raw.db"]
     IR["ImportRun"]
-    RC["Contact"]
-    EM["EmailMessage"]
-    CE["CalendarEvent"]
+    RC["MicrosoftContact"]
+    EM["MicrosoftEmail"]
+    CE["MicrosoftEvent"]
     LC["LinkedInConnection"]
     LM["LinkedInMessage"]
   end
@@ -84,9 +84,9 @@ flowchart LR
 | Table | Record | Purpose |
 | --- | --- | --- |
 | [`ImportRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/ImportRun.sql) | *(no dedicated record type)* | Import run metadata |
-| [`Contact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Contact.sql) | [`ContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/ContactRecord.cs) | Raw Outlook contacts |
-| [`EmailMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/EmailMessage.sql) | [`EmailMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/EmailMessageRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
-| [`CalendarEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/CalendarEvent.sql) | [`CalendarEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/CalendarEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
+| [`MicrosoftContact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftContact.sql) | [`MicrosoftContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftContactRecord.cs) | Raw Microsoft contacts |
+| [`MicrosoftEmail`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEmail.sql) | [`MicrosoftEmailRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEmailRecord.cs) | Raw Microsoft email messages, including embedded `ParticipantsJson` |
+| [`MicrosoftEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw Microsoft calendar events (sourced from Graph `/calendarView`), including embedded `AttendeesJson` |
 | [`LinkedInConnection`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInConnection.sql) | [`LinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInConnectionRecord.cs) | Raw LinkedIn connections |
 | [`LinkedInMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInMessage.sql) | [`LinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
 
@@ -97,7 +97,7 @@ flowchart LR
 | Table | Entity | Purpose |
 | --- | --- | --- |
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
-| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Outlook IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
+| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Microsoft contact IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
@@ -168,7 +168,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, and `CreatedUtc`.
 
-This table stores the concrete identities that can point at a person, such as an Outlook contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
+This table stores the concrete identities that can point at a person, such as a Microsoft contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
 
 Interaction participants are stored as their own identity type instead of reusing imported contact email identities. That keeps interaction-era display names durable even when a source contact later changes or drops an email address, and it lets multiple participant-era names coexist on the same email address.
 

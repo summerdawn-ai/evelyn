@@ -10,7 +10,7 @@ public sealed class ContactConversionProcessorTests
     public void ConvertContacts_WithOutlookContact_PreservesOutlookSeedData()
     {
         var converter = new ContactConversionProcessor();
-        ContactRecord[] contacts =
+        MicrosoftContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -32,11 +32,11 @@ public sealed class ContactConversionProcessorTests
         Assert.True(Guid.TryParse(contact.Id, out _));
         Assert.True(contact.NeedsEnrichment);
         Assert.Null(contact.LastRollupUtc);
-        var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
+        var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId);
         Assert.Equal("Alice Example", outlookIdentity.DisplayName);
         var note = Assert.Single(contact.Notes);
         Assert.Equal(NoteType.ImportedNote, note.Type);
-        Assert.Equal(DataSourceKind.OutlookContact, note.SourceKind);
+        Assert.Equal(DataSourceKind.MicrosoftContact, note.SourceKind);
         Assert.Equal(DataSourceMethod.Deterministic, note.SourceMethod);
         Assert.Equal("Imported note from Outlook.", note.Text);
     }
@@ -45,7 +45,7 @@ public sealed class ContactConversionProcessorTests
     public void ConvertContacts_WithUppercaseEmailIdentity_StoresLowercaseEmail()
     {
         var converter = new ContactConversionProcessor();
-        ContactRecord[] contacts =
+        MicrosoftContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -73,7 +73,7 @@ public sealed class ContactConversionProcessorTests
     public void ConvertContacts_WithGraphEmailAddressObjects_CreatesEmailIdentity()
     {
         var converter = new ContactConversionProcessor();
-        ContactRecord[] contacts =
+        MicrosoftContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -101,7 +101,7 @@ public sealed class ContactConversionProcessorTests
     public void ConvertContacts_WithOutlookContact_PopulatesSourceCreatedUtcOnlyForOutlookContactIdentity()
     {
         var converter = new ContactConversionProcessor();
-        ContactRecord[] contacts =
+        MicrosoftContactRecord[] contacts =
         [
             new(
                 "outlook-1",
@@ -120,7 +120,7 @@ public sealed class ContactConversionProcessorTests
         var result = converter.ConvertContacts(contacts);
 
         var contact = Assert.Single(result);
-        var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
+        var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId);
         var emailIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.EmailAddress);
         Assert.Equal("2025-01-01T00:00:00Z", outlookIdentity.SourceCreatedUtc);
         Assert.Null(emailIdentity.SourceCreatedUtc);

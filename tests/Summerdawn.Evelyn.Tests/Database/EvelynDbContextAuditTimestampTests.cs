@@ -18,7 +18,7 @@ public sealed class EvelynDbContextAuditTimestampTests
             FamilyName = "Example",
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };
@@ -105,7 +105,7 @@ public sealed class EvelynDbContextAuditTimestampTests
                     1,
                     NULL,
                     'Deterministic',
-                    'OutlookContact',
+                    'MicrosoftContact',
                     1.0,
                     'seed',
                     {1},

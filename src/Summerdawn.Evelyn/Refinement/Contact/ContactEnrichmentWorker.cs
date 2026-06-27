@@ -62,22 +62,22 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
         // Resolve the raw-source keys from derived identities before fetching any external context.
-        string? outlookContactId = GetIdentityValue(contact, ContactIdentityType.OutlookContactId);
+        string? microsoftContactId = GetIdentityValue(contact, ContactIdentityType.MicrosoftContactId);
         string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 
-        var rawOutlookContact = outlookContactId is null ? null : await rawRepository.LoadContactAsync(outlookContactId, cancellationToken);
+        var rawMicrosoftContact = microsoftContactId is null ? null : await rawRepository.LoadContactAsync(microsoftContactId, cancellationToken);
         var rawLinkedInConnection = linkedInProfileUrl is null ? null : await rawRepository.LoadLinkedInConnectionAsync(linkedInProfileUrl, cancellationToken);
         var linkedInPublicProfile = linkedInProfileUrl is null ? null : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
 
         // Keep all source material in one prompt context so the processor does not need to perform more I/O.
-        return new ContactEnrichmentContext(contact, rawOutlookContact, rawLinkedInConnection, linkedInPublicProfile);
+        return new ContactEnrichmentContext(contact, rawMicrosoftContact, rawLinkedInConnection, linkedInPublicProfile);
     }
 
     /// <summary>
     /// Determines whether the contact has enough raw or public source material to justify an LLM pass.
     /// </summary>
     private static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
-        context.RawOutlookContact is not null ||
+        context.RawMicrosoftContact is not null ||
         context.RawLinkedInConnection is not null ||
         context.LinkedInProfile is not null;
 

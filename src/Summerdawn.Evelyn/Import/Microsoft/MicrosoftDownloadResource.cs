@@ -16,7 +16,7 @@ public enum MicrosoftDownloadResource
     Email,
 
     /// <summary>
-    /// Downloads calendar events.
+    /// Downloads calendar events via the Graph <c>/calendarView</c> endpoint.
     /// </summary>
-    Calendar,
+    CalendarView,
 }

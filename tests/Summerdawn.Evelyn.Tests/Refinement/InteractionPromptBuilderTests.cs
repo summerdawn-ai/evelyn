@@ -119,11 +119,11 @@ public sealed class InteractionPromptBuilderTests
         var interaction = CreateCalendarInteraction();
         string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
         var rawContent = new CalendarInteractionRawContent(
-            new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
+            new MicrosoftEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
                 "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, false, "Cafe Example", null,
                 "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                    new MicrosoftEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
                 ]),
             userIdentityHelper);
 
@@ -150,21 +150,21 @@ public sealed class InteractionPromptBuilderTests
     private EmailInteractionRawContent CreateEmailRawContent() =>
         new(
             [
-                new EmailMessageRecord(
+                new MicrosoftEmailRecord(
                     "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
                     "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
                     "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z", null, "2025-01-01T08:00:00Z",
                     [
-                        new EmailMessageRecord.Participant("To", "Alice Example", "alice@example.com", 1),
-                        new EmailMessageRecord.Participant("Cc", "Bob Example", "bob@example.com", 2),
-                        new EmailMessageRecord.Participant("From", "Bjorn Jarisch", "maverick@elemental.ch", 0),
+                        new MicrosoftEmailRecord.Participant("To", "Alice Example", "alice@example.com", 1),
+                        new MicrosoftEmailRecord.Participant("Cc", "Bob Example", "bob@example.com", 2),
+                        new MicrosoftEmailRecord.Participant("From", "Bjorn Jarisch", "maverick@elemental.ch", 0),
                     ]),
-                new EmailMessageRecord(
+                new MicrosoftEmailRecord(
                     "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.",
                     "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", "2025-01-01T09:00:00Z",
                     "2025-01-01T09:00:00Z", null, "2025-01-01T09:00:00Z",
                     [
-                        new EmailMessageRecord.Participant("From", "Alice Example", "alice@example.com", 0),
+                        new MicrosoftEmailRecord.Participant("From", "Alice Example", "alice@example.com", 0),
                     ]),
             ],
             userIdentityHelper);
@@ -206,7 +206,7 @@ public sealed class InteractionPromptBuilderTests
                         {
                             Id = "contact-alice",
                             SourceMethod = DataSourceMethod.Deterministic,
-                            SourceKind = DataSourceKind.OutlookContact,
+                            SourceKind = DataSourceKind.MicrosoftContact,
                             DisplayName = "Alice Example",
                         },
                     },
@@ -216,7 +216,7 @@ public sealed class InteractionPromptBuilderTests
 
     private CalendarInteractionRawContent CreateCalendarRawContent() =>
         new(
-            new CalendarEventRecord(
+            new MicrosoftEventRecord(
                 "event-1", "Coffee with Alice", "Meet for coffee", null, "Meet for coffee", "Bjorn Jarisch", "maverick@elemental.ch",
                 "2025-01-02T10:00:00Z",
                 "2025-01-02T11:00:00Z",
@@ -228,8 +228,8 @@ public sealed class InteractionPromptBuilderTests
                 "2025-01-01T09:00:00Z",
                 "2025-01-01T09:00:00Z",
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-                    new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
+                    new MicrosoftEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                    new MicrosoftEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
                 ]),
             userIdentityHelper);
 

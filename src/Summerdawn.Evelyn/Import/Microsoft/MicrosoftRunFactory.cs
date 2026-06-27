@@ -109,20 +109,20 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         }
 
         var resource = ParseResource(sourceRun.Resource);
-        if (resource == MicrosoftDownloadResource.Calendar && !string.IsNullOrWhiteSpace(sourceRun.Filter))
+        if (resource == MicrosoftDownloadResource.CalendarView && !string.IsNullOrWhiteSpace(sourceRun.Filter))
         {
             throw new InvalidOperationException("Filtering is not supported for the calendar view.");
         }
 
         string? filter = resource switch
         {
-            MicrosoftDownloadResource.Calendar => null,
+            MicrosoftDownloadResource.CalendarView => null,
             _ => BuildIncrementalFilter(sourceRun.Filter, sourceRun.StartedAtUtc),
         };
 
         DateTimeOffset? start = null;
         DateTimeOffset? end = null;
-        if (resource == MicrosoftDownloadResource.Calendar)
+        if (resource == MicrosoftDownloadResource.CalendarView)
         {
             var currentUtc = (now ?? DateTimeOffset.UtcNow).ToUniversalTime();
             end = GetEndOfDayUtc(currentUtc);
@@ -157,12 +157,13 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
         string outputRoot = Path.GetFullPath(output ?? Path.Combine(ImportPaths.DefaultLocalAppDataRoot, "Export"));
+        string manifestName = GetResourceDefinition(resource).ManifestName;
         return [
             Path.Combine(
                 outputRoot,
                 "Microsoft",
                 ImportPaths.SanitizePathSegment(userId),
-                resource.ToString().ToLowerInvariant()),
+                manifestName),
         ];
     }
 
@@ -186,7 +187,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         return resource switch
         {
             MicrosoftDownloadResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
-            MicrosoftDownloadResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
+            MicrosoftDownloadResource.CalendarView => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
             _ => new MicrosoftResourceDefinition("contacts", "contacts", defaultContactsSelect),
         };
     }
@@ -254,7 +255,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         {
             "contacts" => MicrosoftDownloadResource.Contacts,
             "email" => MicrosoftDownloadResource.Email,
-            "calendar" => MicrosoftDownloadResource.Calendar,
+            "calendar" => MicrosoftDownloadResource.CalendarView,
             _ => throw new InvalidOperationException($"Unsupported Microsoft resource: {resource}."),
         };
 

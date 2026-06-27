@@ -51,7 +51,7 @@ Owns the raw-data acquisition pipeline. See the Import stage in [docs/PIPELINE.m
 
 Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#conversion-stage).
 
-- `ContactConversionWorker` / `ContactConversionProcessor` convert one raw Outlook contact into a source-backed contact aggregate
+- `ContactConversionWorker` / `ContactConversionProcessor` convert one raw Microsoft contact into a source-backed contact aggregate
 - `LinkedInConnectionConversionWorker` / `LinkedInConnectionConversionProcessor` create the standalone LinkedIn identity row for one raw connection
 - `EmailConversationConversionWorker` / `EmailConversationConversionProcessor` convert one split email conversation window into a derived interaction
 - `LinkedInConversationConversionWorker` / `LinkedInConversationConversionProcessor` convert one split LinkedIn conversation window into a derived interaction
