@@ -50,12 +50,20 @@ public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the UTC timestamp when the interaction started.
     /// </summary>
-    public string? StartedAtUtc { get; set; }
+    public DateTime? StartedAtUtc
+    {
+        get => field;
+        set => field = value?.ToUniversalTime();
+    }
 
     /// <summary>
     /// Gets or sets the UTC timestamp when the interaction ended.
     /// </summary>
-    public string? EndedAtUtc { get; set; }
+    public DateTime? EndedAtUtc
+    {
+        get => field;
+        set => field = value?.ToUniversalTime();
+    }
 
     /// <summary>
     /// Gets the user-facing derived state of the interaction.

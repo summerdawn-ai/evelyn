@@ -120,10 +120,10 @@ public sealed class InteractionPromptBuilderTests
         string longBodyText = new string('A', 2600) + " MID " + new string('Z', 2600);
         var rawContent = new CalendarInteractionRawContent(
             new CalendarEventRecord("event-1", "Coffee with Alice", "Meet for coffee", "<html>ignored</html>", longBodyText,
-                "Bjorn Jarisch", "maverick@elemental.ch", "2025-01-02T10:00:00Z", "2025-01-02T11:00:00Z", false, false, false, "Cafe Example", null,
-                "2025-01-01T09:00:00Z", "2025-01-01T09:00:00Z",
+                "Bjorn Jarisch", "maverick@elemental.ch", DateTime.ParseAsUtc("2025-01-02T10:00:00Z"), DateTime.ParseAsUtc("2025-01-02T11:00:00Z"), false, false, false, "Cafe Example", null,
+                DateTime.ParseAsUtc("2025-01-01T09:00:00Z"), DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", 0),
                 ]),
             userIdentityHelper);
 
@@ -153,7 +153,7 @@ public sealed class InteractionPromptBuilderTests
                 new EmailMessageRecord(
                     "message-1", "conversation-1", "Coffee next week", "Let's grab coffee on Tuesday and catch up.",
                     "Bjorn Jarisch", "maverick@elemental.ch", "Bjorn Jarisch", "maverick@elemental.ch",
-                    "2025-01-01T08:00:00Z", "2025-01-01T08:00:00Z", null, "2025-01-01T08:00:00Z",
+                    DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), null, DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
                     [
                         new EmailMessageRecord.Participant("To", "Alice Example", "alice@example.com", 1),
                         new EmailMessageRecord.Participant("Cc", "Bob Example", "bob@example.com", 2),
@@ -161,8 +161,8 @@ public sealed class InteractionPromptBuilderTests
                     ]),
                 new EmailMessageRecord(
                     "message-2", "conversation-1", "Re: Coffee next week", "Sounds good, see you there.",
-                    "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", "2025-01-01T09:00:00Z",
-                    "2025-01-01T09:00:00Z", null, "2025-01-01T09:00:00Z",
+                    "Alice Example", "alice@example.com", "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
+                    DateTime.ParseAsUtc("2025-01-01T09:00:00Z"), null, DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                     [
                         new EmailMessageRecord.Participant("From", "Alice Example", "alice@example.com", 0),
                     ]),
@@ -176,14 +176,14 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.EmailConversation,
             Title = "Coffee next week",
             Description = "Email thread 'Coffee next week' across 1 day and 2 messages",
-            StartedAtUtc = "2025-01-01T08:00:00Z",
-            EndedAtUtc = "2025-01-01T09:00:00Z",
+            StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T08:00:00Z"),
+            EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.EmailConversation,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-01T08:00:00Z", "2025-01-01T09:00:00Z"),
+            SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T08:00:00Z"), DateTime.ParseAsUtc("2025-01-01T09:00:00Z")),
             Participations =
             [
                 new ParticipationEntity
@@ -218,18 +218,18 @@ public sealed class InteractionPromptBuilderTests
         new(
             new CalendarEventRecord(
                 "event-1", "Coffee with Alice", "Meet for coffee", null, "Meet for coffee", "Bjorn Jarisch", "maverick@elemental.ch",
-                "2025-01-02T10:00:00Z",
-                "2025-01-02T11:00:00Z",
+                DateTime.ParseAsUtc("2025-01-02T10:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-02T11:00:00Z"),
                 false,
                 false,
                 false,
                 "Cafe Example",
                 null,
-                "2025-01-01T09:00:00Z",
-                "2025-01-01T09:00:00Z",
+                DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
+                DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-                    new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
+                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", 0),
+                    new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", 1),
                 ]),
             userIdentityHelper);
 
@@ -240,8 +240,8 @@ public sealed class InteractionPromptBuilderTests
             Type = InteractionType.CalendarEvent,
             Title = "Coffee with Alice",
             Description = "Calendar event 'Coffee with Alice'",
-            StartedAtUtc = "2025-01-02T10:00:00Z",
-            EndedAtUtc = "2025-01-02T11:00:00Z",
+            StartedAtUtc = DateTime.ParseAsUtc("2025-01-02T10:00:00Z"),
+            EndedAtUtc = DateTime.ParseAsUtc("2025-01-02T11:00:00Z"),
             NeedsEnrichment = true,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.CalendarEvent,

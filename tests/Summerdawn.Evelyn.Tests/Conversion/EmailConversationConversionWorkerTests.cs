@@ -31,14 +31,14 @@ public sealed class EmailConversationConversionWorkerTests
                     Title = "Existing thread",
                     Description = "Keep deterministic text.",
                     Summary = "Keep this summary.",
-                    StartedAtUtc = "2025-01-21T10:00:00Z",
-                    EndedAtUtc = "2025-01-23T10:00:00Z",
+                    StartedAtUtc = DateTime.ParseAsUtc("2025-01-21T10:00:00Z"),
+                    EndedAtUtc = DateTime.ParseAsUtc("2025-01-23T10:00:00Z"),
                     NeedsEnrichment = false,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.EmailConversation,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-21T10:00:00Z", "2025-01-23T10:00:00Z"),
+                    SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-21T10:00:00Z"), DateTime.ParseAsUtc("2025-01-23T10:00:00Z")),
                     Participations =
                     [
                         new ParticipationEntity
@@ -70,10 +70,10 @@ public sealed class EmailConversationConversionWorkerTests
                         "alice@example.com",
                         "Alice Example",
                         "alice@example.com",
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         null,
                         null,
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         [new EmailMessageRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
                 ],
             },
@@ -96,7 +96,7 @@ public sealed class EmailConversationConversionWorkerTests
         Assert.True(persisted.NeedsEnrichment);
         Assert.StartsWith("ConversationId=conversation-1;First=2025-01-21T10:00:00", persisted.SourceReference, StringComparison.Ordinal);
         Assert.Contains(";Last=2025-01-25T10:00:00", persisted.SourceReference, StringComparison.Ordinal);
-        Assert.StartsWith("2025-01-25T10:00:00", persisted.EndedAtUtc, StringComparison.Ordinal);
+        Assert.StartsWith("2025-01-25T10:00:00", persisted.EndedAtUtc?.ToString("O"), StringComparison.Ordinal);
         Assert.Equal(2, persisted.Participations.Count);
 
         await using var rerunContext = fixture.CreateDbContext();
@@ -115,10 +115,10 @@ public sealed class EmailConversationConversionWorkerTests
                         "alice@example.com",
                         "Alice Example",
                         "alice@example.com",
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         null,
                         null,
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         [new EmailMessageRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
                 ],
             },
@@ -154,14 +154,14 @@ public sealed class EmailConversationConversionWorkerTests
                     Type = InteractionType.EmailConversation,
                     Title = "Existing thread",
                     Description = "Keep deterministic text.",
-                    StartedAtUtc = "2025-01-21T10:00:00Z",
-                    EndedAtUtc = "2025-01-23T10:00:00Z",
+                    StartedAtUtc = DateTime.ParseAsUtc("2025-01-21T10:00:00Z"),
+                    EndedAtUtc = DateTime.ParseAsUtc("2025-01-23T10:00:00Z"),
                     NeedsEnrichment = true,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.EmailConversation,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", "2025-01-21T10:00:00Z", "2025-01-23T10:00:00Z"),
+                    SourceReference = SourceReferenceCodec.EmailConversation("conversation-1", DateTime.ParseAsUtc("2025-01-21T10:00:00Z"), DateTime.ParseAsUtc("2025-01-23T10:00:00Z")),
                     Participations =
                     [
                         new ParticipationEntity
@@ -193,10 +193,10 @@ public sealed class EmailConversationConversionWorkerTests
                         "maverick@elemental.ch",
                         "Björn Jarisch",
                         "maverick@elemental.ch",
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         null,
                         null,
-                        "2025-01-25T10:00:00Z",
+                        DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         [new EmailMessageRecord.Participant("To", "Björn Jarisch", "me@singularitopian.com", 0)]),
                 ],
             },

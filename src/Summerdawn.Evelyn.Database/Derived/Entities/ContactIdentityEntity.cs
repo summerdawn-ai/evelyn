@@ -53,7 +53,11 @@ public sealed class ContactIdentityEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets when this identity was created in the source system (not row lifetime).
     /// </summary>
-    public string? SourceCreatedUtc { get; set; }
+    public DateTime? SourceCreatedUtc
+    {
+        get => field;
+        set => field = value?.ToUniversalTime();
+    }
 
     /// <summary>
     /// Gets or sets the method that produced the identity.

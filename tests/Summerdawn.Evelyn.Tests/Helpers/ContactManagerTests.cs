@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests.Helpers;
+namespace Summerdawn.Evelyn.Tests;
 
 public sealed class ContactManagerTests
 {
@@ -272,8 +272,8 @@ public sealed class ContactManagerTests
                 Type = InteractionType.CalendarEvent,
                 Title = "Dinner",
                 Description = "Dinner with Charles",
-                StartedAtUtc = "2025-06-18T18:00:00Z",
-                EndedAtUtc = "2025-06-18T20:00:00Z",
+                StartedAtUtc = DateTime.ParseAsUtc("2025-06-18T18:00:00Z"),
+                EndedAtUtc = DateTime.ParseAsUtc("2025-06-18T20:00:00Z"),
                 NeedsEnrichment = true,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.CalendarEvent,

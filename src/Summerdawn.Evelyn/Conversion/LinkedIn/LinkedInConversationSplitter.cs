@@ -21,16 +21,23 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
         foreach (var group in messages.GroupBy(message => message.ConversationId, StringComparer.OrdinalIgnoreCase))
         {
             var orderedMessages = group
-                .OrderBy(message => message.SentAtUtc, StringComparer.OrdinalIgnoreCase)
+                // Skip untimestamped rows so window boundaries and source references always come from real UTC values.
+                .Where(message => message.SentAtUtc is not null)
+                .OrderBy(message => message.SentAtUtc)
                 .ToList();
+
+            if (orderedMessages.Count == 0)
+            {
+                continue;
+            }
 
             var windows = new List<List<LinkedInMessageRecord>>();
             var currentWindow = new List<LinkedInMessageRecord>();
-            DateTimeOffset? previousTimestamp = null;
+            DateTime? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = DateTimeOffset.ParseUtcish(message.SentAtUtc);
+                var currentTimestamp = message.SentAtUtc;
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&
@@ -54,13 +61,11 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
             for (int index = 0; index < windows.Count; index++)
             {
                 IReadOnlyList<LinkedInMessageRecord> window = windows[index];
-                string startedAtUtc = window[0].SentAtUtc;
-                string endedAtUtc = window[^1].SentAtUtc;
+                var startedAtUtc = window[0].SentAtUtc;
+                var endedAtUtc = window[^1].SentAtUtc;
 
                 results.Add(new SplitLinkedInConversation(group.Key, index, SourceReferenceCodec.LinkedInConversation(group.Key, startedAtUtc, endedAtUtc),
-                        startedAtUtc,
-                        endedAtUtc,
-                        window));
+                    startedAtUtc, endedAtUtc, window));
             }
         }
 

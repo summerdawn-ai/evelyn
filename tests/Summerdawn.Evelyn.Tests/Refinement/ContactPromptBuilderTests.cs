@@ -103,11 +103,11 @@ public sealed class ContactPromptBuilderTests
                 null,
                 "[\"Recruiter\",\"AI\"]",
                 null,
-                "2024-01-02T00:00:00Z",
-                "2025-02-03T00:00:00Z"),
+                DateTime.ParseAsUtc("2024-01-02T00:00:00Z"),
+                DateTime.ParseAsUtc("2025-02-03T00:00:00Z")),
             new LinkedInConnectionRecord(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp",
-                "Founder", "2024-03-04", "alice@linkedin.example"),
+                "Founder", DateOnly.Parse("2024-03-04"), "alice@linkedin.example"),
             new LinkedInProfile(
                 "https://www.linkedin.com/in/alice-example",
                 "Founder at Example Corp",

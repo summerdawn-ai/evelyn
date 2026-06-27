@@ -13,7 +13,7 @@ public static class EmailConversationExtender
     /// <summary>
     /// Represents one persisted email conversation window in the current planning set.
     /// </summary>
-    public sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTimeOffset startedAtUtc, DateTimeOffset endedAtUtc, string sourceReference)
+    public sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
     {
         /// <summary>
         /// Gets the derived interaction id for the existing window.
@@ -28,12 +28,12 @@ public static class EmailConversationExtender
         /// <summary>
         /// Gets or sets the first timestamp in the window.
         /// </summary>
-        public DateTimeOffset StartedAtUtc { get; set; } = startedAtUtc;
+        public DateTime StartedAtUtc { get; set; } = startedAtUtc;
 
         /// <summary>
         /// Gets or sets the last timestamp in the window.
         /// </summary>
-        public DateTimeOffset EndedAtUtc { get; set; } = endedAtUtc;
+        public DateTime EndedAtUtc { get; set; } = endedAtUtc;
 
         /// <summary>
         /// Gets or sets the canonical source reference for the window.
@@ -67,8 +67,10 @@ public static class EmailConversationExtender
             return null;
         }
 
-        var startedAtUtc = DateTimeOffset.ParseUtcish(parsed.First ?? interaction.StartedAtUtc);
-        var endedAtUtc = DateTimeOffset.ParseUtcish(parsed.Last ?? interaction.EndedAtUtc);
+        // Currently the conversation window is defined by the persisted timestamps, not by the source reference.
+        // This might change later, so we still parse the source reference for the conversation id.
+        var startedAtUtc = interaction.StartedAtUtc;
+        var endedAtUtc = interaction.EndedAtUtc;
         if (startedAtUtc is null || endedAtUtc is null)
         {
             return null;
@@ -82,8 +84,8 @@ public static class EmailConversationExtender
     /// </summary>
     public static ExistingConversationWindow CreateExistingWindow(InteractionEntity interaction)
     {
-        var startedAtUtc = DateTimeOffset.ParseUtcish(interaction.StartedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include a start timestamp.");
-        var endedAtUtc = DateTimeOffset.ParseUtcish(interaction.EndedAtUtc) ?? throw new InvalidOperationException("Converted email conversations must include an end timestamp.");
+        var startedAtUtc = interaction.StartedAtUtc ?? throw new InvalidOperationException("Converted email conversations must include a start timestamp.");
+        var endedAtUtc = interaction.EndedAtUtc ?? throw new InvalidOperationException("Converted email conversations must include an end timestamp.");
         var parsed = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
         string conversationId = parsed?.ConversationId ?? throw new InvalidOperationException("Converted email conversations must include a conversation id in the source reference.");
 
@@ -96,8 +98,8 @@ public static class EmailConversationExtender
     public static ConversationPlan PlanConversation(SplitEmailConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
     {
         var effectiveMaximumGap = maximumGap ?? DefaultMaximumGap;
-        var newStart = DateTimeOffset.ParseUtcish(conversation.StartedAtUtc);
-        var newEnd = DateTimeOffset.ParseUtcish(conversation.EndedAtUtc);
+        var newStart = conversation.StartedAtUtc;
+        var newEnd = conversation.EndedAtUtc;
         if (newStart is null || newEnd is null)
         {
             // If the incoming window bounds are unparsable, pass the window through unchanged instead of trying to guess how it should merge.
@@ -139,8 +141,8 @@ public static class EmailConversationExtender
         }
 
         var adjustedWindow = RebuildWindow(conversation, adjustedStart, adjustedEnd);
-        if (target is not null && adjustedWindow is not null && target.StartedAtUtc == DateTimeOffset.ParseUtcish(adjustedWindow.StartedAtUtc)
-            && target.EndedAtUtc == DateTimeOffset.ParseUtcish(adjustedWindow.EndedAtUtc))
+        if (target is not null && adjustedWindow is not null && target.StartedAtUtc == adjustedWindow.StartedAtUtc
+            && target.EndedAtUtc == adjustedWindow.EndedAtUtc)
         {
             return new ConversationPlan(ConversationPlanStatus.Skip, null, null);
         }
@@ -150,7 +152,7 @@ public static class EmailConversationExtender
             : new ConversationPlan(target is null ? ConversationPlanStatus.Create : ConversationPlanStatus.Update, target, adjustedWindow);
     }
 
-    private static SplitEmailConversation? RebuildWindow(SplitEmailConversation conversation, DateTimeOffset adjustedStart, DateTimeOffset adjustedEnd)
+    private static SplitEmailConversation? RebuildWindow(SplitEmailConversation conversation, DateTime adjustedStart, DateTime adjustedEnd)
     {
         if (adjustedEnd < adjustedStart)
         {
@@ -161,7 +163,7 @@ public static class EmailConversationExtender
             .Where(
                 message =>
                 {
-                    var timestamp = DateTimeOffset.ParseUtcish(GetSortTimestamp(message));
+                    var timestamp = GetSortTimestamp(message);
                     return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
                 })
             .ToArray();
@@ -170,11 +172,11 @@ public static class EmailConversationExtender
             return null;
         }
 
-        string startedAtUtc = adjustedStart.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
-        string endedAtUtc = adjustedEnd.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffffffZ");
+        var startedAtUtc = adjustedStart;
+        var endedAtUtc = adjustedEnd;
         return new SplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
     }
 
-    private static string? GetSortTimestamp(EmailMessageRecord message) =>
+    private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 }

@@ -81,7 +81,7 @@ public sealed class ContactConversionWorkerTests
                 Contacts =
                 [
                     new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", "Updated Co", "Director", "New imported note", null, null, null,
-                        "[\"new@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                        "[\"new@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
@@ -153,7 +153,7 @@ public sealed class ContactConversionWorkerTests
                 Contacts =
                 [
                     new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
-                        "[\"alice.updated@example.com\"]", null, null, "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                        "[\"alice.updated@example.com\"]", null, null, DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
@@ -305,9 +305,9 @@ public sealed class ContactConversionWorkerTests
                 [
                     updateExistingOutlookContact
                         ? new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
-                            "[\"old@example.com\",\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z")
+                            "[\"old@example.com\",\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z"))
                         : new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
-                            "[\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                            "[\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
@@ -367,7 +367,7 @@ public sealed class ContactConversionWorkerTests
                 Contacts =
                 [
                     new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
-                        "[\"alice@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                        "[\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
@@ -437,7 +437,7 @@ public sealed class ContactConversionWorkerTests
                 Contacts =
                 [
                     new ContactRecord("outlook-1", "New Outlook Contact", "New", "Contact", null, null, null, null, null, null,
-                        "[\"shared@example.com\"]", null, "new-change-key", "2024-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                        "[\"shared@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,

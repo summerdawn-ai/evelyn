@@ -87,8 +87,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
 
             // Keep the in-memory extender window in sync with the persisted source reference and bounds so subsequent iterations see the updated state.
             plan.Target.SourceReference = trackedExisting.SourceReference;
-            plan.Target.StartedAtUtc = DateTimeOffset.ParseUtcish(window.StartedAtUtc) ?? plan.Target.StartedAtUtc;
-            plan.Target.EndedAtUtc = DateTimeOffset.ParseUtcish(window.EndedAtUtc) ?? plan.Target.EndedAtUtc;
+            plan.Target.StartedAtUtc = window.StartedAtUtc ?? plan.Target.StartedAtUtc;
+            plan.Target.EndedAtUtc = window.EndedAtUtc ?? plan.Target.EndedAtUtc;
             updatedCount++;
         }
 

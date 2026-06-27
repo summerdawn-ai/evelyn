@@ -69,7 +69,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             .Select(participation => participation.Interaction)
             .Where(IsVisibleInteraction)
             .DistinctBy(interaction => interaction.Id)
-            .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc ?? string.Empty, StringComparer.Ordinal)
+            .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
             .ToArray();
         return new ContactDeduplicationContext(candidateIdentity, candidateInteractions);
     }

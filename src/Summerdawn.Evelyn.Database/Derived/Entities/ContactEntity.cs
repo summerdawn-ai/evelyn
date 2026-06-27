@@ -75,7 +75,11 @@ public sealed class ContactEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the UTC timestamp of the most recent completed contact rollup.
     /// </summary>
-    public DateTime? LastRollupUtc { get; set; }
+    public DateTime? LastRollupUtc
+    {
+        get => field;
+        set => field = value?.ToUniversalTime();
+    }
 
     /// <summary>
     /// Gets or sets the method that produced the contact.

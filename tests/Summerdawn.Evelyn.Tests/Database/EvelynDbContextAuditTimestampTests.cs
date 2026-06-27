@@ -48,6 +48,20 @@ public sealed class EvelynDbContextAuditTimestampTests
         Assert.Equal(DateTimeKind.Utc, contact.LastUpdatedUtc.Kind);
     }
 
+    [Fact]
+    public async Task Query_WithNullableUtcColumn_MaterializesUtcKind()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.InsertContactAsync("contact-1", "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z", "2025-01-02T03:04:05Z");
+
+        await using var dbContext = fixture.CreateDbContext();
+        var contact = await dbContext.Contacts.SingleAsync(candidate => candidate.Id == "contact-1");
+
+        DateTime expectedLastRollupUtc = new(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        Assert.Equal(expectedLastRollupUtc, contact.LastRollupUtc);
+        Assert.Equal(DateTimeKind.Utc, contact.LastRollupUtc?.Kind);
+    }
+
     private sealed class DerivedDatabaseFixture : IAsyncDisposable
     {
         private readonly string directoryPath;
@@ -66,9 +80,61 @@ public sealed class EvelynDbContextAuditTimestampTests
             return new EvelynDerivedDbContext(optionsBuilder.Options);
         }
 
-        public async Task InsertContactAsync(string id, string createdUtc, string lastUpdatedUtc)
+        public async Task InsertContactAsync(string id, string createdUtc, string lastUpdatedUtc, string? lastRollupUtc = null)
         {
             await using var dbContext = CreateDbContext();
+            if (lastRollupUtc is null)
+            {
+                await dbContext.Database.ExecuteSqlRawAsync(
+                    """
+                    INSERT INTO Contact (
+                        Id,
+                        DisplayName,
+                        GivenName,
+                        FamilyName,
+                        PrimaryCompany,
+                        PrimaryTitle,
+                        Summary,
+                        History,
+                        Relationship,
+                        RelationshipStrength,
+                        NeedsEnrichment,
+                        LastRollupUtc,
+                        SourceMethod,
+                        SourceKind,
+                        SourceConfidence,
+                        SourceEvidence,
+                        CreatedUtc,
+                        LastUpdatedUtc
+                    )
+                    VALUES (
+                        {0},
+                        'Alice Example',
+                        'Alice',
+                        'Example',
+                        NULL,
+                        NULL,
+                        NULL,
+                        NULL,
+                        NULL,
+                        NULL,
+                        1,
+                        NULL,
+                        'Deterministic',
+                        'OutlookContact',
+                        1.0,
+                        'seed',
+                        {1},
+                        {2}
+                    );
+                    """,
+                    id,
+                    createdUtc,
+                    lastUpdatedUtc);
+
+                return;
+            }
+
             await dbContext.Database.ExecuteSqlRawAsync(
                 """
                 INSERT INTO Contact (
@@ -103,7 +169,7 @@ public sealed class EvelynDbContextAuditTimestampTests
                     NULL,
                     NULL,
                     1,
-                    NULL,
+                    {3},
                     'Deterministic',
                     'OutlookContact',
                     1.0,
@@ -114,7 +180,8 @@ public sealed class EvelynDbContextAuditTimestampTests
                 """,
                 id,
                 createdUtc,
-                lastUpdatedUtc);
+                lastUpdatedUtc,
+                lastRollupUtc);
         }
 
         public static async Task<DerivedDatabaseFixture> CreateAsync()

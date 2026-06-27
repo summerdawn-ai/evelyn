@@ -27,7 +27,7 @@ public sealed class ContactEnrichmentWorkerTests
             dbContext,
             new FakeRawRepository(
                 new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null, null),
-                new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", "2024-03-04", null)),
+                new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", DateOnly.Parse("2024-03-04"), null)),
             new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(
                 new ContactEnrichmentResult(

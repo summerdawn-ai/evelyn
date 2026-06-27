@@ -23,7 +23,7 @@ public sealed class ContactConversionProcessorTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]", null, null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-01-01T00:00:00Z")),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -58,7 +58,7 @@ public sealed class ContactConversionProcessorTests
                 null,
                 null,
                 null,
-                "[\"Alice.Example@Example.COM\"]", null, null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+                "[\"Alice.Example@Example.COM\"]", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-01-01T00:00:00Z")),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -86,7 +86,7 @@ public sealed class ContactConversionProcessorTests
                 null,
                 null,
                 null,
-                """[{"name":"Alice Example","address":"Alice.Example@Example.COM"}]""", null, "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z"),
+                """[{"name":"Alice Example","address":"Alice.Example@Example.COM"}]""", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-01-01T00:00:00Z")),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -114,7 +114,7 @@ public sealed class ContactConversionProcessorTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]", null, null, "2025-01-01T00:00:00Z", "2025-02-01T00:00:00Z"),
+                "[\"alice@example.com\"]", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
         ];
 
         var result = converter.ConvertContacts(contacts);
@@ -122,7 +122,7 @@ public sealed class ContactConversionProcessorTests
         var contact = Assert.Single(result);
         var outlookIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId);
         var emailIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.EmailAddress);
-        Assert.Equal("2025-01-01T00:00:00Z", outlookIdentity.SourceCreatedUtc);
+        Assert.Equal(DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), outlookIdentity.SourceCreatedUtc);
         Assert.Null(emailIdentity.SourceCreatedUtc);
     }
 

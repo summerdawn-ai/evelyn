@@ -155,6 +155,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Import commands are resource-scoped** — `import-microsoft` and `import-linkedin` now require the same first-argument resource selection as the download commands, the orchestrator only touches the selected resource folder so a rerun cannot accidentally mix old exports from sibling resources, and the default import target is the latest run folder unless a run name is supplied explicitly.
 - **Download exports keep the source system in the path** — Microsoft and LinkedIn runs now write under `Export\Microsoft\...` and `Export\LinkedIn\...`, which matches the import traversal and keeps AppData exports easy to inspect by source system.
 - **Raw FTS tables were removed** — `raw.db` is not used as a search surface, so the raw full-text indexes were unnecessary complexity and were dropped instead of being kept in sync with import data.
+- **The raw database boundary uses typed dates and times too** — raw record models now expose `DateTime` / `DateTime?` (or `DateOnly` where the source value is date-only), and the raw repository parses SQLite text directly so caller code does not need to re-parse timestamps after loading rows.
 
 ### External Boundaries and Enrichment Writes
 
@@ -175,6 +176,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Raw email and calendar participant collections now live on the parent rows as JSON** — the earlier normalized helper tables were based on an expected query surface that we do not actually use, so `EmailMessage.ParticipantsJson` and `CalendarEvent.AttendeesJson` now keep those source-owned child collections embedded with the parent record instead.
 - **Interaction participation is anchored to identities, not aggregate contacts** — `Participation` now links to `ContactIdentity` so interaction provenance stays attached to the specific identity that appeared in the source data. This keeps contact deduplication reversible: reassigning an identity to a different contact automatically carries its participations with it, while unresolved identities can stay out of the query-facing graph until they are assigned.
 - **Identity deduplication eligibility is `ContactId IS NULL`, not a separate flag** — unresolved `ContactIdentity` rows now queue directly for deduplication, and the dedup worker resolves them by attaching them to an existing contact, promoting them into a new contact, or deleting them. Changing identity ownership must mark the affected contact for enrichment and rollup because interaction evidence now flows through identities.
+- **SQLite timestamp columns stay text, database code uses `DateTime`** — the SQLite tables still persist timestamps as strings, but the database project reads them back as `DateTime` and normalizes them to UTC at the EF boundary.
 
 ## API
 

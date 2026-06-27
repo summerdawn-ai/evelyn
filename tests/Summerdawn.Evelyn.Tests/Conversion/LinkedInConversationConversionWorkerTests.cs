@@ -19,14 +19,14 @@ public sealed class LinkedInConversationConversionWorkerTests
                 Type = InteractionType.LinkedInConversation,
                 Title = "Existing LinkedIn thread",
                 Description = "seed",
-                StartedAtUtc = "2025-01-01T10:00:00Z",
-                EndedAtUtc = "2025-01-01T10:00:00Z",
+                    StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                    EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
                 NeedsEnrichment = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.LinkedInConversation,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                SourceReference = SourceReferenceCodec.LinkedInConversation("conversation-1", "2025-01-01T10:00:00Z", "2025-01-01T10:00:00Z"),
+                    SourceReference = SourceReferenceCodec.LinkedInConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), DateTime.ParseAsUtc("2025-01-01T10:00:00Z")),
             });
         await seedContext.SaveChangesAsync();
 
@@ -37,7 +37,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             {
                 LinkedInMessages =
                 [
-                    new LinkedInMessageRecord(1, "conversation-1", "2025-01-01T10:00:00Z", "Hello", "Hello", null, "Alice Example", "Bob Example", null, null, "Hi"),
+                    new LinkedInMessageRecord(1, "conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), "Hello", "Hello", null, "Alice Example", "Bob Example", null, null, "Hi"),
                 ],
             },
             workerContext,
@@ -64,7 +64,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             {
                 LinkedInMessages =
                 [
-                    new LinkedInMessageRecord(1, "conversation-1", "2025-01-01T10:00:00Z", "Hello", "Hello", null, "Björn Jarisch", "LinkedIn Member", null, null, "Hi"),
+                    new LinkedInMessageRecord(1, "conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), "Hello", "Hello", null, "Björn Jarisch", "LinkedIn Member", null, null, "Hi"),
                 ],
             },
             workerContext,

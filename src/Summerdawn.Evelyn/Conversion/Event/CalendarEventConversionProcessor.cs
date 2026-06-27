@@ -18,7 +18,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
     {
         var results = new List<InteractionEntity>();
 
-        foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase))
+        foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc))
         {
             if (calendarEvent.IsCancelled)
             {

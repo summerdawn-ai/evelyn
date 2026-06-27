@@ -23,16 +23,16 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
             .GroupBy(message => message.ConversationId!, StringComparer.OrdinalIgnoreCase))
         {
             var orderedMessages = group
-                .OrderBy(message => GetSortTimestamp(message), StringComparer.OrdinalIgnoreCase)
+                .OrderBy(message => GetSortTimestamp(message))
                 .ToList();
 
             var windows = new List<List<EmailMessageRecord>>();
             var currentWindow = new List<EmailMessageRecord>();
-            DateTimeOffset? previousTimestamp = null;
+            DateTime? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = DateTimeOffset.ParseUtcish(GetSortTimestamp(message));
+                var currentTimestamp = GetSortTimestamp(message);
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&
@@ -56,13 +56,10 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
             for (int index = 0; index < windows.Count; index++)
             {
                 IReadOnlyList<EmailMessageRecord> window = windows[index];
-                string? startedAtUtc = GetSortTimestamp(window[0]);
-                string? endedAtUtc = GetSortTimestamp(window[^1]);
+                var startedAtUtc = GetSortTimestamp(window[0]);
+                var endedAtUtc = GetSortTimestamp(window[^1]);
 
-                results.Add(new SplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc),
-                        startedAtUtc,
-                        endedAtUtc,
-                        window));
+                results.Add(new SplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
             }
         }
 
@@ -74,7 +71,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Chooses the best available timestamp for ordering and windowing raw email messages.
     /// </summary>
-    private static string? GetSortTimestamp(EmailMessageRecord message) =>
+    private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
 }
