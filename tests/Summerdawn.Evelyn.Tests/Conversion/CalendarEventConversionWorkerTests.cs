@@ -75,8 +75,8 @@ public sealed class CalendarEventConversionWorkerTests
             {
                 CalendarEvents =
                 [
-                    new CalendarEventRecord("event-1", "Lunch with Cara", null, null, null, "Alice Example", "alice@example.com", "2025-02-01T12:00:00Z",
-                        "2025-02-01T14:00:00Z", false, false, false, null, "new-version", "2025-02-01T11:00:00Z", "2025-02-01T11:30:00Z",
+                    new CalendarEventRecord("event-1", "Lunch with Cara", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
+                        DateTime.ParseAsUtc("2025-02-01T14:00:00Z"), false, false, false, null, "new-version", DateTime.ParseAsUtc("2025-02-01T11:00:00Z"), DateTime.ParseAsUtc("2025-02-01T11:30:00Z"),
                         [new CalendarEventRecord.Attendee("Required", "Cara Example", "cara@example.com", null, null, 0)]),
                 ],
             },
@@ -139,8 +139,8 @@ public sealed class CalendarEventConversionWorkerTests
             {
                 CalendarEvents =
                 [
-                    new CalendarEventRecord("event-1", "Updated title", null, null, null, "Alice Example", "alice@example.com", "2025-02-01T12:00:00Z",
-                        "2025-02-01T14:00:00Z", false, false, false, null, null, "2025-02-01T11:00:00Z", "2025-02-01T11:30:00Z", []),
+                    new CalendarEventRecord("event-1", "Updated title", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
+                        DateTime.ParseAsUtc("2025-02-01T14:00:00Z"), false, false, false, null, null, DateTime.ParseAsUtc("2025-02-01T11:00:00Z"), DateTime.ParseAsUtc("2025-02-01T11:30:00Z"), []),
                 ],
             },
             workerContext,

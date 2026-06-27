@@ -37,7 +37,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             {
                 LinkedInMessages =
                 [
-                    new LinkedInMessageRecord(1, "conversation-1", "2025-01-01T10:00:00Z", "Hello", "Hello", null, "Alice Example", "Bob Example", null, null, "Hi"),
+                    new LinkedInMessageRecord(1, "conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), "Hello", "Hello", null, "Alice Example", "Bob Example", null, null, "Hi"),
                 ],
             },
             workerContext,
@@ -64,7 +64,7 @@ public sealed class LinkedInConversationConversionWorkerTests
             {
                 LinkedInMessages =
                 [
-                    new LinkedInMessageRecord(1, "conversation-1", "2025-01-01T10:00:00Z", "Hello", "Hello", null, "Björn Jarisch", "LinkedIn Member", null, null, "Hi"),
+                    new LinkedInMessageRecord(1, "conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), "Hello", "Hello", null, "Björn Jarisch", "LinkedIn Member", null, null, "Hi"),
                 ],
             },
             workerContext,

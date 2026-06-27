@@ -20,7 +20,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
 /// <param name="Attendees">The structured attendee list stored on the event row.</param>
-public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, string? StartAtUtc, string? EndAtUtc, bool IsAllDay, bool IsCancelled, bool IsOrganizer, string? LocationDisplayName, string? ChangeKey, string? CreatedAtUtc, string? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
+public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, DateTime? StartAtUtc, DateTime? EndAtUtc, bool IsAllDay, bool IsCancelled, bool IsOrganizer, string? LocationDisplayName, string? ChangeKey, DateTime? CreatedAtUtc, DateTime? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
 {
     /// <summary>
     /// Represents one attendee entry embedded in a calendar event row.
@@ -31,5 +31,5 @@ public sealed record CalendarEventRecord(string EventId, string? Subject, string
     /// <param name="ResponseStatus">The attendee response state.</param>
     /// <param name="ResponseTimeUtc">The UTC timestamp of the attendee response.</param>
     /// <param name="Ordinal">The stable attendee order within the source event.</param>
-    public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, string? ResponseTimeUtc, int Ordinal);
+    public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, DateTime? ResponseTimeUtc, int Ordinal);
 }

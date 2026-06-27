@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 using Summerdawn.Evelyn.Clients;
@@ -69,8 +70,8 @@ public sealed class ContactPromptBuilder
             AppendIfPresent(builder, "Company", context.RawOutlookContact.CompanyName);
             AppendIfPresent(builder, "Job title", context.RawOutlookContact.JobTitle);
             AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawOutlookContact.CategoriesJson)));
-            AppendIfPresent(builder, "Created at UTC", context.RawOutlookContact.CreatedAtUtc);
-            AppendIfPresent(builder, "Last modified at UTC", context.RawOutlookContact.LastModifiedAtUtc);
+            AppendIfPresent(builder, "Created at UTC", context.RawOutlookContact.CreatedAtUtc?.ToString("O"));
+            AppendIfPresent(builder, "Last modified at UTC", context.RawOutlookContact.LastModifiedAtUtc?.ToString("O"));
             AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawOutlookContact.PersonalNotes));
         }
 
@@ -87,7 +88,7 @@ public sealed class ContactPromptBuilder
             AppendIfPresent(builder, "Last name", context.RawLinkedInConnection.LastName);
             AppendIfPresent(builder, "Company", context.RawLinkedInConnection.Company);
             AppendIfPresent(builder, "Position", context.RawLinkedInConnection.Position);
-            AppendIfPresent(builder, "Connected on", context.RawLinkedInConnection.ConnectedOn);
+            AppendIfPresent(builder, "Connected on", context.RawLinkedInConnection.ConnectedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             AppendIfPresent(builder, "Email address", context.RawLinkedInConnection.EmailAddress);
         }
 

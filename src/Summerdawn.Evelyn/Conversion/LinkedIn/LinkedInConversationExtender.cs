@@ -66,8 +66,10 @@ public static class LinkedInConversationExtender
             return null;
         }
 
-        var startedAtUtc = DateTime.ParseNullableAsUtc(parsed.First) ?? interaction.StartedAtUtc;
-        var endedAtUtc = DateTime.ParseNullableAsUtc(parsed.Last) ?? interaction.EndedAtUtc;
+        // Currently the conversation window is defined by the persisted timestamps, not by the source reference.
+        // This might change later, so we still parse the source reference for the conversation id.
+        var startedAtUtc = interaction.StartedAtUtc;
+        var endedAtUtc = interaction.EndedAtUtc;
         if (startedAtUtc is null || endedAtUtc is null)
         {
             return null;
@@ -160,7 +162,7 @@ public static class LinkedInConversationExtender
             .Where(
                 message =>
                 {
-                    var timestamp = DateTime.ParseNullableAsUtc(message.SentAtUtc);
+                    var timestamp = message.SentAtUtc;
                     return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
                 })
             .ToArray();

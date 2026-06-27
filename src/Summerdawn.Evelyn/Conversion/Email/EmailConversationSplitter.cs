@@ -72,6 +72,6 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// Chooses the best available timestamp for ordering and windowing raw email messages.
     /// </summary>
     private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
-        DateTime.ParseNullableAsUtc(message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc);
+        message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
 }

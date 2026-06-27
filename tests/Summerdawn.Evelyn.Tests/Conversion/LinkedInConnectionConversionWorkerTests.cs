@@ -31,7 +31,7 @@ public sealed class LinkedInConnectionConversionWorkerTests
             {
                 LinkedInConnections =
                 [
-                    new LinkedInConnectionRecord("https://www.linkedin.com/in/alice/", "Alice", "Example", "Alice Example", "Example Co", "Founder", "2025-01-01", null),
+                    new LinkedInConnectionRecord("https://www.linkedin.com/in/alice/", "Alice", "Example", "Alice Example", "Example Co", "Founder", DateOnly.Parse("2025-01-01"), null),
                 ],
             },
             workerContext,
@@ -74,7 +74,7 @@ public sealed class LinkedInConnectionConversionWorkerTests
                 LinkedInConnections =
                 [
                     new LinkedInConnectionRecord("https://www.linkedin.com/in/alice/", "Alice", "Example", "Alice Example", "Example Co", "Founder",
-                        "2025-01-01", null),
+                        DateOnly.Parse("2025-01-01"), null),
                 ],
             },
             workerContext,

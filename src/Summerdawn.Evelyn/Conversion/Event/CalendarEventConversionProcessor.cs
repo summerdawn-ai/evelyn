@@ -18,7 +18,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
     {
         var results = new List<InteractionEntity>();
 
-        foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc, StringComparer.OrdinalIgnoreCase))
+        foreach (var calendarEvent in events.OrderBy(calendarEvent => calendarEvent.StartAtUtc))
         {
             if (calendarEvent.IsCancelled)
             {
@@ -58,8 +58,8 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
                     Type = InteractionType.CalendarEvent,
                     Title = calendarEvent.Subject,
                     Description = description,
-                    StartedAtUtc = DateTime.ParseNullableAsUtc(calendarEvent.StartAtUtc),
-                    EndedAtUtc = DateTime.ParseNullableAsUtc(calendarEvent.EndAtUtc),
+                    StartedAtUtc = calendarEvent.StartAtUtc,
+                    EndedAtUtc = calendarEvent.EndAtUtc,
                     NeedsEnrichment = true,
                     SourceMethod = DataSourceMethod.Deterministic,
                     SourceKind = DataSourceKind.CalendarEvent,

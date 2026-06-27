@@ -352,8 +352,8 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 10),
         GetStringOrNull(reader, 11),
         GetStringOrNull(reader, 12),
-        GetStringOrNull(reader, 13),
-        GetStringOrNull(reader, 14));
+        GetUtcTimestampOrNull(reader, 13),
+        GetUtcTimestampOrNull(reader, 14));
 
     private static LinkedInConnectionRecord MapLinkedInConnectionRecord(SqliteDataReader reader) => new(
         reader.GetString(0),
@@ -362,7 +362,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 3),
         GetStringOrNull(reader, 4),
         GetStringOrNull(reader, 5),
-        GetStringOrNull(reader, 6),
+        GetDateOnlyOrNull(reader, 6),
         GetStringOrNull(reader, 7));
 
     private static EmailMessageRecord MapEmailMessageRecord(SqliteDataReader reader) => new(
@@ -374,16 +374,16 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 5),
         GetStringOrNull(reader, 6),
         GetStringOrNull(reader, 7),
-        GetStringOrNull(reader, 8),
-        GetStringOrNull(reader, 9),
+        GetUtcTimestampOrNull(reader, 8),
+        GetUtcTimestampOrNull(reader, 9),
         GetStringOrNull(reader, 10),
-        GetStringOrNull(reader, 11),
+        GetUtcTimestampOrNull(reader, 11),
         DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 12));
 
     private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
         reader.GetInt64(0),
         reader.GetString(1),
-        reader.GetString(2),
+        GetUtcTimestampOrNull(reader, 2),
         GetStringOrNull(reader, 3),
         GetStringOrNull(reader, 4),
         GetStringOrNull(reader, 5),
@@ -401,19 +401,45 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 4),
         GetStringOrNull(reader, 5),
         GetStringOrNull(reader, 6),
-        GetStringOrNull(reader, 7),
-        GetStringOrNull(reader, 8),
+        GetUtcTimestampOrNull(reader, 7),
+        GetUtcTimestampOrNull(reader, 8),
         GetBoolean(reader, 9),
         GetBoolean(reader, 10),
         GetBoolean(reader, 11),
         GetStringOrNull(reader, 12),
         GetStringOrNull(reader, 13),
-        GetStringOrNull(reader, 14),
-        GetStringOrNull(reader, 15),
+        GetUtcTimestampOrNull(reader, 14),
+        GetUtcTimestampOrNull(reader, 15),
         DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 16));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static DateTime? GetUtcTimestampOrNull(SqliteDataReader reader, int ordinal)
+    {
+        string? value = GetStringOrNull(reader, ordinal);
+        if (value is null || !DateTime.TryParse(value, out var parsed))
+        {
+            return null;
+        }
+
+        return NormalizeToUtc(parsed);
+    }
+
+    private static DateOnly? GetDateOnlyOrNull(SqliteDataReader reader, int ordinal)
+    {
+        string? value = GetStringOrNull(reader, ordinal);
+        return value is null || !DateOnly.TryParse(value, out var parsed)
+            ? null
+            : parsed;
+    }
+
+    private static DateTime NormalizeToUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    };
 
     private static bool GetBoolean(SqliteDataReader reader, int ordinal) =>
         !reader.IsDBNull(ordinal) && reader.GetInt64(ordinal) != 0;

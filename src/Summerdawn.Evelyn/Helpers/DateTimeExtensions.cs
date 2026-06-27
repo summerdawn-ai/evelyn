@@ -8,6 +8,16 @@ public static class DateTimeExtensions
     extension(DateTime)
     {
         /// <summary>
+        /// Normalizes a date/time value to UTC.
+        /// </summary>
+        public static DateTime NormalizeToUtc(DateTime value) => value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+        };
+
+        /// <summary>
         /// Parses a timestamp and normalizes the result to UTC.
         /// </summary>
         /// <remarks>
@@ -15,14 +25,7 @@ public static class DateTimeExtensions
         /// </remarks>
         public static DateTime ParseAsUtc(string value)
         {
-            var parsed = DateTime.Parse(value);
-
-            return parsed.Kind switch
-            {
-                DateTimeKind.Utc => parsed,
-                DateTimeKind.Local => parsed.ToUniversalTime(),
-                _ => DateTime.SpecifyKind(parsed, DateTimeKind.Utc),
-            };
+            return NormalizeToUtc(DateTime.Parse(value));
         }
 
         /// <summary>
@@ -41,4 +44,9 @@ public static class DateTimeExtensions
         /// </remarks>
         public static DateTime? ParseNullableAsUtc(string? value) => value is null ? null : ParseAsUtc(value);
     }
+
+    /// <summary>
+    /// Tries to parse a timestamp and normalizes the result to UTC.
+    /// </summary>
+    public static DateTime? TryParseAsUtc(this string? value) => DateTime.TryParse(value, out var parsed) ? NormalizeToUtc(parsed) : null;
 }

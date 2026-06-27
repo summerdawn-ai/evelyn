@@ -855,11 +855,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             foreach (var attendee in array.EnumerateArray())
             {
                 GetEmailAddressFromItem(attendee, out string? name, out string? address);
-                string? response = null, responseTime = null;
+                string? response = null;
+                DateTime? responseTime = null;
                 if (attendee.TryGetProperty("status", out var status))
                 {
                     response = status.Str("response");
-                    responseTime = status.Str("time");
+                    responseTime = DateTime.TryParse(status.Str("time"), out var parsed) ? DateTime.SpecifyKind(parsed, DateTimeKind.Utc) : null;
                 }
 
                 attendees.Add(new CalendarEventRecord.Attendee(attendee.Str("type"), name, address, response, responseTime, ordinal++));

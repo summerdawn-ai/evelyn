@@ -18,7 +18,7 @@ public sealed class LinkedInConnectionConversionProcessorTests
             "Bob Example",
             "Example Ventures",
             "Founder",
-            "2025-01-10",
+            DateOnly.Parse("2025-01-10"),
             null)]);
 
         var identity = Assert.Single(result);
@@ -41,7 +41,7 @@ public sealed class LinkedInConnectionConversionProcessorTests
             "Alice Example",
             "Example Ventures",
             "Founder",
-            "2025-01-10",
+            DateOnly.Parse("2025-01-10"),
             "alice@example.com")]);
 
         var identity = Assert.Single(result);

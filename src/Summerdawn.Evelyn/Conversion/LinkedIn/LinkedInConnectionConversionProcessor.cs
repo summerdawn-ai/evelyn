@@ -55,5 +55,5 @@ public sealed class LinkedInConnectionConversionProcessor
     /// <summary>
     /// Converts a LinkedIn connection date into a UTC-midnight timestamp.
     /// </summary>
-    private static DateTime? GetUtcMidnight(string? connectedOn) => DateTime.ParseNullableAsUtc(connectedOn)?.Date;
+    private static DateTime? GetUtcMidnight(DateOnly? connectedOn) => connectedOn is null ? null : connectedOn.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 }

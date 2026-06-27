@@ -35,7 +35,7 @@ public sealed class EmailConversationExtenderTests
             SourceReferenceCodec.EmailConversation("conversation-1", parsedStartedAtUtc, parsedEndedAtUtc),
             parsedStartedAtUtc,
             parsedEndedAtUtc,
-            [ConvertTestData.CreateMessage("message-1", "conversation-1", "Coffee?", startedAtUtc, endedAtUtc)]);
+            [ConvertTestData.CreateMessage("message-1", "conversation-1", "Coffee?", startedAtUtc)]);
 
         return new PlanCase(name, conversation, existingWindows, expectedStatus, parsedExpectedStartedAtUtc, parsedExpectedEndedAtUtc);
     }

@@ -70,7 +70,7 @@ public sealed class ContactConversionProcessor
     /// Adds or upgrades one mutable identity on an in-flight converted contact.
     /// </summary>
     private static void AddIdentity(MutableContact contact, string? displayName, ContactIdentityType type, string value, DataSourceKind sourceKind,
-        DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, string? sourceCreatedUtc = null)
+        DataSourceMethod sourceMethod, double confidence, string evidence, string sourceReference, string? sourceVersion, DateTime? sourceCreatedUtc = null)
     {
         // Normalize type/value pairs so repeated raw rows strengthen one identity instead of creating duplicates.
         string? lookupKey = GetLookupKey(type, value);
@@ -99,7 +99,7 @@ public sealed class ContactConversionProcessor
             Value = type == ContactIdentityType.EmailAddress
                 ? NormalizeWhitespace(value).ToLowerInvariant()
                 : NormalizeWhitespace(value),
-            SourceCreatedUtc = DateTime.ParseNullableAsUtc(sourceCreatedUtc),
+            SourceCreatedUtc = sourceCreatedUtc,
             SourceMethod = sourceMethod,
             SourceKind = sourceKind,
             SourceConfidence = confidence,

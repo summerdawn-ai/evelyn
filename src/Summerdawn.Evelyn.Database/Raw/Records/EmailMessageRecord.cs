@@ -16,7 +16,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="ChangeKey">The source version identifier reported by Microsoft Graph.</param>
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="Participants">The structured message participants stored on the message row.</param>
-public sealed record EmailMessageRecord(string MessageId, string? ConversationId, string? Subject, string? BodyPreview, string? FromName, string? FromAddress, string? SenderName, string? SenderAddress, string? SentAtUtc, string? ReceivedAtUtc, string? ChangeKey, string? CreatedAtUtc, IReadOnlyList<EmailMessageRecord.Participant> Participants)
+public sealed record EmailMessageRecord(string MessageId, string? ConversationId, string? Subject, string? BodyPreview, string? FromName, string? FromAddress, string? SenderName, string? SenderAddress, DateTime? SentAtUtc, DateTime? ReceivedAtUtc, string? ChangeKey, DateTime? CreatedAtUtc, IReadOnlyList<EmailMessageRecord.Participant> Participants)
 {
     /// <summary>
     /// Represents one participant entry embedded in an email message row.

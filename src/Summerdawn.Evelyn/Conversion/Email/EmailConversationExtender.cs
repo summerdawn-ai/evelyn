@@ -67,8 +67,10 @@ public static class EmailConversationExtender
             return null;
         }
 
-        var startedAtUtc = DateTime.ParseNullableAsUtc(parsed.First) ?? interaction.StartedAtUtc;
-        var endedAtUtc = DateTime.ParseNullableAsUtc(parsed.Last) ?? interaction.EndedAtUtc;
+        // Currently the conversation window is defined by the persisted timestamps, not by the source reference.
+        // This might change later, so we still parse the source reference for the conversation id.
+        var startedAtUtc = interaction.StartedAtUtc;
+        var endedAtUtc = interaction.EndedAtUtc;
         if (startedAtUtc is null || endedAtUtc is null)
         {
             return null;
@@ -161,7 +163,7 @@ public static class EmailConversationExtender
             .Where(
                 message =>
                 {
-                    var timestamp = DateTime.ParseNullableAsUtc(GetSortTimestamp(message));
+                    var timestamp = GetSortTimestamp(message);
                     return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
                 })
             .ToArray();
@@ -175,6 +177,6 @@ public static class EmailConversationExtender
         return new SplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
     }
 
-    private static string? GetSortTimestamp(EmailMessageRecord message) =>
+    private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 }
