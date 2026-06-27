@@ -151,7 +151,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// <summary>
     /// Determines whether the contact already has an interaction in the candidate window.
     /// </summary>
-    private static bool HasInteractionInWindow(IEnumerable<InteractionEntity> interactions, DateTimeOffset windowStartUtc, DateTimeOffset windowEndExclusiveUtc) =>
+    private static bool HasInteractionInWindow(IEnumerable<InteractionEntity> interactions, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
         interactions
             .Select(ParseInteractionTimestamp)
             .Any(parsed => IsTimestampInWindow(parsed, windowStartUtc, windowEndExclusiveUtc));
@@ -159,7 +159,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// <summary>
     /// Determines whether the parsed timestamp falls inside the candidate window.
     /// </summary>
-    private static bool IsTimestampInWindow(DateTimeOffset? timestamp, DateTimeOffset windowStartUtc, DateTimeOffset windowEndExclusiveUtc) =>
+    private static bool IsTimestampInWindow(DateTime? timestamp, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
         timestamp is not null &&
         timestamp.Value >= windowStartUtc &&
         timestamp.Value < windowEndExclusiveUtc;

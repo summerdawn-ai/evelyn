@@ -28,7 +28,7 @@ applyTo: "**/*.cs"
           ContactEntity contact,
           string? summary,
           IReadOnlyList<string> topics,
-          DateTimeOffset timestampUtc,
+          DateTime timestampUtc,
           string? correlationId,
           bool updateExistingLinks,
           CancellationToken cancellationToken)
@@ -49,7 +49,7 @@ applyTo: "**/*.cs"
   ```csharp
   public class CommandFactory(IAuthenticationService authService, IVibeApiClient apiClient)
   {
-      private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, DateTimeOffset timestampUtc,
+    private async Task SaveContactEnrichmentAsync(ContactEntity contact, string? summary, IReadOnlyList<string> topics, DateTime timestampUtc,
           string? correlationId, bool updateExistingLinks, CancellationToken cancellationToken)
       {
           var result = await apiClient.SaveAsync(contact, summary, topics, timestampUtc, correlationId, updateExistingLinks, cancellationToken);

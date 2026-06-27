@@ -23,7 +23,7 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
-        string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+        string runTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? @".\export\linkedin");
         string resourceRoot = Path.Combine(outputRoot, "LinkedIn", ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
@@ -41,7 +41,7 @@ public sealed class LinkedInRunFactory(IOptions<LinkedInConnectorOptions> option
             RunFolder = runFolder,
             NextStart = 0,
             LastCompletedPageNumber = 0,
-            StartedAtUtc = DateTimeOffset.UtcNow,
+            StartedAtUtc = DateTime.UtcNow,
         };
     }
 

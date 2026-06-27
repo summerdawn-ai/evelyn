@@ -35,7 +35,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
                 string responseJson = await SendRequestAsync(requestUrl, run.PageSize, cancellationToken);
                 int itemCount = CountItems(responseJson);
                 string? nextLink = ReadNextLink(responseJson);
-                string pageTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+                string pageTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
                 string pageFilePath = Path.Combine(run.RunFolder, $"page-{nextPageNumber:D6}-{pageTimestamp}.json");
 
                 await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
@@ -44,7 +44,7 @@ public sealed class MicrosoftDownloader(HttpClient client)
                 run.LastCompletedPageNumber = nextPageNumber;
                 run.NextLink = nextLink;
                 run.Status = nextLink is null ? "done" : "running";
-                run.CompletedAtUtc = nextLink is null ? DateTimeOffset.UtcNow : null;
+                run.CompletedAtUtc = nextLink is null ? DateTime.UtcNow : null;
 
                 await PersistRunAsync(run, runJsonPath, cancellationToken);
 
@@ -74,9 +74,10 @@ public sealed class MicrosoftDownloader(HttpClient client)
             return false;
         }
 
-        if (!DateTimeOffset.TryParse(run.StartDateTime, out var overallStart) ||
-            !DateTimeOffset.TryParse(run.CalendarSliceStartDateTime, out var currentSliceStart) ||
-            !DateTimeOffset.TryParse(run.CalendarSliceEndDateTime, out _))
+        var overallStart = run.StartDateTime.TryParseAsUtc();
+        var currentSliceStart = run.CalendarSliceStartDateTime.TryParseAsUtc();
+        var currentSliceEnd = run.CalendarSliceEndDateTime.TryParseAsUtc();
+        if (overallStart is null || currentSliceStart is null || currentSliceEnd is null)
         {
             return false;
         }
@@ -86,11 +87,11 @@ public sealed class MicrosoftDownloader(HttpClient client)
             return false;
         }
 
-        var nextSliceEnd = currentSliceStart;
+        var nextSliceEnd = currentSliceStart.Value;
         var nextSliceStart = nextSliceEnd.AddDays(-1825);
-        if (nextSliceStart < overallStart)
+        if (nextSliceStart < overallStart.Value)
         {
-            nextSliceStart = overallStart;
+            nextSliceStart = overallStart.Value;
         }
 
         if (nextSliceStart >= nextSliceEnd)

@@ -47,8 +47,8 @@ public sealed class DownloadService(LRunFactory liFactory, LinkedInDownloader li
         string? output = null,
         string? filter = null,
         string? select = null,
-        DateTimeOffset? start = null,
-        DateTimeOffset? end = null,
+        DateTime? start = null,
+        DateTime? end = null,
         CancellationToken cancellationToken = default)
     {
         var run = msFactory.Create(resource, output, filter, select, start, end);

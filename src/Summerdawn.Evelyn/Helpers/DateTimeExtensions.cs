@@ -3,7 +3,7 @@
 /// <summary>
 /// Provides extension methods for <see cref="DateTime"/>.
 /// </summary>
-public static class DateTimeOffsetExtensions
+public static class DateTimeExtensions
 {
     extension(DateTime)
     {

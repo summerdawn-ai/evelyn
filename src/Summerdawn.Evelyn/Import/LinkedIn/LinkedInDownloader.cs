@@ -79,7 +79,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             var (responseJson, isDone, itemCount, computedNextStart) =
                 await SendRequestAsync(run.Domain, currentStart, cancellationToken);
 
-            string pageTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+            string pageTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
             string pageFilePath = Path.Combine(run.RunFolder, $"page-{nextPageNumber:D6}-{pageTimestamp}.json");
 
             await WriteTextAtomicallyAsync(pageFilePath, responseJson, cancellationToken);
@@ -87,7 +87,7 @@ public sealed class LinkedInDownloader(HttpClient client)
             run.LastCompletedPageNumber = nextPageNumber;
             run.NextStart = isDone ? null : computedNextStart;
             run.Status = isDone ? "done" : "running";
-            run.CompletedAtUtc = isDone ? DateTimeOffset.UtcNow : null;
+            run.CompletedAtUtc = isDone ? DateTime.UtcNow : null;
 
             await PersistRunAsync(run, runJsonPath, cancellationToken);
 

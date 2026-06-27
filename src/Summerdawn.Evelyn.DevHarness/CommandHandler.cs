@@ -406,8 +406,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         string? output = GetOptionalStringArgument(arguments, 1);
         string? filter = GetOptionalStringArgument(arguments, 2);
         string? select = GetOptionalStringArgument(arguments, 3);
-        var start = GetOptionalDateTimeOffsetArgument(arguments, 4);
-        var end = GetOptionalDateTimeOffsetArgument(arguments, 5);
+        var start = GetOptionalDateTimeArgument(arguments, 4);
+        var end = GetOptionalDateTimeArgument(arguments, 5);
         return service.DownloadMicrosoftAsync(resource, output, filter, select, start, end, cancellationToken);
     }
 
@@ -512,7 +512,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             : arguments[index];
     }
 
-    private static DateTimeOffset? GetOptionalDateTimeOffsetArgument(string[] arguments, int index)
+    private static DateTime? GetOptionalDateTimeArgument(string[] arguments, int index)
     {
         if (arguments.Length <= index)
         {
@@ -521,7 +521,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
             ? null
-            : DateTimeOffset.Parse(arguments[index], CultureInfo.InvariantCulture);
+            : DateTime.ParseAsUtc(arguments[index]);
     }
 
     private static T ConvertArgument<T>(string value)
@@ -533,9 +533,9 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)(object)value;
         }
 
-        if (targetType == typeof(DateTimeOffset))
+        if (targetType == typeof(DateTime))
         {
-            return (T)(object)DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+            return (T)(object)DateTime.ParseAsUtc(value);
         }
 
         if (targetType == typeof(LinkedInDownloadResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))

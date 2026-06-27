@@ -18,7 +18,7 @@ public sealed class MicrosoftRunFactoryTests
                 status: "done",
                 filter: "isRead eq false",
                 select: "id,subject",
-                startedAtUtc: new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero),
+                startedAtUtc: DateTime.ParseAsUtc("2026-06-01T10:00:00Z"),
                 pageSize: 321);
 
             var incrementalRun = factory.CreateIncremental(sourceRun);
@@ -51,13 +51,13 @@ public sealed class MicrosoftRunFactoryTests
                 tempRoot,
                 status: "done",
                 select: "id,changeKey,subject",
-                startedAtUtc: new DateTimeOffset(2026, 6, 10, 8, 30, 0, TimeSpan.Zero));
+                startedAtUtc: DateTime.ParseAsUtc("2026-06-10T08:30:00Z"));
 
-            var now = new DateTimeOffset(2026, 6, 23, 15, 0, 0, TimeSpan.Zero);
+            var now = DateTime.ParseAsUtc("2026-06-23T15:00:00Z");
             var incrementalRun = factory.CreateIncremental(sourceRun, now);
 
             string expectedStart = sourceRun.StartedAtUtc.AddDays(-30).ToUniversalTime().ToString("O");
-            string expectedEnd = new DateTimeOffset(now.UtcDateTime.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero).ToString("O");
+            string expectedEnd = DateTime.SpecifyKind(now.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc).ToString("O");
 
             Assert.Null(incrementalRun.Filter);
             Assert.Equal(expectedStart, incrementalRun.StartDateTime);
@@ -86,8 +86,8 @@ public sealed class MicrosoftRunFactoryTests
                 output: Path.GetTempPath(),
                 filter: "isCancelled eq false",
                 select: "id,subject",
-                start: new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
-                end: new DateTimeOffset(2026, 6, 2, 0, 0, 0, TimeSpan.Zero)));
+                start: DateTime.ParseAsUtc("2026-06-01T00:00:00Z"),
+                end: DateTime.ParseAsUtc("2026-06-02T00:00:00Z")));
 
         Assert.Equal("Filtering is not supported for the calendar view.", exception.Message);
     }
@@ -105,10 +105,10 @@ public sealed class MicrosoftRunFactoryTests
         string status,
         string? filter = null,
         string? select = null,
-        DateTimeOffset? startedAtUtc = null,
+        DateTime? startedAtUtc = null,
         int pageSize = 200)
     {
-        startedAtUtc ??= new DateTimeOffset(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
+        startedAtUtc ??= DateTime.ParseAsUtc("2026-06-01T10:00:00Z");
 
         string resourceRoot = Path.Combine(outputRoot, "Microsoft", "user@example.com", resource);
         string runFolder = Path.Combine(resourceRoot, "20260601T100000Z");

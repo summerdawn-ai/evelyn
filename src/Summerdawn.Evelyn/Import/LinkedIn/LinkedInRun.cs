@@ -54,11 +54,11 @@ public sealed record LinkedInRun
     /// <summary>
     /// Gets the UTC timestamp when the run started.
     /// </summary>
-    public required DateTimeOffset StartedAtUtc { get; init; }
+    public required DateTime StartedAtUtc { get; init; }
 
     /// <summary>
     /// Gets or sets the UTC timestamp when the run finished.
     /// </summary>
-    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
 
 }

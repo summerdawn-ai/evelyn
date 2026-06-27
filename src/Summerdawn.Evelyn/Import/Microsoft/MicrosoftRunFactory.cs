@@ -30,8 +30,8 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
         string? output = null,
         string? filter = null,
         string? select = null,
-        DateTimeOffset? start = null,
-        DateTimeOffset? end = null,
+        DateTime? start = null,
+        DateTime? end = null,
         int pageSize = 200)
     {
         string tenantId = options.Value.TenantId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:TenantId' configuration.");
@@ -45,7 +45,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
 
         if (resourceDefinition.ManifestName == "calendar" && start is null && end is null)
         {
-            end = GetEndOfDayUtc(DateTimeOffset.UtcNow);
+            end = GetEndOfDayUtc(DateTime.UtcNow);
             start = end.Value.AddDays(-7300);
         }
 
@@ -61,7 +61,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             (sliceStart, sliceEnd) = GetInitialCalendarSlice(start!.Value, end!.Value);
         }
 
-        string runTimestamp = DateTimeOffset.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+        string runTimestamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
         string outputRoot = Path.GetFullPath(output ?? Path.Combine(ImportPaths.DefaultLocalAppDataRoot, "Export"));
         string resourceRoot = Path.Combine(outputRoot, "Microsoft", ImportPaths.SanitizePathSegment(userId), resourceDefinition.ManifestName);
         string runFolder = Path.Combine(resourceRoot, runTimestamp);
@@ -91,7 +91,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             Select = actualSelect,
             NextLink = BuildMicrosoftUrl(userId, resourceDefinition.ManifestName, resourceDefinition.EndpointSegment, actualSelect, normalizedFilter, sliceStartIso, sliceEndIso, pageSize),
             LastCompletedPageNumber = 0,
-            StartedAtUtc = DateTimeOffset.UtcNow,
+            StartedAtUtc = DateTime.UtcNow,
             PageSize = pageSize,
         };
     }
@@ -101,7 +101,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     /// </summary>
     /// <param name="sourceRun">The completed run to reuse as the baseline.</param>
     /// <param name="now">The current time used for the incremental calendar window.</param>
-    public MicrosoftRun CreateIncremental(MicrosoftRun sourceRun, DateTimeOffset? now = null)
+    public MicrosoftRun CreateIncremental(MicrosoftRun sourceRun, DateTime? now = null)
     {
         if (!string.Equals(sourceRun.Status, "done", StringComparison.OrdinalIgnoreCase))
         {
@@ -120,11 +120,11 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             _ => BuildIncrementalFilter(sourceRun.Filter, sourceRun.StartedAtUtc),
         };
 
-        DateTimeOffset? start = null;
-        DateTimeOffset? end = null;
+        DateTime? start = null;
+        DateTime? end = null;
         if (resource == MicrosoftDownloadResource.Calendar)
         {
-            var currentUtc = (now ?? DateTimeOffset.UtcNow).ToUniversalTime();
+            var currentUtc = (now ?? DateTime.UtcNow).ToUniversalTime();
             end = GetEndOfDayUtc(currentUtc);
             start = sourceRun.StartedAtUtc.ToUniversalTime().AddDays(-30);
         }
@@ -235,10 +235,10 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static DateTimeOffset GetEndOfDayUtc(DateTimeOffset value) =>
-        new(value.UtcDateTime.Date.AddDays(1).AddTicks(-1), TimeSpan.Zero);
+    private static DateTime GetEndOfDayUtc(DateTime value) =>
+        DateTime.SpecifyKind(value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
 
-    private static string BuildIncrementalFilter(string? existingFilter, DateTimeOffset sourceRunStartedAtUtc)
+    private static string BuildIncrementalFilter(string? existingFilter, DateTime sourceRunStartedAtUtc)
     {
         string modifiedSinceFilter = $"lastModifiedDateTime ge {sourceRunStartedAtUtc.ToUniversalTime():O}";
         if (string.IsNullOrWhiteSpace(existingFilter))
@@ -258,7 +258,7 @@ public sealed class MicrosoftRunFactory(IOptions<MicrosoftConnectorOptions> opti
             _ => throw new InvalidOperationException($"Unsupported Microsoft resource: {resource}."),
         };
 
-    private static (DateTimeOffset sliceStart, DateTimeOffset sliceEnd) GetInitialCalendarSlice(DateTimeOffset start, DateTimeOffset end)
+    private static (DateTime sliceStart, DateTime sliceEnd) GetInitialCalendarSlice(DateTime start, DateTime end)
     {
         const int maxCalendarSpanDays = 1825;
 
