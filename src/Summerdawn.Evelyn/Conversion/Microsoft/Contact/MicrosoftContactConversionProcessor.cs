@@ -45,6 +45,7 @@ public sealed class MicrosoftContactConversionProcessor
                 PrimaryCompany = NormalizeWhitespace(row.CompanyName),
                 PrimaryTitle = NormalizeWhitespace(row.JobTitle),
                 NoteText = NormalizeWhitespace(row.PersonalNotes),
+                CategoriesJson = row.CategoriesJson,
                 NeedsEnrichment = true,
             };
 
@@ -192,6 +193,50 @@ public sealed class MicrosoftContactConversionProcessor
         }
     }
 
+    /// <summary>
+    /// Parses a raw JSON string array into distinct non-empty trimmed values.
+    /// </summary>
+    private static IEnumerable<string> ParseStringArray(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            yield break;
+        }
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException)
+        {
+            yield break;
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                yield break;
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                string? value = NormalizeWhitespace(element.GetString());
+                if (!string.IsNullOrEmpty(value) && seen.Add(value))
+                {
+                    yield return value;
+                }
+            }
+        }
+    }
+
     private sealed class MutableContact
     {
         public required string Id { get; init; }
@@ -223,6 +268,8 @@ public sealed class MicrosoftContactConversionProcessor
         public string? PrimaryTitle { get; set; }
 
         public string? NoteText { get; init; }
+
+        public string? CategoriesJson { get; init; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -265,7 +312,7 @@ public sealed class MicrosoftContactConversionProcessor
                 SourceEvidence = SourceEvidence,
                 SourceReference = SourceReference,
                 SourceVersion = SourceVersion,
-                Notes = BuildImportedNotes(Id, NoteText),
+                Notes = [..BuildImportedNotes(Id, NoteText), ..BuildImportedTags(Id, CategoriesJson)],
                 Identities = identities,
             };
         }
@@ -289,6 +336,33 @@ public sealed class MicrosoftContactConversionProcessor
                     Text = noteText.Trim(),
                 },
             ];
+        }
+
+        /// <summary>
+        /// Converts the raw categories JSON into one <see cref="NoteType.ImportedTag"/> note per distinct, non-empty category label.
+        /// </summary>
+        private static List<ContactNoteEntity> BuildImportedTags(string contactId, string? categoriesJson)
+        {
+            if (string.IsNullOrWhiteSpace(categoriesJson))
+            {
+                return [];
+            }
+
+            var tags = new List<ContactNoteEntity>();
+            foreach (string category in ParseStringArray(categoriesJson))
+            {
+                tags.Add(new ContactNoteEntity
+                {
+                    Id = Guid.NewGuid().ToString("D"),
+                    ContactId = contactId,
+                    Type = NoteType.ImportedTag,
+                    SourceKind = DataSourceKind.MicrosoftContact,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    Text = category,
+                });
+            }
+
+            return tags;
         }
     }
 

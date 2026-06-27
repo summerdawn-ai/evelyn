@@ -127,4 +127,97 @@ public sealed class MicrosoftContactConversionProcessorTests
         Assert.Null(emailIdentity.SourceCreatedUtc);
     }
 
+    [Fact]
+    public void ConvertContacts_WithCategories_CreatesImportedTagNotes()
+    {
+        var converter = new MicrosoftContactConversionProcessor();
+        MicrosoftContactRecord[] contacts =
+        [
+            new(
+                "microsoft-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                """["recruiter","investor"]""",
+                null),
+        ];
+
+        var result = converter.ConvertContacts(contacts);
+
+        var contact = Assert.Single(result);
+        var tags = contact.Notes.Where(note => note.Type == NoteType.ImportedTag).OrderBy(note => note.Text).ToArray();
+        Assert.Equal(2, tags.Length);
+        Assert.Equal("investor", tags[0].Text);
+        Assert.Equal("recruiter", tags[1].Text);
+        Assert.All(tags, tag =>
+        {
+            Assert.Equal(DataSourceKind.MicrosoftContact, tag.SourceKind);
+            Assert.Equal(DataSourceMethod.Deterministic, tag.SourceMethod);
+        });
+    }
+
+    [Fact]
+    public void ConvertContacts_WithCategoriesAndNotes_CreatesBothImportedTagAndImportedNoteRows()
+    {
+        var converter = new MicrosoftContactConversionProcessor();
+        MicrosoftContactRecord[] contacts =
+        [
+            new(
+                "microsoft-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                "Interesting person.",
+                null,
+                null,
+                null,
+                null,
+                """["recruiter"]""",
+                null),
+        ];
+
+        var result = converter.ConvertContacts(contacts);
+
+        var contact = Assert.Single(result);
+        Assert.Single(contact.Notes, note => note.Type == NoteType.ImportedNote);
+        Assert.Single(contact.Notes, note => note.Type == NoteType.ImportedTag);
+    }
+
+    [Fact]
+    public void ConvertContacts_WithEmptyCategories_CreatesNoTagNotes()
+    {
+        var converter = new MicrosoftContactConversionProcessor();
+        MicrosoftContactRecord[] contacts =
+        [
+            new(
+                "microsoft-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "[]",
+                null),
+        ];
+
+        var result = converter.ConvertContacts(contacts);
+
+        var contact = Assert.Single(result);
+        Assert.DoesNotContain(contact.Notes, note => note.Type == NoteType.ImportedTag);
+    }
+
 }

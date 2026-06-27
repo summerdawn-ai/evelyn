@@ -16,6 +16,11 @@ public enum NoteType
     ImportedNote,
 
     /// <summary>
+    /// Specifies a tag or category label imported directly from a source system.
+    /// </summary>
+    ImportedTag,
+
+    /// <summary>
     /// Specifies a note that captures meeting-specific summary or memo content.
     /// </summary>
     MeetingMemo,
