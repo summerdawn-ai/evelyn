@@ -59,6 +59,14 @@ public sealed class MicrosoftContactConversionProcessor
                     "Email address from Microsoft contact.", SourceReferenceCodec.MicrosoftEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
             }
 
+            // Import mobile and home phone numbers as identity candidates for future identity matching (e.g. WhatsApp sender resolution).
+            // Business / company phones are intentionally excluded because they do not help with personal identity matching.
+            foreach (string phone in ParsePhoneNumbers(row.MobilePhone, row.HomePhonesJson))
+            {
+                AddIdentity(contact, displayName, ContactIdentityType.PhoneNumber, phone, DataSourceKind.MicrosoftContact, DataSourceMethod.Deterministic, 0.9,
+                    "Phone number from Microsoft contact.", SourceReferenceCodec.MicrosoftPhoneIdentity(row.ContactId, phone), sourceVersion);
+            }
+
             convertedContacts[contact.Id] = contact;
         }
 
@@ -233,6 +241,29 @@ public sealed class MicrosoftContactConversionProcessor
                 {
                     yield return value;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Combines a mobile phone scalar and a home-phones JSON array into a distinct set of non-empty phone number strings.
+    /// Business phones are excluded because they do not contribute to personal identity matching.
+    /// </summary>
+    private static IEnumerable<string> ParsePhoneNumbers(string? mobilePhone, string? homePhonesJson)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string? normalizedMobile = NormalizeWhitespace(mobilePhone);
+        if (!string.IsNullOrEmpty(normalizedMobile) && seen.Add(normalizedMobile))
+        {
+            yield return normalizedMobile;
+        }
+
+        foreach (string phone in ParseStringArray(homePhonesJson))
+        {
+            if (seen.Add(phone))
+            {
+                yield return phone;
             }
         }
     }

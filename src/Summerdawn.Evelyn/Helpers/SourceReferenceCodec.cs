@@ -25,6 +25,11 @@ public static class SourceReferenceCodec
     public static string MicrosoftEmailIdentity(string contactId, string emailAddress) => $"ContactId={NormalizePrimarySegment(contactId)};EmailAddress={NormalizeEmailSegment(emailAddress)}";
 
     /// <summary>
+    /// Builds the source reference for one Microsoft contact phone identity row.
+    /// </summary>
+    public static string MicrosoftPhoneIdentity(string contactId, string phoneNumber) => $"ContactId={NormalizePrimarySegment(contactId)};PhoneNumber={NormalizePrimarySegment(phoneNumber)}";
+
+    /// <summary>
     /// Builds the source reference for one LinkedIn connection identity row.
     /// </summary>
     public static string LinkedInConnection(string profileUrl) => $"ProfileUrl={NormalizePrimarySegment(profileUrl)}";

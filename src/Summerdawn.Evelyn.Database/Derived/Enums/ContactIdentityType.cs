@@ -41,4 +41,10 @@ public enum ContactIdentityType
     /// The value is the name as it appeared in the source interaction.
     /// </summary>
     InteractionMention,
+
+    /// <summary>
+    /// Specifies an identity based on a phone number imported from a source contact.
+    /// The value is the phone number as it appeared in the source, normalized to remove surrounding whitespace.
+    /// </summary>
+    PhoneNumber,
 }
