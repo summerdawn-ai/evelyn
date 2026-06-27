@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// </summary>
 /// <param name="CalendarEvent">The raw calendar event row, when one exists.</param>
 /// <param name="UserIdentityHelper">The configured user identity helper.</param>
-public sealed record CalendarInteractionRawContent(CalendarEventRecord? CalendarEvent, IUserIdentityHelper UserIdentityHelper) : InteractionRawContent
+public sealed record CalendarInteractionRawContent(MicrosoftEventRecord? CalendarEvent, IUserIdentityHelper UserIdentityHelper) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates

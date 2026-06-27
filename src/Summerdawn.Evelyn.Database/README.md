@@ -8,7 +8,7 @@ Evelyn currently uses three local SQLite databases:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Imported Outlook and LinkedIn source material |
+| `raw.db` | Imported Microsoft and LinkedIn source material |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 
@@ -67,7 +67,7 @@ It owns:
 
 Participations are stored canonically against `ContactIdentity`, not directly against `Contact`. Query-facing reads that need a resolved `ContactId` can use the `ParticipationForQuery` view, which joins through `ContactIdentity` and excludes unresolved identities. Query-facing interaction reads that should hide confidential or irrelevant rows can use the `InteractionForQuery` view.
 
-The current global identity-type preference order is `OutlookContactId`, `LinkedInProfileUrl`, `EmailAddress`, `InteractionParticipant`, then `InteractionMention`. Interaction participants are separate identities so historical participant names remain stable even when imported source-contact identities later change.
+The current global identity-type preference order is `MicrosoftContactId`, `LinkedInProfileUrl`, `EmailAddress`, `InteractionParticipant`, then `InteractionMention`. Interaction participants are separate identities so historical participant names remain stable even when imported source-contact identities later change.
 
 ### Shared Model
 

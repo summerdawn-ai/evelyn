@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
@@ -11,7 +11,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     : SqliteManifestRepository(databasePath), IEvelynRawRepository
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -64,7 +64,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -119,7 +119,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -151,7 +151,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadAllAsync(
@@ -217,7 +217,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     }
 
     /// <inheritdoc />
-    public async Task<CalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default)
+    public async Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
@@ -250,7 +250,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     }
 
     /// <inheritdoc />
-    public async Task<ContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default)
+    public async Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default)
     {
         await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
@@ -338,7 +338,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         return command;
     }
 
-    private static ContactRecord MapContactRecord(SqliteDataReader reader) => new(
+    private static MicrosoftContactRecord MapContactRecord(SqliteDataReader reader) => new(
         reader.GetString(0),
         GetStringOrNull(reader, 1),
         GetStringOrNull(reader, 2),
@@ -365,7 +365,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetDateOnlyOrNull(reader, 6),
         GetStringOrNull(reader, 7));
 
-    private static EmailMessageRecord MapEmailMessageRecord(SqliteDataReader reader) => new(
+    private static MicrosoftEmailRecord MapEmailMessageRecord(SqliteDataReader reader) => new(
         reader.GetString(0),
         GetStringOrNull(reader, 1),
         GetStringOrNull(reader, 2),
@@ -378,7 +378,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetUtcTimestampOrNull(reader, 9),
         GetStringOrNull(reader, 10),
         GetUtcTimestampOrNull(reader, 11),
-        DeserializeEmbeddedList<EmailMessageRecord.Participant>(reader, 12));
+        DeserializeEmbeddedList<MicrosoftEmailRecord.Participant>(reader, 12));
 
     private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
         reader.GetInt64(0),
@@ -393,7 +393,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 9),
         GetStringOrNull(reader, 10));
 
-    private static CalendarEventRecord MapCalendarEventRecord(SqliteDataReader reader) => new(
+    private static MicrosoftEventRecord MapCalendarEventRecord(SqliteDataReader reader) => new(
         reader.GetString(0),
         GetStringOrNull(reader, 1),
         GetStringOrNull(reader, 2),
@@ -410,7 +410,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetStringOrNull(reader, 13),
         GetUtcTimestampOrNull(reader, 14),
         GetUtcTimestampOrNull(reader, 15),
-        DeserializeEmbeddedList<CalendarEventRecord.Attendee>(reader, 16));
+        DeserializeEmbeddedList<MicrosoftEventRecord.Attendee>(reader, 16));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

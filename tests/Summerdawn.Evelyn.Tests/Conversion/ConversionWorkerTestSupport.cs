@@ -14,7 +14,7 @@ internal static class ConversionWorkerTestSupport
                 DisplayName = displayName,
                 NeedsEnrichment = false,
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Identities =
@@ -27,7 +27,7 @@ internal static class ConversionWorkerTestSupport
                         Type = ContactIdentityType.EmailAddress,
                         Value = emailAddress,
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -37,15 +37,15 @@ internal static class ConversionWorkerTestSupport
 
     internal sealed class FakeRawRepository : IEvelynRawRepository
     {
-        public IReadOnlyList<ContactRecord> Contacts { get; init; } = [];
+        public IReadOnlyList<MicrosoftContactRecord> Contacts { get; init; } = [];
 
         public IReadOnlyList<LinkedInConnectionRecord> LinkedInConnections { get; init; } = [];
 
-        public IReadOnlyList<EmailMessageRecord> EmailMessages { get; init; } = [];
+        public IReadOnlyList<MicrosoftEmailRecord> EmailMessages { get; init; } = [];
 
         public IReadOnlyList<LinkedInMessageRecord> LinkedInMessages { get; init; } = [];
 
-        public IReadOnlyList<CalendarEventRecord> CalendarEvents { get; init; } = [];
+        public IReadOnlyList<MicrosoftEventRecord> CalendarEvents { get; init; } = [];
 
         public SqliteConnection OpenConnection() => throw new NotSupportedException();
 
@@ -53,25 +53,25 @@ internal static class ConversionWorkerTestSupport
 
         public Task MigrateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Contacts);
+        public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Contacts);
 
         public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default) => Task.FromResult(LinkedInConnections);
 
-        public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(EmailMessages);
+        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(EmailMessages);
 
         public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(LinkedInMessages);
 
-        public Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => Task.FromResult(CalendarEvents);
+        public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => Task.FromResult(CalendarEvents);
 
-        public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
+        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<CalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task<ContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

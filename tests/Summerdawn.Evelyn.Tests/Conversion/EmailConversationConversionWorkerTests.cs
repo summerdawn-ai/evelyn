@@ -61,7 +61,7 @@ public sealed class EmailConversationConversionWorkerTests
             {
                 EmailMessages =
                 [
-                    new EmailMessageRecord(
+                    new MicrosoftEmailRecord(
                         "message-1",
                         "conversation-1",
                         "Project update",
@@ -74,7 +74,7 @@ public sealed class EmailConversationConversionWorkerTests
                         null,
                         null,
                         DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
-                        [new EmailMessageRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
+                        [new MicrosoftEmailRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
                 ],
             },
             workerContext,
@@ -106,7 +106,7 @@ public sealed class EmailConversationConversionWorkerTests
             {
                 EmailMessages =
                 [
-                    new EmailMessageRecord(
+                    new MicrosoftEmailRecord(
                         "message-1",
                         "conversation-1",
                         "Project update",
@@ -119,7 +119,7 @@ public sealed class EmailConversationConversionWorkerTests
                         null,
                         null,
                         DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
-                        [new EmailMessageRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
+                        [new MicrosoftEmailRecord.Participant("To", "Bob Example", "bob@example.com", 0)]),
                 ],
             },
             rerunContext,
@@ -184,7 +184,7 @@ public sealed class EmailConversationConversionWorkerTests
             {
                 EmailMessages =
                 [
-                    new EmailMessageRecord(
+                    new MicrosoftEmailRecord(
                         "message-1",
                         "conversation-1",
                         "Forward to alias",
@@ -197,7 +197,7 @@ public sealed class EmailConversationConversionWorkerTests
                         null,
                         null,
                         DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
-                        [new EmailMessageRecord.Participant("To", "Björn Jarisch", "me@singularitopian.com", 0)]),
+                        [new MicrosoftEmailRecord.Participant("To", "Björn Jarisch", "me@singularitopian.com", 0)]),
                 ],
             },
             workerContext,

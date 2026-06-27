@@ -30,7 +30,7 @@ public sealed class ContactManagerTests
                 GivenName = "Alice",
                 FamilyName = "Example",
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Identities =
@@ -43,7 +43,7 @@ public sealed class ContactManagerTests
                         Type = ContactIdentityType.EmailAddress,
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -89,7 +89,7 @@ public sealed class ContactManagerTests
                 GivenName = "Alice",
                 FamilyName = "Example",
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Identities =
@@ -102,7 +102,7 @@ public sealed class ContactManagerTests
                         Type = ContactIdentityType.EmailAddress,
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -177,7 +177,7 @@ public sealed class ContactManagerTests
                 GivenName = "Alice",
                 FamilyName = "Example",
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Identities =
@@ -223,7 +223,7 @@ public sealed class ContactManagerTests
                 GivenName = "Alice",
                 FamilyName = "Example",
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Identities =

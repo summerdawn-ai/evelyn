@@ -27,7 +27,7 @@ public sealed class SourceReferenceCodecTests
             SourceReferenceCodec.Contact("AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AUWo31Kw4i0CqV2CnpLP16gAAAAX9-QAA"));
         Assert.Equal(
             "ContactId=AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AUWo31Kw4i0CqV2CnpLP16gAAAAX9rgAA;EmailAddress=peti@backyard.ch",
-            SourceReferenceCodec.OutlookEmailIdentity(
+            SourceReferenceCodec.MicrosoftEmailIdentity(
                 "AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AUWo31Kw4i0CqV2CnpLP16gAAAAX9rgAA",
                 "Peti@Backyard.ch"));
         Assert.Equal(
@@ -39,11 +39,11 @@ public sealed class SourceReferenceCodecTests
         new()
         {
             {
-                DataSourceKind.OutlookContact,
+                DataSourceKind.MicrosoftContact,
                 "ContactId=AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AUWo31Kw4i0CqV2CnpLP16gAAAAX9-QAA"
             },
             {
-                DataSourceKind.OutlookContact,
+                DataSourceKind.MicrosoftContact,
                 "ContactId=AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AUWo31Kw4i0CqV2CnpLP16gAAAAX9rgAA;EmailAddress=peti@backyard.ch"
             },
             {

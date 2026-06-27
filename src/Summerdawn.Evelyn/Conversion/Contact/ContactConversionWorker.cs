@@ -8,7 +8,7 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Conversion;
 
 /// <summary>
-/// Loads raw Outlook contacts and upserts their deterministic derived contact state.
+/// Loads raw Microsoft contacts and upserts their deterministic derived contact state.
 /// </summary>
 public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, ContactConversionProcessor contactConversionProcessor,
     ILogger<ContactConversionWorker> logger)
@@ -17,11 +17,11 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
         CancellationToken cancellationToken = default)
     {
         var contacts = await rawRepository.LoadContactsAsync(cancellationToken);
-        logger.LogInformation("Processing {ContactCount} raw Outlook contacts.", contacts.Count);
+        logger.LogInformation("Processing {ContactCount} raw Microsoft contacts.", contacts.Count);
 
         var convertedContacts = contactConversionProcessor.ConvertContacts(contacts);
         var existingContacts = await dbContext.Contacts
-            .Where(contact => contact.SourceKind == DataSourceKind.OutlookContact)
+            .Where(contact => contact.SourceKind == DataSourceKind.MicrosoftContact)
             .Include(contact => contact.Identities)
             .Include(contact => contact.Notes)
             .Include(contact => contact.Attributes)
@@ -31,27 +31,27 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
             .Where(contact => !string.IsNullOrWhiteSpace(contact.SourceReference))
             .GroupBy(contact => contact.SourceReference!, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        var existingByOutlookContactId = existingContacts
+        var existingByMicrosoftContactId = existingContacts
             .SelectMany(
                 contact => contact.Identities
-                    .Where(identity => identity.Type == ContactIdentityType.OutlookContactId && !string.IsNullOrWhiteSpace(identity.Value))
+                    .Where(identity => identity.Type == ContactIdentityType.MicrosoftContactId && !string.IsNullOrWhiteSpace(identity.Value))
                     .Select(identity => new { Value = identity.Value!, Contact = contact }))
             .GroupBy(item => item.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Contact, StringComparer.Ordinal);
-        var normalizationTargets = new List<OutlookEmailNormalizationTarget>();
+        var normalizationTargets = new List<MicrosoftEmailNormalizationTarget>();
 
         int createdCount = 0;
         int updatedCount = 0;
         int skippedCount = 0;
 
-        // Each converted contact carries the full deterministic Outlook-owned shape, so matching decides whether to insert, replace, or skip that whole aggregate.
+        // Each converted contact carries the full deterministic Microsoft-owned shape, so matching decides whether to insert, replace, or skip that whole aggregate.
         foreach (var converted in convertedContacts)
         {
-            var existing = FindExistingContact(converted, existingBySourceReference, existingByOutlookContactId);
+            var existing = FindExistingContact(converted, existingBySourceReference, existingByMicrosoftContactId);
             if (existing is null)
             {
                 await dbContext.Contacts.AddAsync(converted, cancellationToken);
-                AddNormalizationTarget(normalizationTargets, converted, GetOutlookEmailValues(converted));
+                AddNormalizationTarget(normalizationTargets, converted, GetMicrosoftEmailValues(converted));
                 createdCount++;
                 continue;
             }
@@ -76,7 +76,7 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
 
         int sourceNoteCount = convertedContacts.Sum(contact => contact.Notes.Count);
         logger.LogInformation(
-            "Finished Outlook contact conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, source notes {SourceNoteCount}.",
+            "Finished Microsoft contact conversion: created {CreatedCount}, updated {UpdatedCount}, skipped {SkippedCount}, source notes {SourceNoteCount}.",
             createdCount,
             updatedCount,
             skippedCount,
@@ -86,10 +86,10 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Finds the persisted contact that owns this Outlook-source aggregate when one already exists.
+    /// Finds the persisted contact that owns this Microsoft-source aggregate when one already exists.
     /// </summary>
     private static ContactEntity? FindExistingContact(ContactEntity converted, IReadOnlyDictionary<string, ContactEntity> existingBySourceReference,
-        IReadOnlyDictionary<string, ContactEntity> existingByOutlookContactId)
+        IReadOnlyDictionary<string, ContactEntity> existingByMicrosoftContactId)
     {
         if (!string.IsNullOrWhiteSpace(converted.SourceReference)
             && existingBySourceReference.TryGetValue(converted.SourceReference, out var existingByReference))
@@ -97,10 +97,10 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
             return existingByReference;
         }
 
-        string? outlookContactId = converted.Identities
-            .FirstOrDefault(identity => identity.Type == ContactIdentityType.OutlookContactId)
+        string? microsoftContactId = converted.Identities
+            .FirstOrDefault(identity => identity.Type == ContactIdentityType.MicrosoftContactId)
             ?.Value;
-        return outlookContactId is not null && existingByOutlookContactId.TryGetValue(outlookContactId, out var existingByIdentity)
+        return microsoftContactId is not null && existingByMicrosoftContactId.TryGetValue(microsoftContactId, out var existingByIdentity)
             ? existingByIdentity
             : null;
     }
@@ -130,17 +130,17 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Synchronizes Outlook-owned identities to the latest desired state.
+    /// Synchronizes Microsoft-owned identities to the latest desired state.
     /// </summary>
     private IReadOnlyList<string> SyncIdentities(ContactEntity existing, ICollection<ContactIdentityEntity> desiredIdentities)
     {
         var existingByKey = existing.Identities
-            .Where(identity => identity.SourceKind == DataSourceKind.OutlookContact && identity.SourceMethod == DataSourceMethod.Deterministic)
+            .Where(identity => identity.SourceKind == DataSourceKind.MicrosoftContact && identity.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(BuildIdentityKey)
             .ToDictionary(group => group.Key, group => group.OrderBy(identity => identity.CreatedUtc).ToList(), StringComparer.Ordinal);
         var newEmailAddresses = new List<string>();
 
-        // Reconcile to the exact deterministic Outlook-owned identity set: update matching rows, add new ones, and delete stale ones that no longer exist upstream.
+        // Reconcile to the exact deterministic Microsoft-owned identity set: update matching rows, add new ones, and delete stale ones that no longer exist upstream.
         foreach (var desired in desiredIdentities)
         {
             string key = BuildIdentityKey(desired);
@@ -173,16 +173,16 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Synchronizes Outlook-owned notes to the latest desired state.
+    /// Synchronizes Microsoft-owned notes to the latest desired state.
     /// </summary>
     private void SyncNotes(ContactEntity existing, ICollection<ContactNoteEntity> desiredNotes)
     {
         var existingByKey = existing.Notes
-            .Where(note => note.SourceKind == DataSourceKind.OutlookContact && note.SourceMethod == DataSourceMethod.Deterministic)
+            .Where(note => note.SourceKind == DataSourceKind.MicrosoftContact && note.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(BuildContactNoteKey)
             .ToDictionary(group => group.Key, group => group.OrderBy(note => note.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
 
-        // Imported Outlook notes are desired-state synced because conversion owns the whole imported-note projection for this source kind.
+        // Imported Microsoft notes are desired-state synced because conversion owns the whole imported-note projection for this source kind.
         foreach (var desired in desiredNotes)
         {
             string key = BuildContactNoteKey(desired);
@@ -214,11 +214,11 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     private void SyncAttributes(ContactEntity existing, ICollection<ContactAttributeEntity> desiredAttributes)
     {
         var existingByKey = existing.Attributes
-            .Where(attribute => attribute.SourceKind == DataSourceKind.OutlookContact && attribute.SourceMethod == DataSourceMethod.Deterministic)
+            .Where(attribute => attribute.SourceKind == DataSourceKind.MicrosoftContact && attribute.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(BuildContactAttributeKey)
             .ToDictionary(group => group.Key, group => group.OrderBy(attribute => attribute.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
 
-        // Attribute sync follows the same desired-state contract even though Outlook does not currently emit many deterministic attributes yet.
+        // Attribute sync follows the same desired-state contract even though Microsoft does not currently emit many deterministic attributes yet.
         foreach (var desired in desiredAttributes)
         {
             string key = BuildContactAttributeKey(desired);
@@ -281,9 +281,9 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Reassigns matching interaction-participant identities to touched Outlook contacts and deletes any non-Outlook promoted contact they were attached to.
+    /// Reassigns matching interaction-participant identities to touched Microsoft contacts and deletes any non-Microsoft promoted contact they were attached to.
     /// </summary>
-    private async Task NormalizeInteractionParticipantOwnershipAsync(IReadOnlyCollection<OutlookEmailNormalizationTarget> targets, CancellationToken cancellationToken)
+    private async Task NormalizeInteractionParticipantOwnershipAsync(IReadOnlyCollection<MicrosoftEmailNormalizationTarget> targets, CancellationToken cancellationToken)
     {
         string[] emailValues = targets
             .SelectMany(target => target.EmailAddresses)
@@ -334,21 +334,21 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
                     var losingContact = identity.Contact
                         ?? throw new InvalidOperationException(
                             $"Interaction participant identity '{identity.Id}' had ContactId '{identity.ContactId}' but no tracked contact was loaded.");
-                    if (HasOutlookIdentity(losingContact))
+                    if (HasMicrosoftIdentity(losingContact))
                     {
                         continue;
                     }
 
-                    MergePromotedContactIntoOutlookContact(target.Contact, losingContact, emailAddress);
+                    MergePromotedContactIntoMicrosoftContact(target.Contact, losingContact, emailAddress);
                 }
             }
         }
     }
 
     /// <summary>
-    /// Adds one touched Outlook contact plus its newly introduced email addresses to the post-upsert normalization scope.
+    /// Adds one touched Microsoft contact plus its newly introduced email addresses to the post-upsert normalization scope.
     /// </summary>
-    private static void AddNormalizationTarget(List<OutlookEmailNormalizationTarget> targets, ContactEntity contact, IEnumerable<string> emailAddresses)
+    private static void AddNormalizationTarget(List<MicrosoftEmailNormalizationTarget> targets, ContactEntity contact, IEnumerable<string> emailAddresses)
     {
         string[] normalizedEmails = emailAddresses
             .Where(value => !string.IsNullOrWhiteSpace(value))
@@ -360,25 +360,25 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
             return;
         }
 
-        targets.Add(new OutlookEmailNormalizationTarget(contact, normalizedEmails));
+        targets.Add(new MicrosoftEmailNormalizationTarget(contact, normalizedEmails));
     }
 
     /// <summary>
-    /// Reads the deterministic Outlook-owned email identities currently attached to one converted contact aggregate.
+    /// Reads the deterministic Microsoft-owned email identities currently attached to one converted contact aggregate.
     /// </summary>
-    private static IEnumerable<string> GetOutlookEmailValues(ContactEntity contact) =>
+    private static IEnumerable<string> GetMicrosoftEmailValues(ContactEntity contact) =>
         contact.Identities
             .Where(identity => identity.Type == ContactIdentityType.EmailAddress && !string.IsNullOrWhiteSpace(identity.Value))
             .Select(identity => identity.Value!);
 
     /// <summary>
-    /// Determines whether one contact already has an Outlook-backed identity and therefore must not be merged away.
+    /// Determines whether one contact already has a Microsoft-backed identity and therefore must not be merged away.
     /// </summary>
-    private static bool HasOutlookIdentity(ContactEntity contact) =>
-        contact.Identities.Any(identity => identity.Type == ContactIdentityType.OutlookContactId);
+    private static bool HasMicrosoftIdentity(ContactEntity contact) =>
+        contact.Identities.Any(identity => identity.Type == ContactIdentityType.MicrosoftContactId);
 
     /// <summary>
-    /// Reassigns one interaction-derived identity to the surviving Outlook contact.
+    /// Reassigns one interaction-derived identity to the surviving Microsoft contact.
     /// </summary>
     private static void AttachIdentityToContact(ContactEntity contact, ContactIdentityEntity identity)
     {
@@ -396,16 +396,16 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Moves all identities off one non-Outlook promoted contact, discards its notes and attributes, and deletes the losing contact.
+    /// Moves all identities off one non-Microsoft promoted contact, discards its notes and attributes, and deletes the losing contact.
     /// </summary>
-    private void MergePromotedContactIntoOutlookContact(ContactEntity survivor, ContactEntity losingContact, string emailAddress)
+    private void MergePromotedContactIntoMicrosoftContact(ContactEntity survivor, ContactEntity losingContact, string emailAddress)
     {
         foreach (var identity in losingContact.Identities.ToArray())
         {
             AttachIdentityToContact(survivor, identity);
         }
 
-        // Discard notes and attributes from the promoted contact because Outlook conversion only normalizes identity ownership here.
+        // Discard notes and attributes from the promoted contact because Microsoft conversion only normalizes identity ownership here.
         // Enrichment and rollup rebuild the surviving contact's derived state after this merge.
         foreach (var note in losingContact.Notes.ToArray())
         {
@@ -424,12 +424,12 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     }
 
     /// <summary>
-    /// Appends one deterministic merge explanation to the surviving Outlook contact.
+    /// Appends one deterministic merge explanation to the surviving Microsoft contact.
     /// </summary>
     private static string AppendMergedContactEvidence(string? existingEvidence, ContactEntity losingContact, string emailAddress)
     {
         string mergeEvidence =
-            $" Absorbed non-Outlook contact '{losingContact.Id}' during Outlook conversion because interaction participant email '{emailAddress}' matched.";
+            $" Absorbed non-Microsoft contact '{losingContact.Id}' during Microsoft conversion because interaction participant email '{emailAddress}' matched.";
         return string.IsNullOrWhiteSpace(existingEvidence)
             ? mergeEvidence.TrimStart()
             : $"{existingEvidence.TrimEnd()}{mergeEvidence}";
@@ -448,5 +448,5 @@ public sealed class ContactConversionWorker(IEvelynRawRepository rawRepository, 
     private static string NormalizeComparisonValue(string? value) =>
         (NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant();
 
-    private sealed record OutlookEmailNormalizationTarget(ContactEntity Contact, IReadOnlyList<string> EmailAddresses);
+    private sealed record MicrosoftEmailNormalizationTarget(ContactEntity Contact, IReadOnlyList<string> EmailAddresses);
 }

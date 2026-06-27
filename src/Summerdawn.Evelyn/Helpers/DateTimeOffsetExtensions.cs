@@ -1,9 +1,9 @@
-namespace Summerdawn.Evelyn;
+﻿namespace Summerdawn.Evelyn;
 
 /// <summary>
 /// Provides extension methods for <see cref="DateTime"/>.
 /// </summary>
-public static class DateTimeExtensions
+public static class DateTimeOffsetExtensions
 {
     extension(DateTime)
     {

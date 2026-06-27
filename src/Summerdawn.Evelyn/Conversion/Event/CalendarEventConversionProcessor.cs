@@ -14,7 +14,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
     /// <param name="events">The calendar events to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<CalendarEventRecord> events, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<MicrosoftEventRecord> events, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();
 
@@ -89,7 +89,7 @@ public sealed class CalendarEventConversionProcessor(IContactManager contactMana
     /// <summary>
     /// Builds the provider-neutral candidate inspected by deterministic conversion filters.
     /// </summary>
-    private static InteractionFilterCandidate BuildCandidate(CalendarEventRecord calendarEvent)
+    private static InteractionFilterCandidate BuildCandidate(MicrosoftEventRecord calendarEvent)
     {
         var participants = new List<InteractionFilterParticipant>
         {

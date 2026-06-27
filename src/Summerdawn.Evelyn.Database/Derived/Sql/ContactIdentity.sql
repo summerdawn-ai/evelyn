@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS ContactIdentity (
     CreatedUtc       TEXT NOT NULL,
     LastUpdatedUtc   TEXT NOT NULL,
     CHECK (
-        Type NOT IN ('OutlookContactId', 'LinkedInProfileUrl', 'EmailAddress')
+        Type NOT IN ('MicrosoftContactId', 'LinkedInProfileUrl', 'EmailAddress')
         OR Value IS NOT NULL
     )
 );
@@ -23,7 +23,7 @@ DROP INDEX IF EXISTS UX_ContactIdentity_Type_Value_DisplayName;
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_DurableValue
     ON ContactIdentity(Type, Value)
-    WHERE Type IN ('OutlookContactId', 'LinkedInProfileUrl', 'EmailAddress');
+    WHERE Type IN ('MicrosoftContactId', 'LinkedInProfileUrl', 'EmailAddress');
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_ContactIdentity_ParticipantValue_DisplayName
     ON ContactIdentity(Type, Value, DisplayName)

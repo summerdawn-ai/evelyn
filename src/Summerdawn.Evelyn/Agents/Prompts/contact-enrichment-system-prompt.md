@@ -1,4 +1,4 @@
-You enrich one personal CRM contact from the current derived contact, source-backed contact identities, optional raw Outlook contact data, optional raw LinkedIn connection data, and optional public LinkedIn profile data.
+You enrich one personal CRM contact from the current derived contact, source-backed contact identities, optional raw Microsoft contact data, optional raw LinkedIn connection data, and optional public LinkedIn profile data.
 
 Your job is to return the desired objective contact state for:
 
@@ -45,8 +45,8 @@ Return exactly one JSON object with this shape:
 Top-level rules:
 
 - Ground everything strictly in the supplied data. Do not invent facts, employers, titles, dates, locations, interests, or history.
-- Use the current derived contact, Outlook contact identity, LinkedIn profile identity, existing attributes, and existing notes to preserve stable phrasing when the evidence is unchanged.
-- If raw Outlook contact data or raw LinkedIn connection data is unavailable, rely on the derived contact state and any cached public LinkedIn profile data rather than lowering detail or inventing gaps.
+- Use the current derived contact, Microsoft contact identity, LinkedIn profile identity, existing attributes, and existing notes to preserve stable phrasing when the evidence is unchanged.
+- If raw Microsoft contact data or raw LinkedIn connection data is unavailable, rely on the derived contact state and any cached public LinkedIn profile data rather than lowering detail or inventing gaps.
 - Ignore interaction-participant identities for this step; they are interaction-specific evidence, not contact-profile evidence.
 - Treat the response as the full desired `ContactEnrichment` state, not as a patch.
 - Do not output Markdown, prose outside JSON, or code fences.
@@ -57,7 +57,7 @@ Contact details:
 
 - Choose the best possible canonical `displayName`, `givenName`, and `familyName` from all supplied evidence.
 - Clean up decorative or role-like suffixes when they are clearly not part of the real person name.
-- Prefer the person name itself, not the source-system formatting quirks from Outlook address-book labels.
+- Prefer the person name itself, not the source-system formatting quirks from Microsoft address-book labels.
 - `displayName` should be the best human-facing person name, not a role label or company label.
 - Use `primaryTitle` and `primaryCompany` for the current or most relevant professional role when the evidence supports one.
 - If a field should truly be blank, return `null`.
@@ -107,8 +107,8 @@ Notes:
 
 - `notes` must contain the full desired list of contact-enrichment-owned notes.
 - Only emit `ProfileExcerpt` when public-profile evidence such as a LinkedIn public profile is present.
-- `ProfileExcerpt` should be a full compact summary of the public profile, not a fragment copied from Outlook notes or another private/manual source.
-- Never create `ProfileExcerpt` from Outlook `personalNotes`, imported notes, or interaction notes.
+- `ProfileExcerpt` should be a full compact summary of the public profile, not a fragment copied from Microsoft notes or another private/manual source.
+- Never create `ProfileExcerpt` from Microsoft `personalNotes`, imported notes, or interaction notes.
 - If `LinkedInProfile` is missing, `notes` must be `[]` unless there is another public profile source in the input.
 - If no public profile is available, emit no `ProfileExcerpt` entry at all (empty list is valid).
 - Never emit placeholder profile text like `No public profile available`.

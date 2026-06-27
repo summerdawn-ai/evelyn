@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Raw;
+﻿namespace Summerdawn.Evelyn.Database.Raw;
 
 /// <summary>
 /// Represents one calendar event row loaded from the raw database.
@@ -20,7 +20,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="CreatedAtUtc">The source creation timestamp.</param>
 /// <param name="LastModifiedAtUtc">The source last-modified timestamp.</param>
 /// <param name="Attendees">The structured attendee list stored on the event row.</param>
-public sealed record CalendarEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, DateTime? StartAtUtc, DateTime? EndAtUtc, bool IsAllDay, bool IsCancelled, bool IsOrganizer, string? LocationDisplayName, string? ChangeKey, DateTime? CreatedAtUtc, DateTime? LastModifiedAtUtc, IReadOnlyList<CalendarEventRecord.Attendee> Attendees)
+public sealed record MicrosoftEventRecord(string EventId, string? Subject, string? BodyPreview, string? BodyContent, string? BodyText, string? OrganizerName, string? OrganizerAddress, DateTime? StartAtUtc, DateTime? EndAtUtc, bool IsAllDay, bool IsCancelled, bool IsOrganizer, string? LocationDisplayName, string? ChangeKey, DateTime? CreatedAtUtc, DateTime? LastModifiedAtUtc, IReadOnlyList<MicrosoftEventRecord.Attendee> Attendees)
 {
     /// <summary>
     /// Represents one attendee entry embedded in a calendar event row.
