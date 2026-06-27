@@ -1,13 +1,14 @@
-using Summerdawn.Evelyn.Database.Derived;
+﻿using Summerdawn.Evelyn.Database.Derived;
 
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
 /// Converts split email conversation windows into derived interactions and participations.
 /// </summary>
-public sealed class EmailConversationConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
+public sealed class MicrosoftEmailConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
 {
     private const int MaxResolvedParticipants = 5;
 
@@ -17,7 +18,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
     /// <param name="conversations">The split conversation windows to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
     /// <returns>The derived interactions with their deterministic participations.</returns>
-    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitEmailConversation> conversations, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<MicrosoftSplitEmailConversation> conversations, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();
 
@@ -65,7 +66,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
     /// <summary>
     /// Builds the provider-neutral candidate inspected by deterministic conversion filters.
     /// </summary>
-    private static InteractionFilterCandidate BuildCandidate(SplitEmailConversation conversation, string? title, string description)
+    private static InteractionFilterCandidate BuildCandidate(MicrosoftSplitEmailConversation conversation, string? title, string description)
     {
         var participants = new List<InteractionFilterParticipant>();
         int sortOrder = 0;
@@ -116,7 +117,7 @@ public sealed class EmailConversationConversionProcessor(IContactManager contact
     /// <summary>
     /// Builds the persisted interaction row once the deterministic keep decision is known.
     /// </summary>
-    private static InteractionEntity BuildInteraction(SplitEmailConversation conversation, string? title, string description,
+    private static InteractionEntity BuildInteraction(MicrosoftSplitEmailConversation conversation, string? title, string description,
         IEnumerable<ContactIdentityEntity> participantIdentities, bool needsEnrichment, bool isIrrelevant, string? filterExplanation)
     {
         string? derivedTitle = conversation.WindowSequence == 0 || title is null ? title : $"Continued email conversation: {title}";

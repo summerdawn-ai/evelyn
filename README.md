@@ -1,6 +1,6 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Outlook and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine.
 
 ## Overview
 

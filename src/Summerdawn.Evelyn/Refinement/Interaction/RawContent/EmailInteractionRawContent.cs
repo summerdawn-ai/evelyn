@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Refinement;
 /// </summary>
 /// <param name="Messages">The raw email messages in the interaction window.</param>
 /// <param name="UserIdentityHelper">The configured user identity helper.</param>
-public sealed record EmailInteractionRawContent(IReadOnlyList<EmailMessageRecord> Messages, IUserIdentityHelper UserIdentityHelper) : InteractionRawContent
+public sealed record EmailInteractionRawContent(IReadOnlyList<MicrosoftEmailRecord> Messages, IUserIdentityHelper UserIdentityHelper) : InteractionRawContent
 {
     /// <inheritdoc />
     public override IReadOnlyList<(string? Address, string? Name, string? LinkedInProfileUrl)> ParticipantCandidates

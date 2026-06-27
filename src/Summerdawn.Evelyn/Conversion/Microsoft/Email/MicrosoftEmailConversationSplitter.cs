@@ -1,11 +1,12 @@
-using Summerdawn.Evelyn.Database.Raw;
+﻿using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
+
 
 /// <summary>
 /// Splits raw email messages into conversation windows using conversation id and an inactivity gap.
 /// </summary>
-public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
+public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = null)
 {
     private readonly TimeSpan maximumGap = maximumGap ?? TimeSpan.FromDays(7);
 
@@ -14,9 +15,9 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// </summary>
     /// <param name="messages">The raw email messages to split.</param>
     /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
-    public IReadOnlyList<SplitEmailConversation> Split(IReadOnlyCollection<EmailMessageRecord> messages)
+    public IReadOnlyList<MicrosoftSplitEmailConversation> Split(IReadOnlyCollection<MicrosoftEmailRecord> messages)
     {
-        var results = new List<SplitEmailConversation>();
+        var results = new List<MicrosoftSplitEmailConversation>();
 
         foreach (var group in messages
             .Where(message => !string.IsNullOrWhiteSpace(message.ConversationId))
@@ -26,8 +27,8 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
                 .OrderBy(message => GetSortTimestamp(message))
                 .ToList();
 
-            var windows = new List<List<EmailMessageRecord>>();
-            var currentWindow = new List<EmailMessageRecord>();
+            var windows = new List<List<MicrosoftEmailRecord>>();
+            var currentWindow = new List<MicrosoftEmailRecord>();
             DateTime? previousTimestamp = null;
 
             foreach (var message in orderedMessages)
@@ -55,11 +56,11 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
 
             for (int index = 0; index < windows.Count; index++)
             {
-                IReadOnlyList<EmailMessageRecord> window = windows[index];
+                IReadOnlyList<MicrosoftEmailRecord> window = windows[index];
                 var startedAtUtc = GetSortTimestamp(window[0]);
                 var endedAtUtc = GetSortTimestamp(window[^1]);
 
-                results.Add(new SplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
+                results.Add(new MicrosoftSplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
             }
         }
 
@@ -71,7 +72,7 @@ public sealed class EmailConversationSplitter(TimeSpan? maximumGap = null)
     /// <summary>
     /// Chooses the best available timestamp for ordering and windowing raw email messages.
     /// </summary>
-    private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
+    private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
 }

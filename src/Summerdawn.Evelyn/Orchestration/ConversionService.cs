@@ -1,16 +1,16 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Conversion;
 
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
 /// Coordinates conversion from raw imported source data into the derived contact and interaction graph.
 /// </summary>
-public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactConversionWorker contactConversionWorker,
-    LinkedInConnectionConversionWorker linkedInConnectionWorker, EmailConversationConversionWorker emailConversationWorker,
-    LinkedInConversationConversionWorker linkedInConversationWorker, CalendarEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
+public sealed class ConversionService(EvelynDerivedDbContext dbContext, MicrosoftContactConversionWorker contactConversionWorker,
+    LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker emailConversationWorker,
+    LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Incrementally updates the derived graph from the current raw data by converting contacts first and interactions afterwards.
@@ -23,7 +23,7 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
         await dbContext.CreateAsync(cancellationToken);
         await dbContext.MigrateAsync(cancellationToken);
 
-        var outlookContacts = await contactConversionWorker.RunAsync(cancellationToken);
+        var microsoftContacts = await contactConversionWorker.RunAsync(cancellationToken);
         var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);
         var emailConversations = await emailConversationWorker.RunAsync(cancellationToken);
         var linkedInConversations = await linkedInConversationWorker.RunAsync(cancellationToken);
@@ -33,15 +33,15 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, ContactC
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["contacts_total"] = await CountContactsAsync(cancellationToken),
-            ["outlook_contacts_total"] = outlookContacts.SourceContactCount,
-            ["outlook_contacts_created"] = outlookContacts.CreatedContactCount,
-            ["outlook_contacts_updated"] = outlookContacts.UpdatedContactCount,
-            ["outlook_contacts_skipped"] = outlookContacts.SkippedContactCount,
+            ["microsoft_contacts_total"] = microsoftContacts.SourceContactCount,
+            ["microsoft_contacts_created"] = microsoftContacts.CreatedContactCount,
+            ["microsoft_contacts_updated"] = microsoftContacts.UpdatedContactCount,
+            ["microsoft_contacts_skipped"] = microsoftContacts.SkippedContactCount,
             ["linkedin_connections_total"] = linkedInConnections.SourceConnectionCount,
             ["linkedin_connections_created"] = linkedInConnections.CreatedIdentityCount,
             ["linkedin_connections_updated"] = linkedInConnections.UpdatedIdentityCount,
             ["linkedin_connections_skipped"] = linkedInConnections.SkippedIdentityCount,
-            ["source_notes_total"] = outlookContacts.SourceNoteCount,
+            ["source_notes_total"] = microsoftContacts.SourceNoteCount,
             ["email_conversations_total"] = emailConversations.ConversationCount,
             ["email_conversations_created"] = emailConversations.CreatedInteractionCount,
             ["email_conversations_updated"] = emailConversations.UpdatedInteractionCount,

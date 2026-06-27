@@ -159,12 +159,12 @@ The `suggested_mentions` are persisted as suggested `Participation` rows backed 
 **System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)  
 **Model:** `openai/gpt-4.1-mini`
 
-Produces the desired objective contact state from the current derived contact, Outlook contact identity, LinkedIn profile identity, optional raw source material, and cached public profile data. It can update canonical contact fields, write an objective summary, produce structured contact-enrichment-owned attributes, and produce profile-excerpt notes. It must not invent facts, employers, or history that are not clearly supported by the input.
+Produces the desired objective contact state from the current derived contact, Microsoft contact identity, LinkedIn profile identity, optional raw source material, and cached public profile data. It can update canonical contact fields, write an objective summary, produce structured contact-enrichment-owned attributes, and produce profile-excerpt notes. It must not invent facts, employers, or history that are not clearly supported by the input.
 
 **Input:** a prompt built from the current derived contact plus up to three source sections, so the agent can distinguish imported source data from already-derived contact state:
 
 1. The current derived contact, identities, attributes, and notes
-2. The matching raw Outlook contact, when available
+2. The matching raw Microsoft contact, when available
 3. The matching raw LinkedIn connection, when available
 4. The cached public LinkedIn profile, when available
 

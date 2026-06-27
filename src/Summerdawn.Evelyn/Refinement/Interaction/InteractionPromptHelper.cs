@@ -63,14 +63,14 @@ internal static class InteractionPromptHelper
     /// Chooses a bounded set of email messages so prompts keep the opening and
     /// closing context without exploding in size.
     /// </summary>
-    internal static IReadOnlyList<EmailMessageRecord> SelectEmailMessagesForPrompt(IReadOnlyList<EmailMessageRecord> messages)
+    internal static IReadOnlyList<MicrosoftEmailRecord> SelectEmailMessagesForPrompt(IReadOnlyList<MicrosoftEmailRecord> messages)
     {
         if (messages.Count <= MaxEmailMessages * 2)
         {
             return messages;
         }
 
-        var selected = new List<EmailMessageRecord>(MaxEmailMessages * 2);
+        var selected = new List<MicrosoftEmailRecord>(MaxEmailMessages * 2);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var message in messages.Take(MaxEmailMessages).Concat(messages.TakeLast(MaxEmailMessages)))

@@ -1,16 +1,17 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
 /// Loads raw email messages and incrementally upserts derived email-conversation interactions.
 /// </summary>
-public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
-    EmailConversationSplitter emailConversationSplitter, EmailConversationConversionProcessor emailConversationConversionProcessor,
-    ILogger<EmailConversationConversionWorker> logger)
+public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
+    MicrosoftEmailConversationSplitter emailConversationSplitter, MicrosoftEmailConversionProcessor emailConversationConversionProcessor,
+    ILogger<MicrosoftEmailConversionWorker> logger)
 {
     public async Task<(int SourceMessageCount, int ConversationCount, int CreatedInteractionCount, int UpdatedInteractionCount, int SkippedInteractionCount)> RunAsync(
         CancellationToken cancellationToken = default)
@@ -32,8 +33,8 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
         foreach (var conversation in emailConversations)
         {
             // Ask the extender whether this conversation should be skipped, merged into an earlier window, or inserted as new.
-            var plan = EmailConversationExtender.PlanConversation(conversation, existingInteractions);
-            if (plan.Status == EmailConversationExtender.ConversationPlanStatus.Skip)
+            var plan = MicrosoftEmailConversationExtender.PlanConversation(conversation, existingInteractions);
+            if (plan.Status == MicrosoftEmailConversationExtender.ConversationPlanStatus.Skip)
             {
                 logger.LogDebug("Skipping email conversation {SourceReference} because the extender requested a skip.", conversation.SourceReference);
                 skippedCount++;
@@ -69,7 +70,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             {
                 logger.LogDebug("Creating email interaction {InteractionId} from source {SourceReference}.", converted.Id, converted.SourceReference);
                 await dbContext.Interactions.AddAsync(converted, cancellationToken);
-                var createdWindow = EmailConversationExtender.TryCreateExistingWindow(converted);
+                var createdWindow = MicrosoftEmailConversationExtender.TryCreateExistingWindow(converted);
                 if (createdWindow is not null)
                 {
                     existingInteractions.Add(createdWindow);
@@ -107,7 +108,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
     /// <summary>
     /// Loads existing email-conversation interactions and parses their stored window bounds for the extender.
     /// </summary>
-    private async Task<List<EmailConversationExtender.ExistingConversationWindow>> LoadExistingInteractionsAsync(CancellationToken cancellationToken)
+    private async Task<List<MicrosoftEmailConversationExtender.ExistingConversationWindow>> LoadExistingInteractionsAsync(CancellationToken cancellationToken)
     {
         var interactions = await dbContext.Interactions
             .Where(interaction => interaction.SourceKind == DataSourceKind.EmailConversation)
@@ -115,7 +116,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
             .ToListAsync(cancellationToken);
 
         return interactions
-            .Select(EmailConversationExtender.TryCreateExistingWindow)
+            .Select(MicrosoftEmailConversationExtender.TryCreateExistingWindow)
             .Where(item => item is not null)
             .Select(item => item!)
             .ToList();
@@ -124,7 +125,7 @@ public sealed class EmailConversationConversionWorker(IEvelynRawRepository rawRe
     /// <summary>
     /// Replaces conversion-owned deterministic state on an existing interaction while preserving refinement-owned summaries and filtering flags.
     /// </summary>
-    private void UpdateExistingInteraction(InteractionEntity existing, InteractionEntity converted, SplitEmailConversation window)
+    private void UpdateExistingInteraction(InteractionEntity existing, InteractionEntity converted, MicrosoftSplitEmailConversation window)
     {
         existing.StartedAtUtc = window.StartedAtUtc;
         existing.EndedAtUtc = window.EndedAtUtc;

@@ -23,7 +23,7 @@ public sealed class ContactPromptBuilderTests
                 PrimaryTitle = "Founder",
                 NeedsEnrichment = true,
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
                 Attributes =
@@ -76,7 +76,7 @@ public sealed class ContactPromptBuilderTests
                         Type = ContactIdentityType.EmailAddress,
                         Value = "alice@example.com",
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
                     },
@@ -94,8 +94,8 @@ public sealed class ContactPromptBuilderTests
                     },
                 ],
             },
-            new ContactRecord(
-                "outlook-1", "Alice Example", "Alice", "Example", "Example Corp", "Founder",
+            new MicrosoftContactRecord(
+                "microsoft-1", "Alice Example", "Alice", "Example", "Example Corp", "Founder",
                 "Met through the local AI meetup. Interested in applied ML tooling.",
                 null,
                 null,

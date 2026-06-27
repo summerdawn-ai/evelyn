@@ -18,7 +18,7 @@ Because attributes are normalized facts, they should not be overloaded with long
 
 ## Notes
 
-Notes preserve prose. They are the right place for imported Outlook notes, user-authored reminders, meeting memos, profile excerpts, and any other text where the original wording matters or where Evelyn should keep a readable narrative record instead of reducing everything to normalized facts.
+Notes preserve prose. They are the right place for imported Microsoft notes, user-authored reminders, meeting memos, profile excerpts, and any other text where the original wording matters or where Evelyn should keep a readable narrative record instead of reducing everything to normalized facts.
 
 Notes are also one of the inputs to later enrichment. A user can attach a prose note to a contact or an interaction, and Evelyn can use that note together with the rest of the contact or interaction context when it reruns enrichment. The note itself stays preserved. What may change are the summaries and LLM-owned attributes that Evelyn derives from the full available evidence.
 
@@ -71,7 +71,7 @@ The note preserves the human-readable source evidence. The attributes capture th
 
 ### Example 3: Imported Freeform Contact Notes
 
-Suppose the source input is an Outlook contact note that says: “Met through the local AI meetup. Interested in applied ML tooling.”
+Suppose the source input is an Microsoft contact note that says: “Met through the local AI meetup. Interested in applied ML tooling.”
 
 That prose should remain a note:
 

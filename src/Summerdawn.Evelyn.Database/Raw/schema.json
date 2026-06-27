@@ -1,9 +1,9 @@
 [
   "Sql/Pragmas.sql",
   "Sql/ImportRun.sql",
-  "Sql/EmailMessage.sql",
-  "Sql/CalendarEvent.sql",
-  "Sql/Contact.sql",
+  "Sql/MicrosoftEmail.sql",
+  "Sql/MicrosoftEvent.sql",
+  "Sql/MicrosoftContact.sql",
   "Sql/LinkedInConnection.sql",
   "Sql/LinkedInMessage.sql"
 ]

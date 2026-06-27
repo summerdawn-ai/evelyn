@@ -1,10 +1,11 @@
-using Summerdawn.Evelyn.Conversion;
+﻿using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class ContactConversionWorkerTests
+
+public sealed class MicrosoftContactConversionWorkerTests
 {
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_UpdatesContactAndPreservesRefinementFields()
@@ -21,25 +22,25 @@ public sealed class ContactConversionWorkerTests
             RelationshipStrength = RelationshipStrength.Strong,
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = SourceReferenceCodec.Contact("outlook-1"),
+            SourceReference = SourceReferenceCodec.Contact("microsoft-1"),
             SourceVersion = "old-change-key",
             Identities =
             [
                 new ContactIdentityEntity
                 {
-                    Id = "identity-outlook",
+                    Id = "identity-microsoft",
                     ContactId = "contact-1",
                     DisplayName = "Alice Example",
-                    Type = ContactIdentityType.OutlookContactId,
-                    Value = "outlook-1",
+                    Type = ContactIdentityType.MicrosoftContactId,
+                    Value = "microsoft-1",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                    SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("microsoft-1"),
                     SourceVersion = "old-change-key",
                 },
                 new ContactIdentityEntity
@@ -50,10 +51,10 @@ public sealed class ContactConversionWorkerTests
                     Type = ContactIdentityType.EmailAddress,
                     Value = "old@example.com",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 0.95,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookEmailIdentity("outlook-1", "old@example.com"),
+                    SourceReference = SourceReferenceCodec.MicrosoftEmailIdentity("microsoft-1", "old@example.com"),
                     SourceVersion = "old-change-key",
                 },
             ],
@@ -66,7 +67,7 @@ public sealed class ContactConversionWorkerTests
                     Type = NoteType.ImportedNote,
                     Text = "Old note",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                 },
             ],
         };
@@ -75,18 +76,18 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", "Updated Co", "Director", "New imported note", null, null, null,
+                    new MicrosoftContactRecord("microsoft-1", "Alice Updated", "Alice", "Updated", "Updated Co", "Director", "New imported note", null, null, null,
                         "[\"new@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -119,25 +120,25 @@ public sealed class ContactConversionWorkerTests
             Summary = "Keep this summary.",
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
-            SourceReference = SourceReferenceCodec.Contact("outlook-1"),
+            SourceReference = SourceReferenceCodec.Contact("microsoft-1"),
             SourceVersion = "old-change-key",
             Identities =
             [
                 new ContactIdentityEntity
                 {
-                    Id = "identity-outlook",
+                    Id = "identity-microsoft",
                     ContactId = "contact-1",
                     DisplayName = "Alice Example",
-                    Type = ContactIdentityType.OutlookContactId,
-                    Value = "outlook-1",
+                    Type = ContactIdentityType.MicrosoftContactId,
+                    Value = "microsoft-1",
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                    SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("microsoft-1"),
                     SourceVersion = "old-change-key",
                 },
             ],
@@ -147,18 +148,18 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("microsoft-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
                         "[\"alice.updated@example.com\"]", null, null, DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -177,54 +178,54 @@ public sealed class ContactConversionWorkerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RunAsync_WithMatchingPromotedInteractionContact_MergesIntoTouchedOutlookContact(bool updateExistingOutlookContact)
+    public async Task RunAsync_WithMatchingPromotedInteractionContact_MergesIntoTouchedMicrosoftContact(bool updateExistingMicrosoftContact)
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
 
-        if (updateExistingOutlookContact)
+        if (updateExistingMicrosoftContact)
         {
             await seedContext.Contacts.AddAsync(
                 new ContactEntity
                 {
-                    Id = "contact-outlook",
-                    DisplayName = "Alice Outlook",
+                    Id = "contact-microsoft",
+                    DisplayName = "Alice Microsoft",
                     Summary = "Keep this summary.",
                     NeedsEnrichment = false,
                     SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceConfidence = 1.0,
                     SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.Contact("outlook-1"),
+                    SourceReference = SourceReferenceCodec.Contact("microsoft-1"),
                     SourceVersion = "old-change-key",
                     Identities =
                     [
                         new ContactIdentityEntity
                         {
-                            Id = "identity-outlook",
-                            ContactId = "contact-outlook",
-                            DisplayName = "Alice Outlook",
-                            Type = ContactIdentityType.OutlookContactId,
-                            Value = "outlook-1",
+                            Id = "identity-microsoft",
+                            ContactId = "contact-microsoft",
+                            DisplayName = "Alice Microsoft",
+                            Type = ContactIdentityType.MicrosoftContactId,
+                            Value = "microsoft-1",
                             SourceMethod = DataSourceMethod.Deterministic,
-                            SourceKind = DataSourceKind.OutlookContact,
+                            SourceKind = DataSourceKind.MicrosoftContact,
                             SourceConfidence = 1.0,
                             SourceEvidence = "seed",
-                            SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-1"),
+                            SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("microsoft-1"),
                             SourceVersion = "old-change-key",
                         },
                         new ContactIdentityEntity
                         {
-                            Id = "identity-outlook-email-old",
-                            ContactId = "contact-outlook",
-                            DisplayName = "Alice Outlook",
+                            Id = "identity-microsoft-email-old",
+                            ContactId = "contact-microsoft",
+                            DisplayName = "Alice Microsoft",
                             Type = ContactIdentityType.EmailAddress,
                             Value = "old@example.com",
                             SourceMethod = DataSourceMethod.Deterministic,
-                            SourceKind = DataSourceKind.OutlookContact,
+                            SourceKind = DataSourceKind.MicrosoftContact,
                             SourceConfidence = 0.95,
                             SourceEvidence = "seed",
-                            SourceReference = SourceReferenceCodec.OutlookEmailIdentity("outlook-1", "old@example.com"),
+                            SourceReference = SourceReferenceCodec.MicrosoftEmailIdentity("microsoft-1", "old@example.com"),
                             SourceVersion = "old-change-key",
                         },
                     ],
@@ -278,7 +279,7 @@ public sealed class ContactConversionWorkerTests
                         Type = NoteType.ImportedNote,
                         Text = "Discard me",
                         SourceMethod = DataSourceMethod.Manual,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                     },
                 ],
                 Attributes =
@@ -291,32 +292,32 @@ public sealed class ContactConversionWorkerTests
                         Value = "Berlin",
                         Stability = AttributeStability.Durable,
                         SourceMethod = DataSourceMethod.Manual,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                     },
                 ],
             });
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
                 [
-                    updateExistingOutlookContact
-                        ? new ContactRecord("outlook-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
+                    updateExistingMicrosoftContact
+                        ? new MicrosoftContactRecord("microsoft-1", "Alice Updated", "Alice", "Updated", null, null, null, null, null, null,
                             "[\"old@example.com\",\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z"))
-                        : new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
+                        : new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
                             "[\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
-        Assert.Equal(updateExistingOutlookContact ? (1, 0, 1, 0, 0) : (1, 1, 0, 0, 0), result);
+        Assert.Equal(updateExistingMicrosoftContact ? (1, 0, 1, 0, 0) : (1, 1, 0, 0, 0), result);
 
         await using var verifyContext = fixture.CreateDbContext();
         var contacts = await verifyContext.Contacts
@@ -326,14 +327,14 @@ public sealed class ContactConversionWorkerTests
             .OrderBy(contact => contact.Id)
             .ToListAsync();
         var survivor = Assert.Single(contacts);
-        if (updateExistingOutlookContact)
+        if (updateExistingMicrosoftContact)
         {
-            Assert.Equal("contact-outlook", survivor.Id);
+            Assert.Equal("contact-microsoft", survivor.Id);
         }
 
-        Assert.Contains("Absorbed non-Outlook contact 'contact-promoted'", survivor.SourceEvidence);
-        Assert.Equal(updateExistingOutlookContact ? "Keep this summary." : null, survivor.Summary);
-        Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.OutlookContactId && identity.Value == "outlook-1");
+        Assert.Contains("Absorbed non-Microsoft contact 'contact-promoted'", survivor.SourceEvidence);
+        Assert.Equal(updateExistingMicrosoftContact ? "Keep this summary." : null, survivor.Summary);
+        Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId && identity.Value == "microsoft-1");
         Assert.Contains(survivor.Identities, identity => identity.Type == ContactIdentityType.EmailAddress && identity.Value == "alice@example.com");
         Assert.Contains(survivor.Identities, identity => identity.Id == "identity-promoted-participant" && identity.ContactId == survivor.Id);
         Assert.Contains(survivor.Identities, identity => identity.Id == "identity-promoted-linkedin" && identity.ContactId == survivor.Id);
@@ -342,7 +343,7 @@ public sealed class ContactConversionWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_WithMatchingUnresolvedInteractionParticipant_AttachesIdentityToCreatedOutlookContact()
+    public async Task RunAsync_WithMatchingUnresolvedInteractionParticipant_AttachesIdentityToCreatedMicrosoftContact()
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
@@ -361,18 +362,18 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null,
                         "[\"alice@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -384,40 +385,40 @@ public sealed class ContactConversionWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_WithMatchingParticipantOnAnotherOutlookContact_SkipsMerge()
+    public async Task RunAsync_WithMatchingParticipantOnAnotherMicrosoftContact_SkipsMerge()
     {
         await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.Contacts.AddAsync(
             new ContactEntity
             {
-                Id = "contact-outlook-existing",
-                DisplayName = "Existing Outlook Contact",
+                Id = "contact-microsoft-existing",
+                DisplayName = "Existing Microsoft Contact",
                 NeedsEnrichment = false,
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                SourceReference = SourceReferenceCodec.Contact("outlook-existing"),
+                SourceReference = SourceReferenceCodec.Contact("microsoft-existing"),
                 Identities =
                 [
                     new ContactIdentityEntity
                     {
-                        Id = "identity-outlook-existing",
-                        ContactId = "contact-outlook-existing",
-                        DisplayName = "Existing Outlook Contact",
-                        Type = ContactIdentityType.OutlookContactId,
-                        Value = "outlook-existing",
+                        Id = "identity-microsoft-existing",
+                        ContactId = "contact-microsoft-existing",
+                        DisplayName = "Existing Microsoft Contact",
+                        Type = ContactIdentityType.MicrosoftContactId,
+                        Value = "microsoft-existing",
                         SourceMethod = DataSourceMethod.Deterministic,
-                        SourceKind = DataSourceKind.OutlookContact,
+                        SourceKind = DataSourceKind.MicrosoftContact,
                         SourceConfidence = 1.0,
                         SourceEvidence = "seed",
-                        SourceReference = SourceReferenceCodec.OutlookContactIdentity("outlook-existing"),
+                        SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("microsoft-existing"),
                     },
                     new ContactIdentityEntity
                     {
                         Id = "identity-participant-existing",
-                        ContactId = "contact-outlook-existing",
+                        ContactId = "contact-microsoft-existing",
                         DisplayName = "Shared Mailbox",
                         Type = ContactIdentityType.InteractionParticipant,
                         Value = "shared@example.com",
@@ -431,18 +432,18 @@ public sealed class ContactConversionWorkerTests
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
-        var worker = new ContactConversionWorker(
+        var worker = new MicrosoftContactConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 Contacts =
                 [
-                    new ContactRecord("outlook-1", "New Outlook Contact", "New", "Contact", null, null, null, null, null, null,
+                    new MicrosoftContactRecord("microsoft-1", "New Microsoft Contact", "New", "Contact", null, null, null, null, null, null,
                         "[\"shared@example.com\"]", null, "new-change-key", DateTime.ParseAsUtc("2024-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
                 ],
             },
             workerContext,
-            new ContactConversionProcessor(),
-            NullLogger<ContactConversionWorker>.Instance);
+            new MicrosoftContactConversionProcessor(),
+            NullLogger<MicrosoftContactConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -454,8 +455,8 @@ public sealed class ContactConversionWorkerTests
             .OrderBy(contact => contact.Id)
             .ToListAsync();
         Assert.Equal(2, contacts.Count);
-        Assert.Contains(contacts, contact => contact.Id == "contact-outlook-existing");
-        var newContact = contacts.Single(contact => contact.Id != "contact-outlook-existing");
+        Assert.Contains(contacts, contact => contact.Id == "contact-microsoft-existing");
+        var newContact = contacts.Single(contact => contact.Id != "contact-microsoft-existing");
         Assert.DoesNotContain(newContact.Identities, identity => identity.Id == "identity-participant-existing");
     }
 }

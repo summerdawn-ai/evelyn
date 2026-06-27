@@ -183,7 +183,7 @@ public sealed class ContactDeduplicationWorkerTests
             DisplayName = displayName,
             LastRollupUtc = lastRollupUtc,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };

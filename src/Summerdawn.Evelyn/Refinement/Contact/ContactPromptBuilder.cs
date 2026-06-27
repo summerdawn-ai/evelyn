@@ -57,22 +57,22 @@ public sealed class ContactPromptBuilder
         AppendNotes(builder, context.Contact.Notes);
 
         builder.AppendLine();
-        builder.AppendLine("Outlook contact");
-        if (context.RawOutlookContact is null)
+        builder.AppendLine("Microsoft contact");
+        if (context.RawMicrosoftContact is null)
         {
-            builder.AppendLine("No raw Outlook contact was available.");
+            builder.AppendLine("No raw Microsoft contact was available.");
         }
         else
         {
-            AppendIfPresent(builder, "Display name", context.RawOutlookContact.DisplayName);
-            AppendIfPresent(builder, "Given name", context.RawOutlookContact.GivenName);
-            AppendIfPresent(builder, "Family name", context.RawOutlookContact.Surname);
-            AppendIfPresent(builder, "Company", context.RawOutlookContact.CompanyName);
-            AppendIfPresent(builder, "Job title", context.RawOutlookContact.JobTitle);
-            AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawOutlookContact.CategoriesJson)));
-            AppendIfPresent(builder, "Created at UTC", context.RawOutlookContact.CreatedAtUtc?.ToString("O"));
-            AppendIfPresent(builder, "Last modified at UTC", context.RawOutlookContact.LastModifiedAtUtc?.ToString("O"));
-            AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawOutlookContact.PersonalNotes));
+            AppendIfPresent(builder, "Display name", context.RawMicrosoftContact.DisplayName);
+            AppendIfPresent(builder, "Given name", context.RawMicrosoftContact.GivenName);
+            AppendIfPresent(builder, "Family name", context.RawMicrosoftContact.Surname);
+            AppendIfPresent(builder, "Company", context.RawMicrosoftContact.CompanyName);
+            AppendIfPresent(builder, "Job title", context.RawMicrosoftContact.JobTitle);
+            AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawMicrosoftContact.CategoriesJson)));
+            AppendIfPresent(builder, "Created at UTC", context.RawMicrosoftContact.CreatedAtUtc?.ToString("O"));
+            AppendIfPresent(builder, "Last modified at UTC", context.RawMicrosoftContact.LastModifiedAtUtc?.ToString("O"));
+            AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawMicrosoftContact.PersonalNotes));
         }
 
         builder.AppendLine();
@@ -169,7 +169,7 @@ public sealed class ContactPromptBuilder
         builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
         builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
         AppendIfPresent(builder, "Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities)?.ToString("O"));
-        AppendIfPresent(builder, "Earliest Outlook identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.OutlookContactId)?.ToString("O"));
+        AppendIfPresent(builder, "Earliest Microsoft contact identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.MicrosoftContactId)?.ToString("O"));
         AppendIfPresent(builder, "Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl)?.ToString("O"));
 
         builder.AppendLine();
@@ -225,7 +225,7 @@ public sealed class ContactPromptBuilder
     /// Determines whether one identity should be shown to the contact-enrichment agent.
     /// </summary>
     private static bool IsContactProfileIdentity(ContactIdentityEntity identity) =>
-        identity.Type is ContactIdentityType.OutlookContactId or ContactIdentityType.LinkedInProfileUrl;
+        identity.Type is ContactIdentityType.MicrosoftContactId or ContactIdentityType.LinkedInProfileUrl;
 
     /// <summary>
     /// Appends the current attribute list so the agent can avoid duplicating structured facts and preserve stable phrasing.

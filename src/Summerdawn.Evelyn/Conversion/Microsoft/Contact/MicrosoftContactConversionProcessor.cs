@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -7,35 +7,36 @@ using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
-/// Converts raw Outlook contacts into their initial derived contact and identity rows.
+/// Converts raw Microsoft contacts into their initial derived contact and identity rows.
 /// </summary>
-public sealed class ContactConversionProcessor
+public sealed class MicrosoftContactConversionProcessor
 {
     /// <summary>
-    /// Converts raw Outlook contacts into derived contacts with attached seed identities and imported notes.
+    /// Converts raw Microsoft contacts into derived contacts with attached seed identities and imported notes.
     /// </summary>
-    /// <param name="contacts">The raw Outlook contacts.</param>
+    /// <param name="contacts">The raw Microsoft contacts.</param>
     /// <returns>The converted contact entities together with their attached identities and notes.</returns>
-    public IReadOnlyList<ContactEntity> ConvertContacts(IReadOnlyCollection<ContactRecord> contacts)
+    public IReadOnlyList<ContactEntity> ConvertContacts(IReadOnlyCollection<MicrosoftContactRecord> contacts)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
 
-        // Outlook contacts are authoritative enough to seed first-class contacts immediately.
+        // Microsoft contacts are authoritative enough to seed first-class contacts immediately.
         foreach (var row in contacts)
         {
             string? displayName = NormalizeWhitespace(row.DisplayName);
 
-            // Outlook-backed rows use the Graph change key as the only deterministic freshness token.
+            // Microsoft-backed rows use the Graph change key as the only deterministic freshness token.
             string contactSourceReference = SourceReferenceCodec.Contact(row.ContactId);
             string? sourceVersion = row.ChangeKey;
             var contact = new MutableContact
             {
                 Id = Guid.NewGuid().ToString("D"),
                 SourceMethod = DataSourceMethod.Deterministic,
-                SourceKind = DataSourceKind.OutlookContact,
+                SourceKind = DataSourceKind.MicrosoftContact,
                 SourceConfidence = 1.0,
-                SourceEvidence = "Imported from Outlook contact.",
+                SourceEvidence = "Imported from Microsoft contact.",
                 SourceReference = contactSourceReference,
                 SourceVersion = sourceVersion,
                 DisplayName = displayName,
@@ -47,14 +48,14 @@ public sealed class ContactConversionProcessor
                 NeedsEnrichment = true,
             };
 
-            AddIdentity(contact, displayName, ContactIdentityType.OutlookContactId, row.ContactId, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 1.0,
-                "Immutable Outlook contact id.", SourceReferenceCodec.OutlookContactIdentity(row.ContactId), sourceVersion, row.CreatedAtUtc);
+            AddIdentity(contact, displayName, ContactIdentityType.MicrosoftContactId, row.ContactId, DataSourceKind.MicrosoftContact, DataSourceMethod.Deterministic, 1.0,
+                "Immutable Microsoft contact id.", SourceReferenceCodec.MicrosoftContactIdentity(row.ContactId), sourceVersion, row.CreatedAtUtc);
 
-            // Outlook-owned email identities inherit the same source version because the contact row is the only source snapshot we can reconcile against.
+            // Microsoft-owned email identities inherit the same source version because the contact row is the only source snapshot we can reconcile against.
             foreach (string address in ParseEmailAddresses(row.EmailAddressesJson))
             {
-                AddIdentity(contact, displayName, ContactIdentityType.EmailAddress, address, DataSourceKind.OutlookContact, DataSourceMethod.Deterministic, 0.95,
-                    "Email address from Outlook contact.", SourceReferenceCodec.OutlookEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
+                AddIdentity(contact, displayName, ContactIdentityType.EmailAddress, address, DataSourceKind.MicrosoftContact, DataSourceMethod.Deterministic, 0.95,
+                    "Email address from Microsoft contact.", SourceReferenceCodec.MicrosoftEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -120,16 +121,16 @@ public sealed class ContactConversionProcessor
             return null;
         }
 
-        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.OutlookContactId
+        return identityType is ContactIdentityType.EmailAddress or ContactIdentityType.LinkedInProfileUrl or ContactIdentityType.MicrosoftContactId
             ? text.ToLowerInvariant()
             : text;
     }
 
     /// <summary>
-    /// Parses raw Outlook email address payloads into distinct normalized addresses.
+    /// Parses raw Microsoft email address payloads into distinct normalized addresses.
     /// </summary>
     /// <remarks>
-    /// Outlook contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
+    /// Microsoft contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
     /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
     /// shapes so imported raw data and test fixtures convert consistently.
     /// </remarks>
@@ -283,7 +284,7 @@ public sealed class ContactConversionProcessor
                     Id = Guid.NewGuid().ToString("D"),
                     ContactId = contactId,
                     Type = NoteType.ImportedNote,
-                    SourceKind = DataSourceKind.OutlookContact,
+                    SourceKind = DataSourceKind.MicrosoftContact,
                     SourceMethod = DataSourceMethod.Deterministic,
                     Text = noteText.Trim(),
                 },

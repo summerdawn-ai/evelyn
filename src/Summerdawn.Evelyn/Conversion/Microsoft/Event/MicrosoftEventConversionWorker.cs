@@ -1,15 +1,16 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
 /// Loads raw calendar events and upserts their deterministic derived interaction state.
 /// </summary>
-public sealed class CalendarEventConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
-    CalendarEventConversionProcessor calendarEventConversionProcessor, ILogger<CalendarEventConversionWorker> logger)
+public sealed class MicrosoftEventConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
+    MicrosoftEventConversionProcessor calendarEventConversionProcessor, ILogger<MicrosoftEventConversionWorker> logger)
 {
     public async Task<(int SourceEventCount, int CreatedInteractionCount, int UpdatedInteractionCount, int SkippedInteractionCount)> RunAsync(
         CancellationToken cancellationToken = default)

@@ -26,9 +26,9 @@ public interface IEvelynRawRepository
     public Task MigrateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads all raw Outlook contacts in conversion order.
+    /// Loads all raw Microsoft contacts in conversion order.
     /// </summary>
-    public Task<IReadOnlyList<ContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads all raw LinkedIn connections in conversion order.
@@ -38,7 +38,7 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads all raw email messages that belong to conversations.
     /// </summary>
-    public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads all raw LinkedIn messages in conversion order.
@@ -48,12 +48,12 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads all raw calendar events in conversion order.
     /// </summary>
-    public Task<IReadOnlyList<CalendarEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw email messages for one conversation window.
     /// </summary>
-    public Task<IReadOnlyList<EmailMessageRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw LinkedIn messages for one conversation window.
@@ -63,12 +63,12 @@ public interface IEvelynRawRepository
     /// <summary>
     /// Loads the raw calendar event for the specified identifier.
     /// </summary>
-    public Task<CalendarEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default);
+    public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads the raw Outlook contact for the specified identifier.
+    /// Loads the raw Microsoft contact for the specified identifier.
     /// </summary>
-    public Task<ContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default);
+    public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads the raw LinkedIn connection row for the specified profile URL.

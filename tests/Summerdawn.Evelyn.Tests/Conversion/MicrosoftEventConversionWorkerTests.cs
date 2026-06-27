@@ -1,11 +1,12 @@
-using Summerdawn.Evelyn.Configuration;
+﻿using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class CalendarEventConversionWorkerTests
+
+public sealed class MicrosoftEventConversionWorkerTests
 {
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_ReplacesDeterministicParticipationsAndPreservesSummary()
@@ -70,19 +71,19 @@ public sealed class CalendarEventConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new CalendarEventConversionWorker(
+        var worker = new MicrosoftEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 CalendarEvents =
                 [
-                    new CalendarEventRecord("event-1", "Lunch with Cara", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
+                    new MicrosoftEventRecord("event-1", "Lunch with Cara", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
                         DateTime.ParseAsUtc("2025-02-01T14:00:00Z"), false, false, false, null, "new-version", DateTime.ParseAsUtc("2025-02-01T11:00:00Z"), DateTime.ParseAsUtc("2025-02-01T11:30:00Z"),
-                        [new CalendarEventRecord.Attendee("Required", "Cara Example", "cara@example.com", null, 0)]),
+                        [new MicrosoftEventRecord.Attendee("Required", "Cara Example", "cara@example.com", null, 0)]),
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<CalendarEventConversionWorker>.Instance);
+            new MicrosoftEventConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 
@@ -134,18 +135,18 @@ public sealed class CalendarEventConversionWorkerTests
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
-        var worker = new CalendarEventConversionWorker(
+        var worker = new MicrosoftEventConversionWorker(
             new ConversionWorkerTestSupport.FakeRawRepository
             {
                 CalendarEvents =
                 [
-                    new CalendarEventRecord("event-1", "Updated title", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
+                    new MicrosoftEventRecord("event-1", "Updated title", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
                         DateTime.ParseAsUtc("2025-02-01T14:00:00Z"), false, false, false, null, null, DateTime.ParseAsUtc("2025-02-01T11:00:00Z"), DateTime.ParseAsUtc("2025-02-01T11:30:00Z"), []),
                 ],
             },
             workerContext,
-            new CalendarEventConversionProcessor(workerContactManager, CreateFilter()),
-            NullLogger<CalendarEventConversionWorker>.Instance);
+            new MicrosoftEventConversionProcessor(workerContactManager, CreateFilter()),
+            NullLogger<MicrosoftEventConversionWorker>.Instance);
 
         var result = await worker.RunAsync();
 

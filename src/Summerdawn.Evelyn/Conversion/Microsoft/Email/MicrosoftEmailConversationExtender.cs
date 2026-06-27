@@ -1,12 +1,13 @@
-using Summerdawn.Evelyn.Database.Derived;
+﻿using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
 
+
 /// <summary>
 /// Plans how email conversation windows should merge against existing derived windows.
 /// </summary>
-public static class EmailConversationExtender
+public static class MicrosoftEmailConversationExtender
 {
     private static readonly TimeSpan DefaultMaximumGap = TimeSpan.FromDays(7);
 
@@ -44,7 +45,7 @@ public static class EmailConversationExtender
     /// <summary>
     /// Describes the outcome of planning a conversation window.
     /// </summary>
-    public sealed record ConversationPlan(ConversationPlanStatus Status, ExistingConversationWindow? Target, SplitEmailConversation? Window);
+    public sealed record ConversationPlan(ConversationPlanStatus Status, ExistingConversationWindow? Target, MicrosoftSplitEmailConversation? Window);
 
     /// <summary>
     /// Specifies the action taken for an incoming conversation window.
@@ -95,7 +96,7 @@ public static class EmailConversationExtender
     /// <summary>
     /// Plans whether the incoming window should create, update, or skip an existing derived interaction.
     /// </summary>
-    public static ConversationPlan PlanConversation(SplitEmailConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
+    public static ConversationPlan PlanConversation(MicrosoftSplitEmailConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
     {
         var effectiveMaximumGap = maximumGap ?? DefaultMaximumGap;
         var newStart = conversation.StartedAtUtc;
@@ -152,7 +153,7 @@ public static class EmailConversationExtender
             : new ConversationPlan(target is null ? ConversationPlanStatus.Create : ConversationPlanStatus.Update, target, adjustedWindow);
     }
 
-    private static SplitEmailConversation? RebuildWindow(SplitEmailConversation conversation, DateTime adjustedStart, DateTime adjustedEnd)
+    private static MicrosoftSplitEmailConversation? RebuildWindow(MicrosoftSplitEmailConversation conversation, DateTime adjustedStart, DateTime adjustedEnd)
     {
         if (adjustedEnd < adjustedStart)
         {
@@ -174,9 +175,9 @@ public static class EmailConversationExtender
 
         var startedAtUtc = adjustedStart;
         var endedAtUtc = adjustedEnd;
-        return new SplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
+        return new MicrosoftSplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
     }
 
-    private static DateTime? GetSortTimestamp(EmailMessageRecord message) =>
+    private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
         message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 }

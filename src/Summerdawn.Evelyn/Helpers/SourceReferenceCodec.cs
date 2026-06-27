@@ -10,19 +10,19 @@ namespace Summerdawn.Evelyn;
 public static class SourceReferenceCodec
 {
     /// <summary>
-    /// Builds the source reference for one Outlook contact-backed contact aggregate.
+    /// Builds the source reference for one Microsoft contact-backed contact aggregate.
     /// </summary>
     public static string Contact(string contactId) => $"ContactId={NormalizePrimarySegment(contactId)}";
 
     /// <summary>
-    /// Builds the source reference for one Outlook-contact identity row.
+    /// Builds the source reference for one Microsoft contact identity row.
     /// </summary>
-    public static string OutlookContactIdentity(string contactId) => $"ContactId={NormalizePrimarySegment(contactId)}";
+    public static string MicrosoftContactIdentity(string contactId) => $"ContactId={NormalizePrimarySegment(contactId)}";
 
     /// <summary>
-    /// Builds the source reference for one Outlook-contact email identity row.
+    /// Builds the source reference for one Microsoft contact email identity row.
     /// </summary>
-    public static string OutlookEmailIdentity(string contactId, string emailAddress) => $"ContactId={NormalizePrimarySegment(contactId)};EmailAddress={NormalizeEmailSegment(emailAddress)}";
+    public static string MicrosoftEmailIdentity(string contactId, string emailAddress) => $"ContactId={NormalizePrimarySegment(contactId)};EmailAddress={NormalizeEmailSegment(emailAddress)}";
 
     /// <summary>
     /// Builds the source reference for one LinkedIn connection identity row.
@@ -52,9 +52,9 @@ public static class SourceReferenceCodec
     public static string Build(ParsedSourceReference sourceReference) =>
         sourceReference.SourceKind switch
         {
-            DataSourceKind.OutlookContact when sourceReference.Value is not null =>
+            DataSourceKind.MicrosoftContact when sourceReference.Value is not null =>
                 $"ContactId={NormalizePrimarySegment(sourceReference.Primary)};EmailAddress={NormalizePrimarySegment(sourceReference.Value)}",
-            DataSourceKind.OutlookContact =>
+            DataSourceKind.MicrosoftContact =>
                 Contact(sourceReference.Primary),
             DataSourceKind.LinkedInConnection =>
                 LinkedInConnection(sourceReference.Primary),
@@ -79,7 +79,7 @@ public static class SourceReferenceCodec
 
         return sourceKind switch
         {
-            DataSourceKind.OutlookContact => TryParseOutlookContact(sourceReference),
+            DataSourceKind.MicrosoftContact => TryParseMicrosoftContact(sourceReference),
             DataSourceKind.LinkedInConnection => TryParseLinkedInConnection(sourceReference),
             DataSourceKind.EmailConversation => TryParseConversation(sourceKind, sourceReference),
             DataSourceKind.LinkedInConversation => TryParseConversation(sourceKind, sourceReference),
@@ -88,7 +88,7 @@ public static class SourceReferenceCodec
         };
     }
 
-    private static ParsedSourceReference? TryParseOutlookContact(string sourceReference)
+    private static ParsedSourceReference? TryParseMicrosoftContact(string sourceReference)
     {
         var tokenized = TokenizeKeyValuePairs(sourceReference);
         if (tokenized is null || tokenized.Count is not (1 or 2) || !tokenized.TryGetValue("ContactId", out string? contactId) || string.IsNullOrWhiteSpace(contactId))
@@ -98,7 +98,7 @@ public static class SourceReferenceCodec
 
         if (tokenized.Count == 1)
         {
-            return new ParsedSourceReference(DataSourceKind.OutlookContact, NormalizePrimarySegment(contactId));
+            return new ParsedSourceReference(DataSourceKind.MicrosoftContact, NormalizePrimarySegment(contactId));
         }
 
         if (!tokenized.TryGetValue("EmailAddress", out string? value) || string.IsNullOrWhiteSpace(value))
@@ -106,7 +106,7 @@ public static class SourceReferenceCodec
             return null;
         }
 
-        return new ParsedSourceReference(DataSourceKind.OutlookContact, NormalizePrimarySegment(contactId), NormalizePrimarySegment(value));
+        return new ParsedSourceReference(DataSourceKind.MicrosoftContact, NormalizePrimarySegment(contactId), NormalizePrimarySegment(value));
     }
 
     private static ParsedSourceReference? TryParseLinkedInConnection(string sourceReference)

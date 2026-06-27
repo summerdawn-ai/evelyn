@@ -11,9 +11,9 @@ public enum DataSourceKind
     User,
 
     /// <summary>
-    /// Specifies data originating from an Outlook contact.
+    /// Specifies data originating from a Microsoft contact.
     /// </summary>
-    OutlookContact,
+    MicrosoftContact,
 
     /// <summary>
     /// Specifies data originating from a LinkedIn connection.

@@ -6,7 +6,7 @@ This document describes the Evelyn pipeline. For the LLM agents, see [AGENTS.md]
 
 Sensitive source material stays local. The pipeline uses three local SQLite files:
 
-- `raw.db` — imported source data from Outlook and LinkedIn; the source of truth for sensitive payloads
+- `raw.db` — imported source data from Microsoft and LinkedIn; the source of truth for sensitive payloads
 - `derived.db` — contacts, interactions, participations, attributes, and workflow state
 - `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
 
@@ -43,15 +43,15 @@ When conversion updates an existing row, it rewrites the deterministic source-ba
 
 ### Contact Conversion
 
-Contact conversion acts on one raw Outlook contact at a time and owns the source-backed contact aggregate created from that row.
+Contact conversion acts on one raw Microsoft contact at a time and owns the source-backed contact aggregate created from that row.
 
 - **Worker:** `ContactConversionWorker`
-- **Scope:** one raw Outlook contact row
-- **Criteria / Eligibility:** every raw Outlook contact row is considered during a conversion run
+- **Scope:** one raw Microsoft contact row
+- **Criteria / Eligibility:** every raw Microsoft contact row is considered during a conversion run
 - **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
-- **Loaded Context:** current source-backed contacts plus Outlook-owned identities and notes used to find existing rows by `SourceReference` or durable Outlook contact identity
-- **Work:** create or upsert one source-backed `Contact`, one `OutlookContactId` identity, zero or more Outlook-owned email identities, and an imported Outlook note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Outlook email addresses, including deleting a promoted non-Outlook contact when that identity had already been resolved there
-- **Output:** canonical contact fields, Outlook-owned identities, imported Outlook note rows, and any future Outlook-owned deterministic attributes
+- **Loaded Context:** current source-backed contacts plus Microsoft-owned identities and notes used to find existing rows by `SourceReference` or durable Microsoft contact identity
+- **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
+- **Output:** canonical contact fields, Microsoft-owned identities, imported Microsoft note rows, and any future Microsoft-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
 
 ### LinkedIn Connection Conversion
@@ -69,7 +69,7 @@ LinkedIn connection conversion acts on one raw LinkedIn connection at a time and
 
 ### Email Conversation Conversion
 
-Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Outlook-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
+Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Microsoft-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
 
 Interaction conversion uses `ContactManager` to reuse an existing participant identity when one already matches the current source evidence, or to create a new interaction-scoped participant identity when the person has not been seen before.
 
@@ -129,7 +129,7 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 
 ### Contact Enrichment
 
-Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Outlook contact identity, LinkedIn profile identity, Outlook contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
+Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
 
 Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 
@@ -139,7 +139,7 @@ This split probably wants a matching data-model boundary. The stable source-back
 - **Scope:** one derived contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Outlook contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `OutlookContactId` and `LinkedInProfileUrl`
+- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
 - **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the derived contact plus cached profile data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
 - **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
@@ -165,7 +165,7 @@ Contact attribution infers one likely first calendar-event interaction for Linke
 
 - **Worker:** `ContactAttributionWorker`
 - **Scope:** one canonical contact with a LinkedIn identity and no earlier source-created identity
-- **Criteria / Eligibility:** the contact passes deterministic guardrails: has a LinkedIn identity, no earlier source-created identity (like an Outlook contact), and has at least one candidate calendar event within the 7-day window ending on the LinkedIn connection date; the contact must not already have an earlier linked interaction
+- **Criteria / Eligibility:** the contact passes deterministic guardrails: has a LinkedIn identity, no earlier source-created identity (like an Microsoft contact), and has at least one candidate calendar event within the 7-day window ending on the LinkedIn connection date; the contact must not already have an earlier linked interaction
 - **Input:** `contactId`
 - **Loaded Context:** the contact's name, title, company, and summary; candidate calendar events in the 7-day attribution window; existing participations and contact context
 - **Work:** the worker enforces the cheap deterministic guardrails first — no earlier identities, no already-linked earlier interaction, no existing interaction in the attribution window, and at least one visible candidate event. Only then does it call the `contact-attribution` agent to make the fuzzy choice among those candidates. The agent can use `execute_sql` to query more event detail if needed, but it should query `InteractionForQuery` so hidden events stay out of scope.

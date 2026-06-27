@@ -43,10 +43,10 @@ This document collects concrete user-facing use cases and the product capabiliti
 | Execute all core use cases above | API access or Agent2Agent |
 | "I see on his calendar that Bjorn has free time on Wednesday, let me check who he could have lunch with" | Calendar access; API access or Agent2Agent |
 | "I see on his calendar that Bjorn had lunch with Marco, let me ask him what they talked about so I can update the history" | Calendar access; Agent2Agent |
-| "I see in Evelyn that a bunch of contacts were updated with additional notes and interests. Let me update the Outlook contacts to reflect this." | API access or Agent2Agent; Contact access (write) |
+| "I see in Evelyn that a bunch of contacts were updated with additional notes and interests. Let me update the Microsoft contacts to reflect this." | API access or Agent2Agent; Contact access (write) |
 
 ## Out-of-Scope Use Cases
 
-Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Outlook, LinkedIn, or similar systems at query time.
+Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Microsoft, LinkedIn, or similar systems at query time.
 
 Calendar and contact write-back would be done by another agent such as Claw, as described in the Claw use cases above.

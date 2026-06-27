@@ -13,10 +13,10 @@ namespace Summerdawn.Evelyn.Database.Derived;
 public enum ContactIdentityType
 {
     /// <summary>
-    /// Specifies an identity based on an Outlook address book contact.
-    /// The value is the immutable Outlook contact ID assigned by Microsoft.
+    /// Specifies an identity based on a Microsoft contact.
+    /// The value is the immutable contact ID assigned by Microsoft.
     /// </summary>
-    OutlookContactId,
+    MicrosoftContactId,
 
     /// <summary>
     /// Specifies an identity representing a LinkedIn connection, identified by the

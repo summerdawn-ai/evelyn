@@ -4,7 +4,7 @@ Core library containing Evelyn's business logic: import, conversion, refinement,
 
 ## Overview
 
-The core library is organized around the pipeline stages described in [docs/PIPELINE.md](../../../docs/PIPELINE.md). Each stage owns its workers, processors, and persistence boundary, with shared helpers and orchestration entry points composing them into a runnable pipeline. Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft Graph, LinkedIn, Apify) are abstracted behind interfaces so the pipeline stages stay transport-agnostic.
+The core library is organized around the pipeline stages described in [docs/PIPELINE.md](../../../docs/PIPELINE.md). Each stage owns its workers, processors, and persistence boundary, with shared helpers and orchestration entry points composing them into a runnable pipeline. Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so the pipeline stages stay transport-agnostic.
 
 ### Project Structure
 
@@ -51,12 +51,12 @@ Owns the raw-data acquisition pipeline. See the Import stage in [docs/PIPELINE.m
 
 Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#conversion-stage).
 
-- `ContactConversionWorker` / `ContactConversionProcessor` convert one raw Outlook contact into a source-backed contact aggregate
+- `MicrosoftContactConversionWorker` / `MicrosoftContactConversionProcessor` convert one raw Microsoft contact into a source-backed contact aggregate
 - `LinkedInConnectionConversionWorker` / `LinkedInConnectionConversionProcessor` create the standalone LinkedIn identity row for one raw connection
-- `EmailConversationConversionWorker` / `EmailConversationConversionProcessor` convert one split email conversation window into a derived interaction
+- `MicrosoftEmailConversionWorker` / `MicrosoftEmailConversionProcessor` convert one split email conversation window into a derived interaction
 - `LinkedInConversationConversionWorker` / `LinkedInConversationConversionProcessor` convert one split LinkedIn conversation window into a derived interaction
-- `CalendarEventConversionWorker` / `CalendarEventConversionProcessor` convert one raw calendar event into a derived interaction with deterministic participations
-- `EmailConversationSplitter` / `LinkedInConversationSplitter` group raw messages into inactivity-bounded conversation windows
+- `MicrosoftEventConversionWorker` / `MicrosoftEventConversionProcessor` convert one raw calendar event into a derived interaction with deterministic participations
+- `MicrosoftEmailConversationSplitter` / `LinkedInConversationSplitter` group raw messages into inactivity-bounded conversation windows
 
 ### Refinement
 

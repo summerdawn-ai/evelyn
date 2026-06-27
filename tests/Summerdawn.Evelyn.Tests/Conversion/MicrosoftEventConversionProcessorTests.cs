@@ -1,16 +1,17 @@
-using Summerdawn.Evelyn.Configuration;
+﻿using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class CalendarEventConversionProcessorTests
+
+public sealed class MicrosoftEventConversionProcessorTests
 {
     [Fact]
     public async Task ConvertAsync_WithOrganizerAndAttendee_ReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager(("alice@example.com", "Alice Example", "contact-alice"), ("bob@example.com", "Bob Example", "contact-bob"));
-        var converter = new CalendarEventConversionProcessor(contactManager, CreateFilter());
+        var converter = new MicrosoftEventConversionProcessor(contactManager, CreateFilter());
 
         var events = new[]
         {
@@ -36,7 +37,7 @@ public sealed class CalendarEventConversionProcessorTests
     public async Task ConvertAsync_WithUnresolvedParticipants_StillReturnsCalendarInteraction()
     {
         var contactManager = new StubContactManager();
-        var converter = new CalendarEventConversionProcessor(contactManager, CreateFilter());
+        var converter = new MicrosoftEventConversionProcessor(contactManager, CreateFilter());
 
         var events = new[]
         {

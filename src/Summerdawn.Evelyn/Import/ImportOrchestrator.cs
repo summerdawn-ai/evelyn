@@ -262,7 +262,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var msgCmd = conn.CreateCommand();
         msgCmd.CommandText = """
-            INSERT OR REPLACE INTO EmailMessage (
+            INSERT OR REPLACE INTO MicrosoftEmail (
                 MessageId, ConversationId, InternetMessageId, Subject,
                 BodyPreview,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, ChangeKey, CreatedAtUtc,
@@ -332,7 +332,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var evCmd = conn.CreateCommand();
         evCmd.CommandText = """
-            INSERT OR REPLACE INTO CalendarEvent (
+            INSERT OR REPLACE INTO MicrosoftEvent (
                 EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview,
                 BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
@@ -450,7 +450,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            INSERT OR REPLACE INTO Contact (
+            INSERT OR REPLACE INTO MicrosoftContact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
                 BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ChangeKey,
                 CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
@@ -507,7 +507,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     private static async Task ReplaceContactsAsync(SqliteConnection conn, CancellationToken ct)
     {
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM Contact;";
+        cmd.CommandText = "DELETE FROM MicrosoftContact;";
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -806,7 +806,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 
     private static string CreateEmailParticipantsJson(JsonElement message)
     {
-        var participants = new List<EmailMessageRecord.Participant>();
+        var participants = new List<MicrosoftEmailRecord.Participant>();
         AddSingleEmailParticipant(participants, "From", message, "from", 0);
         AddSingleEmailParticipant(participants, "Sender", message, "sender", 0);
         AddEmailRecipientArray(participants, "To", message, "toRecipients");
@@ -816,7 +816,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     }
 
     private static void AddSingleEmailParticipant(
-        List<EmailMessageRecord.Participant> participants,
+        List<MicrosoftEmailRecord.Participant> participants,
         string role,
         JsonElement message,
         string propertyName,
@@ -828,10 +828,10 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             return;
         }
 
-        participants.Add(new EmailMessageRecord.Participant(role, name, address, ordinal));
+        participants.Add(new MicrosoftEmailRecord.Participant(role, name, address, ordinal));
     }
 
-    private static void AddEmailRecipientArray(List<EmailMessageRecord.Participant> participants, string role, JsonElement message, string arrayPropertyName)
+    private static void AddEmailRecipientArray(List<MicrosoftEmailRecord.Participant> participants, string role, JsonElement message, string arrayPropertyName)
     {
         if (!message.TryGetProperty(arrayPropertyName, out var array))
         {
@@ -842,13 +842,13 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
         foreach (var item in array.EnumerateArray())
         {
             GetEmailAddressFromItem(item, out string? name, out string? address);
-            participants.Add(new EmailMessageRecord.Participant(role, name, address, ordinal++));
+            participants.Add(new MicrosoftEmailRecord.Participant(role, name, address, ordinal++));
         }
     }
 
     private static string CreateCalendarAttendeesJson(JsonElement calendarEvent)
     {
-        var attendees = new List<CalendarEventRecord.Attendee>();
+        var attendees = new List<MicrosoftEventRecord.Attendee>();
         if (calendarEvent.TryGetProperty("attendees", out var array))
         {
             int ordinal = 0;
@@ -861,7 +861,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
                     response = status.Str("response");
                 }
 
-                attendees.Add(new CalendarEventRecord.Attendee(attendee.Str("type"), name, address, response, ordinal++));
+                attendees.Add(new MicrosoftEventRecord.Attendee(attendee.Str("type"), name, address, response, ordinal++));
             }
         }
 

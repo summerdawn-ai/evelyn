@@ -38,20 +38,20 @@ internal static class ConvertTestData
         };
     }
 
-    public static EmailMessageRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null,
-        params EmailMessageRecord.Participant[] participants) =>
+    public static MicrosoftEmailRecord CreateMessage(string messageId, string conversationId, string? subject, string sentAtUtc, string? receivedAtUtc = null, string? createdAtUtc = null,
+        params MicrosoftEmailRecord.Participant[] participants) =>
         new(messageId, conversationId, subject, null, null, null, null, null, DateTime.ParseAsUtc(sentAtUtc), DateTime.ParseNullableAsUtc(receivedAtUtc), null, DateTime.ParseNullableAsUtc(createdAtUtc), participants);
 
-    public static EmailMessageRecord.Participant CreateParticipant(string role, string? displayName, string? address, int ordinal) =>
+    public static MicrosoftEmailRecord.Participant CreateParticipant(string role, string? displayName, string? address, int ordinal) =>
         new(role, displayName, address, ordinal);
 
     public static LinkedInMessageRecord CreateLinkedInMessage(long id, string conversationId, string sentAtUtc, string? subject, string? fromName, string? toName, string? senderProfileUrl = null, string? recipientProfileUrlsJson = null) =>
         new(id, conversationId, DateTime.ParseAsUtc(sentAtUtc), subject, subject, null, fromName, toName, senderProfileUrl, recipientProfileUrlsJson, null);
 
-    public static CalendarEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc,
-        params CalendarEventRecord.Attendee[] attendees) =>
+    public static MicrosoftEventRecord CreateEvent(string eventId, string? subject, string? organizerName, string? organizerAddress, string startAtUtc, string endAtUtc,
+        params MicrosoftEventRecord.Attendee[] attendees) =>
         new(eventId, subject, null, null, null, organizerName, organizerAddress, DateTime.ParseAsUtc(startAtUtc), DateTime.ParseAsUtc(endAtUtc), false, false, false, null, null, DateTime.ParseAsUtc(startAtUtc), DateTime.ParseAsUtc(endAtUtc), attendees);
 
-    public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
+    public static MicrosoftEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
         new("Required", displayName, address, null, ordinal);
 }

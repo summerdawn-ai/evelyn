@@ -13,7 +13,7 @@ public sealed class ContactAttributionWorkerTests
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",
                 "2026-06-20T00:00:00Z"),
-            CreateIdentity("identity-outlook", "contact-1", ContactIdentityType.OutlookContactId, "outlook-1", "2026-06-10T00:00:00Z"),
+            CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", "2026-06-10T00:00:00Z"),
             CreateInteraction("event-1", InteractionType.CalendarEvent, "AI Meetup", "2026-06-19T18:00:00Z"),
             CreateParticipation("stale-1", "identity-linkedin", "event-1", DataSourceMethod.Llm, DataSourceKind.LinkedInConnection));
         await using var dbContext = fixture.CreateDbContext();
@@ -163,7 +163,7 @@ public sealed class ContactAttributionWorkerTests
             Id = id,
             DisplayName = displayName,
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = DataSourceKind.OutlookContact,
+            SourceKind = DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };
@@ -178,7 +178,7 @@ public sealed class ContactAttributionWorkerTests
             Value = value,
             SourceCreatedUtc = DateTime.ParseNullableAsUtc(sourceCreatedUtc),
             SourceMethod = DataSourceMethod.Deterministic,
-            SourceKind = type == ContactIdentityType.LinkedInProfileUrl ? DataSourceKind.LinkedInConnection : DataSourceKind.OutlookContact,
+            SourceKind = type == ContactIdentityType.LinkedInProfileUrl ? DataSourceKind.LinkedInConnection : DataSourceKind.MicrosoftContact,
             SourceConfidence = 1.0,
             SourceEvidence = "seed",
         };

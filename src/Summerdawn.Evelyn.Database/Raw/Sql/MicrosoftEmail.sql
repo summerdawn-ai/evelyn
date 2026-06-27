@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS EmailMessage (
+CREATE TABLE IF NOT EXISTS MicrosoftEmail (
     MessageId           TEXT NOT NULL PRIMARY KEY,
     ConversationId      TEXT,
     InternetMessageId   TEXT,
@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS EmailMessage (
     SourceRunFolder     TEXT NOT NULL,
     RawJson             TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS IX_EmailMessage_ConversationId_SentAtUtc ON EmailMessage (ConversationId, SentAtUtc);
-CREATE INDEX IF NOT EXISTS IX_EmailMessage_ReceivedAtUtc ON EmailMessage (ReceivedAtUtc);
-CREATE INDEX IF NOT EXISTS IX_EmailMessage_SentAtUtc ON EmailMessage (SentAtUtc);
-CREATE INDEX IF NOT EXISTS IX_EmailMessage_FromAddress ON EmailMessage (FromAddress);
-CREATE INDEX IF NOT EXISTS IX_EmailMessage_InternetMessageId ON EmailMessage (InternetMessageId);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_ConversationId_SentAtUtc ON MicrosoftEmail (ConversationId, SentAtUtc);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_ReceivedAtUtc ON MicrosoftEmail (ReceivedAtUtc);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_SentAtUtc ON MicrosoftEmail (SentAtUtc);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_FromAddress ON MicrosoftEmail (FromAddress);
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_InternetMessageId ON MicrosoftEmail (InternetMessageId);

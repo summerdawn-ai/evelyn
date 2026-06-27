@@ -1,13 +1,14 @@
-using Summerdawn.Evelyn.Conversion;
+﻿using Summerdawn.Evelyn.Conversion;
 
 namespace Summerdawn.Evelyn.Tests.Conversion;
 
-public sealed class EmailConversationSplitterTests
+
+public sealed class MicrosoftEmailConversationSplitterTests
 {
     [Fact]
     public void Split_WithGapGreaterThanSevenDays_ReturnsTwoConversationWindows()
     {
-        var splitter = new EmailConversationSplitter();
+        var splitter = new MicrosoftEmailConversationSplitter();
         var messages = new[]
         {
             ConvertTestData.CreateMessage("message-1", "conversation-1", "Coffee?", "2025-01-01T08:00:00Z"),
@@ -26,7 +27,7 @@ public sealed class EmailConversationSplitterTests
     [Fact]
     public void Split_WithGapOfSevenDaysOrLess_KeepsMessagesInOneConversationWindow()
     {
-        var splitter = new EmailConversationSplitter();
+        var splitter = new MicrosoftEmailConversationSplitter();
         var messages = new[]
         {
             ConvertTestData.CreateMessage("message-1", "conversation-1", "Coffee?", "2025-01-01T08:00:00Z"),
@@ -44,7 +45,7 @@ public sealed class EmailConversationSplitterTests
     [Fact]
     public void Split_WithOutOfOrderMessages_OrdersMessagesByConversationTimestamp()
     {
-        var splitter = new EmailConversationSplitter();
+        var splitter = new MicrosoftEmailConversationSplitter();
         var messages = new[]
         {
             ConvertTestData.CreateMessage("message-2", "conversation-1", "Coffee?", "2025-01-02T08:00:00Z"),
