@@ -53,5 +53,5 @@ internal static class ConvertTestData
         new(eventId, subject, null, null, null, organizerName, organizerAddress, DateTime.ParseAsUtc(startAtUtc), DateTime.ParseAsUtc(endAtUtc), false, false, false, null, null, DateTime.ParseAsUtc(startAtUtc), DateTime.ParseAsUtc(endAtUtc), attendees);
 
     public static CalendarEventRecord.Attendee CreateAttendee(string? displayName, string? address, int ordinal) =>
-        new("Required", displayName, address, null, null, ordinal);
+        new("Required", displayName, address, null, ordinal);
 }

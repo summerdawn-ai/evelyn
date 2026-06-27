@@ -123,7 +123,7 @@ public sealed class InteractionPromptBuilderTests
                 "Bjorn Jarisch", "maverick@elemental.ch", DateTime.ParseAsUtc("2025-01-02T10:00:00Z"), DateTime.ParseAsUtc("2025-01-02T11:00:00Z"), false, false, false, "Cafe Example", null,
                 DateTime.ParseAsUtc("2025-01-01T09:00:00Z"), DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
+                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", 0),
                 ]),
             userIdentityHelper);
 
@@ -228,8 +228,8 @@ public sealed class InteractionPromptBuilderTests
                 DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                 DateTime.ParseAsUtc("2025-01-01T09:00:00Z"),
                 [
-                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", null, 0),
-                    new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", null, 1),
+                    new CalendarEventRecord.Attendee("Required", "Alice Example", "alice@example.com", "Accepted", 0),
+                    new CalendarEventRecord.Attendee("Optional", "Bob Example", "bob@example.com", "Accepted", 1),
                 ]),
             userIdentityHelper);
 

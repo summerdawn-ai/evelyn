@@ -856,14 +856,12 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
             {
                 GetEmailAddressFromItem(attendee, out string? name, out string? address);
                 string? response = null;
-                DateTime? responseTime = null;
                 if (attendee.TryGetProperty("status", out var status))
                 {
                     response = status.Str("response");
-                    responseTime = DateTime.TryParse(status.Str("time"), out var parsed) ? DateTime.SpecifyKind(parsed, DateTimeKind.Utc) : null;
                 }
 
-                attendees.Add(new CalendarEventRecord.Attendee(attendee.Str("type"), name, address, response, responseTime, ordinal++));
+                attendees.Add(new CalendarEventRecord.Attendee(attendee.Str("type"), name, address, response, ordinal++));
             }
         }
 

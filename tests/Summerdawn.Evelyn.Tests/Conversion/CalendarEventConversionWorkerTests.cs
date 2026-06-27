@@ -77,7 +77,7 @@ public sealed class CalendarEventConversionWorkerTests
                 [
                     new CalendarEventRecord("event-1", "Lunch with Cara", null, null, null, "Alice Example", "alice@example.com", DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
                         DateTime.ParseAsUtc("2025-02-01T14:00:00Z"), false, false, false, null, "new-version", DateTime.ParseAsUtc("2025-02-01T11:00:00Z"), DateTime.ParseAsUtc("2025-02-01T11:30:00Z"),
-                        [new CalendarEventRecord.Attendee("Required", "Cara Example", "cara@example.com", null, null, 0)]),
+                        [new CalendarEventRecord.Attendee("Required", "Cara Example", "cara@example.com", null, 0)]),
                 ],
             },
             workerContext,

@@ -29,7 +29,6 @@ public sealed record CalendarEventRecord(string EventId, string? Subject, string
     /// <param name="DisplayName">The attendee display name.</param>
     /// <param name="Address">The attendee email address.</param>
     /// <param name="ResponseStatus">The attendee response state.</param>
-    /// <param name="ResponseTimeUtc">The UTC timestamp of the attendee response.</param>
     /// <param name="Ordinal">The stable attendee order within the source event.</param>
-    public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, DateTime? ResponseTimeUtc, int Ordinal);
+        public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, int Ordinal);
 }
