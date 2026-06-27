@@ -69,10 +69,7 @@ public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = nu
             .ToArray();
     }
 
-    /// <summary>
-    /// Chooses the best available timestamp for ordering and windowing raw email messages.
-    /// </summary>
     private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
-        message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
+        MicrosoftEmailTimestampSelector.GetCanonicalTimestamp(message);
 
 }

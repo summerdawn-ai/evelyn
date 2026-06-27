@@ -179,5 +179,5 @@ public static class MicrosoftEmailConversationExtender
     }
 
     private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
-        message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
+        MicrosoftEmailTimestampSelector.GetCanonicalTimestamp(message);
 }
