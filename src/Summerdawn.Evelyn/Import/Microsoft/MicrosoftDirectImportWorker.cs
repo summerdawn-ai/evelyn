@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawRepository, MicrosoftDownloader downloader, IOptions<MicrosoftConnectorOptions> options)
+public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawRepository, MicrosoftDownloader downloader, IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftDirectImportWorker> logger)
 {
     private const int DefaultPageSize = 200;
 
@@ -29,13 +29,10 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
     /// <param name="fromTimestampUtc">The optional incremental baseline timestamp.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(
-        MicrosoftDownloadResource resource,
-        DirectImportMode mode,
-        Guid? resumeRunId = null,
-        DateTime? fromTimestampUtc = null,
-        CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(MicrosoftDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null, DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
     {
+        logger.LogDebug("Starting direct Microsoft import worker for {Resource} in {Mode} mode.", resource, mode);
+
         await using var connection = rawRepository.OpenConnection();
         await EnsureForeignKeysAsync(connection, cancellationToken);
 
@@ -47,6 +44,9 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
             string? requestUrl = payload.NextLink;
             while (!string.IsNullOrWhiteSpace(requestUrl))
             {
+                int pageNumber = payload.LastCompletedPageNumber + 1;
+                logger.LogDebug("Downloading Microsoft {Resource} page {PageNumber}.", resource, pageNumber);
+
                 string responseJson;
                 try
                 {
@@ -54,7 +54,9 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                 }
                 catch (Exception ex)
                 {
+                    logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
                     await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
+                    logger.LogWarning("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                     return runId;
                 }
 
@@ -78,7 +80,9 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                     catch (Exception ex)
                     {
                         await transaction.RollbackAsync(cancellationToken);
+                        logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
                         await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
+                        logger.LogWarning("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                         return runId;
                     }
                 }
@@ -86,6 +90,8 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                 {
                     await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
                 }
+
+                logger.LogInformation("Imported Microsoft {Resource} page {PageNumber} with {ItemCount} item(s); next page {NextPage}.", resource, pageNumber, itemCount, nextLink is null ? "complete" : "pending");
 
                 requestUrl = nextLink;
             }
@@ -95,6 +101,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                 break;
             }
 
+            logger.LogDebug("Advancing Microsoft calendar slice for {Resource} to {Start} through {End}.", resource, payload.CalendarSliceStartDateTime, payload.CalendarSliceEndDateTime);
             payload.NextLink = nextSliceUrl;
             payload.Status = "running";
             await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
@@ -104,6 +111,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
         payload.CompletedAtUtc = DateTime.UtcNow;
         payload.NextLink = null;
         await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Completed, Serialize(payload), null, cancellationToken);
+        logger.LogInformation("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Completed, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
         return runId;
     }
 
