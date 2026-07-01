@@ -3,6 +3,7 @@ using System.Text.Json;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.IdentityHelper;
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
@@ -190,7 +191,7 @@ public sealed class MicrosoftContactConversionProcessor
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        string? normalizedMobile = NormalizeWhitespace(mobilePhone);
+        string? normalizedMobile = NormalizePhoneNumber(mobilePhone);
         if (!string.IsNullOrEmpty(normalizedMobile) && seen.Add(normalizedMobile))
         {
             yield return normalizedMobile;
@@ -198,9 +199,10 @@ public sealed class MicrosoftContactConversionProcessor
 
         foreach (string phone in ParseAndCleanStringArray(homePhonesJson))
         {
-            if (seen.Add(phone))
+            string? normalizedPhone = NormalizePhoneNumber(phone);
+            if (!string.IsNullOrEmpty(normalizedPhone) && seen.Add(normalizedPhone))
             {
-                yield return phone;
+                yield return normalizedPhone;
             }
         }
     }

@@ -26,8 +26,15 @@ public enum ContactIdentityType
 
     /// <summary>
     /// Specifies an identity identified by an email address.
+    /// The value is the canonicalized lowercase email address with no surrounding whitespace.
     /// </summary>
     EmailAddress,
+
+    /// <summary>
+    /// Specifies an identity based on a phone number imported from a source contact.
+    /// The value is the canonicalized E.164-style phone number with no whitespace or formatting characters.
+    /// </summary>
+    PhoneNumber,
 
     /// <summary>
     /// Specifies an identity representing how a participant appeared in an interaction.
@@ -41,10 +48,4 @@ public enum ContactIdentityType
     /// The value is the name as it appeared in the source interaction.
     /// </summary>
     InteractionMention,
-
-    /// <summary>
-    /// Specifies an identity based on a phone number imported from a source contact.
-    /// The value is the phone number as it appeared in the source, normalized to remove surrounding whitespace.
-    /// </summary>
-    PhoneNumber,
 }

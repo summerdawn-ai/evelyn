@@ -42,6 +42,51 @@ public static class IdentityHelper
         value?.Trim().ToLowerInvariant() ?? string.Empty;
 
     /// <summary>
+    /// Canonicalizes phone numbers into an E.164-style storage form.
+    /// </summary>
+    public static string NormalizePhoneNumber(string? value)
+    {
+        string text = NormalizeWhitespace(value) ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (text.StartsWith("00", StringComparison.Ordinal))
+        {
+            text = $"+{text[2..]}";
+        }
+
+        var canonical = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (char.IsDigit(ch))
+            {
+                canonical.Append(ch);
+                continue;
+            }
+
+            if (ch == '+' && i == 0)
+            {
+                canonical.Append(ch);
+            }
+        }
+
+        if (canonical.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (canonical[0] != '+')
+        {
+            canonical.Insert(0, '+');
+        }
+
+        return canonical.ToString();
+    }
+
+    /// <summary>
     /// Trims and lower-cases profile URLs for stable matching.
     /// </summary>
     public static string NormalizeProfileUrl(string? value) =>
