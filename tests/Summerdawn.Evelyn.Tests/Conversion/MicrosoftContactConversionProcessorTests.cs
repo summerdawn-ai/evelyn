@@ -43,34 +43,6 @@ public sealed class MicrosoftContactConversionProcessorTests
     }
 
     [Fact]
-    public void ConvertContacts_WithUppercaseEmailIdentity_StoresLowercaseEmail()
-    {
-        var converter = new MicrosoftContactConversionProcessor();
-        MicrosoftContactRecord[] contacts =
-        [
-            new(
-                "microsoft-1",
-                "Alice Example",
-                "Alice",
-                "Example",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                "[\"Alice.Example@Example.COM\"]", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-01-01T00:00:00Z")),
-        ];
-
-        var result = converter.ConvertContacts(contacts);
-
-        var contact = Assert.Single(result);
-        var identity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.EmailAddress);
-        Assert.Equal("alice.example@example.com", identity.Value);
-        Assert.Equal("Alice Example", identity.DisplayName);
-    }
-
-    [Fact]
     public void ConvertContacts_WithGraphEmailAddressObjects_CreatesEmailIdentity()
     {
         var converter = new MicrosoftContactConversionProcessor();
@@ -96,6 +68,33 @@ public sealed class MicrosoftContactConversionProcessorTests
         var identity = Assert.Single(contact.Identities, item => item.Type == ContactIdentityType.EmailAddress);
         Assert.Equal("alice.example@example.com", identity.Value);
         Assert.Equal("ContactId=microsoft-1;EmailAddress=alice.example@example.com", identity.SourceReference);
+    }
+
+    [Fact]
+    public void ConvertContacts_WithGraphEmailAddressObjects_StoresLowercaseEmailIdentityValue()
+    {
+        var converter = new MicrosoftContactConversionProcessor();
+        MicrosoftContactRecord[] contacts =
+        [
+            new(
+                "microsoft-1",
+                "Alice Example",
+                "Alice",
+                "Example",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                """[{"name":"Alice Example","address":"Alice.Example@Example.COM"}]""", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-01-01T00:00:00Z")),
+        ];
+
+        var result = converter.ConvertContacts(contacts);
+
+        var contact = Assert.Single(result);
+        var identity = Assert.Single(contact.Identities, item => item.Type == ContactIdentityType.EmailAddress);
+        Assert.Equal("alice.example@example.com", identity.Value);
     }
 
     [Fact]

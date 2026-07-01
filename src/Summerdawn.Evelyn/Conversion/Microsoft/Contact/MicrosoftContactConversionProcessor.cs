@@ -141,8 +141,7 @@ public sealed class MicrosoftContactConversionProcessor
     /// </summary>
     /// <remarks>
     /// Microsoft contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
-    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
-    /// shapes so imported raw data and test fixtures convert consistently.
+    /// objects with an <c>address</c> property.
     /// </remarks>
     private static string[] ParseEmailAddresses(string? json)
     {
@@ -163,17 +162,15 @@ public sealed class MicrosoftContactConversionProcessor
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
-                if (element.ValueKind == JsonValueKind.String)
-                {
-                    AddEmailSegments(addresses, element.GetString());
-                    continue;
-                }
-
                 if (element.ValueKind == JsonValueKind.Object
                     && element.TryGetProperty("address", out var addressProperty)
                     && addressProperty.ValueKind == JsonValueKind.String)
                 {
-                    AddEmailSegments(addresses, addressProperty.GetString());
+                    string? address = NormalizeWhitespace(addressProperty.GetString());
+                    if (!string.IsNullOrEmpty(address) && address.Contains('@', StringComparison.Ordinal))
+                    {
+                        addresses.Add(address);
+                    }
                 }
             }
         }
@@ -183,23 +180,6 @@ public sealed class MicrosoftContactConversionProcessor
         }
 
         return addresses.ToArray();
-    }
-
-    /// <summary>
-    /// Adds one or more normalized email-address segments to the stable result set.
-    /// </summary>
-    private static void AddEmailSegments(HashSet<string> addresses, string? value)
-    {
-        string normalized = NormalizeWhitespace(value) ?? string.Empty;
-        foreach (string segment in normalized
-                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                     .Select(part => part.Trim('<', '>', '"', '\'')))
-        {
-            if (segment.Contains('@', StringComparison.Ordinal))
-            {
-                addresses.Add(segment);
-            }
-        }
     }
 
     /// <summary>
