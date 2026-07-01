@@ -34,5 +34,10 @@ public enum AttributeType
     /// Specifies an attribute about a date or date-based fact.
     /// </summary>
     Date,
+
+    /// <summary>
+    /// Specifies an imported label from a source system.
+    /// </summary>
+    ImportedLabel,
 }
 

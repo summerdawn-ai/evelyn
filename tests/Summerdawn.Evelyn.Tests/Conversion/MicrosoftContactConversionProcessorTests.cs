@@ -127,7 +127,7 @@ public sealed class MicrosoftContactConversionProcessorTests
     }
 
     [Fact]
-    public void ConvertContacts_WithCategories_CreatesImportedTagNotes()
+    public void ConvertContacts_WithCategories_CreatesImportedLabelAttributes()
     {
         var converter = new MicrosoftContactConversionProcessor();
         MicrosoftContactRecord[] contacts =
@@ -151,19 +151,21 @@ public sealed class MicrosoftContactConversionProcessorTests
         var result = converter.ConvertContacts(contacts);
 
         var contact = Assert.Single(result);
-        var tags = contact.Notes.Where(note => note.Type == NoteType.ImportedTag).OrderBy(note => note.Text).ToArray();
-        Assert.Equal(2, tags.Length);
-        Assert.Equal("investor", tags[0].Text);
-        Assert.Equal("recruiter", tags[1].Text);
-        Assert.All(tags, tag =>
+        var attributes = contact.Attributes.Where(attribute => attribute.Type == AttributeType.ImportedLabel).OrderBy(attribute => attribute.Value).ToArray();
+        Assert.Equal(2, attributes.Length);
+        Assert.Equal("investor", attributes[0].Value);
+        Assert.Equal("recruiter", attributes[1].Value);
+        Assert.All(attributes, attribute =>
         {
-            Assert.Equal(DataSourceKind.MicrosoftContact, tag.SourceKind);
-            Assert.Equal(DataSourceMethod.Deterministic, tag.SourceMethod);
+            Assert.Equal("has-a", attribute.Relation);
+            Assert.Equal(AttributeStability.Durable, attribute.Stability);
+            Assert.Equal(DataSourceKind.MicrosoftContact, attribute.SourceKind);
+            Assert.Equal(DataSourceMethod.Deterministic, attribute.SourceMethod);
         });
     }
 
     [Fact]
-    public void ConvertContacts_WithCategoriesAndNotes_CreatesBothImportedTagAndImportedNoteRows()
+    public void ConvertContacts_WithCategoriesAndNotes_CreatesBothImportedAttributeAndImportedNoteRows()
     {
         var converter = new MicrosoftContactConversionProcessor();
         MicrosoftContactRecord[] contacts =
@@ -188,11 +190,11 @@ public sealed class MicrosoftContactConversionProcessorTests
 
         var contact = Assert.Single(result);
         Assert.Single(contact.Notes, note => note.Type == NoteType.ImportedNote);
-        Assert.Single(contact.Notes, note => note.Type == NoteType.ImportedTag);
+        Assert.Single(contact.Attributes, attribute => attribute.Type == AttributeType.ImportedLabel);
     }
 
     [Fact]
-    public void ConvertContacts_WithEmptyCategories_CreatesNoTagNotes()
+    public void ConvertContacts_WithEmptyCategories_CreatesNoImportedLabelAttributes()
     {
         var converter = new MicrosoftContactConversionProcessor();
         MicrosoftContactRecord[] contacts =
@@ -216,7 +218,7 @@ public sealed class MicrosoftContactConversionProcessorTests
         var result = converter.ConvertContacts(contacts);
 
         var contact = Assert.Single(result);
-        Assert.DoesNotContain(contact.Notes, note => note.Type == NoteType.ImportedTag);
+        Assert.DoesNotContain(contact.Attributes, attribute => attribute.Type == AttributeType.ImportedLabel);
     }
 
     [Fact]

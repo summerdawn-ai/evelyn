@@ -10,15 +10,15 @@ namespace Summerdawn.Evelyn.Conversion;
 
 
 /// <summary>
-/// Converts raw Microsoft contacts into their initial derived contact and identity rows.
+/// Converts raw Microsoft contacts into their initial derived contact, identity, note, and attribute rows.
 /// </summary>
 public sealed class MicrosoftContactConversionProcessor
 {
     /// <summary>
-    /// Converts raw Microsoft contacts into derived contacts with attached seed identities and imported notes.
+    /// Converts raw Microsoft contacts into derived contacts with attached seed identities, notes, and attributes.
     /// </summary>
     /// <param name="contacts">The raw Microsoft contacts.</param>
-    /// <returns>The converted contact entities together with their attached identities and notes.</returns>
+    /// <returns>The converted contact entities together with their attached identities, notes, and attributes.</returns>
     public IReadOnlyList<ContactEntity> ConvertContacts(IReadOnlyCollection<MicrosoftContactRecord> contacts)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
@@ -45,8 +45,8 @@ public sealed class MicrosoftContactConversionProcessor
                 FamilyName = NormalizeWhitespace(row.Surname),
                 PrimaryCompany = NormalizeWhitespace(row.CompanyName),
                 PrimaryTitle = NormalizeWhitespace(row.JobTitle),
+                Categories = ParseAndCleanStringArray(row.CategoriesJson),
                 NoteText = NormalizeWhitespace(row.PersonalNotes),
-                CategoriesJson = row.CategoriesJson,
                 NeedsEnrichment = true,
             };
 
@@ -235,9 +235,9 @@ public sealed class MicrosoftContactConversionProcessor
 
         public string? PrimaryTitle { get; set; }
 
-        public string? NoteText { get; init; }
+        public string[] Categories { get; init; } = [];
 
-        public string? CategoriesJson { get; init; }
+        public string? NoteText { get; init; }
 
         public Dictionary<string, MutableIdentity> Identities { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -280,9 +280,41 @@ public sealed class MicrosoftContactConversionProcessor
                 SourceEvidence = SourceEvidence,
                 SourceReference = SourceReference,
                 SourceVersion = SourceVersion,
-                Notes = [..BuildImportedNotes(Id, NoteText), ..BuildImportedTags(Id, CategoriesJson)],
+                Attributes = BuildImportedAttributes(Id, Categories),
+                Notes = BuildImportedNotes(Id, NoteText),
                 Identities = identities,
             };
+        }
+
+        /// <summary>
+        /// Converts the raw categories array into one <see cref="AttributeType.ImportedLabel"/> attribute per distinct, non-empty label.
+        /// </summary>
+        private static List<ContactAttributeEntity> BuildImportedAttributes(string contactId, string[] categories)
+        {
+            if (categories.Length == 0)
+            {
+                return [];
+            }
+
+            var attributes = new List<ContactAttributeEntity>(categories.Length);
+            foreach (string category in categories)
+            {
+                attributes.Add(new ContactAttributeEntity
+                {
+                    Id = Guid.NewGuid().ToString("D"),
+                    ContactId = contactId,
+                    Type = AttributeType.ImportedLabel,
+                    Value = category,
+                    Relation = "has-a",
+                    Stability = AttributeStability.Durable,
+                    SourceKind = DataSourceKind.MicrosoftContact,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Imported from Microsoft contact.",
+                });
+            }
+
+            return attributes;
         }
 
         private static List<ContactNoteEntity> BuildImportedNotes(string contactId, string? noteText)
@@ -299,38 +331,13 @@ public sealed class MicrosoftContactConversionProcessor
                     Id = Guid.NewGuid().ToString("D"),
                     ContactId = contactId,
                     Type = NoteType.ImportedNote,
+                    Text = noteText.Trim(),
                     SourceKind = DataSourceKind.MicrosoftContact,
                     SourceMethod = DataSourceMethod.Deterministic,
-                    Text = noteText.Trim(),
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Imported from Microsoft contact.",
                 },
             ];
-        }
-
-        /// <summary>
-        /// Converts the raw categories JSON into one <see cref="NoteType.ImportedTag"/> note per distinct, non-empty category label.
-        /// </summary>
-        private static List<ContactNoteEntity> BuildImportedTags(string contactId, string? categoriesJson)
-        {
-            if (string.IsNullOrWhiteSpace(categoriesJson))
-            {
-                return [];
-            }
-
-            var tags = new List<ContactNoteEntity>();
-            foreach (string category in ParseAndCleanStringArray(categoriesJson))
-            {
-                tags.Add(new ContactNoteEntity
-                {
-                    Id = Guid.NewGuid().ToString("D"),
-                    ContactId = contactId,
-                    Type = NoteType.ImportedTag,
-                    SourceKind = DataSourceKind.MicrosoftContact,
-                    SourceMethod = DataSourceMethod.Deterministic,
-                    Text = category,
-                });
-            }
-
-            return tags;
         }
     }
 
