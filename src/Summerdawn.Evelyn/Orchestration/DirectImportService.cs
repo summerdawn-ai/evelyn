@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Import;
 
 namespace Summerdawn.Evelyn.Orchestration;
@@ -6,7 +5,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Dispatches direct provider imports that stream connector pages into the raw database.
 /// </summary>
-public sealed class DirectImportService(IEvelynRawRepository rawRepository, MicrosoftDirectImportWorker microsoftWorker, LinkedInDirectImportWorker linkedInWorker, ILogger<DirectImportService> logger)
+public sealed class DirectImportService(MicrosoftDirectImportWorker microsoftWorker, LinkedInDirectImportWorker linkedInWorker, ILogger<DirectImportService> logger)
 {
     /// <summary>
     /// Runs one direct Microsoft import.
@@ -22,7 +21,7 @@ public sealed class DirectImportService(IEvelynRawRepository rawRepository, Micr
     {
         logger.LogInformation("Starting direct Microsoft {Mode} import for {Resource}.", mode, resource);
 
-        var runId = await RunAsync(() => microsoftWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken), cancellationToken);
+        var runId = await microsoftWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken);
         logger.LogInformation("Finished direct Microsoft {Mode} import for {Resource} run {RunId}.", mode, resource, runId);
         return runId;
     }
@@ -41,15 +40,8 @@ public sealed class DirectImportService(IEvelynRawRepository rawRepository, Micr
     {
         logger.LogInformation("Starting direct LinkedIn {Mode} import for {Resource}.", mode, resource);
 
-        var runId = await RunAsync(() => linkedInWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken), cancellationToken);
+        var runId = await linkedInWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken);
         logger.LogInformation("Finished direct LinkedIn {Mode} import for {Resource} run {RunId}.", mode, resource, runId);
         return runId;
-    }
-
-    private async Task<Guid> RunAsync(Func<Task<Guid>> runAsync, CancellationToken cancellationToken)
-    {
-        await rawRepository.CreateAsync(cancellationToken);
-        await rawRepository.MigrateAsync(cancellationToken);
-        return await runAsync();
     }
 }

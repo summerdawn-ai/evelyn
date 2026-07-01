@@ -10,7 +10,8 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawRepository, MicrosoftDownloader downloader, IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftDirectImportWorker> logger)
+public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawRepository, MicrosoftDownloader downloader,
+     IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftDirectImportWorker> logger)
 {
     private const int DefaultPageSize = 200;
 
@@ -29,16 +30,19 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
     /// <param name="fromTimestampUtc">The optional incremental baseline timestamp.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(MicrosoftDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null, DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(MicrosoftDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null,
+        DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
     {
         logger.LogDebug("Starting direct Microsoft import worker for {Resource} in {Mode} mode.", resource, mode);
 
+        // Keep the raw write boundary inside this worker so each run owns its connection and run checkpointing.
         await using var connection = rawRepository.OpenConnection();
         await EnsureForeignKeysAsync(connection, cancellationToken);
 
         string runType = BuildRunType(resource);
         var (runId, payload) = await InitializeRunAsync(connection, resource, runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
 
+        // Microsoft downloads advance through page cursors first and only then move to the next calendar slice.
         while (true)
         {
             string? requestUrl = payload.NextLink;
@@ -55,43 +59,63 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                 catch (Exception ex)
                 {
                     logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
-                    logger.LogWarning("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload),
+                        DirectImportRunStore.SerializeError(ex), cancellationToken);
+                    logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.",
+                        runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                     return runId;
                 }
 
                 int itemCount = MicrosoftDownloader.CountItems(responseJson);
                 string? nextLink = MicrosoftDownloader.ReadNextLink(responseJson);
 
-                payload.LastCompletedPageNumber++;
-                payload.NextLink = nextLink;
-                payload.Status = nextLink is null ? "done" : "running";
-
                 if (itemCount > 0)
                 {
+                    // Non-empty pages must commit their raw rows and run checkpoint together so retries cannot double-apply a partial page.
                     using var document = JsonDocument.Parse(responseJson);
                     await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+                    var checkpointPayload = payload with
+                    {
+                        LastCompletedPageNumber = payload.LastCompletedPageNumber + 1,
+                        NextLink = nextLink,
+                        Status = nextLink is null ? "done" : "running",
+                    };
+
                     try
                     {
                         await ImportOrchestrator.ImportMicrosoftPageAsync(connection, payload.RunFolder, resource, document.RootElement, cancellationToken);
-                        await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
+                        await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running,
+                            Serialize(checkpointPayload), null, cancellationToken);
                         await transaction.CommitAsync(cancellationToken);
+                        payload = checkpointPayload;
                     }
                     catch (Exception ex)
                     {
                         await transaction.RollbackAsync(cancellationToken);
                         logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-                        await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
-                        logger.LogWarning("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+                        await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload),
+                            DirectImportRunStore.SerializeError(ex), cancellationToken);
+                        logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.",
+                            runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                         return runId;
                     }
                 }
                 else
                 {
-                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
+                    var checkpointPayload = payload with
+                    {
+                        LastCompletedPageNumber = payload.LastCompletedPageNumber + 1,
+                        NextLink = nextLink,
+                        Status = nextLink is null ? "done" : "running",
+                    };
+
+                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running,
+                        Serialize(checkpointPayload), null, cancellationToken);
+                    payload = checkpointPayload;
                 }
 
-                logger.LogInformation("Imported Microsoft {Resource} page {PageNumber} with {ItemCount} item(s); next page {NextPage}.", resource, pageNumber, itemCount, nextLink is null ? "complete" : "pending");
+                logger.LogInformation("Imported Microsoft page {PageNumber} with {ItemCount} item(s); next page {NextPage}.",
+                    pageNumber, itemCount, nextLink is null ? "complete" : "pending");
 
                 requestUrl = nextLink;
             }
@@ -101,7 +125,9 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
                 break;
             }
 
-            logger.LogDebug("Advancing Microsoft calendar slice for {Resource} to {Start} through {End}.", resource, payload.CalendarSliceStartDateTime, payload.CalendarSliceEndDateTime);
+            // CalendarView is windowed, so the worker rolls the source window forward only after the current page chain is exhausted.
+            logger.LogDebug("Advancing Microsoft calendar slice to {Start} through {End}.",
+                payload.CalendarSliceStartDateTime, payload.CalendarSliceEndDateTime);
             payload.NextLink = nextSliceUrl;
             payload.Status = "running";
             await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
@@ -111,24 +137,21 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
         payload.CompletedAtUtc = DateTime.UtcNow;
         payload.NextLink = null;
         await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Completed, Serialize(payload), null, cancellationToken);
-        logger.LogInformation("Finished direct Microsoft import worker for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", resource, runId, DirectImportRunState.Completed, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+        logger.LogInformation("Completed Microsoft import run {RunId}: state={State}, pages={PageCount}, completedAtUtc={CompletedAtUtc}.",
+            runId, DirectImportRunState.Completed, payload.LastCompletedPageNumber, payload.CompletedAtUtc);
         return runId;
     }
 
-    private async Task<(Guid RunId, MicrosoftRun Payload)> InitializeRunAsync(
-        SqliteConnection connection,
-        MicrosoftDownloadResource resource,
-        string runType,
-        DirectImportMode mode,
-        Guid? resumeRunId,
-        DateTime? fromTimestampUtc,
-        CancellationToken cancellationToken)
+    private async Task<(Guid RunId, MicrosoftRun Payload)> InitializeRunAsync(SqliteConnection connection, MicrosoftDownloadResource resource, string runType,
+        DirectImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         if (mode == DirectImportMode.Resume)
         {
+            // Resume mode restores the stored payload first so the worker continues from the last persisted checkpoint.
             var existingRun = resumeRunId.HasValue
                 ? await DirectImportRunStore.LoadAsync(connection, resumeRunId.Value, cancellationToken)
-                : await DirectImportRunStore.LoadLatestAsync(connection, runType, [DirectImportRunState.Running, DirectImportRunState.Faulted], cancellationToken);
+                : await DirectImportRunStore.LoadLatestAsync(connection, runType,
+                    [DirectImportRunState.Running, DirectImportRunState.Faulted], cancellationToken);
 
             if (existingRun is null)
             {
@@ -148,12 +171,8 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
         return (createdRun.Id, newPayload);
     }
 
-    private async Task<MicrosoftRun> CreateIncrementalPayloadAsync(
-        SqliteConnection connection,
-        MicrosoftDownloadResource resource,
-        string runType,
-        DateTime? fromTimestampUtc,
-        CancellationToken cancellationToken)
+    private async Task<MicrosoftRun> CreateIncrementalPayloadAsync(SqliteConnection connection, MicrosoftDownloadResource resource, string runType,
+        DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         DateTime baselineUtc;
         if (fromTimestampUtc.HasValue)
@@ -191,6 +210,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
 
         if (resourceDefinition.ManifestName == "calendar" && start is null && end is null)
         {
+            // Calendar windows need a bounded default span because the Graph API requires explicit start and end values.
             end = GetEndOfDayUtc(DateTime.UtcNow);
             start = end.Value.AddDays(-7300);
         }
@@ -204,6 +224,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
         var sliceEnd = end;
         if (resourceDefinition.ManifestName == "calendar")
         {
+            // Start with the newest calendar slice that still fits the configured source window.
             (sliceStart, sliceEnd) = GetInitialCalendarSlice(start!.Value, end!.Value);
         }
 
@@ -230,7 +251,8 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
             CalendarSliceStartDateTime = sliceStartIso,
             CalendarSliceEndDateTime = sliceEndIso,
             Select = select,
-            NextLink = MicrosoftRunFactory.BuildMicrosoftUrl(userId, resourceDefinition.ManifestName, resourceDefinition.EndpointSegment, select, normalizedFilter, sliceStartIso, sliceEndIso, DefaultPageSize),
+            NextLink = MicrosoftRunFactory.BuildMicrosoftUrl(userId, resourceDefinition.ManifestName,
+                resourceDefinition.EndpointSegment, select, normalizedFilter, sliceStartIso, sliceEndIso, DefaultPageSize),
             LastCompletedPageNumber = 0,
             StartedAtUtc = DateTime.UtcNow,
             PageSize = DefaultPageSize,

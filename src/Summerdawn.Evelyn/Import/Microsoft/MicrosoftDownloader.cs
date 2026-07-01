@@ -127,11 +127,8 @@ public sealed class MicrosoftDownloader(HttpClient client)
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException(
-                $"Microsoft Graph request failed with {(
-                    int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
-                null,
-                response.StatusCode);
+            throw new HttpRequestException($"Microsoft Graph request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
+                null, response.StatusCode);
         }
 
         return content;

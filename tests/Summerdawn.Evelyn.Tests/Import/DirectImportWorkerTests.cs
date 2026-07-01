@@ -50,6 +50,31 @@ public sealed class DirectImportWorkerTests
     }
 
     [Fact]
+    public async Task MicrosoftDirectWorker_FaultPath_PreservesTheLastSuccessfulCheckpoint()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateMicrosoftWorker(
+            fixture.Repository,
+            CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
+                (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")),
+            out _);
+
+        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var payload = JsonSerializer.Deserialize<MicrosoftRun>(run.PayloadJson, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+        });
+
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.LastCompletedPageNumber);
+        Assert.Equal("https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2", payload.NextLink);
+        Assert.Equal("running", payload.Status);
+    }
+
+    [Fact]
     public async Task MicrosoftDirectWorker_ResumeMode_ContinuesStoredPayload()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -123,6 +148,30 @@ public sealed class DirectImportWorkerTests
     }
 
     [Fact]
+    public async Task LinkedInDirectWorker_FaultPath_PreservesTheLastSuccessfulCheckpoint()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateLinkedInWorker(
+            fixture.Repository,
+            CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateLinkedInConnectionsPage("https://www.linkedin.com/in/alice", "https://www.linkedin.com/in/alice?page=1")),
+                (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")));
+
+        var runId = await worker.RunAsync(LinkedInDownloadResource.Connections, DirectImportMode.Full);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var payload = JsonSerializer.Deserialize<LinkedInRun>(run.PayloadJson, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+        });
+
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.LastCompletedPageNumber);
+        Assert.Equal(1, payload.NextStart);
+        Assert.Equal("running", payload.Status);
+    }
+
+    [Fact]
     public async Task LegacyImportService_ContactsPathUsesUpsertWithoutClearingTable()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -156,32 +205,22 @@ public sealed class DirectImportWorkerTests
         Assert.Equal(2, await fixture.CountAsync("ImportRun"));
     }
 
-    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepository repository, HttpMessageHandler handler, out RequestRecorder recorder)
+    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepository repository, HttpMessageHandler handler,
+        out RequestRecorder recorder)
     {
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));
         var downloader = new MicrosoftDownloader(client);
-        return new MicrosoftDirectImportWorker(
-            repository,
-            downloader,
-            Options.Create(new MicrosoftConnectorOptions
-            {
-                TenantId = "tenant-id",
-                UserId = "user@example.com",
-            }));
+        var options = Options.Create(new MicrosoftConnectorOptions { TenantId = "tenant-id", UserId = "user@example.com" });
+        return new MicrosoftDirectImportWorker(repository, downloader, options, NullLogger<MicrosoftDirectImportWorker>.Instance);
     }
 
     private static LinkedInDirectImportWorker CreateLinkedInWorker(SqliteEvelynRawRepository repository, HttpMessageHandler handler)
     {
         var client = new HttpClient(handler);
         var downloader = new LinkedInDownloader(client);
-        return new LinkedInDirectImportWorker(
-            repository,
-            downloader,
-            Options.Create(new LinkedInConnectorOptions
-            {
-                UserId = "linkedin-user",
-            }));
+        return new LinkedInDirectImportWorker(repository, downloader, Options.Create(new LinkedInConnectorOptions { UserId = "linkedin-user" }),
+            NullLogger<LinkedInDirectImportWorker>.Instance);
     }
 
     private static string CreateMicrosoftContactsPage(string contactId, string? nextLink = null)
@@ -211,7 +250,7 @@ public sealed class DirectImportWorkerTests
         return JsonSerializer.Serialize(payload);
     }
 
-    private static string CreateLinkedInConnectionsPage(string profileUrl)
+    private static string CreateLinkedInConnectionsPage(string profileUrl, string? nextHref = null)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -233,7 +272,16 @@ public sealed class DirectImportWorkerTests
             },
             ["paging"] = new Dictionary<string, object?>
             {
-                ["links"] = Array.Empty<object>(),
+                ["links"] = nextHref is null
+                    ? Array.Empty<object>()
+                    : new[]
+                    {
+                        new Dictionary<string, object?>
+                        {
+                            ["rel"] = "next",
+                            ["href"] = nextHref,
+                        },
+                    },
             },
         };
 

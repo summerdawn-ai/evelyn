@@ -11,7 +11,8 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports LinkedIn connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepository, LinkedInDownloader downloader, IOptions<LinkedInConnectorOptions> options, ILogger<LinkedInDirectImportWorker> logger)
+public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepository, LinkedInDownloader downloader, 
+    IOptions<LinkedInConnectorOptions> options, ILogger<LinkedInDirectImportWorker> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -28,16 +29,19 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
     /// <param name="fromTimestampUtc">The optional incremental baseline timestamp.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(LinkedInDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null, DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(LinkedInDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null,
+        DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
     {
         logger.LogDebug("Starting direct LinkedIn {Mode} import worker for {Resource}.", mode, resource);
 
+        // Keep the raw write boundary inside this worker so every resumable run owns one connection and one checkpoint stream.
         await using var connection = rawRepository.OpenConnection();
         await EnsureForeignKeysAsync(connection, cancellationToken);
 
         string runType = BuildRunType(resource);
         var (runId, payload) = await InitializeRunAsync(connection, resource, runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
 
+        // Resume work page-by-page so the persisted run state can be advanced after every successful page import.
         while (payload.NextStart.HasValue)
         {
             int currentStart = payload.NextStart.Value;
@@ -51,65 +55,86 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to download LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.", mode, resource, pageNumber, currentStart, runId);
-                await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
-                logger.LogWarning("Finished direct LinkedIn {Mode} import for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", mode, resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+                logger.LogError(ex,
+                    "Failed to download LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
+                    mode, resource, pageNumber, currentStart, runId);
+                await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload),
+                    DirectImportRunStore.SerializeError(ex), cancellationToken);
+                logger.LogWarning("LinkedIn import run {RunId} ended in {State}: pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.",
+                    runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                 return runId;
             }
 
-            payload.LastCompletedPageNumber++;
-            payload.NextStart = page.IsDone ? null : page.NextStart;
-            payload.Status = page.IsDone ? "done" : "running";
-
             if (page.ItemCount > 0)
             {
+                // Non-empty pages must commit their raw rows and run checkpoint together so a rerun never replays half of a page.
                 using var document = JsonDocument.Parse(page.Json);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+                var checkpointPayload = payload with
+                {
+                    LastCompletedPageNumber = payload.LastCompletedPageNumber + 1,
+                    NextStart = page.IsDone ? null : page.NextStart,
+                    Status = page.IsDone ? "done" : "running",
+                };
+
                 try
                 {
                     await ImportOrchestrator.ImportLinkedInPageAsync(connection, payload.RunFolder, resource, document.RootElement, cancellationToken);
-                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
+                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running,
+                        Serialize(checkpointPayload), null, cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
+                    payload = checkpointPayload;
                 }
                 catch (Exception ex)
                 {
                     await transaction.RollbackAsync(cancellationToken);
-                    logger.LogError(ex, "Failed to import LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.", mode, resource, pageNumber, currentStart, runId);
-                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload), DirectImportRunStore.SerializeError(ex), cancellationToken);
-                    logger.LogWarning("Finished direct LinkedIn {Mode} import for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", mode, resource, runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+                    logger.LogError(ex,
+                        "Failed to import LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
+                        mode, resource, pageNumber, currentStart, runId);
+                    await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Faulted, Serialize(payload),
+                        DirectImportRunStore.SerializeError(ex), cancellationToken);
+                    logger.LogWarning("LinkedIn import run {RunId} ended in {State}: pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.",
+                        runId, DirectImportRunState.Faulted, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
                     return runId;
                 }
             }
             else
             {
-                await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running, Serialize(payload), null, cancellationToken);
+                var checkpointPayload = payload with
+                {
+                    LastCompletedPageNumber = payload.LastCompletedPageNumber + 1,
+                    NextStart = page.IsDone ? null : page.NextStart,
+                    Status = page.IsDone ? "done" : "running",
+                };
+
+                await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Running,
+                    Serialize(checkpointPayload), null, cancellationToken);
+                payload = checkpointPayload;
             }
 
-            logger.LogInformation("Imported LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} with {ItemCount} item(s); next start {NextStart}.", mode, resource, pageNumber, currentStart, page.ItemCount, payload.NextStart?.ToString() ?? "complete");
+            logger.LogInformation("Imported LinkedIn page {PageNumber} with {ItemCount} item(s); next start {NextStart}.",
+                pageNumber, page.ItemCount, payload.NextStart?.ToString() ?? "complete");
         }
 
         payload.Status = "done";
         payload.CompletedAtUtc = DateTime.UtcNow;
         payload.NextStart = null;
         await DirectImportRunStore.UpdateAsync(connection, runId, DirectImportRunState.Completed, Serialize(payload), null, cancellationToken);
-        logger.LogInformation("Finished direct LinkedIn {Mode} import for {Resource} run {RunId}: state={State}, pages={PageCount}, status={Status}, completedAtUtc={CompletedAtUtc}.", mode, resource, runId, DirectImportRunState.Completed, payload.LastCompletedPageNumber, payload.Status, payload.CompletedAtUtc);
+        logger.LogInformation("Completed LinkedIn import run {RunId}: state={State}, pages={PageCount}, completedAtUtc={CompletedAtUtc}.",
+            runId, DirectImportRunState.Completed, payload.LastCompletedPageNumber, payload.CompletedAtUtc);
         return runId;
     }
 
-    private async Task<(Guid RunId, LinkedInRun Payload)> InitializeRunAsync(
-        SqliteConnection connection,
-        LinkedInDownloadResource resource,
-        string runType,
-        DirectImportMode mode,
-        Guid? resumeRunId,
-        DateTime? fromTimestampUtc,
-        CancellationToken cancellationToken)
+    private async Task<(Guid RunId, LinkedInRun Payload)> InitializeRunAsync(SqliteConnection connection, LinkedInDownloadResource resource, string runType,
+        DirectImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         if (mode == DirectImportMode.Resume)
         {
+            // Resume mode restores the stored payload first so the worker continues exactly where the last checkpoint stopped.
             var existingRun = resumeRunId.HasValue
                 ? await DirectImportRunStore.LoadAsync(connection, resumeRunId.Value, cancellationToken)
-                : await DirectImportRunStore.LoadLatestAsync(connection, runType, [DirectImportRunState.Running, DirectImportRunState.Faulted], cancellationToken);
+                : await DirectImportRunStore.LoadLatestAsync(connection, runType,
+                    [DirectImportRunState.Running, DirectImportRunState.Faulted], cancellationToken);
 
             if (existingRun is null)
             {
@@ -129,12 +154,8 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
         return (createdRun.Id, newPayload);
     }
 
-    private async Task<LinkedInRun> CreateIncrementalPayloadAsync(
-        SqliteConnection connection,
-        LinkedInDownloadResource resource,
-        string runType,
-        DateTime? fromTimestampUtc,
-        CancellationToken cancellationToken)
+    private async Task<LinkedInRun> CreateIncrementalPayloadAsync(SqliteConnection connection, LinkedInDownloadResource resource, string runType,
+        DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         var payload = CreateFullPayload(resource);
 
@@ -170,6 +191,7 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
 
     private async Task<int> ResolveInboxStartOffsetAsync(string domain, DateTime baselineUtc, CancellationToken cancellationToken)
     {
+        // Incremental inbox runs probe forward until the source window is safely on or after the requested baseline.
         int start = 0;
 
         while (true)
@@ -192,6 +214,7 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
                 return start;
             }
 
+            // Only advance when LinkedIn gives us a strictly forward cursor; that keeps the scan monotonic and resumable.
             logger.LogDebug("Advancing LinkedIn inbox incremental scan from start {Start} to {NextStart}.", start, page.NextStart.Value);
             start = page.NextStart.Value;
         }
