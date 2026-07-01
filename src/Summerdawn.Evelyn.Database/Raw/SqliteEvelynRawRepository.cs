@@ -328,7 +328,11 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     private static SqliteCommand CreateCommand(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
     {
         var command = connection.CreateCommand();
-        command.Transaction = transaction;
+        if (transaction is not null)
+        {
+            command.Transaction = transaction;
+        }
+
         command.CommandText = sql;
         foreach ((string name, object? value) in parameters)
         {

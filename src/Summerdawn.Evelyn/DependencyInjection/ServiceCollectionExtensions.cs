@@ -82,6 +82,7 @@ public static class ServiceCollectionExtensions
             .UseSqlite(BuildSqliteConnectionString(derivedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
+        services.AddScoped<IRawRepositoryForImport>(_ => new SqliteRawRepositoryForImport(rawDatabasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
