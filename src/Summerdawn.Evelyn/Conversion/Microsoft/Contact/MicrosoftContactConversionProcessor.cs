@@ -1,23 +1,25 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.IdentityHelper;
+using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
 
 
 /// <summary>
-/// Converts raw Microsoft contacts into their initial derived contact and identity rows.
+/// Converts raw Microsoft contacts into their initial derived contact, identity, note, and attribute rows.
 /// </summary>
 public sealed class MicrosoftContactConversionProcessor
 {
     /// <summary>
-    /// Converts raw Microsoft contacts into derived contacts with attached seed identities and imported notes.
+    /// Converts raw Microsoft contacts into derived contacts with attached seed identities, notes, and attributes.
     /// </summary>
     /// <param name="contacts">The raw Microsoft contacts.</param>
-    /// <returns>The converted contact entities together with their attached identities and notes.</returns>
+    /// <returns>The converted contact entities together with their attached identities, notes, and attributes.</returns>
     public IReadOnlyList<ContactEntity> ConvertContacts(IReadOnlyCollection<MicrosoftContactRecord> contacts)
     {
         var convertedContacts = new Dictionary<string, MutableContact>(StringComparer.Ordinal);
@@ -44,6 +46,7 @@ public sealed class MicrosoftContactConversionProcessor
                 FamilyName = NormalizeWhitespace(row.Surname),
                 PrimaryCompany = NormalizeWhitespace(row.CompanyName),
                 PrimaryTitle = NormalizeWhitespace(row.JobTitle),
+                Categories = ParseAndCleanStringArray(row.CategoriesJson),
                 NoteText = NormalizeWhitespace(row.PersonalNotes),
                 NeedsEnrichment = true,
             };
@@ -56,6 +59,14 @@ public sealed class MicrosoftContactConversionProcessor
             {
                 AddIdentity(contact, displayName, ContactIdentityType.EmailAddress, address, DataSourceKind.MicrosoftContact, DataSourceMethod.Deterministic, 0.95,
                     "Email address from Microsoft contact.", SourceReferenceCodec.MicrosoftEmailIdentity(row.ContactId, address.ToLowerInvariant()), sourceVersion);
+            }
+
+            // Import mobile and home phone numbers as identity candidates for future identity matching (e.g. WhatsApp sender resolution).
+            // Business / company phones are intentionally excluded because they do not help with personal identity matching.
+            foreach (string phone in ParsePhoneNumbers(row.MobilePhone, row.HomePhonesJson))
+            {
+                AddIdentity(contact, displayName, ContactIdentityType.PhoneNumber, phone, DataSourceKind.MicrosoftContact, DataSourceMethod.Deterministic, 0.9,
+                    "Phone number from Microsoft contact.", SourceReferenceCodec.MicrosoftPhoneIdentity(row.ContactId, phone), sourceVersion);
             }
 
             convertedContacts[contact.Id] = contact;
@@ -131,8 +142,7 @@ public sealed class MicrosoftContactConversionProcessor
     /// </summary>
     /// <remarks>
     /// Microsoft contact imports persist Graph's raw <c>emailAddresses</c> payload, which is an array of
-    /// objects with an <c>address</c> property rather than a plain string array. Keep support for both
-    /// shapes so imported raw data and test fixtures convert consistently.
+    /// objects with an <c>address</c> property.
     /// </remarks>
     private static string[] ParseEmailAddresses(string? json)
     {
@@ -153,17 +163,15 @@ public sealed class MicrosoftContactConversionProcessor
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
-                if (element.ValueKind == JsonValueKind.String)
-                {
-                    AddEmailSegments(addresses, element.GetString());
-                    continue;
-                }
-
                 if (element.ValueKind == JsonValueKind.Object
                     && element.TryGetProperty("address", out var addressProperty)
                     && addressProperty.ValueKind == JsonValueKind.String)
                 {
-                    AddEmailSegments(addresses, addressProperty.GetString());
+                    string? address = NormalizeWhitespace(addressProperty.GetString());
+                    if (!string.IsNullOrEmpty(address) && address.Contains('@', StringComparison.Ordinal))
+                    {
+                        addresses.Add(address);
+                    }
                 }
             }
         }
@@ -176,18 +184,25 @@ public sealed class MicrosoftContactConversionProcessor
     }
 
     /// <summary>
-    /// Adds one or more normalized email-address segments to the stable result set.
+    /// Combines a mobile phone scalar and a home-phones JSON array into a distinct set of non-empty phone number strings.
+    /// Business phones are excluded because they do not contribute to personal identity matching.
     /// </summary>
-    private static void AddEmailSegments(HashSet<string> addresses, string? value)
+    private static IEnumerable<string> ParsePhoneNumbers(string? mobilePhone, string? homePhonesJson)
     {
-        string normalized = NormalizeWhitespace(value) ?? string.Empty;
-        foreach (string segment in normalized
-                     .Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                     .Select(part => part.Trim('<', '>', '"', '\'')))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string? normalizedMobile = NormalizePhoneNumber(mobilePhone);
+        if (!string.IsNullOrEmpty(normalizedMobile) && seen.Add(normalizedMobile))
         {
-            if (segment.Contains('@', StringComparison.Ordinal))
+            yield return normalizedMobile;
+        }
+
+        foreach (string phone in ParseAndCleanStringArray(homePhonesJson))
+        {
+            string? normalizedPhone = NormalizePhoneNumber(phone);
+            if (!string.IsNullOrEmpty(normalizedPhone) && seen.Add(normalizedPhone))
             {
-                addresses.Add(segment);
+                yield return normalizedPhone;
             }
         }
     }
@@ -221,6 +236,8 @@ public sealed class MicrosoftContactConversionProcessor
         public string? PrimaryCompany { get; set; }
 
         public string? PrimaryTitle { get; set; }
+
+        public string[] Categories { get; init; } = [];
 
         public string? NoteText { get; init; }
 
@@ -265,9 +282,41 @@ public sealed class MicrosoftContactConversionProcessor
                 SourceEvidence = SourceEvidence,
                 SourceReference = SourceReference,
                 SourceVersion = SourceVersion,
+                Attributes = BuildImportedAttributes(Id, Categories),
                 Notes = BuildImportedNotes(Id, NoteText),
                 Identities = identities,
             };
+        }
+
+        /// <summary>
+        /// Converts the raw categories array into one <see cref="AttributeType.ImportedLabel"/> attribute per distinct, non-empty label.
+        /// </summary>
+        private static List<ContactAttributeEntity> BuildImportedAttributes(string contactId, string[] categories)
+        {
+            if (categories.Length == 0)
+            {
+                return [];
+            }
+
+            var attributes = new List<ContactAttributeEntity>(categories.Length);
+            foreach (string category in categories)
+            {
+                attributes.Add(new ContactAttributeEntity
+                {
+                    Id = Guid.NewGuid().ToString("D"),
+                    ContactId = contactId,
+                    Type = AttributeType.ImportedLabel,
+                    Value = category,
+                    Relation = "has-a",
+                    Stability = AttributeStability.Durable,
+                    SourceKind = DataSourceKind.MicrosoftContact,
+                    SourceMethod = DataSourceMethod.Deterministic,
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Imported from Microsoft contact.",
+                });
+            }
+
+            return attributes;
         }
 
         private static List<ContactNoteEntity> BuildImportedNotes(string contactId, string? noteText)
@@ -284,9 +333,11 @@ public sealed class MicrosoftContactConversionProcessor
                     Id = Guid.NewGuid().ToString("D"),
                     ContactId = contactId,
                     Type = NoteType.ImportedNote,
+                    Text = noteText.Trim(),
                     SourceKind = DataSourceKind.MicrosoftContact,
                     SourceMethod = DataSourceMethod.Deterministic,
-                    Text = noteText.Trim(),
+                    SourceConfidence = 1.0,
+                    SourceEvidence = "Imported from Microsoft contact.",
                 },
             ];
         }

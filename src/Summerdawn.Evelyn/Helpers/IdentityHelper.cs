@@ -42,6 +42,32 @@ public static class IdentityHelper
         value?.Trim().ToLowerInvariant() ?? string.Empty;
 
     /// <summary>
+    /// Normalizes phone numbers into a canonical storage form without inferring country codes.
+    /// </summary>
+    public static string NormalizePhoneNumber(string? value)
+    {
+        string text = NormalizeWhitespace(value) ?? string.Empty;
+        if (text.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (text.StartsWith("00", StringComparison.Ordinal))
+        {
+            text = $"+{text[2..]}";
+        }
+
+        string canonical = Regex.Replace(text, @"(?!^\+)\D", string.Empty);
+
+        if (canonical.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return canonical.ToString();
+    }
+
+    /// <summary>
     /// Trims and lower-cases profile URLs for stable matching.
     /// </summary>
     public static string NormalizeProfileUrl(string? value) =>

@@ -24,7 +24,7 @@ public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = nu
             .GroupBy(message => message.ConversationId!, StringComparer.OrdinalIgnoreCase))
         {
             var orderedMessages = group
-                .OrderBy(message => GetSortTimestamp(message))
+                .OrderBy(message => message.GetCanonicalTimestampUtc())
                 .ToList();
 
             var windows = new List<List<MicrosoftEmailRecord>>();
@@ -33,7 +33,7 @@ public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = nu
 
             foreach (var message in orderedMessages)
             {
-                var currentTimestamp = GetSortTimestamp(message);
+                var currentTimestamp = message.GetCanonicalTimestampUtc();
                 bool startNewWindow = currentWindow.Count > 0 &&
                     currentTimestamp is not null &&
                     previousTimestamp is not null &&
@@ -57,8 +57,8 @@ public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = nu
             for (int index = 0; index < windows.Count; index++)
             {
                 IReadOnlyList<MicrosoftEmailRecord> window = windows[index];
-                var startedAtUtc = GetSortTimestamp(window[0]);
-                var endedAtUtc = GetSortTimestamp(window[^1]);
+                var startedAtUtc = window[0].GetCanonicalTimestampUtc();
+                var endedAtUtc = window[^1].GetCanonicalTimestampUtc();
 
                 results.Add(new MicrosoftSplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
             }
@@ -68,11 +68,5 @@ public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = nu
             .OrderBy(result => result.SourceReference, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
-
-    /// <summary>
-    /// Chooses the best available timestamp for ordering and windowing raw email messages.
-    /// </summary>
-    private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
-        message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc;
 
 }
