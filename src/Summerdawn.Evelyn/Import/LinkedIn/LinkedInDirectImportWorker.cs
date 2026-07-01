@@ -36,7 +36,6 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
 
         // Keep the raw write boundary inside this worker so every resumable run owns one connection and one checkpoint stream.
         await using var connection = rawRepository.OpenConnection();
-        await EnsureForeignKeysAsync(connection, cancellationToken);
 
         string runType = BuildRunType(resource);
         var (runId, payload) = await InitializeRunAsync(connection, resource, runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
@@ -282,13 +281,6 @@ public sealed class LinkedInDirectImportWorker(IEvelynRawRepository rawRepositor
         ?? throw new InvalidOperationException("Failed to deserialize LinkedIn run payload.");
 
     private static string Serialize(LinkedInRun payload) => JsonSerializer.Serialize(payload, JsonOptions);
-
-    private static async Task EnsureForeignKeysAsync(SqliteConnection connection, CancellationToken cancellationToken)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys = ON;";
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
 
     private static string BuildRunType(LinkedInDownloadResource resource) => $"LinkedIn/{resource.ToString().ToLowerInvariant()}";
 

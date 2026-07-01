@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Database;
 /// </summary>
 public abstract class SqliteManifestRepository(string databasePath)
 {
-    private readonly string connectionString = ManifestSqlRunner.BuildConnectionString(databasePath);
+    private readonly string connectionString = BuildConnectionString(databasePath);
 
     /// <summary>
     /// Gets the database path for this repository.
@@ -29,6 +29,7 @@ public abstract class SqliteManifestRepository(string databasePath)
 
         var connection = new SqliteConnection(connectionString);
         connection.Open();
+
         return connection;
     }
 
@@ -78,4 +79,7 @@ public abstract class SqliteManifestRepository(string databasePath)
     /// <param name="sql">The SQL text to validate.</param>
     protected static void EnforceSelectOnly(string sql)
         => ManifestSqlRunner.EnforceSelectOnly(sql);
+
+    private static string BuildConnectionString(string databasePath) =>
+        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 }

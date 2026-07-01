@@ -37,7 +37,6 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
 
         // Keep the raw write boundary inside this worker so each run owns its connection and run checkpointing.
         await using var connection = rawRepository.OpenConnection();
-        await EnsureForeignKeysAsync(connection, cancellationToken);
 
         string runType = BuildRunType(resource);
         var (runId, payload) = await InitializeRunAsync(connection, resource, runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
@@ -264,13 +263,6 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepository rawReposito
         ?? throw new InvalidOperationException("Failed to deserialize Microsoft run payload.");
 
     private static string Serialize(MicrosoftRun payload) => JsonSerializer.Serialize(payload, JsonOptions);
-
-    private static async Task EnsureForeignKeysAsync(SqliteConnection connection, CancellationToken cancellationToken)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys = ON;";
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
 
     private static string BuildRunType(MicrosoftDownloadResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
 

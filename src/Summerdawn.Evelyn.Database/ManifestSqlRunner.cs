@@ -67,12 +67,6 @@ internal static class ManifestSqlRunner
     }
 
     /// <summary>
-    /// Builds the standard Evelyn SQLite connection string for a database file.
-    /// </summary>
-    internal static string BuildConnectionString(string databasePath) =>
-        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
-
-    /// <summary>
     /// Determines whether a migration exception can be safely ignored.
     /// </summary>
     internal static bool ShouldIgnoreMigrationException(SqliteException exception) =>
