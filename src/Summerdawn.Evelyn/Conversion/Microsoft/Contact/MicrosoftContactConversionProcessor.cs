@@ -1,8 +1,9 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
+using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -202,50 +203,6 @@ public sealed class MicrosoftContactConversionProcessor
     }
 
     /// <summary>
-    /// Parses a raw JSON string array into distinct non-empty trimmed values.
-    /// </summary>
-    private static IEnumerable<string> ParseStringArray(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            yield break;
-        }
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(json);
-        }
-        catch (JsonException)
-        {
-            yield break;
-        }
-
-        using (document)
-        {
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                yield break;
-            }
-
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var element in document.RootElement.EnumerateArray())
-            {
-                if (element.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                string? value = NormalizeWhitespace(element.GetString());
-                if (!string.IsNullOrEmpty(value) && seen.Add(value))
-                {
-                    yield return value;
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// Combines a mobile phone scalar and a home-phones JSON array into a distinct set of non-empty phone number strings.
     /// Business phones are excluded because they do not contribute to personal identity matching.
     /// </summary>
@@ -259,7 +216,7 @@ public sealed class MicrosoftContactConversionProcessor
             yield return normalizedMobile;
         }
 
-        foreach (string phone in ParseStringArray(homePhonesJson))
+        foreach (string phone in ParseAndCleanStringArray(homePhonesJson))
         {
             if (seen.Add(phone))
             {
@@ -380,7 +337,7 @@ public sealed class MicrosoftContactConversionProcessor
             }
 
             var tags = new List<ContactNoteEntity>();
-            foreach (string category in ParseStringArray(categoriesJson))
+            foreach (string category in ParseAndCleanStringArray(categoriesJson))
             {
                 tags.Add(new ContactNoteEntity
                 {

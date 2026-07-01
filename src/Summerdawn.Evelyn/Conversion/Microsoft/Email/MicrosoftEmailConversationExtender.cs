@@ -1,4 +1,4 @@
-﻿using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
@@ -164,7 +164,7 @@ public static class MicrosoftEmailConversationExtender
             .Where(
                 message =>
                 {
-                    var timestamp = GetSortTimestamp(message);
+                    var timestamp = message.GetCanonicalTimestampUtc();
                     return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
                 })
             .ToArray();
@@ -177,7 +177,4 @@ public static class MicrosoftEmailConversationExtender
         var endedAtUtc = adjustedEnd;
         return new MicrosoftSplitEmailConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.EmailConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
     }
-
-    private static DateTime? GetSortTimestamp(MicrosoftEmailRecord message) =>
-        MicrosoftEmailTimestampSelector.GetCanonicalTimestamp(message);
 }
