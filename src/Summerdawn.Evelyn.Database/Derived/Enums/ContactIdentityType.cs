@@ -32,7 +32,7 @@ public enum ContactIdentityType
 
     /// <summary>
     /// Specifies an identity based on a phone number imported from a source contact.
-    /// The value is the canonicalized E.164-style phone number with no whitespace or formatting characters.
+    /// The value is the normalized phone number without whitespace or formatting characters.
     /// </summary>
     PhoneNumber,
 

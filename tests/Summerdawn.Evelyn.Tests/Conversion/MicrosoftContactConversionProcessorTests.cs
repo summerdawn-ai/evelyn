@@ -114,7 +114,7 @@ public sealed class MicrosoftContactConversionProcessorTests
                 null,
                 null,
                 null,
-                "[\"alice@example.com\"]", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
+                """[{"name":"Alice Example","address":"alice@example.com"}]""", null, null, DateTime.ParseAsUtc("2025-01-01T00:00:00Z"), DateTime.ParseAsUtc("2025-02-01T00:00:00Z")),
         ];
 
         var result = converter.ConvertContacts(contacts);

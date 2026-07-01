@@ -42,7 +42,7 @@ public static class IdentityHelper
         value?.Trim().ToLowerInvariant() ?? string.Empty;
 
     /// <summary>
-    /// Canonicalizes phone numbers into an E.164-style storage form.
+    /// Normalizes phone numbers into a canonical storage form without inferring country codes.
     /// </summary>
     public static string NormalizePhoneNumber(string? value)
     {
@@ -57,30 +57,11 @@ public static class IdentityHelper
             text = $"+{text[2..]}";
         }
 
-        var canonical = new StringBuilder(text.Length);
-        for (int i = 0; i < text.Length; i++)
-        {
-            char ch = text[i];
-            if (char.IsDigit(ch))
-            {
-                canonical.Append(ch);
-                continue;
-            }
-
-            if (ch == '+' && i == 0)
-            {
-                canonical.Append(ch);
-            }
-        }
+        string canonical = Regex.Replace(text, @"(?!^\+)\D", string.Empty);
 
         if (canonical.Length == 0)
         {
             return string.Empty;
-        }
-
-        if (canonical[0] != '+')
-        {
-            canonical.Insert(0, '+');
         }
 
         return canonical.ToString();
