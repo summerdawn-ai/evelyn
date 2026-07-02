@@ -99,11 +99,6 @@ public static class LinkedInConversationExtender
         var effectiveMaximumGap = maximumGap ?? DefaultMaximumGap;
         var newStart = conversation.StartedAtUtc;
         var newEnd = conversation.EndedAtUtc;
-        if (newStart is null || newEnd is null)
-        {
-            // If the incoming window bounds are unparsable, pass the window through unchanged instead of trying to guess how it should merge.
-            return new ConversationPlan(ConversationPlanStatus.Create, null, conversation);
-        }
 
         var sameConversation = existingWindows
             .Where(item => string.Equals(item.ConversationId, conversation.ConversationId, StringComparison.Ordinal))
@@ -116,13 +111,13 @@ public static class LinkedInConversationExtender
         }
 
         var target = sameConversation
-            .Where(item => item.StartedAtUtc <= newStart.Value)
-            .Where(item => item.EndedAtUtc >= newStart.Value - effectiveMaximumGap)
+            .Where(item => item.StartedAtUtc <= newStart)
+            .Where(item => item.EndedAtUtc >= newStart - effectiveMaximumGap)
             .OrderByDescending(item => item.StartedAtUtc)
             .FirstOrDefault();
 
-        var adjustedStart = newStart.Value;
-        var adjustedEnd = newEnd.Value;
+        var adjustedStart = newStart;
+        var adjustedEnd = newEnd;
         if (target is not null)
         {
             adjustedStart = target.StartedAtUtc;
@@ -163,7 +158,7 @@ public static class LinkedInConversationExtender
                 message =>
                 {
                     var timestamp = message.SentAtUtc;
-                    return timestamp is not null && timestamp.Value >= adjustedStart && timestamp.Value <= adjustedEnd;
+                    return timestamp >= adjustedStart && timestamp <= adjustedEnd;
                 })
             .ToArray();
         if (filteredMessages.Length == 0)

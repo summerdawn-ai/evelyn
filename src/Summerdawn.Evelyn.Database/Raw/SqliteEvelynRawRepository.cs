@@ -365,7 +365,7 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
     private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
         reader.GetInt64(0),
         reader.GetString(1),
-        GetUtcTimestampOrNull(reader, 2),
+        GetUtcTimestamp(reader, 2),
         GetStringOrNull(reader, 3),
         GetStringOrNull(reader, 4),
         GetStringOrNull(reader, 5),
@@ -400,13 +400,13 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
         reader.GetString(2),
         reader.GetString(3),
         reader.IsDBNull(4) ? null : reader.GetString(4),
-        GetUtcTimestamp(reader.GetString(5)),
-        GetUtcTimestamp(reader.GetString(6)));
+        GetUtcTimestamp(reader, 5),
+        GetUtcTimestamp(reader, 6));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
-    private static DateTime GetUtcTimestamp(string value) => NormalizeToUtc(DateTime.Parse(value));
+    private static DateTime GetUtcTimestamp(SqliteDataReader reader, int ordinal) => NormalizeToUtc(DateTime.Parse(reader.GetString(ordinal)));
 
     private static DateTime? GetUtcTimestampOrNull(SqliteDataReader reader, int ordinal)
     {
