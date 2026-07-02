@@ -19,8 +19,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     /// <inheritdoc />
     public async Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string detailsJson, CancellationToken cancellationToken = default)
     {
-        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
-
         var now = DateTime.UtcNow;
         var run = new RunRecord(Guid.NewGuid(), type, "Running", detailsJson, null, now, now);
 
@@ -46,8 +44,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     /// <inheritdoc />
     public async Task<RunRecord?> LoadRunAsync(SqliteConnection connection, Guid runId, CancellationToken cancellationToken = default)
     {
-        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
-
         await using var command = CreateCommand(
             connection,
             transaction: null,
@@ -68,8 +64,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         {
             return null;
         }
-
-        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
 
         string statePredicate = string.Join(" OR ", states.Select((_, index) => $"State = $state_{index}"));
         var parameters = new List<(string Name, object? Value)>
@@ -102,8 +96,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     public async Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default)
     {
-        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
-
         await using var command = CreateCommand(
             connection,
             transaction: null,
@@ -139,35 +131,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             "inbox" => ImportLinkedInMessagePageAsync(connection, sourceRunReference, root, cancellationToken),
             _ => ImportLinkedInConnectionPageAsync(connection, sourceRunReference, root, cancellationToken),
         };
-
-    /// <summary>
-    /// Upgrades older raw databases that still use the legacy <c>PayloadJson</c> column name.
-    /// </summary>
-    private static async Task EnsureRunDetailsColumnAsync(SqliteConnection connection, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA table_info(Run)";
-
-        bool hasPayloadJson = false;
-        bool hasDetailsJson = false;
-
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            string columnName = reader.GetString(1);
-            hasPayloadJson |= string.Equals(columnName, "PayloadJson", StringComparison.OrdinalIgnoreCase);
-            hasDetailsJson |= string.Equals(columnName, "DetailsJson", StringComparison.OrdinalIgnoreCase);
-        }
-
-        if (!hasPayloadJson || hasDetailsJson)
-        {
-            return;
-        }
-
-        await using var renameCommand = connection.CreateCommand();
-        renameCommand.CommandText = "ALTER TABLE Run RENAME COLUMN PayloadJson TO DetailsJson";
-        await renameCommand.ExecuteNonQueryAsync(cancellationToken);
-    }
 
     private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
         Guid.Parse(reader.GetString(0)),
