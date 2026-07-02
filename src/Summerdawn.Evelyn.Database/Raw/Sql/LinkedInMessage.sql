@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS LinkedInMessage (
     RecipientProfileUrlsJson TEXT,
     AttachmentsJson          TEXT,
     Content                  TEXT,
-    SourceRunFolder          TEXT NOT NULL,
+    RunReference             TEXT NOT NULL,
     RawJson                  TEXT NOT NULL,
     UNIQUE (ConversationId, SentAtUtc, SenderProfileUrl, FromName)
 );

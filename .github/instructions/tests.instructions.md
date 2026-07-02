@@ -11,6 +11,7 @@ applyTo: "tests/**/*.cs"
 - DO prefer tests that verify behavior and business logic over exact formatting or wording, unless the text itself is the specified behavior.
 - DO prefer `[Theory]` with `InlineData`, `MemberData`, or similar parameterized patterns when the same assertion shape repeats across multiple inputs. Use `[Fact]` for one-off scenarios.
 - DO add tests to an existing test project when one already covers the area. Do not create a new test project unless explicitly instructed or the surrounding code already has an established test-project pattern.
+- DO default to one test class per unit under test, and keep that test class in its own file. Use shared support files if needed.
 
   Example:
 

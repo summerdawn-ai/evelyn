@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
@@ -7,15 +7,12 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <summary>
 /// Provides manifest-driven access to the raw Evelyn SQLite database.
 /// </summary>
-public sealed class SqliteEvelynRawRepository(string databasePath)
-    : SqliteManifestRepository(databasePath), IEvelynRawRepository
+public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(databasePath), IEvelynRawRepository
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 ContactId,
@@ -43,9 +40,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 ProfileUrl,
@@ -66,9 +61,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 MessageId,
@@ -95,9 +88,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 Id,
@@ -121,9 +112,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 EventId,
@@ -153,9 +142,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 MessageId,
@@ -187,9 +174,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadAllAsync(
-            connection,
             """
             SELECT
                 Id,
@@ -219,9 +204,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
-            connection,
             """
             SELECT
                 EventId,
@@ -252,9 +235,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
-            connection,
             """
             SELECT
                 ContactId,
@@ -283,9 +264,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     /// <inheritdoc />
     public async Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
-        await using var connection = OpenConnection();
         return await ReadSingleOrDefaultAsync(
-            connection,
             """
             SELECT
                 ProfileUrl,
@@ -304,10 +283,26 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
             ("@profileUrl", profileUrl));
     }
 
-    private static async Task<List<T>> ReadAllAsync<T>(SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
+    /// <summary>
+    /// Loads one persisted run row by identifier.
+    /// </summary>
+    public async Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        return await ReadSingleOrDefaultAsync(
+            """
+            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            FROM Run
+            WHERE Id = $id
+            """,
+            MapRunRecord,
+            cancellationToken,
+            ("$id", runId.ToString("D")));
+    }
+
+    private async Task<List<T>> ReadAllAsync<T>(string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
     {
         var results = new List<T>();
-        await using var command = CreateCommand(connection, transaction: null, sql, parameters);
+        await using var command = CreateCommand(sql, parameters);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
@@ -318,24 +313,11 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         return results;
     }
 
-    private static async Task<T?> ReadSingleOrDefaultAsync<T>(SqliteConnection connection, string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
+    private async Task<T?> ReadSingleOrDefaultAsync<T>(string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
     {
-        await using var command = CreateCommand(connection, transaction: null, sql, parameters);
+        await using var command = CreateCommand(sql, parameters);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? map(reader) : default;
-    }
-
-    private static SqliteCommand CreateCommand(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
-    {
-        var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        foreach ((string name, object? value) in parameters)
-        {
-            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
-        }
-
-        return command;
     }
 
     private static MicrosoftContactRecord MapContactRecord(SqliteDataReader reader) => new(
@@ -383,7 +365,7 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
     private static LinkedInMessageRecord MapLinkedInMessageRecord(SqliteDataReader reader) => new(
         reader.GetInt64(0),
         reader.GetString(1),
-        GetUtcTimestampOrNull(reader, 2),
+        GetUtcTimestamp(reader, 2),
         GetStringOrNull(reader, 3),
         GetStringOrNull(reader, 4),
         GetStringOrNull(reader, 5),
@@ -412,8 +394,19 @@ public sealed class SqliteEvelynRawRepository(string databasePath)
         GetUtcTimestampOrNull(reader, 15),
         DeserializeEmbeddedList<MicrosoftEventRecord.Attendee>(reader, 16));
 
+    private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
+        Guid.Parse(reader.GetString(0)),
+        reader.GetString(1),
+        reader.GetString(2),
+        reader.GetString(3),
+        reader.IsDBNull(4) ? null : reader.GetString(4),
+        GetUtcTimestamp(reader, 5),
+        GetUtcTimestamp(reader, 6));
+
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static DateTime GetUtcTimestamp(SqliteDataReader reader, int ordinal) => NormalizeToUtc(DateTime.Parse(reader.GetString(ordinal)));
 
     private static DateTime? GetUtcTimestampOrNull(SqliteDataReader reader, int ordinal)
     {

@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS MicrosoftContact (
     ChangeKey          TEXT,
     CreatedAtUtc       TEXT,
     LastModifiedAtUtc  TEXT,
-    SourceRunFolder    TEXT NOT NULL,
+    RunReference       TEXT NOT NULL,
     RawJson            TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_DisplayName ON MicrosoftContact (DisplayName);

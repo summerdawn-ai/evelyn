@@ -17,7 +17,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         if (!response.IsSuccessStatusCode)
         {
             string error = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException( string.IsNullOrWhiteSpace(error)
+            throw new HttpRequestException(string.IsNullOrWhiteSpace(error)
                     ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})."
                     : error.Trim(),
                 inner: null,

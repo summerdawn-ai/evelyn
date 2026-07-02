@@ -27,7 +27,55 @@ This matters because imports overlap, source records change, and not every rerun
 
 ## Import Stage
 
-During this stage, source exports are written into `raw.db` and the derived graph is not touched. This stage is deterministic. Import should operate on source batches or files and should be safe to rerun over overlapping windows.
+During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db`. The derived graph is not touched. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
+
+### Import Modes
+
+Every import worker supports three initialization modes:
+
+- **Full** — starts from the beginning of the provider resource. For Microsoft calendar, defaults to a 20-year window ending today UTC.
+- **Incremental** — derives a baseline from the last completed run and only fetches data that changed since then. Microsoft contacts and email filter directly on `lastModifiedDateTime`; Microsoft calendar uses a 30-day overlap window because `calendarView` does not support last-modified filtering; LinkedIn inbox scans pages in reverse-chronological order to locate the right starting cursor.
+- **Resume** — restores an existing `Running` or `Faulted` run and continues page fetching from the last persisted cursor.
+
+### Run State
+
+Each import run is tracked by one row in the `Run` table in `raw.db`. A run row holds a `Type` discriminator in the form `Microsoft/contacts`, `Microsoft/email`, `Microsoft/calendar`, `LinkedIn/connections`, or `LinkedIn/inbox`, a `State` (`Running`, `Completed`, or `Faulted`), a `DetailsJson` payload with the provider-specific checkpoint, and an optional `LastErrorResponseJson` for fault diagnosis. Run rows are created when a fresh import starts and updated after every successful page so that resume can restart precisely from the last committed checkpoint.
+
+### Raw Table Upserts
+
+Import writes to `raw.db` using upsert semantics: reinserting a page that was already imported updates existing rows rather than creating duplicates. This is intentional and safe. Conversion reads `SourceReference` and `SourceVersion` from raw rows to decide whether a derived row needs updating; the derived graph is only rewritten when the incoming source basis actually differs. The raw database is the durable source of truth for sensitive payloads, and keeping it idempotent means failed or interrupted imports can be safely rerun without producing spurious derived churn.
+
+### Microsoft Import
+
+The Microsoft import worker streams Microsoft Graph pages one at a time and persists each page as a single atomic operation paired with its checkpoint update.
+
+- **Worker:** `MicrosoftImportWorker`
+- **Scope:** all pages for one Microsoft Graph resource (`Contacts`, `Email`, or `Calendar`)
+- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental, optional OData overrides for full imports
+- **Client:** `MicrosoftGraphPageClient` — streams continuation-token-paged Graph responses; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
+- **Repository:** `IEvelynRawRepositoryForImport` — owns run lifecycle and transactional page writes to the raw tables
+- **Work:** initialize or restore a `Run` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
+- **Output:** upserted rows in `Contact`, `EmailMessage`, or `CalendarEvent` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
+- **Post-Condition:** a `Completed` run's cursor is `null`; a `Faulted` run retains the last successful checkpoint so it can be resumed
+
+### LinkedIn Import
+
+The LinkedIn import worker follows the same page-at-a-time checkpoint pattern but uses an integer offset cursor. The LinkedIn Member Data Portability API imposes several non-standard behaviors:
+
+- **End-of-data is signaled by an error response** (HTTP 404 or HTTP 400 with `no data found`), not by a missing next-link. `LinkedInDmaPageClient` normalizes these into a terminal page result.
+- **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
+- **No server-side filtering.** LinkedIn connections and inbox have no time-filter or cursor-filter API. Full and incremental imports for connections always start from page zero; there is no API-level incremental for connections, but that is fine because raw upserts are idempotent and any gap resolves itself on the next full run.
+- **Incremental inbox.** Because inbox pages are sorted in reverse-chronological order (most recent messages first), an incremental inbox run locates the first page whose earliest message timestamp is on or after the baseline by scanning forward from page zero. This probe phase makes additional API calls, but there is no server-side alternative.
+- **Resume behavior.** Resuming an inbox run from a mid-run cursor continues from that page through the remaining older pages without skipping any messages. A belated resume may re-import one page worth of already-seen messages at the seam, but it cannot skip any; raw upserts make the overlap harmless. Any very recent messages that arrived after the run started will be picked up on the next full or incremental run.
+
+- **Worker:** `LinkedInImportWorker`
+- **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)
+- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental inbox
+- **Client:** `LinkedInDmaPageClient` — streams offset-cursor-paged DMA responses with normalized end-of-data handling; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
+- **Repository:** `IEvelynRawRepositoryForImport` — same contract as the Microsoft worker
+- **Work:** initialize or restore a `Run` row; for incremental inbox, probe pages forward to find the correct start offset; then for each page, parse the JSON, begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint, and commit; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
+- **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
+- **Post-Condition:** same as Microsoft; any gaps or partial pages left by a faulted or resumed run are resolved on the next full or incremental import
 
 ## Conversion Stage
 

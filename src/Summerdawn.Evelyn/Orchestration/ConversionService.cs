@@ -1,7 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Conversion;
+using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Orchestration;
 
@@ -19,9 +19,6 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, Microsof
     public async Task<ConversionResult> ConvertAsync(CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting conversion from the configured raw repository.");
-
-        await dbContext.CreateAsync(cancellationToken);
-        await dbContext.MigrateAsync(cancellationToken);
 
         var microsoftContacts = await contactConversionWorker.RunAsync(cancellationToken);
         var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);

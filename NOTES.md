@@ -156,6 +156,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Download exports keep the source system in the path** — Microsoft and LinkedIn runs now write under `Export\Microsoft\...` and `Export\LinkedIn\...`, which matches the import traversal and keeps AppData exports easy to inspect by source system.
 - **Raw FTS tables were removed** — `raw.db` is not used as a search surface, so the raw full-text indexes were unnecessary complexity and were dropped instead of being kept in sync with import data.
 - **The raw database boundary uses typed dates and times too** — raw record models now expose `DateTime` / `DateTime?` (or `DateOnly` where the source value is date-only), and the raw repository parses SQLite text directly so caller code does not need to re-parse timestamps after loading rows.
+- **Direct import now has a DB-backed run model separate from legacy file imports** — new direct Microsoft/LinkedIn workers write pages straight into raw tables via upsert and persist resumable run payload/error state in raw `Run`, while the legacy `run.json` + filesystem import path remains intact for compatibility.
 
 ### External Boundaries and Enrichment Writes
 

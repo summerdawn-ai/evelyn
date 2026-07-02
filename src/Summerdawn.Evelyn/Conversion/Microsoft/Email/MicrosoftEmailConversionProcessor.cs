@@ -1,4 +1,4 @@
-﻿using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Derived;
 
 using static Summerdawn.Evelyn.StringHelper;
 

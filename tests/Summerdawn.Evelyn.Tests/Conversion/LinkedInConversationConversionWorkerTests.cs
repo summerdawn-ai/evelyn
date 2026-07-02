@@ -10,7 +10,7 @@ public sealed class LinkedInConversationConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithExactExistingWindow_SkipsDuplicateRerun()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.Interactions.AddAsync(
             new InteractionEntity
@@ -19,14 +19,14 @@ public sealed class LinkedInConversationConversionWorkerTests
                 Type = InteractionType.LinkedInConversation,
                 Title = "Existing LinkedIn thread",
                 Description = "seed",
-                    StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
-                    EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
                 NeedsEnrichment = false,
                 SourceMethod = DataSourceMethod.Deterministic,
                 SourceKind = DataSourceKind.LinkedInConversation,
                 SourceConfidence = 1.0,
                 SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.LinkedInConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), DateTime.ParseAsUtc("2025-01-01T10:00:00Z")),
+                SourceReference = SourceReferenceCodec.LinkedInConversation("conversation-1", DateTime.ParseAsUtc("2025-01-01T10:00:00Z"), DateTime.ParseAsUtc("2025-01-01T10:00:00Z")),
             });
         await seedContext.SaveChangesAsync();
 
@@ -56,7 +56,7 @@ public sealed class LinkedInConversationConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithFilteredConversation_SkipsPersistingInteraction()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new LinkedInConversationConversionWorker(

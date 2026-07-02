@@ -11,7 +11,7 @@ public sealed class MicrosoftEmailConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithLaterWindow_ExtendsExistingInteractionAndKeepsSummary()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-bob", "Bob Example", "bob@example.com");
@@ -136,7 +136,7 @@ public sealed class MicrosoftEmailConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithFilteredConversation_SkipsPersistingInteractionAndLeavesExistingRowUntouched()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
         await seedContext.SaveChangesAsync();

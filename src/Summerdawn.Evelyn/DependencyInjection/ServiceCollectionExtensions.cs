@@ -1,4 +1,4 @@
-﻿using System.ClientModel;
+using System.ClientModel;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -33,7 +33,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the download, import, conversion, refinement, and query services.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the import, conversion, refinement, and query services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
@@ -82,6 +82,7 @@ public static class ServiceCollectionExtensions
             .UseSqlite(BuildSqliteConnectionString(derivedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
+        services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
@@ -114,19 +115,19 @@ public static class ServiceCollectionExtensions
         });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // --- Register import/download clients, auth, and retry policies. ---
+        // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => CreateMicrosoftTokenCredential(options));
-        services.AddTransient<GraphAuthenticationHandler>();
-        services.AddTransient<DownloadService>();
-        services.AddTransient<MicrosoftRunFactory>();
-        services.AddTransient<LinkedInRunFactory>();
+        services.AddTransient<MicrosoftGraphAuthenticationHandler>();
         services.AddTransient<ImportService>();
+        services.AddTransient<MicrosoftImportWorker>();
+        services.AddTransient<LinkedInImportWorker>();
+
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
-        services.AddHttpClient<LinkedInDownloader>(client =>
+        services.AddHttpClient<LinkedInDmaPageClient>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
-            .AddHttpMessageHandler(() => new LinkedInAuthenticationHandler(
+            .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
                 linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
             .AddResilienceHandler("linkedin", static handler =>
             {
@@ -144,11 +145,11 @@ public static class ServiceCollectionExtensions
             });
 
         // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.
-        services.AddHttpClient<MicrosoftDownloader>(client =>
+        services.AddHttpClient<MicrosoftGraphPageClient>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
-            .AddHttpMessageHandler<GraphAuthenticationHandler>()
+            .AddHttpMessageHandler<MicrosoftGraphAuthenticationHandler>()
             .AddResilienceHandler("graph", static handler =>
             {
                 handler.AddRetry(new HttpRetryStrategyOptions

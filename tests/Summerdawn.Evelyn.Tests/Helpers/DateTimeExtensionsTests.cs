@@ -1,4 +1,4 @@
-﻿namespace Summerdawn.Evelyn.Tests;
+namespace Summerdawn.Evelyn.Tests;
 
 public sealed class DateTimeExtensionsTests
 {

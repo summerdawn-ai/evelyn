@@ -38,14 +38,23 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
 
+### Clients
+
+Owns external and cache-backed client abstractions. All clients are registered behind interfaces so pipeline stages stay transport-agnostic.
+
+- `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
+- `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
+- `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
+
 ### Import
 
-Owns the raw-data acquisition pipeline. See the Import stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#import-stage).
+Owns the direct-import workers that stream connector pages into `raw.db`. See the Import stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#import-stage).
 
-- `ImportOrchestrator` coordinates download and import runs
-- `LinkedInDownloader` / `MicrosoftDownloader` pull LinkedIn and Microsoft Graph export data
-- `LinkedInRunFactory` / `MicrosoftRunFactory` build run descriptors for each resource type
-- `LinkedInAuthenticationHandler` / `GraphAuthenticationHandler` handle connector auth
+- `ImportService` routes direct-import calls to the appropriate provider worker
+- `MicrosoftImportWorker` streams Microsoft Graph pages into `raw.db` one page at a time, committing each page and its checkpoint together in a single transaction
+- `LinkedInImportWorker` streams LinkedIn DMA pages into `raw.db` with the same page-per-transaction checkpoint pattern; accounts for the DMA API's offset-only paging and error-signaled end-of-data
+- `MicrosoftImportDetails` / `LinkedInImportDetails` are the serializable checkpoint shapes stored in the `Run.DetailsJson` column
+- `ImportMode` controls worker initialization (`Full`, `Incremental`, or `Resume`); `ImportRunState` tracks the run lifecycle (`Running`, `Completed`, `Faulted`)
 
 ### Conversion
 
@@ -76,8 +85,7 @@ Owns the stage entry points and long-running coordinators.
 
 - `ConversionService` rebuilds the derived graph by orchestrating the conversion workers.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
-- `ImportService` imports downloaded export data into `raw.db`.
-- `DownloadService` drives Microsoft Graph and LinkedIn export downloads.
+- `ImportService` dispatches direct provider imports by delegating to `MicrosoftImportWorker` or `LinkedInImportWorker`.
 - `QueryService` wraps the query agent and runs natural-language questions against the derived database.
 
 ### Helpers

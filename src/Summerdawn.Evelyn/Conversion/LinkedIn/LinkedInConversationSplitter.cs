@@ -21,8 +21,6 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
         foreach (var group in messages.GroupBy(message => message.ConversationId, StringComparer.OrdinalIgnoreCase))
         {
             var orderedMessages = group
-                // Skip untimestamped rows so window boundaries and source references always come from real UTC values.
-                .Where(message => message.SentAtUtc is not null)
                 .OrderBy(message => message.SentAtUtc)
                 .ToList();
 
@@ -39,9 +37,8 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
             {
                 var currentTimestamp = message.SentAtUtc;
                 bool startNewWindow = currentWindow.Count > 0 &&
-                    currentTimestamp is not null &&
                     previousTimestamp is not null &&
-                    currentTimestamp.Value - previousTimestamp.Value > maximumGap;
+                    currentTimestamp - previousTimestamp.Value > maximumGap;
 
                 if (startNewWindow)
                 {
@@ -50,7 +47,7 @@ public sealed class LinkedInConversationSplitter(TimeSpan? maximumGap = null)
                 }
 
                 currentWindow.Add(message);
-                previousTimestamp = currentTimestamp ?? previousTimestamp;
+                previousTimestamp = currentTimestamp;
             }
 
             if (currentWindow.Count > 0)

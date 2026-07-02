@@ -218,48 +218,4 @@ public sealed class ContactAttributionWorkerTests
             Task.FromResult(handler(context));
     }
 
-    private sealed class DerivedDatabaseFixture(string databasePath) : IAsyncDisposable
-    {
-        public EvelynDerivedDbContext CreateDbContext()
-        {
-            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
-            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-            return new EvelynDerivedDbContext(optionsBuilder.Options);
-        }
-
-        public async Task SeedAsync(params object[] entities)
-        {
-            await using var dbContext = CreateDbContext();
-            dbContext.AddRange(entities);
-            await dbContext.SaveChangesAsync();
-        }
-
-        public async Task<IReadOnlyList<ParticipationEntity>> LoadParticipationsAsync()
-        {
-            await using var dbContext = CreateDbContext();
-            return await dbContext.Participations
-                .OrderBy(participation => participation.InteractionId)
-                .ToListAsync();
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            if (File.Exists(databasePath))
-            {
-                File.Delete(databasePath);
-            }
-
-            await ValueTask.CompletedTask;
-        }
-
-        public static async Task<DerivedDatabaseFixture> CreateAsync()
-        {
-            string databasePath = Path.Combine(Path.GetTempPath(), $"evelyn-contact-attribution-tests-{Guid.NewGuid():N}.db");
-            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
-            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-            await using var dbContext = new EvelynDerivedDbContext(optionsBuilder.Options);
-            await dbContext.CreateAsync();
-            return new DerivedDatabaseFixture(databasePath);
-        }
-    }
 }

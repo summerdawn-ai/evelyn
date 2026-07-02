@@ -77,35 +77,4 @@ internal static class ConversionWorkerTestSupport
             throw new NotSupportedException();
     }
 
-    internal sealed class DerivedDatabaseFixture(string directoryPath, string databasePath) : IAsyncDisposable
-    {
-        internal EvelynDerivedDbContext CreateDbContext()
-        {
-            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
-            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-            return new EvelynDerivedDbContext(optionsBuilder.Options);
-        }
-
-        internal static async Task<DerivedDatabaseFixture> CreateAsync()
-        {
-            string directoryPath = Path.Combine(Path.GetTempPath(), $"evelyn-tests-{Guid.NewGuid():N}");
-            string databasePath = Path.Combine(directoryPath, "derived.db");
-            var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
-            optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-            await using var dbContext = new EvelynDerivedDbContext(optionsBuilder.Options);
-            await dbContext.CreateAsync();
-            await dbContext.MigrateAsync();
-            return new DerivedDatabaseFixture(directoryPath, databasePath);
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            if (Directory.Exists(directoryPath))
-            {
-                Directory.Delete(directoryPath, recursive: true);
-            }
-
-            return ValueTask.CompletedTask;
-        }
-    }
 }

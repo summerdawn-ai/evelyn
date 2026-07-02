@@ -168,9 +168,9 @@ public static class SourceReferenceCodec
         return values.Count == 0 ? null : values;
     }
 
-    private static string CanonicalizeTimestamp(DateTime? valueUtc) => 
+    private static string CanonicalizeTimestamp(DateTime? valueUtc) =>
         valueUtc is null ? string.Empty : valueUtc.Value.ToUniversalTime().ToString("O");
-    
+
     private static string NormalizePrimarySegment(string value) => NormalizeWhitespace(value);
 
     private static string NormalizeEmailSegment(string value) => NormalizePrimarySegment(value).ToLowerInvariant();
