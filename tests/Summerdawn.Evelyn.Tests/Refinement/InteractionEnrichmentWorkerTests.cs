@@ -3,7 +3,6 @@ using System.Reflection;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Refinement;
-using Summerdawn.Evelyn.Tests.Conversion;
 
 namespace Summerdawn.Evelyn.Tests.Refinement;
 
@@ -12,7 +11,7 @@ public sealed class InteractionEnrichmentWorkerTests
     [Fact]
     public async Task BuildSuggestedParticipationsAsync_SkipsConfiguredUserNames()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         await using var contactManager = new ContactManager(dbContext, CreateIdentityHelper());
         var worker = new InteractionEnrichmentWorker(

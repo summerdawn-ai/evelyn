@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <summary>
 /// Defines the operations required for direct-import writes into the raw Evelyn SQLite database.
 /// </summary>
-public interface IRawRepositoryForImport
+public interface IEvelynRawRepositoryForImport
 {
     /// <summary>
     /// Begins one repository-owned transaction for direct imports.

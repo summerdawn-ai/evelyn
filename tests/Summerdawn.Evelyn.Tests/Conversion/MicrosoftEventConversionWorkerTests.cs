@@ -11,7 +11,7 @@ public sealed class MicrosoftEventConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_ReplacesDeterministicParticipationsAndPreservesSummary()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-bob", "Bob Example", "bob@example.com");
@@ -106,7 +106,7 @@ public sealed class MicrosoftEventConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithoutIncomingChangeKey_UpdatesAndClearsStoredSourceVersion()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
         await seedContext.SaveChangesAsync();

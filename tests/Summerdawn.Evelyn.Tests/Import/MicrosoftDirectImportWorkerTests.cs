@@ -23,7 +23,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.NotNull(run);
         Assert.Equal("Completed", run.State);
         Assert.Null(run.LastErrorResponseJson);
-        Assert.Equal(1, await fixture.CountAsync("MicrosoftContact"));
+        Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftContact"));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.NotNull(run);
         Assert.Equal("Faulted", run.State);
         Assert.NotNull(run.LastErrorResponseJson);
-        Assert.Equal(1, await fixture.CountAsync("MicrosoftContact"));
+        Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftContact"));
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         var resumedRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(resumedRun);
         Assert.Equal("Completed", resumedRun.State);
-        Assert.Equal(2, await fixture.CountAsync("MicrosoftContact"));
+        Assert.Equal(2, await fixture.Repository.CountAsync("MicrosoftContact"));
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.Contains("&sliceEnd=", details.ContinuationToken);
     }
 
-    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
+    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
     {
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));

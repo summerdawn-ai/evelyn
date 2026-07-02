@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepository, MicrosoftGraphPageClient pageClient,
+public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport rawRepository, MicrosoftGraphPageClient pageClient,
      IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftDirectImportWorker> logger)
 {
     private const int DefaultPageSize = 200;

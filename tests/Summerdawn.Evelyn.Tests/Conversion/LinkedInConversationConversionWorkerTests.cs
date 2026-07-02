@@ -10,7 +10,7 @@ public sealed class LinkedInConversationConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithExactExistingWindow_SkipsDuplicateRerun()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.Interactions.AddAsync(
             new InteractionEntity
@@ -56,7 +56,7 @@ public sealed class LinkedInConversationConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithFilteredConversation_SkipsPersistingInteraction()
     {
-        await using var fixture = await ConversionWorkerTestSupport.DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
         var worker = new LinkedInConversationConversionWorker(

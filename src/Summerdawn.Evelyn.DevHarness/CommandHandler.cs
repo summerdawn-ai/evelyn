@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,9 +8,8 @@ using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 
@@ -37,7 +35,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("raw.db");
         EnsureDatabaseDoesNotExist(path);
-        await new SqliteEvelynRawRepository(path).CreateAsync(cancellationToken);
+        await ManifestSqlRunner.CreateAsync(path, typeof(SqliteEvelynRawRepository).Namespace!, cancellationToken);
         Console.WriteLine($"Raw database created at: {path}");
     }
 
@@ -51,8 +49,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("derived.db");
         EnsureDatabaseDoesNotExist(path);
-        await using var context = CreateDerivedDbContext(path);
-        await context.CreateAsync(cancellationToken);
+        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Derived", cancellationToken);
         Console.WriteLine($"Derived database created at: {path}");
     }
 
@@ -66,8 +63,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("shared.db");
         EnsureDatabaseDoesNotExist(path);
-        await using var context = CreateSharedDbContext(path);
-        await context.CreateAsync(cancellationToken);
+        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Shared", cancellationToken);
         Console.WriteLine($"Shared database created at: {path}");
     }
 
@@ -655,23 +651,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     private static void WriteKeyValue(string key, object? value) => Console.WriteLine($"{key}={value}");
-
-    private static EvelynDerivedDbContext CreateDerivedDbContext(string path)
-    {
-        var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
-        optionsBuilder.UseSqlite(BuildSqliteConnectionString(path));
-        return new EvelynDerivedDbContext(optionsBuilder.Options);
-    }
-
-    private static EvelynSharedDbContext CreateSharedDbContext(string path)
-    {
-        var optionsBuilder = new DbContextOptionsBuilder<EvelynSharedDbContext>();
-        optionsBuilder.UseSqlite(BuildSqliteConnectionString(path));
-        return new EvelynSharedDbContext(optionsBuilder.Options);
-    }
-
-    private static string BuildSqliteConnectionString(string databasePath) =>
-        $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 
     private string GetConfiguredDatabasePath(string fileName)
     {

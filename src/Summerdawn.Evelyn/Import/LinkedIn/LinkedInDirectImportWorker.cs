@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports LinkedIn connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class LinkedInDirectImportWorker(IRawRepositoryForImport rawRepository, LinkedInDmaPageClient pageClient,
+public sealed class LinkedInDirectImportWorker(IEvelynRawRepositoryForImport rawRepository, LinkedInDmaPageClient pageClient,
     IOptions<LinkedInConnectorOptions> options, ILogger<LinkedInDirectImportWorker> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()

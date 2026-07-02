@@ -12,13 +12,14 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <summary>
 /// Provides direct-import run persistence and page import helpers for the raw Evelyn SQLite database.
 /// </summary>
-public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteManifestRepository(databasePath), IRawRepositoryForImport
+public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : SqliteRepository(databasePath), IEvelynRawRepositoryForImport
 {
     private static readonly Regex CollapseWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     /// <inheritdoc />
     public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default)
     {
+        // Persist the initial run state before any page import starts so resume logic always has a durable row to read.
         var now = DateTime.UtcNow;
         var run = new RunRecord(Guid.NewGuid(), type, "Running", detailsJson, null, now, now);
 
@@ -42,6 +43,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     /// <inheritdoc />
     public async Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default)
     {
+        // Resume and status updates both read the same persisted run row, so keep this lookup narrow and direct.
         await using var command = CreateCommand(
             """
             SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
@@ -61,6 +63,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return null;
         }
 
+        // Build a simple OR predicate instead of dynamic SQL concatenation so the latest matching run stays parameterized.
         string statePredicate = string.Join(" OR ", states.Select((_, index) => $"State = $state_{index}"));
         var parameters = new List<(string Name, object? Value)>
         {
@@ -90,6 +93,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     public async Task UpdateRunAsync(Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default)
     {
+        // Keep the run row as the single source of truth for checkpoint, state, and last failure details.
         await using var command = CreateCommand(
             """
             UPDATE Run
@@ -140,6 +144,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return 0;
         }
 
+        // Reuse one prepared command for the whole page so each message becomes one deterministic upsert.
         await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftEmail (
@@ -165,15 +170,18 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         int count = 0;
         foreach (var message in values.EnumerateArray())
         {
+            // Skip malformed payload items early; only rows with a stable message id can be written idempotently.
             string? messageId = Str(message, "id");
             if (messageId is null)
             {
                 continue;
             }
 
+            // Pull the sender fields out once so the upsert can bind both provider names and addresses consistently.
             GetEmailAddress(message, "from", out string? fromName, out string? fromAddress);
             GetEmailAddress(message, "sender", out string? senderName, out string? senderAddress);
 
+            // Rebind the per-row values and persist the raw page item as a single import record.
             SetParams(command,
                 "$message_id", messageId,
                 "$conversation_id", Str(message, "conversationId"),
@@ -206,6 +214,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return 0;
         }
 
+        // Reuse one command for the entire page so every calendar item shares the same insert shape.
         await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftEvent (
@@ -239,12 +248,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         int count = 0;
         foreach (var calendarEvent in values.EnumerateArray())
         {
+            // Skip items without a stable event id because the raw table is keyed by that source identity.
             string? eventId = Str(calendarEvent, "id");
             if (eventId is null)
             {
                 continue;
             }
 
+            // Normalize organizer and time-window fields up front so the later bind step stays straightforward.
             GetEmailAddress(calendarEvent, "organizer", out string? organizerName, out string? organizerAddress);
 
             string? startAt = null;
@@ -283,6 +294,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
                 ? categories.GetRawText()
                 : null;
 
+            // Bind the row-specific values and persist the full raw event payload alongside the normalized columns.
             SetParams(command,
                 "$event_id", eventId,
                 "$ical_uid", Str(calendarEvent, "iCalUId"),
@@ -325,6 +337,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return 0;
         }
 
+        // Reuse a single prepared statement for the whole contact page so the upsert shape stays stable.
         await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftContact (
@@ -350,12 +363,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         int count = 0;
         foreach (var contact in values.EnumerateArray())
         {
+            // Skip malformed contacts that do not have a stable source key.
             string? contactId = Str(contact, "id");
             if (contactId is null)
             {
                 continue;
             }
 
+            // Bind the source fields and write the row as an idempotent replacement.
             SetParams(command,
                 "$contact_id", contactId,
                 "$display_name", Str(contact, "displayName"),
@@ -388,6 +403,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return 0;
         }
 
+        // One prepared command is enough for the whole page because every snapshot shares the same insert shape.
         await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO LinkedInConnection (
@@ -406,6 +422,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         int count = 0;
         foreach (var element in elements.EnumerateArray())
         {
+            // Some export elements do not carry profile snapshots, so skip those containers before iterating the actual rows.
             if (!element.TryGetProperty("snapshotData", out var snapshotArray))
             {
                 continue;
@@ -413,16 +430,19 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
 
             foreach (var snapshot in snapshotArray.EnumerateArray())
             {
+                // The profile URL is the durable key; if it is missing, the snapshot is not actionable.
                 string? profileUrl = Str(snapshot, "URL");
                 if (string.IsNullOrWhiteSpace(profileUrl))
                 {
                     continue;
                 }
 
+                // Build the display name from the source fields so we keep the imported person shape intact.
                 string? firstName = Str(snapshot, "First Name");
                 string? lastName = Str(snapshot, "Last Name");
                 string? connectedOn = ParseLinkedInDate(Str(snapshot, "Connected On"));
 
+                // Rebind the row values and store both the normalized columns and the raw snapshot payload.
                 SetParams(command,
                     "$profile_url", profileUrl,
                     "$first_name", firstName,
@@ -449,6 +469,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return 0;
         }
 
+        // Reuse one prepared insert for the whole page; each snapshot just swaps out the row values.
         await using var command = CreateCommand();
         command.CommandText = """
             INSERT INTO LinkedInMessage (
@@ -480,6 +501,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         int count = 0;
         foreach (var element in elements.EnumerateArray())
         {
+            // Ignore top-level containers that do not expose the actual snapshots.
             if (!element.TryGetProperty("snapshotData", out var snapshotArray))
             {
                 continue;
@@ -487,17 +509,20 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
 
             foreach (var snapshot in snapshotArray.EnumerateArray())
             {
+                // The conversation id is the durable grouping key for message rows.
                 string? conversationId = Str(snapshot, "CONVERSATION ID");
                 if (string.IsNullOrWhiteSpace(conversationId))
                 {
                     continue;
                 }
 
+                // Normalize LinkedIn's date format when possible, but keep the raw date text as the fallback value.
                 string? dateRaw = Str(snapshot, "DATE");
                 string? sentAt = ParseLinkedInMessageDate(dateRaw);
                 string recipientProfileUrlsJson = SerializeStringListToJson(Str(snapshot, "RECIPIENT PROFILE URLS"));
                 string attachmentsJson = SerializeStringListToJson(Str(snapshot, "ATTACHMENTS"));
 
+                // Bind the snapshot fields and persist the raw payload with the message row for later resume or review.
                 SetParams(command,
                     "$conversation_id", conversationId,
                     "$sent_at_utc", sentAt ?? dateRaw,

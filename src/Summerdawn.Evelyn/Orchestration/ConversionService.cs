@@ -20,9 +20,6 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, Microsof
     {
         logger.LogInformation("Starting conversion from the configured raw repository.");
 
-        await dbContext.CreateAsync(cancellationToken);
-        await dbContext.MigrateAsync(cancellationToken);
-
         var microsoftContacts = await contactConversionWorker.RunAsync(cancellationToken);
         var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);
         var emailConversations = await emailConversationWorker.RunAsync(cancellationToken);

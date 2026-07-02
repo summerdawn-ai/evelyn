@@ -38,11 +38,6 @@ public sealed class ImportService(IEvelynRawRepository rawRepository, IOptions<M
         Console.WriteLine($"Run      : {runName ?? "latest"}");
         Console.WriteLine();
 
-        Console.Write("Initializing schema... ");
-        await rawRepository.CreateAsync(cancellationToken);
-        await rawRepository.MigrateAsync(cancellationToken);
-        Console.WriteLine("done.\n");
-
         await importAction(new ImportOrchestrator(rawRepository, exportDir, microsoftOptions.Value.UserId, linkedInOptions.Value.UserId), resource, runName, cancellationToken);
     }
 }

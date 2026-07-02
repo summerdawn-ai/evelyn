@@ -25,7 +25,7 @@ public sealed class LinkedInDirectImportWorkerTests
         var run = await fixture.LoadRunAsync(runId);
         Assert.NotNull(run);
         Assert.Equal("Completed", run.State);
-        Assert.Equal(1, await fixture.CountAsync("LinkedInConnection"));
+        Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInConnection"));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class LinkedInDirectImportWorkerTests
         Assert.Equal(1, details.NextStart);
     }
 
-    private static LinkedInDirectImportWorker CreateLinkedInWorker(SqliteRawRepositoryForImport repository, HttpMessageHandler handler)
+    private static LinkedInDirectImportWorker CreateLinkedInWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler)
     {
         var client = new HttpClient(handler);
         var pageClient = new LinkedInDmaPageClient(client);

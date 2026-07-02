@@ -35,22 +35,37 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
             : throw new InvalidOperationException("The configured SQLite data source could not be determined.");
 
     /// <summary>
-    /// Creates the database schema by executing the SQL files listed in <c>schema.json</c>.
-    /// </summary>
-    public Task CreateAsync(CancellationToken cancellationToken = default) =>
-        ManifestSqlRunner.CreateAsync(Database, DatabasePath, ResourceNamespace, cancellationToken);
-
-    /// <summary>
-    /// Applies pending migrations by executing the SQL files listed in <c>migrations.json</c>.
-    /// </summary>
-    public Task MigrateAsync(CancellationToken cancellationToken = default) =>
-        ManifestSqlRunner.MigrateAsync(Database, DatabasePath, ResourceNamespace, cancellationToken);
-
-    /// <summary>
     /// Executes a read-only SQL query against the database.
     /// </summary>
-    public Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default) =>
-        ManifestSqlRunner.ExecuteReadOnlyQueryAsync(Database, DatabasePath, sql, cancellationToken);
+    public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default)
+    {
+        var connectionStringBuilder = new SqliteConnectionStringBuilder($"Data Source={DatabasePath}")
+        {
+            Mode = SqliteOpenMode.ReadOnly,
+        };
+
+        await using var readOnlyConnection = new SqliteConnection(connectionStringBuilder.ConnectionString);
+        await readOnlyConnection.OpenAsync(cancellationToken);
+
+        await using var command = readOnlyConnection.CreateCommand();
+        command.CommandText = sql;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var row = new Dictionary<string, object?>(reader.FieldCount);
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+            }
+
+            rows.Add(row);
+        }
+
+        return rows;
+    }
 
     /// <inheritdoc />
     public sealed override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);

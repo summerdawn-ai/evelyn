@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
+using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
 
@@ -17,12 +18,14 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
 {
     private static readonly JsonDocumentOptions JsonOpts = new() { AllowTrailingCommas = true };
 
+    private SqliteRepository Repository => (SqliteRepository)db;
+
     /// <summary>
     /// Imports Microsoft data first, then LinkedIn data, and prints a final raw-table summary.
     /// </summary>
     public async Task RunAsync(CancellationToken ct = default)
     {
-        await using var conn = db.OpenConnection();
+        await using var conn = Repository.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("Microsoft:");
@@ -40,7 +43,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     /// </summary>
     public async Task RunMicrosoftAsync(CancellationToken ct = default)
     {
-        await using var conn = db.OpenConnection();
+        await using var conn = Repository.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("Microsoft:");
@@ -55,7 +58,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     /// </summary>
     public async Task RunMicrosoftAsync(MicrosoftDownloadResource resource, string? runName = null, CancellationToken ct = default)
     {
-        await using var conn = db.OpenConnection();
+        await using var conn = Repository.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("Microsoft:");
@@ -70,7 +73,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     /// </summary>
     public async Task RunLinkedInAsync(CancellationToken ct = default)
     {
-        await using var conn = db.OpenConnection();
+        await using var conn = Repository.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("LinkedIn:");
@@ -85,7 +88,7 @@ public sealed class ImportOrchestrator(IEvelynRawRepository db, string exportRoo
     /// </summary>
     public async Task RunLinkedInAsync(LinkedInDownloadResource resource, string? runName = null, CancellationToken ct = default)
     {
-        await using var conn = db.OpenConnection();
+        await using var conn = Repository.OpenConnection();
         await ExecAsync(conn, "PRAGMA foreign_keys = ON;", ct);
 
         Console.WriteLine("LinkedIn:");
