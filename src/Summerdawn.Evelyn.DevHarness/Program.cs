@@ -75,7 +75,7 @@ public static class Program
                 static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
             CreateCommand("import-direct-linkedin", "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox> [full|incremental|resume] [resume-run-id] [from-timestamp-utc].",
                 static (handler, arguments, cancellationToken) => handler.ImportDirectLinkedInAsync(arguments, cancellationToken)),
-            CreateCommand("import-direct-microsoft", "Import one Microsoft resource directly into raw.db. Args: <contacts|email|calendar> [full|incremental|resume] [resume-run-id] [from-timestamp-utc].",
+            CreateCommand("import-direct-microsoft", "Import one Microsoft resource directly into raw.db. Args: <contacts|email|calendar> [full [filter] [select] [start-utc] [end-utc] | incremental [from-timestamp-utc] | resume [resume-run-id]].",
                 static (handler, arguments, cancellationToken) => handler.ImportDirectMicrosoftAsync(arguments, cancellationToken)),
         };
 

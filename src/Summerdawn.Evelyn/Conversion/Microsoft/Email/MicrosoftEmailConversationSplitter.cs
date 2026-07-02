@@ -1,4 +1,4 @@
-﻿using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Conversion;
 

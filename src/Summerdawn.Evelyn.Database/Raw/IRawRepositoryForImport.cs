@@ -17,7 +17,7 @@ public interface IRawRepositoryForImport
     /// <summary>
     /// Creates one persisted run row in the raw database.
     /// </summary>
-    public Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string payloadJson, CancellationToken cancellationToken = default);
+    public Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string detailsJson, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Loads one persisted run row by identifier.
@@ -32,16 +32,16 @@ public interface IRawRepositoryForImport
     /// <summary>
     /// Updates one persisted run row.
     /// </summary>
-    public Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string payloadJson, string? lastErrorResponseJson,
+    public Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Imports one Microsoft page payload into the raw tables.
     /// </summary>
-    public Task<int> ImportMicrosoftPageAsync(SqliteConnection connection, string sourceRunFolder, string resource, JsonElement root, CancellationToken cancellationToken = default);
+    public Task<int> ImportMicrosoftPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Imports one LinkedIn page payload into the raw tables.
     /// </summary>
-    public Task<int> ImportLinkedInPageAsync(SqliteConnection connection, string sourceRunFolder, string resource, JsonElement root, CancellationToken cancellationToken = default);
+    public Task<int> ImportLinkedInPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default);
 }

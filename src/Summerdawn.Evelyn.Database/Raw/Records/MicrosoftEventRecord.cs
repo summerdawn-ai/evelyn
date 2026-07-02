@@ -1,4 +1,4 @@
-﻿namespace Summerdawn.Evelyn.Database.Raw;
+namespace Summerdawn.Evelyn.Database.Raw;
 
 /// <summary>
 /// Represents one calendar event row loaded from the raw database.
@@ -30,5 +30,5 @@ public sealed record MicrosoftEventRecord(string EventId, string? Subject, strin
     /// <param name="Address">The attendee email address.</param>
     /// <param name="ResponseStatus">The attendee response state.</param>
     /// <param name="Ordinal">The stable attendee order within the source event.</param>
-        public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, int Ordinal);
+    public sealed record Attendee(string? Role, string? DisplayName, string? Address, string? ResponseStatus, int Ordinal);
 }

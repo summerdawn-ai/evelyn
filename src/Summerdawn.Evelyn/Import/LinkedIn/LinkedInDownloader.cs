@@ -116,7 +116,7 @@ public sealed class LinkedInDownloader(HttpClient client)
                 return (content, true, 0, null);
             }
 
-            throw new HttpRequestException($"LinkedIn API request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}", 
+            throw new HttpRequestException($"LinkedIn API request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null, response.StatusCode);
         }
 

@@ -17,22 +17,24 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     private static readonly Regex CollapseWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     /// <inheritdoc />
-    public async Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string payloadJson, CancellationToken cancellationToken = default)
+    public async Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string detailsJson, CancellationToken cancellationToken = default)
     {
+        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
+
         var now = DateTime.UtcNow;
-        var run = new RunRecord(Guid.NewGuid(), type, "Running", payloadJson, null, now, now);
+        var run = new RunRecord(Guid.NewGuid(), type, "Running", detailsJson, null, now, now);
 
         await using var command = CreateCommand(
             connection,
             transaction: null,
             """
-            INSERT INTO Run (Id, Type, State, PayloadJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
-            VALUES ($id, $type, $state, $payload_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
+            INSERT INTO Run (Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($id, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
             """,
             ("$id", run.Id.ToString("D", CultureInfo.InvariantCulture)),
             ("$type", run.Type),
             ("$state", run.State),
-            ("$payload_json", run.PayloadJson),
+            ("$details_json", run.DetailsJson),
             ("$last_error_response_json", DBNull.Value),
             ("$created_at_utc", run.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture)),
             ("$updated_at_utc", run.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture)));
@@ -44,11 +46,13 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     /// <inheritdoc />
     public async Task<RunRecord?> LoadRunAsync(SqliteConnection connection, Guid runId, CancellationToken cancellationToken = default)
     {
+        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
+
         await using var command = CreateCommand(
             connection,
             transaction: null,
             """
-            SELECT Id, Type, State, PayloadJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
             WHERE Id = $id
             """,
@@ -65,6 +69,8 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             return null;
         }
 
+        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
+
         string statePredicate = string.Join(" OR ", states.Select((_, index) => $"State = $state_{index}"));
         var parameters = new List<(string Name, object? Value)>
         {
@@ -80,7 +86,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
             connection,
             transaction: null,
             $"""
-            SELECT Id, Type, State, PayloadJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+                        SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
             WHERE Type = $type
               AND ({statePredicate})
@@ -93,44 +99,75 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     }
 
     /// <inheritdoc />
-    public async Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string payloadJson, string? lastErrorResponseJson,
+    public async Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default)
     {
+        await EnsureRunDetailsColumnAsync(connection, cancellationToken);
+
         await using var command = CreateCommand(
             connection,
             transaction: null,
             """
             UPDATE Run
             SET State = $state,
-                PayloadJson = $payload_json,
+                DetailsJson = $details_json,
                 LastErrorResponseJson = $last_error_response_json,
                 UpdatedAtUtc = $updated_at_utc
             WHERE Id = $id
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)),
             ("$state", state),
-            ("$payload_json", payloadJson),
+            ("$details_json", detailsJson),
             ("$last_error_response_json", lastErrorResponseJson),
             ("$updated_at_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)));
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<int> ImportMicrosoftPageAsync(SqliteConnection connection, string sourceRunFolder, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportMicrosoftPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "email" => ImportEmailPageAsync(connection, sourceRunFolder, root, cancellationToken),
-            "calendar" => ImportCalendarPageAsync(connection, sourceRunFolder, root, cancellationToken),
-            _ => ImportContactsPageAsync(connection, sourceRunFolder, root, cancellationToken),
+            "email" => ImportMicrosoftEmailPageAsync(connection, sourceRunReference, root, cancellationToken),
+            "calendar" => ImportMicrosoftEventPageAsync(connection, sourceRunReference, root, cancellationToken),
+            _ => ImportMicrosoftContactPageAsync(connection, sourceRunReference, root, cancellationToken),
         };
 
     /// <inheritdoc />
-    public Task<int> ImportLinkedInPageAsync(SqliteConnection connection, string sourceRunFolder, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportLinkedInPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "inbox" => ImportInboxPageAsync(connection, sourceRunFolder, root, cancellationToken),
-            _ => ImportConnectionsPageAsync(connection, sourceRunFolder, root, cancellationToken),
+            "inbox" => ImportLinkedInMessagePageAsync(connection, sourceRunReference, root, cancellationToken),
+            _ => ImportLinkedInConnectionPageAsync(connection, sourceRunReference, root, cancellationToken),
         };
+
+    /// <summary>
+    /// Upgrades older raw databases that still use the legacy <c>PayloadJson</c> column name.
+    /// </summary>
+    private static async Task EnsureRunDetailsColumnAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA table_info(Run)";
+
+        bool hasPayloadJson = false;
+        bool hasDetailsJson = false;
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            string columnName = reader.GetString(1);
+            hasPayloadJson |= string.Equals(columnName, "PayloadJson", StringComparison.OrdinalIgnoreCase);
+            hasDetailsJson |= string.Equals(columnName, "DetailsJson", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (!hasPayloadJson || hasDetailsJson)
+        {
+            return;
+        }
+
+        await using var renameCommand = connection.CreateCommand();
+        renameCommand.CommandText = "ALTER TABLE Run RENAME COLUMN PayloadJson TO DetailsJson";
+        await renameCommand.ExecuteNonQueryAsync(cancellationToken);
+    }
 
     private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
         Guid.Parse(reader.GetString(0)),
@@ -141,7 +178,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         NormalizeToUtc(DateTime.Parse(reader.GetString(5), CultureInfo.InvariantCulture)),
         NormalizeToUtc(DateTime.Parse(reader.GetString(6), CultureInfo.InvariantCulture)));
 
-    private static async Task<int> ImportEmailPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private static async Task<int> ImportMicrosoftEmailPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -207,7 +244,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportCalendarPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private static async Task<int> ImportMicrosoftEventPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -326,7 +363,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportContactsPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private static async Task<int> ImportMicrosoftContactPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -389,7 +426,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportConnectionsPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private static async Task<int> ImportLinkedInConnectionPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -450,7 +487,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportInboxPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private static async Task<int> ImportLinkedInMessagePageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {

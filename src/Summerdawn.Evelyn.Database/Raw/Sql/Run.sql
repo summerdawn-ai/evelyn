@@ -2,7 +2,7 @@ CREATE TABLE IF NOT EXISTS Run (
     Id                    TEXT NOT NULL PRIMARY KEY,
     Type                  TEXT NOT NULL,
     State                 TEXT NOT NULL,
-    PayloadJson           TEXT NOT NULL,
+    DetailsJson           TEXT NOT NULL,
     LastErrorResponseJson TEXT,
     CreatedAtUtc          TEXT NOT NULL,
     UpdatedAtUtc          TEXT NOT NULL

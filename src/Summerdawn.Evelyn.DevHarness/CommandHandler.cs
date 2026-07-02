@@ -488,12 +488,41 @@ internal sealed class CommandHandler(IServiceProvider services)
     public async Task ImportDirectMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<DirectImportService>();
+        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
         var mode = ParseDirectImportMode(GetOptionalStringArgument(arguments, 1));
+
+        Guid? resumeRunId = null;
+        DateTime? fromTimestampUtc = null;
+        string? filter = null;
+        string? select = null;
+        DateTime? startDateTimeUtc = null;
+        DateTime? endDateTimeUtc = null;
+
+        switch (mode)
+        {
+            case DirectImportMode.Resume:
+                resumeRunId = GetOptionalGuidArgument(arguments, 2);
+                break;
+            case DirectImportMode.Incremental:
+                fromTimestampUtc = GetOptionalDateTimeArgument(arguments, 2);
+                break;
+            default:
+                filter = GetOptionalStringArgument(arguments, 2);
+                select = GetOptionalStringArgument(arguments, 3);
+                startDateTimeUtc = GetOptionalDateTimeArgument(arguments, 4);
+                endDateTimeUtc = GetOptionalDateTimeArgument(arguments, 5);
+                break;
+        }
+
         var runId = await service.ImportMicrosoftAsync(
-            GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
+            resource,
             mode,
-            GetOptionalGuidArgument(arguments, 2),
-            GetOptionalDateTimeArgument(arguments, 3),
+            resumeRunId,
+            fromTimestampUtc,
+            filter,
+            select,
+            startDateTimeUtc,
+            endDateTimeUtc,
             cancellationToken);
 
         WriteKeyValue("run-id", runId);

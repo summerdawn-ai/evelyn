@@ -1,4 +1,4 @@
-﻿namespace Summerdawn.Evelyn.Database.Raw;
+namespace Summerdawn.Evelyn.Database.Raw;
 
 /// <summary>
 /// Represents one email message row loaded from the raw database.

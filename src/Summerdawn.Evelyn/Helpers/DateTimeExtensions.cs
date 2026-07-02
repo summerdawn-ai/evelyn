@@ -1,4 +1,4 @@
-﻿namespace Summerdawn.Evelyn;
+namespace Summerdawn.Evelyn;
 
 /// <summary>
 /// Provides extension methods for <see cref="DateTime"/>.

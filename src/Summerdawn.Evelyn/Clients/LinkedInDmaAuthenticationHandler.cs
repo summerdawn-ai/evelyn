@@ -1,11 +1,11 @@
 using System.Net.Http.Headers;
 
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
-/// Adds the LinkedIn bearer token and required headers to each outgoing request.
+/// Adds the LinkedIn DMA bearer token and required headers to each outgoing request.
 /// </summary>
-public sealed class LinkedInAuthenticationHandler(string accessToken) : DelegatingHandler
+public sealed class LinkedInDmaAuthenticationHandler(string accessToken) : DelegatingHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

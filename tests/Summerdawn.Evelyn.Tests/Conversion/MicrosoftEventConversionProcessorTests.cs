@@ -1,4 +1,4 @@
-﻿using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 

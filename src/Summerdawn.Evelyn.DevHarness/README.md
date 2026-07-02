@@ -54,7 +54,7 @@ Downloads are stored under `<output>\Microsoft\<configured-user>\...` or `<outpu
 |---|---|---|
 | `import-microsoft` | `<contacts\|email\|calendar> [export-dir] [run-name]` | Import a Microsoft export into `raw.db` |
 | `import-linkedin` | `<connections\|inbox> [export-dir] [run-name]` | Import a LinkedIn export into `raw.db` |
-| `import-direct-microsoft` | `<contacts\|email\|calendar> [full\|incremental\|resume] [resume-run-id] [from-timestamp-utc]` | Download and import Microsoft pages directly into `raw.db` while persisting run progress in `Run` |
+| `import-direct-microsoft` | `<contacts\|email\|calendar> [full [filter] [select] [start-utc] [end-utc], incremental [from-timestamp-utc], or resume [resume-run-id]]` | Download and import Microsoft pages directly into `raw.db` while persisting run progress in `Run`; full mode mirrors the legacy Microsoft download request shape except for `output` |
 | `import-direct-linkedin` | `<connections\|inbox> [full\|incremental\|resume] [resume-run-id] [from-timestamp-utc]` | Download and import LinkedIn pages directly into `raw.db` while persisting run progress in `Run` |
 
 ### Conversion
