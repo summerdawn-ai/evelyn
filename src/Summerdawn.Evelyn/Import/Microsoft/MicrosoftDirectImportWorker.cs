@@ -1,7 +1,5 @@
 using System.Text.Json;
 
-using Microsoft.Data.Sqlite;
-
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
@@ -47,12 +45,9 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
             throw new InvalidOperationException("Filter, select, and calendar range overrides are only supported for full Microsoft imports.");
         }
 
-        // Keep the raw write boundary inside this worker so each run owns its connection and run checkpointing.
-        await using var connection = rawRepository.OpenConnection();
-
         string runType = BuildRunType(resource);
         string resourceName = GetResourceDefinition(resource).ManifestName;
-        var (runId, details) = await InitializeRunAsync(connection, resource, runType, mode, resumeRunId, fromTimestampUtc, filter, select, startDateTimeUtc,
+        var (runId, details) = await InitializeRunAsync(resource, runType, mode, resumeRunId, fromTimestampUtc, filter, select, startDateTimeUtc,
             endDateTimeUtc, cancellationToken);
 
         // Microsoft downloads advance through page cursors first and only then move to the next calendar slice.
@@ -69,7 +64,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
                 {
                     // Parse the provider details once so the same JSON document is used for import and not reparsed inside the repository.
                     using var document = JsonDocument.Parse(page.Json);
-                    await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+                    await rawRepository.BeginTransactionAsync(cancellationToken);
                     var checkpointDetails = details with
                     {
                         LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
@@ -79,18 +74,18 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
                     try
                     {
                         // Persist the page import and the checkpoint together so resume never advances past data that did not reach raw.db.
-                        await rawRepository.ImportMicrosoftPageAsync(connection, CreateSourceRunReference(runId), resourceName, document.RootElement, cancellationToken);
-                        await rawRepository.UpdateRunAsync(connection, runId, DirectImportRunState.Running.ToString(),
+                        await rawRepository.ImportMicrosoftPageAsync(CreateSourceRunReference(runId), resourceName, document.RootElement, cancellationToken);
+                        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Running.ToString(),
                             Serialize(checkpointDetails), null, cancellationToken);
-                        await transaction.CommitAsync(cancellationToken);
+                        await rawRepository.CommitTransactionAsync(cancellationToken);
                         details = checkpointDetails;
                     }
                     catch (Exception ex)
                     {
                         // Roll back the raw write first, then persist the last known-good checkpoint plus the provider error details.
-                        await transaction.RollbackAsync(cancellationToken);
+                        await rawRepository.RollbackTransactionAsync(cancellationToken);
                         logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-                        await rawRepository.UpdateRunAsync(connection, runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
+                        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
                             SerializeRunError(ex), cancellationToken);
                         logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
                             runId, DirectImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -106,7 +101,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
                         ContinuationToken = page.ContinuationToken,
                     };
 
-                    await rawRepository.UpdateRunAsync(connection, runId, DirectImportRunState.Running.ToString(),
+                    await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Running.ToString(),
                         Serialize(checkpointDetails), null, cancellationToken);
                     details = checkpointDetails;
                 }
@@ -120,7 +115,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
             // Persist the pre-page checkpoint on download failure because no new data reached the raw tables.
             int pageNumber = details.LastCompletedPageNumber + 1;
             logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-            await rawRepository.UpdateRunAsync(connection, runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
+            await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
                 SerializeRunError(ex), cancellationToken);
             logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
                 runId, DirectImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -129,7 +124,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
 
         // Clear the cursor on completion so resume cannot restart a run that has already fully finished.
         details.ContinuationToken = null;
-        await rawRepository.UpdateRunAsync(connection, runId, DirectImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
+        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
         logger.LogInformation("Completed Microsoft import run {RunId}: state={State}, pages={PageCount}.",
             runId, DirectImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
@@ -138,7 +133,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
     /// <summary>
     /// Restores or creates the provider-specific details record that backs one direct Microsoft run.
     /// </summary>
-    private async Task<(Guid RunId, MicrosoftDirectImportDetails Details)> InitializeRunAsync(SqliteConnection connection, MicrosoftDownloadResource resource, string runType,
+    private async Task<(Guid RunId, MicrosoftDirectImportDetails Details)> InitializeRunAsync(MicrosoftDownloadResource resource, string runType,
         DirectImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, string? filter, string? select, DateTime? startDateTimeUtc, DateTime? endDateTimeUtc,
         CancellationToken cancellationToken)
     {
@@ -146,8 +141,8 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
         {
             // Resume mode restores the stored details first so the worker continues from the last persisted checkpoint.
             var existingRun = resumeRunId.HasValue
-                ? await rawRepository.LoadRunAsync(connection, resumeRunId.Value, cancellationToken)
-                : await rawRepository.LoadLatestRunAsync(connection, runType,
+                ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
+                : await rawRepository.LoadLatestRunAsync(runType,
                     [DirectImportRunState.Running.ToString(), DirectImportRunState.Faulted.ToString()], cancellationToken);
 
             if (existingRun is null)
@@ -156,23 +151,23 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
             }
 
             var details = Deserialize(existingRun.DetailsJson);
-            await rawRepository.UpdateRunAsync(connection, existingRun.Id, DirectImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
+            await rawRepository.UpdateRunAsync(existingRun.Id, DirectImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
             return (existingRun.Id, details);
         }
 
         // Fresh runs either derive a baseline from the last completed run or start from the full request shape.
         var newDetails = mode == DirectImportMode.Incremental
-            ? await CreateIncrementalDetailsAsync(connection, resource, runType, fromTimestampUtc, cancellationToken)
+            ? await CreateIncrementalDetailsAsync(resource, runType, fromTimestampUtc, cancellationToken)
             : CreateFullDetails(resource, filter, select, startDateTimeUtc, endDateTimeUtc);
 
-        var createdRun = await rawRepository.CreateRunAsync(connection, runType, Serialize(newDetails), cancellationToken);
+        var createdRun = await rawRepository.CreateRunAsync(runType, Serialize(newDetails), cancellationToken);
         return (createdRun.Id, newDetails);
     }
 
     /// <summary>
     /// Builds the details record for an incremental Microsoft run.
     /// </summary>
-    private async Task<MicrosoftDirectImportDetails> CreateIncrementalDetailsAsync(SqliteConnection connection, MicrosoftDownloadResource resource, string runType,
+    private async Task<MicrosoftDirectImportDetails> CreateIncrementalDetailsAsync(MicrosoftDownloadResource resource, string runType,
         DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         DateTime baselineUtc;
@@ -182,7 +177,7 @@ public sealed class MicrosoftDirectImportWorker(IRawRepositoryForImport rawRepos
         }
         else
         {
-            var completedRun = await rawRepository.LoadLatestRunAsync(connection, runType, [DirectImportRunState.Completed.ToString()], cancellationToken);
+            var completedRun = await rawRepository.LoadLatestRunAsync(runType, [DirectImportRunState.Completed.ToString()], cancellationToken);
             if (completedRun is null)
             {
                 return CreateFullDetails(resource, filter: null, select: null, start: null, end: null);

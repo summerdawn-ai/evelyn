@@ -17,14 +17,12 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     private static readonly Regex CollapseWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     /// <inheritdoc />
-    public async Task<RunRecord> CreateRunAsync(SqliteConnection connection, string type, string detailsJson, CancellationToken cancellationToken = default)
+    public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
         var run = new RunRecord(Guid.NewGuid(), type, "Running", detailsJson, null, now, now);
 
         await using var command = CreateCommand(
-            connection,
-            transaction: null,
             """
             INSERT INTO Run (Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
             VALUES ($id, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
@@ -42,11 +40,9 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     }
 
     /// <inheritdoc />
-    public async Task<RunRecord?> LoadRunAsync(SqliteConnection connection, Guid runId, CancellationToken cancellationToken = default)
+    public async Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default)
     {
         await using var command = CreateCommand(
-            connection,
-            transaction: null,
             """
             SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
@@ -58,7 +54,7 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     }
 
     /// <inheritdoc />
-    public async Task<RunRecord?> LoadLatestRunAsync(SqliteConnection connection, string type, IReadOnlyList<string> states, CancellationToken cancellationToken = default)
+    public async Task<RunRecord?> LoadLatestRunAsync(string type, IReadOnlyList<string> states, CancellationToken cancellationToken = default)
     {
         if (states.Count == 0)
         {
@@ -77,8 +73,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         }
 
         await using var command = CreateCommand(
-            connection,
-            transaction: null,
             $"""
                         SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
@@ -93,12 +87,10 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     }
 
     /// <inheritdoc />
-    public async Task UpdateRunAsync(SqliteConnection connection, Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
+    public async Task UpdateRunAsync(Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default)
     {
         await using var command = CreateCommand(
-            connection,
-            transaction: null,
             """
             UPDATE Run
             SET State = $state,
@@ -116,20 +108,20 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
     }
 
     /// <inheritdoc />
-    public Task<int> ImportMicrosoftPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportMicrosoftPageAsync(string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "email" => ImportMicrosoftEmailPageAsync(connection, sourceRunReference, root, cancellationToken),
-            "calendar" => ImportMicrosoftEventPageAsync(connection, sourceRunReference, root, cancellationToken),
-            _ => ImportMicrosoftContactPageAsync(connection, sourceRunReference, root, cancellationToken),
+            "email" => ImportMicrosoftEmailPageAsync(sourceRunReference, root, cancellationToken),
+            "calendar" => ImportMicrosoftEventPageAsync(sourceRunReference, root, cancellationToken),
+            _ => ImportMicrosoftContactPageAsync(sourceRunReference, root, cancellationToken),
         };
 
     /// <inheritdoc />
-    public Task<int> ImportLinkedInPageAsync(SqliteConnection connection, string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportLinkedInPageAsync(string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "inbox" => ImportLinkedInMessagePageAsync(connection, sourceRunReference, root, cancellationToken),
-            _ => ImportLinkedInConnectionPageAsync(connection, sourceRunReference, root, cancellationToken),
+            "inbox" => ImportLinkedInMessagePageAsync(sourceRunReference, root, cancellationToken),
+            _ => ImportLinkedInConnectionPageAsync(sourceRunReference, root, cancellationToken),
         };
 
     private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
@@ -141,14 +133,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         NormalizeToUtc(DateTime.Parse(reader.GetString(5), CultureInfo.InvariantCulture)),
         NormalizeToUtc(DateTime.Parse(reader.GetString(6), CultureInfo.InvariantCulture)));
 
-    private static async Task<int> ImportMicrosoftEmailPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftEmailPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
             return 0;
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftEmail (
                 MessageId, ConversationId, InternetMessageId, Subject,
@@ -207,14 +199,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportMicrosoftEventPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftEventPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
             return 0;
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftEvent (
                 EventId, IcalUid, SeriesMasterId, Type, Subject, BodyPreview,
@@ -326,14 +318,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportMicrosoftContactPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftContactPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
             return 0;
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO MicrosoftContact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
@@ -389,14 +381,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportLinkedInConnectionPageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportLinkedInConnectionPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
             return 0;
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = CreateCommand();
         command.CommandText = """
             INSERT OR REPLACE INTO LinkedInConnection (
                 ProfileUrl, FirstName, LastName, FullName, Company, Position, ConnectedOn, EmailAddress,
@@ -450,14 +442,14 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         return count;
     }
 
-    private static async Task<int> ImportLinkedInMessagePageAsync(SqliteConnection connection, string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportLinkedInMessagePageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
             return 0;
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = CreateCommand();
         command.CommandText = """
             INSERT INTO LinkedInMessage (
                 ConversationId, SentAtUtc, Subject, ConversationTitle, Folder, FromName, ToName,
@@ -526,23 +518,6 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
         }
 
         return count;
-    }
-
-    private static SqliteCommand CreateCommand(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
-    {
-        var command = connection.CreateCommand();
-        if (transaction is not null)
-        {
-            command.Transaction = transaction;
-        }
-
-        command.CommandText = sql;
-        foreach ((string name, object? value) in parameters)
-        {
-            command.Parameters.AddWithValue(name, value ?? DBNull.Value);
-        }
-
-        return command;
     }
 
     private static void AddParams(SqliteCommand command, params string[] names)
@@ -734,4 +709,5 @@ public sealed class SqliteRawRepositoryForImport(string databasePath) : SqliteMa
 
         return document.DocumentNode.InnerText;
     }
+
 }
