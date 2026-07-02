@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using Microsoft.Data.Sqlite;
 
 namespace Summerdawn.Evelyn.Database;
@@ -38,6 +40,11 @@ public abstract class SqliteRepository(string databasePath) : IDisposable, IAsyn
     /// </summary>
     public async Task<int> CountAsync(string tableName, CancellationToken cancellationToken = default)
     {
+        if (!Regex.IsMatch(tableName, @"^[A-Za-z_][A-Za-z0-9_]*$"))
+        {
+            throw new ArgumentException("The table name must be a simple SQL identifier.", nameof(tableName));
+        }
+
         await using var command = CreateCommand($"SELECT COUNT(*) FROM {tableName}");
         return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
     }

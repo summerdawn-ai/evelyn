@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -39,6 +41,12 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// </summary>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default)
     {
+        // We are not doing a deeper guard because the database is already opened read-only.
+        if (!Regex.IsMatch(sql, @"^\s*(?:--[^\r\n]*\r?\n|/\*.*?\*/\s*)*(?:SELECT|WITH)\b", RegexOptions.IgnoreCase | RegexOptions.Singleline))
+        {
+            throw new ArgumentException("Only SELECT and WITH queries are allowed.", nameof(sql));
+        }
+
         var connectionStringBuilder = new SqliteConnectionStringBuilder($"Data Source={DatabasePath}")
         {
             Mode = SqliteOpenMode.ReadOnly,

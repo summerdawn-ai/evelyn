@@ -1,4 +1,4 @@
-﻿﻿namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
 /// Represents the provider-specific resume details persisted for a direct Microsoft import run.
