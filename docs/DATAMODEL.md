@@ -30,10 +30,10 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 ```mermaid
 flowchart LR
   subgraph RAW["raw.db"]
-    IR["ImportRun"]
-    RC["Contact"]
-    EM["EmailMessage"]
-    CE["CalendarEvent"]
+    IR["Run"]
+    RC["MicrosoftContact"]
+    EM["MicrosoftEmail"]
+    CE["MicrosoftEvent"]
     LC["LinkedInConnection"]
     LM["LinkedInMessage"]
   end
@@ -83,10 +83,10 @@ flowchart LR
 
 | Table | Record | Purpose |
 | --- | --- | --- |
-| [`ImportRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/ImportRun.sql) | *(no dedicated record type)* | Import run metadata |
-| [`Contact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Contact.sql) | [`MicrosoftContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftContactRecord.cs) | Raw Microsoft contacts |
-| [`EmailMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/EmailMessage.sql) | [`MicrosoftEmailRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEmailRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
-| [`CalendarEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/CalendarEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
+| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | Direct-import run state and provider-specific checkpoint; one row per import invocation |
+| [`MicrosoftContact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftContact.sql) | [`MicrosoftContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftContactRecord.cs) | Raw Microsoft contacts |
+| [`MicrosoftEmail`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEmail.sql) | [`MicrosoftEmailRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEmailRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
+| [`MicrosoftEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
 | [`LinkedInConnection`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInConnection.sql) | [`LinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInConnectionRecord.cs) | Raw LinkedIn connections |
 | [`LinkedInMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInMessage.sql) | [`LinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
 
@@ -101,7 +101,6 @@ flowchart LR
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
 | [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
 | [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
-| [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionForQuery.sql) | Query-facing interaction projection that excludes confidential and irrelevant rows |
 | [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
 | [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
 | [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
@@ -166,7 +165,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Value` | `TEXT` | No | Normalized identity payload when the source provides one; null is allowed for value-less interaction participants |
 | `SourceCreatedUtc` | `TEXT` | No | When this identity was created in the source system, not row lifetime |
 
-In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, and `CreatedUtc`.
+In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, `CreatedUtc`, and `LastUpdatedUtc`.
 
 This table stores the concrete identities that can point at a person, such as an Microsoft contact ID, a LinkedIn profile URL, an email address, an interaction-participant identity, or an interaction mention. Multiple identities can later resolve to the same contact.
 

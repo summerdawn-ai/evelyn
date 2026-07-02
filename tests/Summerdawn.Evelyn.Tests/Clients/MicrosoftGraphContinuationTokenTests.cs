@@ -1,5 +1,3 @@
-using Summerdawn.Evelyn.Import;
-
 namespace Summerdawn.Evelyn.Clients;
 public sealed class MicrosoftGraphContinuationTokenTests
 {
@@ -9,7 +7,7 @@ public sealed class MicrosoftGraphContinuationTokenTests
         var overallStart = DateTime.ParseAsUtc("2020-01-01T00:00:00Z");
         var overallEnd = DateTime.ParseAsUtc("2026-01-01T00:00:00Z");
 
-        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftDownloadResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
+        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftImportResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
 
         Assert.True(token.IsCalendar);
         Assert.Equal(overallStart.ToString("O"), token.OverallStartDateTime);
@@ -25,7 +23,7 @@ public sealed class MicrosoftGraphContinuationTokenTests
     {
         var overallStart = DateTime.ParseAsUtc("2020-01-01T00:00:00Z");
         var overallEnd = DateTime.ParseAsUtc("2026-01-01T00:00:00Z");
-        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftDownloadResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
+        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftImportResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
 
         var next = token.Advance("https://graph.microsoft.com/v1.0/users/user@example.com/calendar/calendarView?startDateTime=2021-01-02T00%3A00%3A00.0000000Z&endDateTime=2026-01-01T00%3A00%3A00.0000000Z&%24skiptoken=abc");
         string requestedUrl = Uri.UnescapeDataString(next.RequestUrl);
@@ -44,7 +42,7 @@ public sealed class MicrosoftGraphContinuationTokenTests
     {
         var overallStart = DateTime.ParseAsUtc("2015-01-01T00:00:00Z");
         var overallEnd = DateTime.ParseAsUtc("2026-01-01T00:00:00Z");
-        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftDownloadResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
+        var token = MicrosoftGraphContinuationToken.Create("user@example.com", MicrosoftImportResource.Calendar, null, null, overallStart.ToString("O"), overallEnd.ToString("O"), 200);
 
         var slices = new List<(string Start, string End)>();
         while (!token.IsDone)

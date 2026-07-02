@@ -1,9 +1,9 @@
-namespace Summerdawn.Evelyn.Import;
+﻿﻿namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
 /// Represents the provider-specific resume details persisted for a direct Microsoft import run.
 /// </summary>
-public sealed record MicrosoftDirectImportDetails
+public sealed record MicrosoftImportDetails
 {
     /// <summary>
     /// Gets the Microsoft Graph user identifier for the run.

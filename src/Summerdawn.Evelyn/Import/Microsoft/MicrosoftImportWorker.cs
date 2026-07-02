@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -9,8 +9,8 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.
 /// </summary>
-public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport rawRepository, MicrosoftGraphPageClient pageClient,
-     IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftDirectImportWorker> logger)
+public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepository, MicrosoftGraphPageClient pageClient,
+     IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftImportWorker> logger)
 {
     private const int DefaultPageSize = 200;
 
@@ -33,14 +33,14 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <param name="endDateTimeUtc">The optional calendar range end for full imports.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(MicrosoftDownloadResource resource, DirectImportMode mode, Guid? resumeRunId = null,
+    public async Task<Guid> RunAsync(MicrosoftImportResource resource, ImportMode mode, Guid? resumeRunId = null,
         DateTime? fromTimestampUtc = null, string? filter = null, string? select = null, DateTime? startDateTimeUtc = null, DateTime? endDateTimeUtc = null,
         CancellationToken cancellationToken = default)
     {
         logger.LogDebug("Starting direct Microsoft import worker for {Resource} in {Mode} mode.", resource, mode);
 
         // Keep full-mode overrides constrained to fresh runs so resumed and incremental runs cannot silently change their scope.
-        if (mode != DirectImportMode.Full && (!string.IsNullOrWhiteSpace(filter) || !string.IsNullOrWhiteSpace(select) || startDateTimeUtc.HasValue || endDateTimeUtc.HasValue))
+        if (mode != ImportMode.Full && (!string.IsNullOrWhiteSpace(filter) || !string.IsNullOrWhiteSpace(select) || startDateTimeUtc.HasValue || endDateTimeUtc.HasValue))
         {
             throw new InvalidOperationException("Filter, select, and calendar range overrides are only supported for full Microsoft imports.");
         }
@@ -74,8 +74,8 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
                     try
                     {
                         // Persist the page import and the checkpoint together so resume never advances past data that did not reach raw.db.
-                        await rawRepository.ImportMicrosoftPageAsync(CreateSourceRunReference(runId), resourceName, document.RootElement, cancellationToken);
-                        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Running.ToString(),
+                        await rawRepository.ImportMicrosoftPageAsync(CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
+                        await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                             Serialize(checkpointDetails), null, cancellationToken);
                         await rawRepository.CommitTransactionAsync(cancellationToken);
                         details = checkpointDetails;
@@ -85,10 +85,10 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
                         // Roll back the raw write first, then persist the last known-good checkpoint plus the provider error details.
                         await rawRepository.RollbackTransactionAsync(cancellationToken);
                         logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-                        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
+                        await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                             SerializeRunError(ex), cancellationToken);
                         logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
-                            runId, DirectImportRunState.Faulted, details.LastCompletedPageNumber);
+                            runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
                         return runId;
                     }
                 }
@@ -101,7 +101,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
                         ContinuationToken = page.ContinuationToken,
                     };
 
-                    await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Running.ToString(),
+                    await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                         Serialize(checkpointDetails), null, cancellationToken);
                     details = checkpointDetails;
                 }
@@ -115,35 +115,35 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
             // Persist the pre-page checkpoint on download failure because no new data reached the raw tables.
             int pageNumber = details.LastCompletedPageNumber + 1;
             logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-            await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Faulted.ToString(), Serialize(details),
+            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                 SerializeRunError(ex), cancellationToken);
             logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
-                runId, DirectImportRunState.Faulted, details.LastCompletedPageNumber);
+                runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
             return runId;
         }
 
         // Clear the cursor on completion so resume cannot restart a run that has already fully finished.
         details.ContinuationToken = null;
-        await rawRepository.UpdateRunAsync(runId, DirectImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
+        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
         logger.LogInformation("Completed Microsoft import run {RunId}: state={State}, pages={PageCount}.",
-            runId, DirectImportRunState.Completed, details.LastCompletedPageNumber);
+            runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
     }
 
     /// <summary>
     /// Restores or creates the provider-specific details record that backs one direct Microsoft run.
     /// </summary>
-    private async Task<(Guid RunId, MicrosoftDirectImportDetails Details)> InitializeRunAsync(MicrosoftDownloadResource resource, string runType,
-        DirectImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, string? filter, string? select, DateTime? startDateTimeUtc, DateTime? endDateTimeUtc,
+    private async Task<(Guid RunId, MicrosoftImportDetails Details)> InitializeRunAsync(MicrosoftImportResource resource, string runType,
+        ImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, string? filter, string? select, DateTime? startDateTimeUtc, DateTime? endDateTimeUtc,
         CancellationToken cancellationToken)
     {
-        if (mode == DirectImportMode.Resume)
+        if (mode == ImportMode.Resume)
         {
             // Resume mode restores the stored details first so the worker continues from the last persisted checkpoint.
             var existingRun = resumeRunId.HasValue
                 ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
                 : await rawRepository.LoadLatestRunAsync(runType,
-                    [DirectImportRunState.Running.ToString(), DirectImportRunState.Faulted.ToString()], cancellationToken);
+                    [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
 
             if (existingRun is null)
             {
@@ -151,12 +151,12 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
             }
 
             var details = Deserialize(existingRun.DetailsJson);
-            await rawRepository.UpdateRunAsync(existingRun.Id, DirectImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
+            await rawRepository.UpdateRunAsync(existingRun.Id, ImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
             return (existingRun.Id, details);
         }
 
         // Fresh runs either derive a baseline from the last completed run or start from the full request shape.
-        var newDetails = mode == DirectImportMode.Incremental
+        var newDetails = mode == ImportMode.Incremental
             ? await CreateIncrementalDetailsAsync(resource, runType, fromTimestampUtc, cancellationToken)
             : CreateFullDetails(resource, filter, select, startDateTimeUtc, endDateTimeUtc);
 
@@ -167,7 +167,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Builds the details record for an incremental Microsoft run.
     /// </summary>
-    private async Task<MicrosoftDirectImportDetails> CreateIncrementalDetailsAsync(MicrosoftDownloadResource resource, string runType,
+    private async Task<MicrosoftImportDetails> CreateIncrementalDetailsAsync(MicrosoftImportResource resource, string runType,
         DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         DateTime baselineUtc;
@@ -177,7 +177,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
         }
         else
         {
-            var completedRun = await rawRepository.LoadLatestRunAsync(runType, [DirectImportRunState.Completed.ToString()], cancellationToken);
+            var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
             if (completedRun is null)
             {
                 return CreateFullDetails(resource, filter: null, select: null, start: null, end: null);
@@ -186,7 +186,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
             baselineUtc = completedRun.CreatedAtUtc;
         }
 
-        if (resource == MicrosoftDownloadResource.Calendar)
+        if (resource == MicrosoftImportResource.Calendar)
         {
             // Calendar incremental imports use a safety overlap because calendarView does not support last-modified filtering.
             var nowUtc = DateTime.UtcNow;
@@ -203,7 +203,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Builds the details record for a full Microsoft run.
     /// </summary>
-    private MicrosoftDirectImportDetails CreateFullDetails(MicrosoftDownloadResource resource, string? filter, string? select, DateTime? start, DateTime? end)
+    private MicrosoftImportDetails CreateFullDetails(MicrosoftImportResource resource, string? filter, string? select, DateTime? start, DateTime? end)
     {
         _ = options.Value.TenantId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:TenantId' configuration.");
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
@@ -231,7 +231,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
         string? endIso = end?.ToUniversalTime().ToString("O");
         string effectiveSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
 
-        return new MicrosoftDirectImportDetails
+        return new MicrosoftImportDetails
         {
             UserId = userId,
             Filter = normalizedFilter,
@@ -247,11 +247,11 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Recreates the page stream for a fresh or resumed Microsoft direct import.
     /// </summary>
-    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftDownloadResource resource, DirectImportMode mode, MicrosoftDirectImportDetails details,
+    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftImportResource resource, ImportMode mode, MicrosoftImportDetails details,
         CancellationToken cancellationToken)
     {
         // Resumed runs prefer the stored cursor, but the very first page can still be retried from the original request shape.
-        if (mode == DirectImportMode.Resume)
+        if (mode == ImportMode.Resume)
         {
             if (!string.IsNullOrWhiteSpace(details.ContinuationToken))
             {
@@ -271,14 +271,14 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Deserializes one persisted Microsoft direct-import details record.
     /// </summary>
-    private static MicrosoftDirectImportDetails Deserialize(string detailsJson) =>
-        JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(detailsJson, JsonOptions)
+    private static MicrosoftImportDetails Deserialize(string detailsJson) =>
+        JsonSerializer.Deserialize<MicrosoftImportDetails>(detailsJson, JsonOptions)
         ?? throw new InvalidOperationException("Failed to deserialize Microsoft direct import details.");
 
     /// <summary>
     /// Serializes one Microsoft direct-import details record for persistence.
     /// </summary>
-    private static string Serialize(MicrosoftDirectImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
+    private static string Serialize(MicrosoftImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
 
     /// <summary>
     /// Serializes one provider exception into the compact error details stored on the run row.
@@ -297,12 +297,12 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Builds the stable provider/resource discriminator stored on the raw run row.
     /// </summary>
-    private static string BuildRunType(MicrosoftDownloadResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
+    private static string BuildRunType(MicrosoftImportResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
 
     /// <summary>
     /// Builds the synthetic direct-import source reference stored on imported raw rows.
     /// </summary>
-    private static string CreateSourceRunReference(Guid runId) => $"run://{runId:D}";
+    private static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
 
     /// <summary>
     /// Computes the final UTC instant of the calendar day containing the supplied time.
@@ -313,7 +313,7 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
     /// <summary>
     /// Maps one Microsoft resource enum to its manifest name, endpoint, and default select clause.
     /// </summary>
-    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftDownloadResource resource)
+    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftImportResource resource)
     {
         const string defaultEmailSelect =
             "id,changeKey,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
@@ -332,8 +332,8 @@ public sealed class MicrosoftDirectImportWorker(IEvelynRawRepositoryForImport ra
 
         return resource switch
         {
-            MicrosoftDownloadResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
-            MicrosoftDownloadResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
+            MicrosoftImportResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
+            MicrosoftImportResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
             _ => new MicrosoftResourceDefinition("contacts", "contacts", defaultContactsSelect),
         };
     }

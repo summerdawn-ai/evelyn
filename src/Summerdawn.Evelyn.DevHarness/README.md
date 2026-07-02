@@ -22,8 +22,8 @@ evelyn-dev convert
 # arguments plus settings and verbose
 evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json" --verbose
 
-# null placeholder to skip an optional argument
-evelyn-dev download-microsoft --arguments calendar null null null 2025-01-01 2025-06-01
+# null placeholder to skip the optional filter while still supplying later arguments
+evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025-01-01T00:00:00Z 2025-06-01T00:00:00Z
 ```
 
 ### Database Setup
@@ -34,28 +34,18 @@ evelyn-dev download-microsoft --arguments calendar null null null 2025-01-01 202
 | `create-db-derived` | `[path]` | Create `derived.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-shared` | `[path]` | Create `shared.db` at the configured default path or an override; fails if the target file already exists |
 
-### Download
-
-Downloads are stored under `<output>\Microsoft\<configured-user>\...` or `<output>\LinkedIn\<configured-user>\...`. `output` defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\Export` for Microsoft and `.\export\linkedin` for LinkedIn. If you used a custom export root, pass it back through `output` so the harness looks in the same place.
-
-| Command | Arguments | Description |
-|---|---|---|
-| `download-microsoft` | `<contacts\|email\|calendar> [output] [filter] [select] [start] [end]` | Download a Microsoft Graph resource; calendar ignores `filter` (the command fails if one is supplied) and defaults to a 20-year window ending today UTC, sliced into 5-year requests |
-| `download-microsoft-incremental` | `<contacts\|email\|calendar> [output]` | Reuse the newest completed Microsoft run with a new last-modified cutoff; calendar uses a 30-day overlap window instead of a filter |
-| `download-microsoft-resume` | `<contacts\|email\|calendar> [output] [run-name]` | Resume the latest or a specified Microsoft run |
-| `download-linkedin` | `<connections\|inbox> [output]` | Download a LinkedIn resource |
-| `download-linkedin-resume` | `<connections\|inbox> [output] [run-name]` | Resume the latest or a specified LinkedIn run |
-
 ### Import
 
-`export-dir` defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\Export`. When no run name is provided, the latest run for the selected resource is imported; when one is provided, it must match the folder name to import. Import only reads the configured connector account folder for that source system.
+Import commands stream connector pages directly into `raw.db` and track run state in the `Run` table. Each command logs the run identifier on completion so it can be used to resume a faulted run.
 
 | Command | Arguments | Description |
 |---|---|---|
-| `import-microsoft` | `<contacts\|email\|calendar> [export-dir] [run-name]` | Import a Microsoft export into `raw.db` |
-| `import-linkedin` | `<connections\|inbox> [export-dir] [run-name]` | Import a LinkedIn export into `raw.db` |
-| `import-direct-microsoft` | `<contacts\|email\|calendar> [full [filter] [select] [start-utc] [end-utc], incremental [from-timestamp-utc], or resume [resume-run-id]]` | Download and import Microsoft pages directly into `raw.db` while persisting run progress in `Run`; full mode mirrors the legacy Microsoft download request shape except for `output` |
-| `import-direct-linkedin` | `<connections\|inbox> [full\|incremental\|resume] [resume-run-id] [from-timestamp-utc]` | Download and import LinkedIn pages directly into `raw.db` while persisting run progress in `Run` |
+| `import-microsoft` | `<contacts\|email\|calendar> [filter] [select] [start-date-time-utc] [end-date-time-utc]` | Full Microsoft import: stream all pages for the resource into `raw.db`; `filter` and `select` apply to full imports, `start-date-time-utc`/`end-date-time-utc` override the calendar window, and calendar defaults to a 20-year window ending today UTC |
+| `import-microsoft-incremental` | `<contacts\|email\|calendar> [from-timestamp-utc]` | Incremental Microsoft import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; calendar falls back to a 30-day overlap window |
+| `import-microsoft-resume` | `<contacts\|email\|calendar> [resume-run-id]` | Resume the latest `Running` or `Faulted` Microsoft run, or the run identified by `resume-run-id` |
+| `import-linkedin` | `<connections\|inbox>` | Full LinkedIn import: stream all pages for the resource into `raw.db` |
+| `import-linkedin-incremental` | `<inbox> [from-timestamp-utc]` | Incremental LinkedIn inbox import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; connections are not supported for incremental mode |
+| `import-linkedin-resume` | `<connections\|inbox> [resume-run-id]` | Resume the latest `Running` or `Faulted` LinkedIn run, or the run identified by `resume-run-id` |
 
 ### Conversion
 

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS MicrosoftEvent (
     CreatedAtUtc        TEXT,
     LastModifiedAtUtc   TEXT,
     AttendeesJson       TEXT NOT NULL DEFAULT '[]',
-    SourceRunFolder     TEXT NOT NULL,
+    RunReference        TEXT NOT NULL,
     RawJson             TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_StartAtUtc ON MicrosoftEvent (StartAtUtc);

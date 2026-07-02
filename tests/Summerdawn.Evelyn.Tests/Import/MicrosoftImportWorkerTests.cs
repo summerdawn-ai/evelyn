@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
@@ -7,7 +7,8 @@ using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Import;
 
 namespace Summerdawn.Evelyn.Tests.Import;
-public sealed class MicrosoftDirectImportWorkerTests
+
+public sealed class MicrosoftImportWorkerTests
 {
     [Fact]
     public async Task RunAsync_HappyPath_CompletesRunAndWritesData()
@@ -16,7 +17,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateMicrosoftWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out _);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
 
         // Confirm the run completed and that the raw contact row was written.
         var run = await fixture.LoadRunAsync(runId);
@@ -36,7 +37,7 @@ public sealed class MicrosoftDirectImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
 
         // The first page should persist, but the run must end faulted.
         var run = await fixture.LoadRunAsync(runId);
@@ -56,11 +57,11 @@ public sealed class MicrosoftDirectImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
 
         // The checkpoint should still point at the last durable good page.
         var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         Assert.NotNull(details);
         Assert.Equal(1, details.LastCompletedPageNumber);
@@ -77,7 +78,7 @@ public sealed class MicrosoftDirectImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
-        var runId = await firstWorker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full);
+        var runId = await firstWorker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
         var firstRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(firstRun);
         Assert.Equal("Faulted", firstRun.State);
@@ -86,7 +87,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
 
-        var resumedRunId = await resumeWorker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Resume, resumeRunId: runId);
+        var resumedRunId = await resumeWorker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Resume, resumeRunId: runId);
 
         // The same run id should complete and now contain both contact rows.
         Assert.Equal(runId, resumedRunId);
@@ -106,7 +107,7 @@ public sealed class MicrosoftDirectImportWorkerTests
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
             out var recorder);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
 
         // Validate both the request URL and the persisted filter metadata.
         Assert.Single(recorder.RequestUris);
@@ -114,7 +115,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.Contains($"lastModifiedDateTime ge {fromTimestampUtc:O}", requestedUri);
 
         var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(details);
         Assert.Equal($"lastModifiedDateTime ge {fromTimestampUtc:O}", details.Filter);
     }
@@ -130,7 +131,7 @@ public sealed class MicrosoftDirectImportWorkerTests
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
             out var recorder);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Contacts, DirectImportMode.Full, filter: filter, select: select);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full, filter: filter, select: select);
 
         // The Graph URL and stored details should both reflect the explicit overrides.
         Assert.Single(recorder.RequestUris);
@@ -139,7 +140,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.Contains($"$select={select}", requestedUri);
 
         var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         Assert.NotNull(details);
         Assert.Equal(filter, details.Filter);
@@ -157,7 +158,7 @@ public sealed class MicrosoftDirectImportWorkerTests
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("event-1"))),
             out var recorder);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Calendar, DirectImportMode.Full, startDateTimeUtc: startDateTimeUtc, endDateTimeUtc: endDateTimeUtc);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, ImportMode.Full, startDateTimeUtc: startDateTimeUtc, endDateTimeUtc: endDateTimeUtc);
 
         // The outgoing request and persisted details should preserve the requested time window.
         Assert.Single(recorder.RequestUris);
@@ -166,7 +167,7 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.Contains($"endDateTime={endDateTimeUtc:O}", requestedUri);
 
         var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         Assert.NotNull(details);
         Assert.Equal(startDateTimeUtc.ToString("O"), details.StartDateTime);
@@ -183,11 +184,11 @@ public sealed class MicrosoftDirectImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("event-1", "https://graph.microsoft.com/v1.0/users/user@example.com/calendar/calendarView?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftDownloadResource.Calendar, DirectImportMode.Full);
+        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, ImportMode.Full);
 
         // The stored continuation token should carry the overall window and current slice metadata.
         var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftDirectImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         Assert.NotNull(details);
         Assert.StartsWith("https://graph.microsoft.com/v1.0/users/user@example.com/calendar/calendarView?page=2|start=", details.ContinuationToken);
@@ -196,13 +197,13 @@ public sealed class MicrosoftDirectImportWorkerTests
         Assert.Contains("&sliceEnd=", details.ContinuationToken);
     }
 
-    private static MicrosoftDirectImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
+    private static MicrosoftImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
     {
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));
         var pageClient = new MicrosoftGraphPageClient(client, NullLogger<MicrosoftGraphPageClient>.Instance);
         var options = Options.Create(new MicrosoftConnectorOptions { TenantId = "tenant-id", UserId = "user@example.com" });
-        return new MicrosoftDirectImportWorker(repository, pageClient, options, NullLogger<MicrosoftDirectImportWorker>.Instance);
+        return new MicrosoftImportWorker(repository, pageClient, options, NullLogger<MicrosoftImportWorker>.Instance);
     }
 
     private static string CreateMicrosoftContactsPage(string contactId, string? nextLink = null)

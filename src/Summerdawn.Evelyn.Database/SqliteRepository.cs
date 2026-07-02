@@ -25,7 +25,7 @@ public abstract class SqliteRepository(string databasePath) : IDisposable, IAsyn
     /// <summary>
     /// Opens and returns a new connection to the database.
     /// </summary>
-    public SqliteConnection OpenConnection()
+    protected SqliteConnection OpenConnection()
     {
         var connection = new SqliteConnection(connectionString);
         connection.Open();

@@ -89,9 +89,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        switch (GetTypedArgument<MicrosoftDownloadResource>(arguments, 0))
+        switch (GetTypedArgument<MicrosoftImportResource>(arguments, 0))
         {
-            case MicrosoftDownloadResource.Contacts:
+            case MicrosoftImportResource.Contacts:
                 {
                     var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
                     WriteKeyValue("source_contacts_total", result.SourceContactCount);
@@ -102,7 +102,7 @@ internal sealed class CommandHandler(IServiceProvider services)
                     return;
                 }
 
-            case MicrosoftDownloadResource.Email:
+            case MicrosoftImportResource.Email:
                 {
                     var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
                     WriteKeyValue("source_messages_total", result.SourceMessageCount);
@@ -113,7 +113,7 @@ internal sealed class CommandHandler(IServiceProvider services)
                     return;
                 }
 
-            case MicrosoftDownloadResource.Calendar:
+            case MicrosoftImportResource.Calendar:
                 {
                     var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
                     WriteKeyValue("source_events_total", result.SourceEventCount);
@@ -135,9 +135,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        switch (GetTypedArgument<LinkedInDownloadResource>(arguments, 0))
+        switch (GetTypedArgument<LinkedInImportResource>(arguments, 0))
         {
-            case LinkedInDownloadResource.Connections:
+            case LinkedInImportResource.Connections:
                 {
                     var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
                     WriteKeyValue("source_connections_total", result.SourceConnectionCount);
@@ -147,7 +147,7 @@ internal sealed class CommandHandler(IServiceProvider services)
                     return;
                 }
 
-            case LinkedInDownloadResource.Inbox:
+            case LinkedInImportResource.Inbox:
                 {
                     var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
                     WriteKeyValue("source_messages_total", result.SourceMessageCount);
@@ -378,169 +378,78 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Downloads LinkedIn export data.
+    /// Imports one LinkedIn resource resume into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task DownloadLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var service = services.GetRequiredService<DownloadService>();
-        return service.DownloadLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1),
-            cancellationToken);
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Resume,
+            resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// Downloads Microsoft Graph export data.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task DownloadMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<DownloadService>();
-        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
-        string? output = GetOptionalStringArgument(arguments, 1);
-        string? filter = GetOptionalStringArgument(arguments, 2);
-        string? select = GetOptionalStringArgument(arguments, 3);
-        var start = GetOptionalDateTimeArgument(arguments, 4);
-        var end = GetOptionalDateTimeArgument(arguments, 5);
-        return service.DownloadMicrosoftAsync(resource, output, filter, select, start, end, cancellationToken);
-    }
-
-    /// <summary>
-    /// Downloads Microsoft Graph export data incrementally from the latest completed run.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task DownloadMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<DownloadService>();
-        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
-        string? output = GetOptionalStringArgument(arguments, 1);
-        return service.DownloadMicrosoftIncrementalAsync(resource, output, cancellationToken);
-    }
-
-    /// <summary>
-    /// Resumes LinkedIn export data.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ResumeLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<DownloadService>();
-        string? output = GetOptionalStringArgument(arguments, 1);
-        string? runName = GetOptionalStringArgument(arguments, 2);
-        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInDownloadResource>(arguments, 0), output, runName, cancellationToken);
-    }
-
-    /// <summary>
-    /// Resumes Microsoft Graph export data.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ResumeMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<DownloadService>();
-        string? output = GetOptionalStringArgument(arguments, 1);
-        string? runName = GetOptionalStringArgument(arguments, 2);
-        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftDownloadResource>(arguments, 0), output, runName, cancellationToken);
-    }
-
-    /// <summary>
-    /// Imports one LinkedIn export resource into the Evelyn database.
+    /// Imports one LinkedIn resource into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(
-            GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1),
-            GetOptionalStringArgument(arguments, 2),
-            cancellationToken);
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Full, cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// Imports one Microsoft export resource into the Evelyn database.
+    /// Imports one LinkedIn resource incrementally into raw tables.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportLinkedInIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Incremental,
+            fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports one Microsoft resource into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(
-            GetTypedArgument<MicrosoftDownloadResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1),
-            GetOptionalStringArgument(arguments, 2),
-            cancellationToken);
+        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Full,
+            filter: GetOptionalStringArgument(arguments, 1),
+            select: GetOptionalStringArgument(arguments, 2),
+            startDateTimeUtc: GetOptionalDateTimeArgument(arguments, 3),
+            endDateTimeUtc: GetOptionalDateTimeArgument(arguments, 4),
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// Imports one Microsoft resource directly into raw tables without filesystem artifacts.
+    /// Imports one Microsoft resource incrementally into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ImportDirectMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    public Task ImportMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var service = services.GetRequiredService<DirectImportService>();
-        var resource = GetTypedArgument<MicrosoftDownloadResource>(arguments, 0);
-        var mode = ParseDirectImportMode(GetOptionalStringArgument(arguments, 1));
-
-        Guid? resumeRunId = null;
-        DateTime? fromTimestampUtc = null;
-        string? filter = null;
-        string? select = null;
-        DateTime? startDateTimeUtc = null;
-        DateTime? endDateTimeUtc = null;
-
-        switch (mode)
-        {
-            case DirectImportMode.Resume:
-                resumeRunId = GetOptionalGuidArgument(arguments, 2);
-                break;
-            case DirectImportMode.Incremental:
-                fromTimestampUtc = GetOptionalDateTimeArgument(arguments, 2);
-                break;
-            default:
-                filter = GetOptionalStringArgument(arguments, 2);
-                select = GetOptionalStringArgument(arguments, 3);
-                startDateTimeUtc = GetOptionalDateTimeArgument(arguments, 4);
-                endDateTimeUtc = GetOptionalDateTimeArgument(arguments, 5);
-                break;
-        }
-
-        var runId = await service.ImportMicrosoftAsync(
-            resource,
-            mode,
-            resumeRunId,
-            fromTimestampUtc,
-            filter,
-            select,
-            startDateTimeUtc,
-            endDateTimeUtc,
-            cancellationToken);
-
-        WriteKeyValue("run-id", runId);
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Incremental,
+            fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// Imports one LinkedIn resource directly into raw tables without filesystem artifacts.
+    /// Imports one Microsoft resource resume into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ImportDirectLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    public Task ImportMicrosoftResumeAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var service = services.GetRequiredService<DirectImportService>();
-        var mode = ParseDirectImportMode(GetOptionalStringArgument(arguments, 1));
-        var runId = await service.ImportLinkedInAsync(
-            GetTypedArgument<LinkedInDownloadResource>(arguments, 0),
-            mode,
-            GetOptionalGuidArgument(arguments, 2),
-            GetOptionalDateTimeArgument(arguments, 3),
-            cancellationToken);
-
-        WriteKeyValue("run-id", runId);
+        var service = services.GetRequiredService<ImportService>();
+        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Resume,
+            resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
     private static T GetTypedArgument<T>(string[] arguments, int index)
@@ -565,14 +474,12 @@ internal sealed class CommandHandler(IServiceProvider services)
 
     private static string? GetOptionalStringArgument(string[] arguments, int index)
     {
-        if (arguments.Length <= index)
+        if (arguments.Length <= index || arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
-            ? null
-            : arguments[index];
+        return arguments[index];
     }
 
     private static DateTime? GetOptionalDateTimeArgument(string[] arguments, int index)
@@ -597,16 +504,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         return Guid.Parse(arguments[index]);
     }
 
-    private static DirectImportMode ParseDirectImportMode(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return DirectImportMode.Full;
-        }
-
-        return Enum.Parse<DirectImportMode>(value, ignoreCase: true);
-    }
-
     private static T ConvertArgument<T>(string value)
     {
         var targetType = typeof(T);
@@ -621,9 +518,9 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)(object)DateTime.ParseAsUtc(value);
         }
 
-        if (targetType == typeof(LinkedInDownloadResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
+        if (targetType == typeof(LinkedInImportResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
         {
-            return (T)(object)LinkedInDownloadResource.Inbox;
+            return (T)(object)LinkedInImportResource.Inbox;
         }
 
         if (targetType.IsEnum)

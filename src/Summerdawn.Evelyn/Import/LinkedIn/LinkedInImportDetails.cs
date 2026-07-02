@@ -1,9 +1,9 @@
-namespace Summerdawn.Evelyn.Import;
+﻿﻿namespace Summerdawn.Evelyn.Import;
 
 /// <summary>
 /// Represents the provider-specific resume details persisted for a direct LinkedIn import run.
 /// </summary>
-public sealed record LinkedInDirectImportDetails
+public sealed record LinkedInImportDetails
 {
     /// <summary>
     /// Gets the LinkedIn user identifier for the run.

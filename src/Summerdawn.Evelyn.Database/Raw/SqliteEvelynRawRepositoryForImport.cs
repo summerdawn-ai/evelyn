@@ -112,20 +112,20 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
     }
 
     /// <inheritdoc />
-    public Task<int> ImportMicrosoftPageAsync(string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportMicrosoftPageAsync(string runReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "email" => ImportMicrosoftEmailPageAsync(sourceRunReference, root, cancellationToken),
-            "calendar" => ImportMicrosoftEventPageAsync(sourceRunReference, root, cancellationToken),
-            _ => ImportMicrosoftContactPageAsync(sourceRunReference, root, cancellationToken),
+            "email" => ImportMicrosoftEmailPageAsync(runReference, root, cancellationToken),
+            "calendar" => ImportMicrosoftEventPageAsync(runReference, root, cancellationToken),
+            _ => ImportMicrosoftContactPageAsync(runReference, root, cancellationToken),
         };
 
     /// <inheritdoc />
-    public Task<int> ImportLinkedInPageAsync(string sourceRunReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
+    public Task<int> ImportLinkedInPageAsync(string runReference, string resource, JsonElement root, CancellationToken cancellationToken = default) =>
         resource switch
         {
-            "inbox" => ImportLinkedInMessagePageAsync(sourceRunReference, root, cancellationToken),
-            _ => ImportLinkedInConnectionPageAsync(sourceRunReference, root, cancellationToken),
+            "inbox" => ImportLinkedInMessagePageAsync(runReference, root, cancellationToken),
+            _ => ImportLinkedInConnectionPageAsync(runReference, root, cancellationToken),
         };
 
     private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
@@ -137,7 +137,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         NormalizeToUtc(DateTime.Parse(reader.GetString(5), CultureInfo.InvariantCulture)),
         NormalizeToUtc(DateTime.Parse(reader.GetString(6), CultureInfo.InvariantCulture)));
 
-    private async Task<int> ImportMicrosoftEmailPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftEmailPageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -151,13 +151,13 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 MessageId, ConversationId, InternetMessageId, Subject,
                 BodyPreview,
                 FromName, FromAddress, SenderName, SenderAddress, SentAtUtc, ReceivedAtUtc, ChangeKey, CreatedAtUtc,
-                LastModifiedAtUtc, ParticipantsJson, SourceRunFolder, RawJson
+                LastModifiedAtUtc, ParticipantsJson, RunReference, RawJson
             )VALUES (
                 $message_id, $conversation_id, $internet_message_id, $subject,
                 $body_preview,
                 $from_name, $from_address, $sender_name, $sender_address,
                 $sent_at_utc, $received_at_utc, $change_key, $created_at_utc, $last_modified_at_utc,
-                $participants_json, $source_run_folder, $raw_json
+                $participants_json, $run_reference, $raw_json
             )
             """;
         AddParams(command, "$message_id", "$conversation_id", "$internet_message_id", "$subject",
@@ -165,7 +165,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             "$from_name", "$from_address", "$sender_name", "$sender_address",
             "$sent_at_utc", "$received_at_utc", "$change_key", "$created_at_utc", "$last_modified_at_utc",
             "$participants_json",
-            "$source_run_folder", "$raw_json");
+            "$run_reference", "$raw_json");
 
         int count = 0;
         foreach (var message in values.EnumerateArray())
@@ -198,7 +198,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 "$created_at_utc", Str(message, "createdDateTime"),
                 "$last_modified_at_utc", Str(message, "lastModifiedDateTime"),
                 "$participants_json", CreateEmailParticipantsJson(message),
-                "$source_run_folder", runFolder,
+                "$run_reference", runReference,
                 "$raw_json", message.GetRawText());
             await command.ExecuteNonQueryAsync(cancellationToken);
             count++;
@@ -207,7 +207,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         return count;
     }
 
-    private async Task<int> ImportMicrosoftEventPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftEventPageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -222,7 +222,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 BodyContentType, BodyContent, BodyText,
                 OrganizerName, OrganizerAddress, StartAtUtc, EndAtUtc, StartTimezone, EndTimezone, IsAllDay,
                 IsCancelled, IsOrganizer, ShowAs, LocationDisplayName, CategoriesJson, ChangeKey, CreatedAtUtc,
-                LastModifiedAtUtc, AttendeesJson, SourceRunFolder, RawJson) VALUES (
+                LastModifiedAtUtc, AttendeesJson, RunReference, RawJson) VALUES (
                 $event_id, $ical_uid, $series_master_id, $type,
                 $subject, $body_preview,
                 $body_content_type, $body_content, $body_text,
@@ -231,7 +231,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 $is_all_day, $is_cancelled, $is_organizer, $show_as,
                 $location_display_name, $categories_json,
                 $change_key, $created_at_utc, $last_modified_at_utc, $attendees_json,
-                $source_run_folder, $raw_json
+                $run_reference, $raw_json
             )
             """;
         AddParams(command,
@@ -243,7 +243,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             "$is_all_day", "$is_cancelled", "$is_organizer", "$show_as",
             "$location_display_name", "$categories_json",
             "$change_key", "$created_at_utc", "$last_modified_at_utc", "$attendees_json",
-            "$source_run_folder", "$raw_json");
+            "$run_reference", "$raw_json");
 
         int count = 0;
         foreach (var calendarEvent in values.EnumerateArray())
@@ -321,7 +321,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 "$created_at_utc", Str(calendarEvent, "createdDateTime"),
                 "$last_modified_at_utc", Str(calendarEvent, "lastModifiedDateTime"),
                 "$attendees_json", CreateCalendarAttendeesJson(calendarEvent),
-                "$source_run_folder", runFolder,
+                "$run_reference", runReference,
                 "$raw_json", calendarEvent.GetRawText());
             await command.ExecuteNonQueryAsync(cancellationToken);
             count++;
@@ -330,7 +330,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         return count;
     }
 
-    private async Task<int> ImportMicrosoftContactPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportMicrosoftContactPageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("value", out var values))
         {
@@ -343,13 +343,13 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             INSERT OR REPLACE INTO MicrosoftContact (
                 ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes, MobilePhone,
                 BusinessPhonesJson, HomePhonesJson, EmailAddressesJson, CategoriesJson, ChangeKey,
-                CreatedAtUtc, LastModifiedAtUtc, SourceRunFolder, RawJson) VALUES (
+                CreatedAtUtc, LastModifiedAtUtc, RunReference, RawJson) VALUES (
                 $contact_id, $display_name, $given_name, $surname,
                 $company_name, $job_title, $personal_notes, $mobile_phone,
                 $business_phones_json, $home_phones_json, $email_addresses_json,
                 $categories_json, $change_key,
                 $created_at_utc, $last_modified_at_utc,
-                $source_run_folder, $raw_json
+                $run_reference, $raw_json
             )
             """;
         AddParams(command,
@@ -358,7 +358,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             "$business_phones_json", "$home_phones_json", "$email_addresses_json",
             "$categories_json", "$change_key",
             "$created_at_utc", "$last_modified_at_utc",
-            "$source_run_folder", "$raw_json");
+            "$run_reference", "$raw_json");
 
         int count = 0;
         foreach (var contact in values.EnumerateArray())
@@ -387,7 +387,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 "$change_key", Str(contact, "changeKey"),
                 "$created_at_utc", Str(contact, "createdDateTime"),
                 "$last_modified_at_utc", Str(contact, "lastModifiedDateTime"),
-                "$source_run_folder", runFolder,
+                "$run_reference", runReference,
                 "$raw_json", contact.GetRawText());
             await command.ExecuteNonQueryAsync(cancellationToken);
             count++;
@@ -396,7 +396,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         return count;
     }
 
-    private async Task<int> ImportLinkedInConnectionPageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportLinkedInConnectionPageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -408,16 +408,16 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         command.CommandText = """
             INSERT OR REPLACE INTO LinkedInConnection (
                 ProfileUrl, FirstName, LastName, FullName, Company, Position, ConnectedOn, EmailAddress,
-                SourceRunFolder, RawJson) VALUES (
+                RunReference, RawJson) VALUES (
                 $profile_url, $first_name, $last_name, $full_name,
                 $company, $position, $connected_on, $email_address,
-                $source_run_folder, $raw_json
+                $run_reference, $raw_json
             )
             """;
         AddParams(command,
             "$profile_url", "$first_name", "$last_name", "$full_name",
             "$company", "$position", "$connected_on", "$email_address",
-            "$source_run_folder", "$raw_json");
+            "$run_reference", "$raw_json");
 
         int count = 0;
         foreach (var element in elements.EnumerateArray())
@@ -452,7 +452,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                     "$position", Str(snapshot, "Position"),
                     "$connected_on", connectedOn,
                     "$email_address", Str(snapshot, "Email Address"),
-                    "$source_run_folder", runFolder,
+                    "$run_reference", runReference,
                     "$raw_json", snapshot.GetRawText());
                 await command.ExecuteNonQueryAsync(cancellationToken);
                 count++;
@@ -462,7 +462,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         return count;
     }
 
-    private async Task<int> ImportLinkedInMessagePageAsync(string runFolder, JsonElement root, CancellationToken cancellationToken)
+    private async Task<int> ImportLinkedInMessagePageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
         if (!root.TryGetProperty("elements", out var elements))
         {
@@ -474,12 +474,12 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         command.CommandText = """
             INSERT INTO LinkedInMessage (
                 ConversationId, SentAtUtc, Subject, ConversationTitle, Folder, FromName, ToName,
-                SenderProfileUrl, RecipientProfileUrlsJson, AttachmentsJson, Content, SourceRunFolder, RawJson
+                SenderProfileUrl, RecipientProfileUrlsJson, AttachmentsJson, Content, RunReference, RawJson
             )VALUES (
                 $conversation_id, $sent_at_utc, $subject, $conversation_title, $folder,
                 $from_name, $to_name, $sender_profile_url,
                 $recipient_profile_urls_json, $attachments_json, $content,
-                $source_run_folder, $raw_json
+                $run_reference, $raw_json
             )
             ON CONFLICT (ConversationId, SentAtUtc, SenderProfileUrl, FromName) DO UPDATE SET
                 Subject = excluded.Subject,
@@ -489,14 +489,14 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 RecipientProfileUrlsJson = excluded.RecipientProfileUrlsJson,
                 AttachmentsJson = excluded.AttachmentsJson,
                 Content = excluded.Content,
-                SourceRunFolder = excluded.SourceRunFolder,
+                RunReference = excluded.RunReference,
                 RawJson = excluded.RawJson
             """;
         AddParams(command,
             "$conversation_id", "$sent_at_utc", "$subject", "$conversation_title", "$folder",
             "$from_name", "$to_name", "$sender_profile_url",
             "$recipient_profile_urls_json", "$attachments_json", "$content",
-            "$source_run_folder", "$raw_json");
+            "$run_reference", "$raw_json");
 
         int count = 0;
         foreach (var element in elements.EnumerateArray())
@@ -535,7 +535,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                     "$recipient_profile_urls_json", recipientProfileUrlsJson,
                     "$attachments_json", attachmentsJson,
                     "$content", Str(snapshot, "CONTENT"),
-                    "$source_run_folder", runFolder,
+                    "$run_reference", runReference,
                     "$raw_json", snapshot.GetRawText());
                 await command.ExecuteNonQueryAsync(cancellationToken);
                 count++;

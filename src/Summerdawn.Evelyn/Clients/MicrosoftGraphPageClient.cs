@@ -21,7 +21,7 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
     /// <param name="endDateTime">The optional overall calendar range end.</param>
     /// <param name="pageSize">The requested Microsoft Graph page size.</param>
     /// <param name="cancellationToken">Cancels the page stream.</param>
-    public async IAsyncEnumerable<MicrosoftPageResult> GetPagesAsync(MicrosoftDownloadResource resource, string userId, string? filter = null, string? select = null,
+    public async IAsyncEnumerable<MicrosoftPageResult> GetPagesAsync(MicrosoftImportResource resource, string userId, string? filter = null, string? select = null,
         string? startDateTime = null, string? endDateTime = null, int pageSize = 200,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {

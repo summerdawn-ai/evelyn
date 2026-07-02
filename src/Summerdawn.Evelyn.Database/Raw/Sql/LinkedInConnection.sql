@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS LinkedInConnection (
     Position        TEXT,
     ConnectedOn     TEXT,
     EmailAddress    TEXT,
-    SourceRunFolder TEXT NOT NULL,
+    RunReference    TEXT NOT NULL,
     RawJson         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS IX_LinkedInConnection_ConnectedOn ON LinkedInConnection (ConnectedOn);

@@ -60,7 +60,7 @@ public sealed class LinkedInDmaPageClient(HttpClient client)
     /// <param name="resource">The LinkedIn resource to fetch.</param>
     /// <param name="resumeFrom">The optional persisted page cursor to resume from. Defaults to the first page.</param>
     /// <param name="cancellationToken">Cancels the page stream.</param>
-    public async IAsyncEnumerable<LinkedInPageResult> GetPagesAsync(LinkedInDownloadResource resource, int resumeFrom = 0,
+    public async IAsyncEnumerable<LinkedInPageResult> GetPagesAsync(LinkedInImportResource resource, int resumeFrom = 0,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         // Translate the Evelyn resource enum into the DMA domain string once per stream.
@@ -86,9 +86,9 @@ public sealed class LinkedInDmaPageClient(HttpClient client)
     /// <summary>
     /// Maps one supported LinkedIn resource to the DMA domain value required by the API.
     /// </summary>
-    private static string GetDomain(LinkedInDownloadResource resource) => resource switch
+    private static string GetDomain(LinkedInImportResource resource) => resource switch
     {
-        LinkedInDownloadResource.Inbox => "INBOX",
+        LinkedInImportResource.Inbox => "INBOX",
         _ => "CONNECTIONS",
     };
 

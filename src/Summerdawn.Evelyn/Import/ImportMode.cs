@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Specifies how a direct import worker initializes provider pagination state.
 /// </summary>
-public enum DirectImportMode
+public enum ImportMode
 {
     /// <summary>
     /// Specifies a full import from the beginning of the provider resource.

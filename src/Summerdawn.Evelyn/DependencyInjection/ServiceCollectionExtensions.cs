@@ -33,7 +33,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the download, import, conversion, refinement, and query services.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the import, conversion, refinement, and query services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
@@ -115,56 +115,12 @@ public static class ServiceCollectionExtensions
         });
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // --- Register import/download clients, auth, and retry policies. ---
+        // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => CreateMicrosoftTokenCredential(options));
         services.AddTransient<MicrosoftGraphAuthenticationHandler>();
-        services.AddTransient<DownloadService>();
-        services.AddTransient<MicrosoftRunFactory>();
-        services.AddTransient<LinkedInRunFactory>();
         services.AddTransient<ImportService>();
-        services.AddTransient<DirectImportService>();
-        services.AddTransient<MicrosoftDirectImportWorker>();
-        services.AddTransient<LinkedInDirectImportWorker>();
-        services.AddHttpClient<LinkedInDownloader>(client =>
-            {
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            })
-            .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
-                linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
-            .AddResilienceHandler("linkedin-legacy-download", static handler =>
-            {
-                handler.AddRetry(new HttpRetryStrategyOptions
-                {
-                    MaxRetryAttempts = 20,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true,
-                    Delay = TimeSpan.FromSeconds(5),
-                    MaxDelay = TimeSpan.FromMinutes(5),
-                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                        .Handle<HttpRequestException>()
-                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
-                });
-            });
-
-        services.AddHttpClient<MicrosoftDownloader>(client =>
-            {
-                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            })
-            .AddHttpMessageHandler<MicrosoftGraphAuthenticationHandler>()
-            .AddResilienceHandler("graph-legacy-download", static handler =>
-            {
-                handler.AddRetry(new HttpRetryStrategyOptions
-                {
-                    MaxRetryAttempts = 20,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true,
-                    Delay = TimeSpan.FromSeconds(5),
-                    MaxDelay = TimeSpan.FromMinutes(5),
-                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                        .Handle<HttpRequestException>()
-                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
-                });
-            });
+        services.AddTransient<MicrosoftImportWorker>();
+        services.AddTransient<LinkedInImportWorker>();
 
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDmaPageClient>(client =>

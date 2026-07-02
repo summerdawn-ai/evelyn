@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Import;
 /// <summary>
 /// Specifies the persisted state of a direct raw-import run.
 /// </summary>
-public enum DirectImportRunState
+public enum ImportRunState
 {
     /// <summary>
     /// Specifies that the run is currently processing pages.
