@@ -47,11 +47,11 @@ internal static class ConversionWorkerTestSupport
 
         public IReadOnlyList<MicrosoftEventRecord> CalendarEvents { get; init; } = [];
 
-        public SqliteConnection OpenConnection() => throw new NotSupportedException();
+        public SqliteConnection OpenConnection() => new("Data Source=:memory:");
 
-        public Task CreateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task CreateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task MigrateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task MigrateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Contacts);
 
@@ -64,17 +64,22 @@ internal static class ConversionWorkerTestSupport
         public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => Task.FromResult(CalendarEvents);
 
         public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult<IReadOnlyList<MicrosoftEmailRecord>>(EmailMessages.Where(message => string.Equals(message.ConversationId, conversationId, StringComparison.OrdinalIgnoreCase)).ToArray());
 
         public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<LinkedInMessageRecord>>(LinkedInMessages.Where(message => string.Equals(message.ConversationId, conversationId, StringComparison.OrdinalIgnoreCase)).ToArray());
 
-        public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(CalendarEvents.FirstOrDefault(item => string.Equals(item.EventId, eventId, StringComparison.OrdinalIgnoreCase)));
 
-        public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Contacts.FirstOrDefault(contact => string.Equals(contact.ContactId, contactId, StringComparison.OrdinalIgnoreCase)));
 
         public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult(LinkedInConnections.FirstOrDefault(connection => string.Equals(connection.ProfileUrl, profileUrl, StringComparison.OrdinalIgnoreCase)));
+
+        public Task<IReadOnlyDictionary<string, int>> CountRowsByTableAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
     }
 
 }

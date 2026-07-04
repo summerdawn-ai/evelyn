@@ -81,6 +81,12 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 | `load-linkedin-profile` | `"<profile-url>"` | Fetch a LinkedIn profile through the cache-backed client and print JSON; returns a cached row when present and only calls the live connector when the Apify connector is configured |
 
+### Admin
+
+| Command | Arguments | Description |
+|---|---|---|
+| `status` | `[refresh-seconds]` | Report status information such as database sizes and refinement queue counts; pass a refresh interval as the first positional argument to refresh repeatedly |
+
 ## Development
 
 - Keep `Program.cs` limited to command registration, configuration loading, and service setup.

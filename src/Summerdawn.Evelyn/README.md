@@ -87,6 +87,7 @@ Owns the stage entry points and long-running coordinators.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` dispatches direct provider imports by delegating to `MicrosoftImportWorker` or `LinkedInImportWorker`.
 - `QueryService` wraps the query agent and runs natural-language questions against the derived database.
+- `AdminService` returns read-only per-table database counts and refinement queue statistics for harness/admin inspection.
 
 ### Helpers
 

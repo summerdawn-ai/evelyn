@@ -199,6 +199,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactAttributionWorker>();
         services.AddScoped<ContactRollupWorker>();
         services.AddScoped<ContactDeduplicationWorker>();
+        services.AddScoped<AdminService>();
         services.AddScoped<RefinementService>();
 
         return new EvelynServicesBuilder(services);
