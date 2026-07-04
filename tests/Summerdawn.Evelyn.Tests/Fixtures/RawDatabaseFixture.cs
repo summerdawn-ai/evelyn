@@ -2,6 +2,7 @@ using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests;
+
 internal sealed class RawDatabaseFixture : IAsyncDisposable
 {
     private RawDatabaseFixture(string directoryPath, SqliteEvelynRawRepository repository, SqliteEvelynRawRepositoryForImport importRepository)
