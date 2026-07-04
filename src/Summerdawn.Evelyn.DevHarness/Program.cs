@@ -65,6 +65,8 @@ public static class Program
                 static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken)),
             CreateCommand("rollup-contact", "Run contact rollup for one derived contact id. Args: <contact-id>.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken)),
+            CreateCommand("status", "Report status information such as database sizes and refinement queue counts. Args: none.",
+                static (handler, arguments, cancellationToken) => handler.GetStatusAsync(arguments, cancellationToken)),
             CreateCommand("load-linkedin-profile", "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON. Args: <profile-url>.",
                 static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
             CreateCommand("query", "Send a query to the Evelyn agent and print the response. Args: <question>.",

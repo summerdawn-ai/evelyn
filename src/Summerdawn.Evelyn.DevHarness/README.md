@@ -73,6 +73,12 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `rollup-contact` | `<contact-id>` | Roll up one contact |
 | `attribute-contact` | `<contact-id>` | Single-item validation hook for the attribution worker to inspect inferred first-meeting links without running full batch rollup |
 
+### Admin
+
+| Command | Arguments | Description |
+|---|---|---|
+| `status` | — | Report status information such as database sizes and refinement queue counts |
+
 ### Query and Agents
 
 | Command | Arguments | Description |

@@ -328,6 +328,27 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
+    /// Reports status information such as database sizes and refinement queue counts.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task GetStatusAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        _ = arguments;
+
+        AdminStatusResults result = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+
+        WriteStats(result.RawTables, "raw");
+        WriteStats(result.DerivedTables, "derived");
+        WriteStats(result.SharedTables, "shared");
+        WriteKeyValue("interactions_needing_enrichment", result.InteractionsNeedingEnrichment);
+        WriteKeyValue("contacts_needing_enrichment", result.ContactsNeedingEnrichment);
+        WriteKeyValue("contact_identities_needing_deduplication", result.ContactIdentitiesNeedingDeduplication);
+        WriteKeyValue("contacts_needing_attribution", result.ContactsNeedingAttribution);
+        WriteKeyValue("contacts_needing_rollup", result.ContactsNeedingRollup);
+    }
+
+    /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -539,11 +560,14 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
     }
 
-    private static void WriteStats(IReadOnlyDictionary<string, int> stats)
+    private static void WriteStats(IReadOnlyDictionary<string, int> stats) =>
+        WriteStats(stats, string.Empty);
+
+    private static void WriteStats(IReadOnlyDictionary<string, int> stats, string prefix)
     {
         foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {
-            WriteKeyValue(key, value);
+            WriteKeyValue(string.IsNullOrEmpty(prefix) ? key : $"{prefix}_{key}", value);
         }
     }
 

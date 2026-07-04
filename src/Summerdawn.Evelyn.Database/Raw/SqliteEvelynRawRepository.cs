@@ -283,6 +283,30 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
             ("@profileUrl", profileUrl));
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, int>> CountRowsByTableAsync(CancellationToken cancellationToken = default)
+    {
+        await using var command = CreateCommand(
+            """
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table'
+              AND name NOT LIKE 'sqlite_%'
+              AND name <> '__EFMigrationsHistory'
+            ORDER BY name
+            """);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+
+        var tableCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            string tableName = reader.GetString(0);
+            tableCounts[tableName] = await CountAsync(tableName, cancellationToken);
+        }
+
+        return tableCounts;
+    }
+
     /// <summary>
     /// Loads one persisted run row by identifier.
     /// </summary>

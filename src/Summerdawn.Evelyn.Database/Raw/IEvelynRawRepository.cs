@@ -54,4 +54,9 @@ public interface IEvelynRawRepository
     /// Loads the raw LinkedIn connection row for the specified profile URL.
     /// </summary>
     public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts the rows stored in each user table in the raw database.
+    /// </summary>
+    public Task<IReadOnlyDictionary<string, int>> CountRowsByTableAsync(CancellationToken cancellationToken = default);
 }
