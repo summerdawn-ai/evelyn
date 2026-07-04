@@ -2,6 +2,7 @@ using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Tests.Conversion;
 
 namespace Summerdawn.Evelyn.Tests.Refinement;
 
@@ -25,9 +26,17 @@ public sealed class ContactEnrichmentWorkerTests
 
         var worker = new ContactEnrichmentWorker(
             dbContext,
-            new FakeRawRepository(
-                new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null, null),
-                new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", DateOnly.Parse("2024-03-04"), null)),
+            new ConversionWorkerTestSupport.FakeRawRepository
+            {
+                Contacts =
+                [
+                    new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", "Example Ventures", "Recruiter", "Met at the AI meetup.", null, null, null, null, null, null, null, null),
+                ],
+                LinkedInConnections =
+                [
+                    new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", DateOnly.Parse("2024-03-04"), null),
+                ],
+            },
             new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(
                 new ContactEnrichmentResult(
@@ -80,7 +89,13 @@ public sealed class ContactEnrichmentWorkerTests
 
         var worker = new ContactEnrichmentWorker(
             dbContext,
-            new FakeRawRepository(new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null), null),
+            new ConversionWorkerTestSupport.FakeRawRepository
+            {
+                Contacts =
+                [
+                    new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null),
+                ],
+            },
             new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(new ContactEnrichmentResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], [])),
             NullLogger<ContactEnrichmentWorker>.Instance);
@@ -151,41 +166,6 @@ public sealed class ContactEnrichmentWorkerTests
             SourceConfidence = 0.9,
             SourceEvidence = "seed",
         };
-
-    private sealed class FakeRawRepository(MicrosoftContactRecord? contact, LinkedInConnectionRecord? linkedInConnection) : IEvelynRawRepository
-    {
-        public SqliteConnection OpenConnection() => throw new NotSupportedException();
-
-        public Task CreateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task MigrateAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-
-        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<MicrosoftEventRecord?> LoadCalendarEventAsync(string eventId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<MicrosoftContactRecord?> LoadContactAsync(string contactId, CancellationToken cancellationToken = default) => Task.FromResult(contact);
-
-        public Task<LinkedInConnectionRecord?> LoadLinkedInConnectionAsync(string profileUrl, CancellationToken cancellationToken = default) =>
-            Task.FromResult(linkedInConnection);
-    }
 
     private sealed class FakeLinkedInProfileClient(LinkedInProfileClientResult? result) : ILinkedInProfileClient
     {
