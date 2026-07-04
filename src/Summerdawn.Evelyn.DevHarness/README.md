@@ -73,12 +73,6 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `rollup-contact` | `<contact-id>` | Roll up one contact |
 | `attribute-contact` | `<contact-id>` | Single-item validation hook for the attribution worker to inspect inferred first-meeting links without running full batch rollup |
 
-### Admin
-
-| Command | Arguments | Description |
-|---|---|---|
-| `status` | — | Report status information such as database sizes and refinement queue counts |
-
 ### Query and Agents
 
 | Command | Arguments | Description |
@@ -86,6 +80,12 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `query` | `"<natural-language question>"` | Run a natural-language question against the derived graph |
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 | `load-linkedin-profile` | `"<profile-url>"` | Fetch a LinkedIn profile through the cache-backed client and print JSON; returns a cached row when present and only calls the live connector when the Apify connector is configured |
+
+### Admin
+
+| Command | Arguments | Description |
+|---|---|---|
+| `status` | `[refresh-seconds]` | Report status information such as database sizes and refinement queue counts; pass a refresh interval as the first positional argument to refresh repeatedly |
 
 ## Development
 

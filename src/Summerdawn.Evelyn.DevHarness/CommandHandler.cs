@@ -13,6 +13,8 @@ using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 
+using static Summerdawn.Evelyn.DevHarness.ConsoleHelper;
+
 namespace Summerdawn.Evelyn.DevHarness;
 
 /// <summary>
@@ -328,23 +330,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Reports status information such as database sizes and refinement queue counts.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task GetStatusAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        _ = arguments;
-
-        var result = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
-
-        foreach (string line in ResultFormatter.Format(result))
-        {
-            Console.WriteLine(line);
-        }
-    }
-
-    /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -469,6 +454,44 @@ internal sealed class CommandHandler(IServiceProvider services)
             resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
+    /// <summary>
+    /// Reports status information such as database sizes and refinement queue counts.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public async Task GetStatusAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        try
+        {
+            int? refreshSeconds = arguments.Length == 0 ? null : int.Parse(arguments[0]);
+
+            if (refreshSeconds is not null && refreshSeconds <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(refreshSeconds), "Refresh interval must be greater than zero.");
+            }
+
+            var status = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+            string[] lines = FormatStatusLines(status, DateTimeOffset.UtcNow, refreshSeconds).ToArray();
+            WriteStatusLines(lines);
+
+            if (refreshSeconds is null)
+            {
+                return;
+            }
+
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(refreshSeconds.Value), cancellationToken);
+                string[] refreshedLines = FormatStatusLines(await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken), DateTimeOffset.UtcNow, refreshSeconds).ToArray();
+                RedrawStatusLines(lines, refreshedLines);
+                lines = refreshedLines;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
     private static T GetTypedArgument<T>(string[] arguments, int index)
     {
         if (arguments.Length <= index)
@@ -555,19 +578,6 @@ internal sealed class CommandHandler(IServiceProvider services)
             throw new InvalidOperationException($"Database file already exists: {path}");
         }
     }
-
-    private static void WriteStats(IReadOnlyDictionary<string, int> stats) =>
-        WriteStats(stats, string.Empty);
-
-    private static void WriteStats(IReadOnlyDictionary<string, int> stats, string prefix)
-    {
-        foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            WriteKeyValue(string.IsNullOrEmpty(prefix) ? key : $"{prefix}_{key}", value);
-        }
-    }
-
-    private static void WriteKeyValue(string key, object? value) => Console.WriteLine($"{key}={value}");
 
     private string GetConfiguredDatabasePath(string fileName)
     {

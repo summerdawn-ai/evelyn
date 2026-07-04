@@ -3,6 +3,7 @@ using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
@@ -65,14 +66,14 @@ public static class Program
                 static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken)),
             CreateCommand("rollup-contact", "Run contact rollup for one derived contact id. Args: <contact-id>.",
                 static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken)),
-            CreateCommand("status", "Report status information such as database sizes and refinement queue counts. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.GetStatusAsync(arguments, cancellationToken)),
             CreateCommand("load-linkedin-profile", "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON. Args: <profile-url>.",
                 static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
             CreateCommand("query", "Send a query to the Evelyn agent and print the response. Args: <question>.",
                 static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
             CreateCommand("run-agent", "Run any configured agent by key against a prompt and print the response. Args: <agent-key> <prompt...>.",
                 static (handler, arguments, cancellationToken) => handler.RunAgentAsync(arguments, cancellationToken)),
+            CreateCommand("status", "Report status information such as database sizes and refinement queue counts. Args: [refresh-seconds].",
+                static (handler, arguments, cancellationToken) => handler.GetStatusAsync(arguments, cancellationToken), disableLogging: true),
         };
 
         try
@@ -86,7 +87,7 @@ public static class Program
         }
     }
 
-    private static Command CreateCommand(string name, string description, Func<CommandHandler, string[], CancellationToken, Task> action)
+    private static Command CreateCommand(string name, string description, Func<CommandHandler, string[], CancellationToken, Task> action, bool disableLogging = false)
     {
         var argumentsOption = new Option<string[]>("--arguments")
         {
@@ -121,7 +122,7 @@ public static class Program
             string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
             bool verbose = parseResult.GetValue(verboseOption);
 
-            await using var provider = BuildServiceProvider(settingsFiles, verbose);
+            await using var provider = BuildServiceProvider(settingsFiles, verbose, disableLogging);
             var handler = provider.GetRequiredService<CommandHandler>();
 
             await action(handler, arguments, cancellationToken);
@@ -130,7 +131,7 @@ public static class Program
         return command;
     }
 
-    private static ServiceProvider BuildServiceProvider(string[] settingsFiles, bool verbose)
+    private static ServiceProvider BuildServiceProvider(string[] settingsFiles, bool verbose, bool disableLogging = false)
     {
         var builder = Host.CreateApplicationBuilder();
 
@@ -144,11 +145,18 @@ public static class Program
             .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: verbose ? 2 : 1)
             .AddJsonFiles(settingsFiles);
 
-        builder.Logging.AddConsole(options =>
+        if (!disableLogging)
         {
-            options.LogToStandardErrorThreshold = LogLevel.Trace;
-        });
-        builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+            builder.Logging.AddConsole(options =>
+            {
+                options.LogToStandardErrorThreshold = LogLevel.Trace;
+            });
+            builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+        }
+        else
+        {
+            builder.Logging.AddFilter<ConsoleLoggerProvider>(null, LogLevel.None);
+        }
 
         builder.Services.AddEvelynServices(builder.Configuration);
         builder.Services.AddTransient<CommandHandler>();
