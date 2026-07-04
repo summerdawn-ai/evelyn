@@ -336,16 +336,12 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         _ = arguments;
 
-        AdminStatusResults result = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+        var result = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
 
-        WriteStats(result.RawTables, "raw");
-        WriteStats(result.DerivedTables, "derived");
-        WriteStats(result.SharedTables, "shared");
-        WriteKeyValue("interactions_needing_enrichment", result.InteractionsNeedingEnrichment);
-        WriteKeyValue("contacts_needing_enrichment", result.ContactsNeedingEnrichment);
-        WriteKeyValue("contact_identities_needing_deduplication", result.ContactIdentitiesNeedingDeduplication);
-        WriteKeyValue("contacts_needing_attribution", result.ContactsNeedingAttribution);
-        WriteKeyValue("contacts_needing_rollup", result.ContactsNeedingRollup);
+        foreach (string line in ResultFormatter.Format(result))
+        {
+            Console.WriteLine(line);
+        }
     }
 
     /// <summary>
