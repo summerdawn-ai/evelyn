@@ -5,19 +5,18 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
-using OpenAI;
-
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Creates configured <see cref="AIAgent"/> instances.
-/// Agent definitions (key, description, model, system prompt, tools) are loaded from the
-/// embedded <c>agents.json</c> resource. Tool implementations are registered in code
-/// and composed per agent via the JSON config, allowing multiple agents to share the same tools.
+/// Agent definitions (key, type, description, system prompt, tools) are loaded from the
+/// embedded <c>agents.json</c> resource. Runtime provider/model selection comes from
+/// <c>Evelyn:Agents:Types</c>. Tool implementations are registered in code and composed per
+/// agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
-public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
+public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAgentFactory
 {
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
     private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
@@ -74,10 +73,21 @@ public sealed class AIAgentFactory(OpenAIClient openAIClient) : IAIAgentFactory
                 : throw new KeyNotFoundException($"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
             .ToArray();
 
-        AIAgent agent = openAIClient
-            .GetChatClient(config.Model)
-            .AsIChatClient()
-            .AsAIAgent(instructions: systemPrompt, name: key, description: config.Description, tools: tools);
+        var chatClient = chatClientFactory.CreateChatClient(config.Type);
+
+        AIAgent agent = new ChatClientAgent(
+            chatClient,
+            new ChatClientAgentOptions
+            {
+                Name = key,
+                Description = config.Description,
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = systemPrompt,
+                    Tools = tools,
+                },
+            },
+            services: scopedServices);
 
         return Task.FromResult(agent);
     }

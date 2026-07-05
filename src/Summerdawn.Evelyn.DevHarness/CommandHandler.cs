@@ -338,8 +338,11 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        string response = await services.GetRequiredService<QueryService>().AskAsync(arguments[0]);
-        Console.WriteLine(response);
+        string question = GetTypedArgument<string>(arguments, 0);
+        string? conversationId = GetOptionalStringArgument(arguments, 1);
+        var response = await services.GetRequiredService<QueryService>().AskAsync(question, conversationId, cancellationToken);
+        Console.WriteLine($"answer: \"{response.Answer}\"");
+        Console.WriteLine($"conversation_id: {response.ConversationId}");
     }
 
     /// <summary>

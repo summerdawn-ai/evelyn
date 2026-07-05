@@ -2,7 +2,7 @@
 
 This document describes the LLM agents in Evelyn. An agent is the LLM-facing reasoning component — it is not responsible for loading data or writing results; that is the caller's job.
 
-Agent definitions (key, model, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Keys are defined as constants in [`AgentKeys`](../src/Summerdawn.Evelyn/Agents/AgentKeys.cs).
+Agent definitions (key, type, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Agent types are defined in appsettings.
 
 ## Privacy Filter
 

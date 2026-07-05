@@ -1,17 +1,17 @@
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents configuration options for agent endpoints.
+/// Represents runtime configuration options for agent types and providers.
 /// </summary>
 public class AgentOptions
 {
     /// <summary>
-    /// Gets or sets the base URL of the OpenAI-compatible API endpoint.
+    /// Gets or sets the runtime provider/model selection for each configured agent type.
     /// </summary>
-    public string BaseUrl { get; set; } = "https://openrouter.ai/api/v1";
+    public IDictionary<string, AgentTypeConfig> Types { get; set; } = new Dictionary<string, AgentTypeConfig>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Gets or sets the API key.
+    /// Gets or sets the named provider endpoint configurations.
     /// </summary>
-    public string? ApiKey { get; set; }
+    public IDictionary<string, AgentProviderOptions> Providers { get; set; } = new Dictionary<string, AgentProviderOptions>(StringComparer.OrdinalIgnoreCase);
 }

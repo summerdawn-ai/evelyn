@@ -91,13 +91,20 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddEvelynServices_RegistersOpenAIClientWhenApiKeyIsConfigured()
+    public void AddEvelynServices_RegistersNamedAgentProvidersFromProvidersSection()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Agents:ApiKey"] = "test-key",
+                    ["Evelyn:Agents:Providers:query-provider:Type"] = nameof(AgentProviderType.Chat),
+                    ["Evelyn:Agents:Providers:query-provider:BaseUrl"] = "https://query-provider.example",
+                    ["Evelyn:Agents:Providers:query-provider:ApiKey"] = "test-key-1",
+                    ["Evelyn:Agents:Providers:refinement-provider:Type"] = nameof(AgentProviderType.Responses),
+                    ["Evelyn:Agents:Providers:refinement-provider:BaseUrl"] = "https://refinement-provider.example",
+                    ["Evelyn:Agents:Providers:refinement-provider:ApiKey"] = "test-key-2",
+                    ["Evelyn:Agents:Types:Query:Provider"] = "query-provider",
+                    ["Evelyn:Agents:Types:Query:Model"] = "gpt-4.1",
                 })
             .Build();
 
@@ -107,7 +114,13 @@ public sealed class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
 
-        Assert.NotNull(provider.GetRequiredService<OpenAIClient>());
+        var chatClientFactory = provider.GetRequiredService<ChatClientFactory>();
+
+        Assert.Contains("query-provider", chatClientFactory.ProviderKeys);
+        Assert.Contains("refinement-provider", chatClientFactory.ProviderKeys);
+        Assert.Contains("Query", chatClientFactory.AgentTypeKeys);
+        Assert.NotNull(chatClientFactory.GetOpenAIClient("query-provider"));
+        Assert.NotNull(chatClientFactory.GetOpenAIClient("refinement-provider"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 

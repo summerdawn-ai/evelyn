@@ -20,7 +20,6 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md) — attributes and notes design
 - [docs/VISION.md](docs/VISION.md) — product goals and direction
 - [docs/USECASES.md](docs/USECASES.md) — end-user scenarios
-- [docs/WIP.md](docs/WIP.md) — temporary working architecture notes
 - [NOTES.md](NOTES.md) — durable design decisions and architecture log
 
 ## Repository Structure
@@ -39,7 +38,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 ### Prerequisites
 
 - .NET 10 SDK
-- An OpenAI-compatible API key for the agent layer (OpenRouter is the current default)
+- One or more configured agent-provider API keys for the named endpoints you plan to use
 
 ### Build
 
@@ -59,16 +58,10 @@ The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
 ```
 
-Example: fetch one public LinkedIn profile through the cache-backed client and print the normalized JSON result:
+Example: Run a query:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- load-linkedin-profile --arguments "https://www.linkedin.com/in/joshuaashton"
-```
-
-Run any configured agent by key against a prompt:
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- run-agent --arguments query "Who did I email last week?"
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- query --arguments "Who did I email last week?"
 ```
 
 See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
