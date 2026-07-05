@@ -1,4 +1,3 @@
-using System.ClientModel;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -9,8 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
-
-using OpenAI;
 
 using Polly;
 
@@ -62,6 +59,11 @@ public static class ServiceCollectionExtensions
             microsoftOptions.ClientId = options.Connectors.Microsoft.ClientId;
             microsoftOptions.ClientSecret = options.Connectors.Microsoft.ClientSecret;
         });
+        services.Configure<AgentOptions>(agentOptions =>
+        {
+            agentOptions.Types = options.Agents.Types;
+            agentOptions.Providers = options.Agents.Providers;
+        });
 
         // --- Resolve the three local database files from the configured data directory. ---
         string dataDirectory = options.DataDirectory;
@@ -70,8 +72,6 @@ public static class ServiceCollectionExtensions
         string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
-        string agentBaseUrl = options.Agents.BaseUrl;
-        string? agentApiKey = options.Agents.ApiKey;
         string? apifyApiKey = options.Connectors.Apify.ApiKey;
         string apifyActor = options.Connectors.Apify.LinkedInProfileActor;
         string apifyBaseUrl = options.Connectors.Apify.BaseUrl;
@@ -103,16 +103,7 @@ public static class ServiceCollectionExtensions
                 innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
 
         // --- Register the agent layer. ---
-        services.AddSingleton(_ =>
-        {
-            if (string.IsNullOrWhiteSpace(agentApiKey))
-            {
-                throw new InvalidOperationException("No API key found for Evelyn agents. Set 'Evelyn:Agents:ApiKey' in configuration.");
-            }
-
-            return new OpenAIClient(new ApiKeyCredential(agentApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(agentBaseUrl) });
-        });
+        services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
         // --- Register import clients, auth, and retry policies. ---

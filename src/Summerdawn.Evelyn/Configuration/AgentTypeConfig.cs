@@ -1,0 +1,17 @@
+namespace Summerdawn.Evelyn.Configuration;
+
+/// <summary>
+/// Represents the runtime provider and model selection for one agent type.
+/// </summary>
+public class AgentTypeConfig
+{
+    /// <summary>
+    /// Gets or sets the provider key to use for this agent type.
+    /// </summary>
+    public string Provider { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the provider model or deployment name.
+    /// </summary>
+    public string Model { get; set; } = string.Empty;
+}

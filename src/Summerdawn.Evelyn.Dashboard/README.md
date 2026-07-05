@@ -4,7 +4,7 @@ Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and ren
 
 ## Overview
 
-The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API and renders the markdown-formatted responses using Markdig.
+The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. Chat history is persisted in the browser so reopening the app restores the existing threads for the current profile.
 
 ### Project Structure
 
@@ -39,9 +39,10 @@ dotnet run --project src/Summerdawn.Evelyn.Api
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
-Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. A response confirms the full stack — Blazor → `QueryService` → `AIAgentFactory` → OpenRouter → SQLite — is working end to end.
+Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. Use **+ New conversation** to insert a divider and begin a fresh thread. If the API says the current `conversationId` no longer exists, the dashboard silently starts a new thread and retries the same question instead of surfacing an error.
 
 ## Development
 
 - `EvelynApiClient` in `Services/` is the only coupling point to the API. All API communication goes through it.
+- The dashboard persists conversation threads in `localStorage` so the current browser profile restores its chat history on reload.
 - The Dashboard is purely client-side; do not add server-side logic here.

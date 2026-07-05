@@ -38,8 +38,8 @@ app.MapPost("/api/query", async (QueryRequest request, QueryService queryService
         });
     }
 
-    string answer = await queryService.AskAsync(request.Question, cancellationToken: cancellationToken);
-    return Results.Ok(new QueryResponse(answer));
+    var result = await queryService.AskAsync(request.Question, request.ConversationId, cancellationToken);
+    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId));
 });
 
 await app.RunAsync();

@@ -107,6 +107,9 @@ This file is append-only. Existing entries are historical records and later chan
 - **Pass scoped `IServiceProvider` into `CreateAsync`** — the singleton factory must not hold scoped dependencies; each tool resolves what it needs from the caller's scope.
 - **Model selection is per agent** — each agent definition carries its own model, rather than relying on one global model setting.
 - **The query tool now executes against the derived DbContext** — `execute_sql` runs SELECT/CTE queries through `EvelynDerivedDbContext` and its shared read-only SQL helper.
+- **Microsoft Agent Framework, not Semantic Kernel** — the current agent stack is built on Microsoft's agent abstractions rather than Semantic Kernel.
+- **Query needs provider-managed conversation continuity** — we are replacing the earlier broken session handling with provider-managed server-side sessions so the provider can continue the conversation without the caller tracking chat state.
+- **Chat endpoints remain available for non-query use cases** — keeping chat-completions providers supported preserves flexibility for agents and workflows that do not need server-managed conversation IDs.
 
 ## Database
 

@@ -5,40 +5,46 @@ using Summerdawn.Evelyn.Agents;
 namespace Summerdawn.Evelyn.Orchestration;
 
 /// <summary>
-/// Provides a scoped wrapper around the query agent.
-/// Maintains a default conversation session for the lifetime of the scope; additional
-/// sessions can be created via <see cref="CreateSessionAsync"/>.
+/// Wraps the query agent for scoped query execution.
+/// Uses provider-managed conversation IDs to continue a prior turn when supported.
 /// </summary>
 public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.Query, services));
-    private AgentSession? defaultSession;
     private bool disposed;
 
     /// <summary>
     /// Sends a natural-language question to the query agent and returns its response.
-    /// Uses the service's default session unless <paramref name="session"/> is provided.
+    /// Resumes a provider-managed conversation when <paramref name="conversationId"/> is provided.
     /// </summary>
     /// <param name="question">The natural-language question.</param>
-    /// <param name="session">An optional session to use. If <see langword="null"/>, the default internal session is used,
-    /// preserving conversation history across calls within the same scope.</param>
+    /// <param name="conversationId">An optional provider-managed conversation identifier to resume.
+    /// If <see langword="null"/>, a fresh session is created for this turn.</param>
     /// <param name="cancellationToken">Cancels the agent request.</param>
-    public async Task<string> AskAsync(string question, AgentSession? session = null, CancellationToken cancellationToken = default)
+    public async Task<QueryResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
-        defaultSession ??= await agent.CreateSessionAsync(cancellationToken);
-        var response = await agent.RunAsync(question, session ?? defaultSession, options: null, cancellationToken);
-        return response.Text ?? string.Empty;
+        if (agent is not ChatClientAgent chatClientAgent)
+        {
+            throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
+        }
+
+        var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
+        var response = await agent.RunAsync(question, session, options: null, cancellationToken);
+        return new QueryResult(response.Text ?? string.Empty, GetConversationId(session));
     }
 
-    /// <summary>
-    /// Creates a new isolated conversation session for use with <see cref="AskAsync"/>.
-    /// </summary>
-    public async Task<AgentSession> CreateSessionAsync(CancellationToken cancellationToken = default)
+    private static async Task<AgentSession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
     {
-        var agent = await agentLazy.Value;
-        return await agent.CreateSessionAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(conversationId))
+        {
+            return await chatClientAgent.CreateSessionAsync(conversationId, cancellationToken);
+        }
+
+        return await chatClientAgent.CreateSessionAsync(cancellationToken);
     }
+
+    private static string? GetConversationId(AgentSession session) => (session as ChatClientAgentSession)?.ConversationId;
 
     /// <inheritdoc/>
     public void Dispose()
@@ -50,7 +56,8 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
         disposed = true;
         if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
         {
-            (agentLazy.Value.Result as IDisposable)?.Dispose();
+            object agent = agentLazy.Value.Result;
+            (agent as IDisposable)?.Dispose();
         }
     }
 }

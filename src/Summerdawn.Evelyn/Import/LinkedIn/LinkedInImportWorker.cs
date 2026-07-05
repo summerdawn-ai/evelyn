@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;

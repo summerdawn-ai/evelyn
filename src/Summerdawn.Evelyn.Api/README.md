@@ -4,7 +4,7 @@ Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All bus
 
 ## Overview
 
-The API is a single-endpoint composition root: it loads configuration, registers Evelyn services, and maps `POST /api/query` to the core `QueryService`. It contains no business logic of its own. Requests carry a natural-language question; responses carry the agent's answer.
+The API is a single-endpoint composition root: it loads configuration, registers Evelyn services, and maps `POST /api/query` to the core `QueryService`. It contains no business logic of its own. Requests carry a natural-language question plus an optional `conversationId`; responses carry the agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
 
 ### Key Technologies
 
@@ -30,13 +30,13 @@ The API listens on `http://localhost:5000` by default (configurable in `Properti
 POST /api/query
 Content-Type: application/json
 
-{ "question": "Who have I emailed most in the last month?" }
+{ "question": "Who have I emailed most in the last month?", "conversationId": null }
 ```
 
 Response:
 
 ```json
-{ "answer": "..." }
+{ "answer": "...", "conversationId": "..." }
 ```
 
 ### Example

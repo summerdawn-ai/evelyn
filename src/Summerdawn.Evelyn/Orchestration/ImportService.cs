@@ -1,4 +1,4 @@
-﻿using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Import;
 
 namespace Summerdawn.Evelyn.Orchestration;

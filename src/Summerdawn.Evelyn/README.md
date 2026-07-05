@@ -34,7 +34,9 @@ Summerdawn.Evelyn/
 
 The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.md](../../../docs/AGENTS.md).
 
-- `AIAgentFactory` loads embedded `agents.json` definitions and creates named agents
+- `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
+- `ChatClientFactory` resolves agent types to named providers and models, normalizes provider endpoints, and creates the concrete chat client for either chat-completions or responses-style providers
+- Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
 
@@ -86,7 +88,7 @@ Owns the stage entry points and long-running coordinators.
 - `ConversionService` rebuilds the derived graph by orchestrating the conversion workers.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` dispatches direct provider imports by delegating to `MicrosoftImportWorker` or `LinkedInImportWorker`.
-- `QueryService` wraps the query agent and runs natural-language questions against the derived database.
+- `QueryService` wraps the query agent and runs natural-language questions against the derived database, resuming continued conversations through the returned `conversationId`.
 - `AdminService` returns read-only per-table database counts and refinement queue statistics for harness/admin inspection.
 
 ### Helpers
@@ -103,15 +105,42 @@ Owns shared contact/identity helpers and heuristics used across import, conversi
 
 All settings live under the `Evelyn` key.
 
+### Core Settings
+
 | Key | Default | Description |
 |---|---|---|
 | `Evelyn:DataDirectory` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` | Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json` |
 | `Evelyn:Refinement:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact refinement workers while derived-db writes stay serialized |
-| `Evelyn:Agents:BaseUrl` | `https://openrouter.ai/api/v1` | Base URL for the agent endpoint |
-| `Evelyn:Agents:ApiKey` | *(none)* | API key for the agent endpoint |
+
+Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default or set an absolute path.
+
+### Agent Settings
+
+Agent settings route each embedded agent type to a named provider and model, then define the provider endpoint details themselves.
+
+| Key | Default | Description |
+|---|---|---|
+| `Evelyn:Agents:Types` | `{}` | Agent-type routing table that maps each embedded agent type to a named provider plus model or deployment name |
+| `Evelyn:Agents:Providers` | `{}` | Named provider configurations keyed by provider name; each entry defines `Type`, `BaseUrl`, and `ApiKey` |
+
+`Evelyn:Agents:Types` maps each stable agent `Type` from `agents.json` to a provider key and model, and `Evelyn:Agents:Providers` defines each named provider endpoint with `Type`, `BaseUrl`, and `ApiKey`. The supported provider endpoint types are `Chat` and `Responses`, and `ChatClientFactory` normalizes either a provider root URL or a full `/chat/completions` or `/responses` URL before creating the OpenAI client.
+
+### User Settings
+
+User settings define the local self-identity filters used by import, conversion, and refinement.
+
+| Key | Default | Description |
+|---|---|---|
 | `Evelyn:User:EmailAddresses` | `[]` | Global self-email filters used by helper-based conversion and refinement logic |
 | `Evelyn:User:Names` | `[]` | Global self-name filters used to suppress user-owned mention candidates |
 | `Evelyn:User:ProfileUrls` | `[]` | Global self-LinkedIn-profile filters used to suppress user-owned participants |
+
+### Connector Settings
+
+Connector settings provide credentials and endpoint values for the external systems Evelyn reads from or enriches against.
+
+| Key | Default | Description |
+|---|---|---|
 | `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
 | `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
 | `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |
@@ -121,11 +150,3 @@ All settings live under the `Evelyn` key.
 | `Evelyn:Connectors:Apify:BaseUrl` | `https://api.apify.com/v2/acts` | Apify actor API base URL |
 | `Evelyn:Connectors:Apify:LinkedInProfileActor` | `harvestapi~linkedin-profile-scraper` | Apify actor name |
 | `Evelyn:Connectors:Apify:ApiKey` | *(none)* | Apify API key |
-
-Local overrides go in `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`.
-
-`EvelynOptions` mirrors the full `Evelyn` configuration surface, including `Evelyn:Refinement`.
-
-Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default, set an absolute path, or override it with `Evelyn__DataDirectory`.
-
-Import, conversion, and refinement all resolve `raw.db`, `derived.db`, and `shared.db` from `Evelyn:DataDirectory` through DI. To point Evelyn at a different database set, change that configured data directory instead of passing database paths into the core services.

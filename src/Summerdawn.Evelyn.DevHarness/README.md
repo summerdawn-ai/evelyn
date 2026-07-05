@@ -15,6 +15,8 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 
 All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>` and `--verbose`.
 
+If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, and `shared.db` set for the test run.
+
 ```bash
 # no arguments
 evelyn-dev convert
@@ -77,7 +79,7 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 
 | Command | Arguments | Description |
 |---|---|---|
-| `query` | `"<natural-language question>"` | Run a natural-language question against the derived graph |
+| `query` | `"<natural-language question>" [conversationId]` | Run a natural-language question against the derived graph and print a readable answer plus any returned `conversationId` |
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 | `load-linkedin-profile` | `"<profile-url>"` | Fetch a LinkedIn profile through the cache-backed client and print JSON; returns a cached row when present and only calls the live connector when the Apify connector is configured |
 

@@ -1,59 +1,86 @@
 @page "/"
+@using System.Net
+@using System.Text.Json
 @using Markdig
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
 @inject EvelynApiClient ApiClient
 
 <PageTitle>Evelyn Dashboard</PageTitle>
 
 <div class="chat-container">
     <header class="chat-header">
-        <h1>Evelyn</h1>
-        <p class="subtitle">Ask a question about your contacts or interactions.</p>
+        <div class="chat-header-copy">
+            <h1>Evelyn</h1>
+            <p class="subtitle">Ask a question about your contacts or interactions.</p>
+        </div>
     </header>
 
-    <div class="chat-messages" @ref="messagesDiv">
-        @foreach (var message in messages)
+    <div class="chat-messages">
+        @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
         {
-            <div class="message @(message.IsUser ? "user" : "agent")">
-                <div class="bubble">
-                    @if (message.IsUser)
-                    {
-                        <span>@message.Text</span>
-                    }
-                    else
-                    {
-                        @((MarkupString)RenderMarkdown(message.Text))
-                    }
+            if (conversationIndex > 0)
+            {
+                <div class="conversation-divider">
+                    <span>New conversation</span>
                 </div>
-            </div>
+            }
+
+            var conversation = conversations[conversationIndex];
+            foreach (var message in conversation.Messages)
+            {
+                <div class="message @(message.IsUser ? "user" : "agent")">
+                    <div class="bubble">
+                        @if (message.IsUser)
+                        {
+                            <span>@message.Text</span>
+                        }
+                        else
+                        {
+                            @((MarkupString)RenderMarkdown(message.Text))
+                        }
+                    </div>
+                </div>
+            }
+
+            if (isThinking && conversationIndex == activeConversationIndex)
+            {
+                <div class="message agent">
+                    <div class="bubble thinking">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    </div>
+                </div>
+            }
+
+            if (errorMessage is not null && conversationIndex == activeConversationIndex)
+            {
+                <div class="message agent error">
+                    <div class="bubble">⚠ @errorMessage</div>
+                </div>
+            }
         }
 
-        @if (isThinking)
+        @if (conversations.Count == 0)
         {
-            <div class="message agent">
-                <div class="bubble thinking">
-                    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                </div>
-            </div>
-        }
-
-        @if (errorMessage is not null)
-        {
-            <div class="message agent error">
-                <div class="bubble">⚠ @errorMessage</div>
+            <div class="empty-state">
+                <p>Your conversation history will appear here after the dashboard loads.</p>
             </div>
         }
     </div>
 
     <div class="chat-input-area">
-        <textarea @ref="inputRef"
+        <textarea
                   @bind="inputText"
                   @bind:event="oninput"
                   @onkeydown="HandleKeyDown"
                   placeholder="Ask a question…"
                   rows="2"
-                  disabled="@isThinking"></textarea>
-        <button @onclick="SendMessage" disabled="@(isThinking || string.IsNullOrWhiteSpace(inputText))">
+                  disabled="@(isThinking || !isReady)"></textarea>
+        <button class="send-button" @onclick="SendMessage" disabled="@(isThinking || !isReady || string.IsNullOrWhiteSpace(inputText))">
             Send
+        </button>
+        <button class="conversation-button" @onclick="StartNewConversation" disabled="@(isThinking || !isReady || !HasExistingConversation)">
+            ＋
         </button>
     </div>
 </div>
@@ -61,36 +88,82 @@
 @code {
     private sealed record ChatMessage(string Text, bool IsUser);
 
-    private readonly List<ChatMessage> messages = [];
+    private sealed class ConversationState
+    {
+        public string? ConversationId { get; set; }
+
+        public List<ChatMessage> Messages { get; set; } = [];
+    }
+
+    private sealed class DashboardState
+    {
+        public int ActiveConversationIndex { get; set; }
+
+        public List<ConversationState> Conversations { get; set; } = [];
+    }
+
+    private const string StorageKey = "summerdawn.evelyn.dashboard.chat-state.v1";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly List<ConversationState> conversations = [];
 
     private string inputText = string.Empty;
     private bool isThinking;
+    private bool isReady;
+    private int activeConversationIndex;
     private string? errorMessage;
-    private ElementReference messagesDiv;
-    private ElementReference inputRef;
+    private IJSObjectReference? storageModule;
 
-    private async Task SendMessage()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        string question = inputText.Trim();
-        if (string.IsNullOrWhiteSpace(question) || isThinking)
+        if (!firstRender)
         {
             return;
         }
 
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        await LoadStateAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task SendMessage()
+    {
+        string question = inputText.Trim();
+        if (string.IsNullOrWhiteSpace(question) || isThinking || !isReady)
+        {
+            return;
+        }
+
+        var conversation = GetActiveConversation();
+        string? conversationId = conversation.ConversationId;
+
         inputText = string.Empty;
         errorMessage = null;
-        messages.Add(new ChatMessage(question, IsUser: true));
+        conversation.Messages.Add(new ChatMessage(question, IsUser: true));
         isThinking = true;
         StateHasChanged();
 
         try
         {
-            string response = await ApiClient.AskAsync(question);
-            messages.Add(new ChatMessage(response, IsUser: false));
+            var response = await AskWithFallbackAsync(question, conversation, conversationId);
+            var targetConversation = GetActiveConversation();
+            targetConversation.ConversationId = response.ConversationId;
+            targetConversation.Messages.Add(new ChatMessage(response.Answer, IsUser: false));
+
+            if (response.ConversationId is null)
+            {
+                conversations.Add(new ConversationState());
+                activeConversationIndex = conversations.Count - 1;
+            }
+
+            await SaveStateAsync();
         }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
+            await SaveStateAsync();
         }
         finally
         {
@@ -101,13 +174,172 @@
 
     private async Task HandleKeyDown(KeyboardEventArgs e)
     {
-        // Ctrl+Enter or Shift+Enter submits; plain Enter inserts a newline.
-        if (e.Key == "Enter" && (e.CtrlKey || e.ShiftKey))
+        if (e.Key == "Enter" && !e.ShiftKey)
         {
             await SendMessage();
         }
     }
 
+    private async Task StartNewConversation()
+    {
+        if (isThinking || !isReady)
+        {
+            return;
+        }
+
+        conversations.Add(new ConversationState());
+        activeConversationIndex = conversations.Count - 1;
+        errorMessage = null;
+        await SaveStateAsync();
+        StateHasChanged();
+    }
+
+    private ConversationState GetActiveConversation()
+    {
+        if (conversations.Count == 0)
+        {
+            conversations.Add(new ConversationState());
+            activeConversationIndex = 0;
+        }
+        else if (activeConversationIndex < 0 || activeConversationIndex >= conversations.Count)
+        {
+            activeConversationIndex = conversations.Count - 1;
+        }
+
+        return conversations[activeConversationIndex];
+    }
+
+    private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
+
+    private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId)
+    {
+        try
+        {
+            return await ApiClient.AskAsync(question, conversationId);
+        }
+        catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
+        {
+            RemoveUnansweredUserMessage(conversation);
+
+            var freshConversation = new ConversationState();
+            conversations.Add(freshConversation);
+            activeConversationIndex = conversations.Count - 1;
+            freshConversation.Messages.Add(new ChatMessage(question, IsUser: true));
+            await SaveStateAsync();
+
+            return await ApiClient.AskAsync(question, cancellationToken: default);
+        }
+    }
+
+    private static void RemoveUnansweredUserMessage(ConversationState conversation)
+    {
+        if (conversation.Messages.Count == 0)
+        {
+            return;
+        }
+
+        int lastMessageIndex = conversation.Messages.Count - 1;
+        if (!conversation.Messages[lastMessageIndex].IsUser)
+        {
+            return;
+        }
+
+        conversation.Messages.RemoveAt(lastMessageIndex);
+    }
+
+    private static bool IsExpiredConversationError(HttpRequestException exception)
+    {
+        if (exception.StatusCode is HttpStatusCode.NotFound)
+        {
+            return true;
+        }
+
+        if (exception.StatusCode is not HttpStatusCode.InternalServerError)
+        {
+            return false;
+        }
+
+        string message = exception.Message;
+        return message.Contains("previous_response_id", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("invalid_request_error", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("invalid_value", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("begins with 'resp'", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("doesn't exist", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task LoadStateAsync()
+    {
+        if (storageModule is null)
+        {
+            EnsureDefaultConversation();
+            return;
+        }
+
+        string? payload = await storageModule.InvokeAsync<string?>("loadChatState", StorageKey);
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            EnsureDefaultConversation();
+            return;
+        }
+
+        try
+        {
+            var state = JsonSerializer.Deserialize<DashboardState>(payload, JsonOptions);
+            conversations.Clear();
+            if (state?.Conversations is not null)
+            {
+                conversations.AddRange(state.Conversations);
+            }
+
+            EnsureDefaultConversation();
+            activeConversationIndex = Math.Clamp(state?.ActiveConversationIndex ?? 0, 0, conversations.Count - 1);
+        }
+        catch (JsonException)
+        {
+            conversations.Clear();
+            EnsureDefaultConversation();
+        }
+    }
+
+    private void EnsureDefaultConversation()
+    {
+        if (conversations.Count == 0)
+        {
+            conversations.Add(new ConversationState());
+        }
+
+        activeConversationIndex = Math.Clamp(activeConversationIndex, 0, conversations.Count - 1);
+    }
+
+    private async Task SaveStateAsync()
+    {
+        if (storageModule is null)
+        {
+            return;
+        }
+
+        var state = new DashboardState
+        {
+            ActiveConversationIndex = conversations.Count == 0 ? 0 : Math.Clamp(activeConversationIndex, 0, conversations.Count - 1),
+            Conversations = conversations.Select(conversation => new ConversationState
+            {
+                ConversationId = conversation.ConversationId,
+                Messages = conversation.Messages.ToList(),
+            }).ToList(),
+        };
+
+        await storageModule.InvokeVoidAsync("saveChatState", StorageKey, JsonSerializer.Serialize(state, JsonOptions));
+    }
+
     private static string RenderMarkdown(string text)
         => Markdown.ToHtml(text, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
 }

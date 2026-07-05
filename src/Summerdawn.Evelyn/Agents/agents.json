@@ -2,71 +2,71 @@
   "Agents": [
     {
       "Key": "query",
+      "Type": "Query",
       "Description": "Personal relationship-intelligence assistant for the derived database",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/query-system-prompt.md",
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "conversation-enrichment",
+      "Type": "Enrichment",
       "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/conversation-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-enrichment",
+      "Type": "Enrichment",
       "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/event-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "privacy-filter",
+      "Type": "Enrichment",
       "Description": "Classifies interactions as private or not",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/privacy-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "conversation-importance-filter",
+      "Type": "Enrichment",
       "Description": "Classifies email and message threads as important or not",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/conversation-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-importance-filter",
+      "Type": "Enrichment",
       "Description": "Classifies calendar events as important or not",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/event-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-enrichment",
-      "Description": "Builds objective contact details, summary, attributes, and notes from Microsoft and LinkedIn data",
-      "Model": "openai/gpt-4.1-mini",
+      "Type": "Enrichment",
+      "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "SystemPromptFile": "Prompts/contact-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-deduplication",
+      "Type": "Enrichment",
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-deduplication-system-prompt.md",
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "contact-rollup",
+      "Type": "Enrichment",
       "Description": "Applies interaction-derived contact history patches, relationship classification, and rollup notes/attributes",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-rollup-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-attribution",
+      "Type": "Enrichment",
       "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
-      "Model": "openai/gpt-4.1-mini",
       "SystemPromptFile": "Prompts/contact-attribution-system-prompt.md",
       "Tools": [ "execute_sql" ]
     }
