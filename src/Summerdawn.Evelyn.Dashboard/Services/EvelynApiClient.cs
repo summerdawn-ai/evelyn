@@ -10,9 +10,9 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     /// <summary>
     /// Sends a natural-language question to the API and returns the agent response.
     /// </summary>
-    public async Task<string> AskAsync(string question, CancellationToken cancellationToken = default)
+    public async Task<QueryResponse> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/query", new QueryRequest(question), cancellationToken);
+        using var response = await httpClient.PostAsJsonAsync("api/query", new QueryRequest(question, conversationId), cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -25,11 +25,16 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         }
 
         var payload = await response.Content.ReadFromJsonAsync<QueryResponse>(cancellationToken);
-        return payload?.Answer
-            ?? throw new InvalidOperationException("The API response did not contain an answer.");
+        return payload
+            ?? throw new InvalidOperationException("The API response did not contain a query result.");
     }
 
-    private sealed record QueryRequest(string Question);
+    /// <summary>
+    /// Represents the dashboard-facing query response payload.
+    /// </summary>
+    /// <param name="Answer">The agent's answer text.</param>
+    /// <param name="ConversationId">The provider-managed conversation identifier, when available.</param>
+    public sealed record QueryResponse(string Answer, string? ConversationId);
 
-    private sealed record QueryResponse(string Answer);
+    private sealed record QueryRequest(string Question, string? ConversationId);
 }

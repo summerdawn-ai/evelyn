@@ -5,9 +5,12 @@
 html, body {
     height: 100%;
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #f0f2f5;
-    color: #1a1a1a;
+    font-family: "Aptos", "Segoe UI", sans-serif;
+    background:
+        radial-gradient(circle at top left, rgba(255, 208, 132, 0.34), transparent 36%),
+        radial-gradient(circle at bottom right, rgba(93, 126, 255, 0.16), transparent 28%),
+        #f4efe6;
+    color: #20160f;
 }
 
 /* ─── Layout ──────────────────────────────────────── */
@@ -16,28 +19,65 @@ html, body {
     display: flex;
     flex-direction: column;
     height: 100vh;
-    max-width: 800px;
+    max-width: 980px;
     margin: 0 auto;
+    padding: 1.25rem;
 }
 
 /* ─── Header ──────────────────────────────────────── */
 
 .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
     padding: 1rem 1.5rem 0.5rem;
-    background: #fff;
-    border-bottom: 1px solid #e0e0e0;
+    background: rgba(255, 250, 244, 0.9);
+    border: 1px solid rgba(62, 38, 14, 0.08);
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 16px 45px rgba(62, 38, 14, 0.08);
+    backdrop-filter: blur(12px);
 }
 
 .chat-header h1 {
     margin: 0;
-    font-size: 1.4rem;
-    font-weight: 600;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
 }
 
 .chat-header .subtitle {
-    margin: 0.15rem 0 0;
-    font-size: 0.85rem;
-    color: #666;
+    margin: 0.2rem 0 0;
+    font-size: 0.92rem;
+    color: #655648;
+}
+
+.chat-header-copy {
+    display: flex;
+    flex-direction: column;
+}
+
+.conversation-button {
+    align-self: center;
+    padding: 0.7rem 1rem;
+    background: #20160f;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+}
+
+.conversation-button:hover:not(:disabled) {
+    background: #352316;
+    transform: translateY(-1px);
+}
+
+.conversation-button:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 
 /* ─── Message list ────────────────────────────────── */
@@ -45,10 +85,13 @@ html, body {
 .chat-messages {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem 1.5rem;
+    padding: 1.25rem 1.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.8rem;
+    background: rgba(255, 250, 244, 0.74);
+    border-left: 1px solid rgba(62, 38, 14, 0.08);
+    border-right: 1px solid rgba(62, 38, 14, 0.08);
 }
 
 .message {
@@ -63,6 +106,38 @@ html, body {
     justify-content: flex-start;
 }
 
+.conversation-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 0.85rem 0 0.25rem;
+    color: #7a6a59;
+    font-size: 0.77rem;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+}
+
+.conversation-divider::before,
+.conversation-divider::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: linear-gradient(90deg, transparent, rgba(122, 106, 89, 0.35), transparent);
+}
+
+.conversation-divider span {
+    white-space: nowrap;
+}
+
+.empty-state {
+    display: grid;
+    place-items: center;
+    min-height: 30vh;
+    color: #7a6a59;
+    text-align: center;
+    font-size: 0.95rem;
+}
+
 /* ─── Bubbles ─────────────────────────────────────── */
 
 .bubble {
@@ -72,31 +147,32 @@ html, body {
     font-size: 0.95rem;
     line-height: 1.5;
     word-break: break-word;
+    box-shadow: 0 8px 24px rgba(44, 32, 18, 0.08);
 }
 
 .message.user .bubble {
-    background: #0a84ff;
+    background: linear-gradient(135deg, #6d4f37, #8c6849);
     color: #fff;
     border-bottom-right-radius: 0.3rem;
 }
 
 .message.agent .bubble {
-    background: #fff;
-    border: 1px solid #e0e0e0;
+    background: #fffaf6;
+    border: 1px solid rgba(62, 38, 14, 0.12);
     border-bottom-left-radius: 0.3rem;
 }
 
 .message.agent.error .bubble {
-    background: #fff3cd;
-    border-color: #ffc107;
-    color: #856404;
+    background: #fff1e5;
+    border-color: #d28a5d;
+    color: #8d4d22;
 }
 
 /* Markdown content inside agent bubbles */
 .message.agent .bubble p:first-child { margin-top: 0; }
 .message.agent .bubble p:last-child  { margin-bottom: 0; }
 .message.agent .bubble pre {
-    background: #f5f5f5;
+    background: #f4ede6;
     border-radius: 6px;
     padding: 0.75rem;
     overflow-x: auto;
@@ -116,7 +192,7 @@ html, body {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #aaa;
+    background: #7a6a59;
     animation: bounce 1.2s ease-in-out infinite;
 }
 
@@ -132,47 +208,72 @@ html, body {
 
 .chat-input-area {
     display: flex;
+    flex-direction: row;
+    align-items: flex-end;
     gap: 0.5rem;
     padding: 0.75rem 1.5rem 1rem;
-    background: #fff;
-    border-top: 1px solid #e0e0e0;
+    background: rgba(255, 250, 244, 0.95);
+    border: 1px solid rgba(62, 38, 14, 0.08);
+    border-top: none;
+    border-radius: 0 0 1.25rem 1.25rem;
+    box-shadow: 0 16px 45px rgba(62, 38, 14, 0.08);
 }
 
 .chat-input-area textarea {
     flex: 1;
     resize: none;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #ccc;
+    min-height: 3.25rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid rgba(62, 38, 14, 0.16);
     border-radius: 0.75rem;
     font-size: 0.95rem;
     font-family: inherit;
     outline: none;
-    transition: border-color 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    background: #fffdf9;
 }
 
 .chat-input-area textarea:focus {
-    border-color: #0a84ff;
+    border-color: #8c6849;
+    box-shadow: 0 0 0 3px rgba(140, 104, 73, 0.14);
 }
 
 .chat-input-area button {
-    align-self: flex-end;
+    min-height: 3.25rem;
     padding: 0.6rem 1.2rem;
-    background: #0a84ff;
+    background: #20160f;
     color: #fff;
     border: none;
     border-radius: 0.75rem;
     font-size: 0.95rem;
+    font-weight: 600;
     cursor: pointer;
     transition: background 0.15s, opacity 0.15s;
+    align-self: flex-end;
 }
 
 .chat-input-area button:hover:not(:disabled) {
-    background: #006edc;
+    background: #352316;
 }
 
 .chat-input-area button:disabled {
     opacity: 0.5;
     cursor: default;
+}
+
+.chat-input-area .send-button {
+    font-weight: 600;
+}
+
+.conversation-button {
+    font-size: 1.7rem;
+    line-height: 1;
+    padding-top: 0.15rem;
+    padding-bottom: 0.2rem;
+    width: 3.25rem;
+    padding-left: 0;
+    padding-right: 0;
+    text-align: center;
 }
 
 #blazor-error-ui {
