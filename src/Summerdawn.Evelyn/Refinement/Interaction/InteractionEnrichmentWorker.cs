@@ -51,6 +51,8 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 interaction.IsConfidential = filterResult.IsPrivate;
                 interaction.IsIrrelevant = filterResult.IsIrrelevant;
                 interaction.NeedsEnrichment = false;
+                interaction.SourceEvidence = AppendReason(interaction.SourceEvidence, filterResult.Reason, filtered: true);
+
                 await dbContext.SaveChangesAsync(cancellationToken);
                 logger.LogInformation("Processed interaction {Interaction} as {Outcome}.", interaction.ToDisplayString(), DescribeFilteredOutcome(filterResult));
                 return new InteractionWorkResult(
@@ -98,7 +100,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     }
                 }
 
-                await SaveInteractionEnrichmentAsync(interaction.Id, enrichment.Summary, enrichment.Topics, cancellationToken);
+                await SaveInteractionEnrichmentAsync(interaction.Id, enrichment.Summary, enrichment.Topics, filterResult.Reason, cancellationToken);
             }
             finally
             {
@@ -221,7 +223,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
     /// <summary>
     /// Saves one interaction's enrichment output and replaces the topic attributes as a unit.
     /// </summary>
-    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, CancellationToken cancellationToken)
+    private async Task SaveInteractionEnrichmentAsync(string interactionId, string? summary, IReadOnlyList<string> topics, string? filterReason, CancellationToken cancellationToken)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -232,6 +234,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
         interaction.IsConfidential = false;
         interaction.IsIrrelevant = false;
         interaction.NeedsEnrichment = false;
+        interaction.SourceEvidence = AppendReason(interaction.SourceEvidence, filterReason, filtered: false);
 
         // Replace generated attributes in one transaction so retries never accumulate stale topics.
         await dbContext.InteractionAttributes
@@ -279,6 +282,21 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             { IsIrrelevant: true } => "FilteredIrrelevant",
             _ => "Filtered",
         };
+
+    /// <summary>
+    /// Appends the filter reason as a second sentence to the existing source evidence.
+    /// </summary>
+    private static string AppendReason(string? sourceEvidence, string? reason, bool filtered)
+    {
+        string firstSentence = (sourceEvidence ?? string.Empty).Split('.', 2)[0];
+
+        if (firstSentence.Length == 0)
+        {
+            return $"{(filtered ? "Filtered" : "Not filtered")} during enrichment: {reason}";
+        }
+
+        return $"{firstSentence}. {(filtered ? "Filtered" : "Not filtered")} during enrichment: {reason}";
+    }
 
     /// <summary>
     /// Represents the worker outcome for one interaction.
