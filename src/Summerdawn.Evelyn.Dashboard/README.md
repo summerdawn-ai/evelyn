@@ -30,6 +30,8 @@ Summerdawn.Evelyn.Dashboard/
 
 By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
 
+For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.
+
 ## Usage
 
 Start the API first, then the Dashboard:
