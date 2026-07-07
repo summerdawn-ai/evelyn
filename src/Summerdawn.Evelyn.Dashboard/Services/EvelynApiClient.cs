@@ -8,6 +8,28 @@ namespace Summerdawn.Evelyn.Dashboard.Services;
 public sealed class EvelynApiClient(HttpClient httpClient)
 {
     /// <summary>
+    /// Sets the API key sent with every request as the <c>X-Api-Key</c> header.
+    /// Pass <see langword="null"/> or an empty string to clear it.
+    /// </summary>
+    public void SetApiKey(string? key)
+    {
+        httpClient.DefaultRequestHeaders.Remove("X-Api-Key");
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            httpClient.DefaultRequestHeaders.Add("X-Api-Key", key);
+        }
+    }
+
+    /// <summary>
+    /// Calls the API health-check endpoint and returns <see langword="true"/> if the request is authorized.
+    /// </summary>
+    public async Task<bool> CheckAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await httpClient.GetAsync("check", cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    /// <summary>
     /// Sends a natural-language question to the API and returns the agent response.
     /// </summary>
     public async Task<QueryResponse> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
