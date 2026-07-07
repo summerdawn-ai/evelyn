@@ -16,6 +16,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Configuration is composition-root only** — `EvelynOptions` is just the bound settings shape; services do not inject it, and host startup owns path resolution plus HTTP client wiring.
 - **Default local paths live on `EvelynOptions`** — there is no separate `EvelynPaths` helper; code that truly needs the built-in default uses `EvelynOptions.DefaultDataDirectory`.
 - **No checked-in solution file** — `Evelyn.slnx` was removed because keeping the project list and virtual folders in sync with the repo was needless maintenance. Building `src\` and testing the relevant projects directly is enough.
+- **`IsPublishable` must be explicitly set for deployable projects** — `Directory.Build.props` sets `<IsPublishable>false</IsPublishable>` globally so that `dotnet publish` on the solution does not accidentally publish libraries, test projects, or dev harnesses. Projects that produce real deployment artifacts (e.g. `Summerdawn.Evelyn.Dashboard`, `Summerdawn.Evelyn.Api`) must opt in with `<IsPublishable>true</IsPublishable>` in their own `.csproj`. When this is missing, `dotnet publish` exits 0, prints no error, and produces no output — making downstream deployment steps fail with misleading path-not-found errors.
 
 ## Core
 
