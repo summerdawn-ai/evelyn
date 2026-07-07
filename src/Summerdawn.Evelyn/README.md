@@ -120,10 +120,10 @@ Agent settings route each embedded agent type to a named provider and model, the
 
 | Key | Default | Description |
 |---|---|---|
-| `Evelyn:Agents:Types` | `{}` | Agent-type routing table that maps each embedded agent type to a named provider plus model or deployment name |
+| `Evelyn:Agents:Types` | `{}` | Agent-type routing table that maps each embedded agent type to a named provider plus model or deployment name and optional reasoning effort |
 | `Evelyn:Agents:Providers` | `{}` | Named provider configurations keyed by provider name; each entry defines `Type`, `BaseUrl`, and `ApiKey` |
 
-`Evelyn:Agents:Types` maps each stable agent `Type` from `agents.json` to a provider key and model, and `Evelyn:Agents:Providers` defines each named provider endpoint with `Type`, `BaseUrl`, and `ApiKey`. The supported provider endpoint types are `Chat` and `Responses`, and `ChatClientFactory` normalizes either a provider root URL or a full `/chat/completions` or `/responses` URL before creating the OpenAI client.
+`Evelyn:Agents:Types` maps each stable agent `Type` from `agents.json` to a provider key, model, and optional reasoning effort, and `Evelyn:Agents:Providers` defines each named provider endpoint with `Type`, `BaseUrl`, and `ApiKey`. The supported provider endpoint types are `Chat` and `Responses`, and `ChatClientFactory` normalizes either a provider root URL or a full `/chat/completions` or `/responses` URL before creating the OpenAI client.
 
 ### User Settings
 
