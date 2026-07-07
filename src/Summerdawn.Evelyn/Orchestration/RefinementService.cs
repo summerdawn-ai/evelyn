@@ -15,6 +15,12 @@ namespace Summerdawn.Evelyn.Orchestration;
 public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options,
     ILogger<RefinementService> logger) : IDisposable
 {
+    private const string ProcessedStatKey = "Processed";
+    private const string SkippedStatKey = "Skipped";
+    private const string ErrorsStatKey = "Errors";
+    private const string FilteredPrivateStatKey = "FilteredPrivate";
+    private const string FilteredIrrelevantStatKey = "FilteredIrrelevant";
+
     private static IReadOnlyList<InteractionType> EnrichableInteractionTypes { get; } =
     [
         InteractionType.EmailConversation,
@@ -23,6 +29,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     ];
 
     private readonly SemaphoreSlim interactionMutationGate = new(1, 1);
+
+    private int MaxConcurrentWorkers => Math.Max(1, options.Value.MaxConcurrentWorkers);
 
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
@@ -36,11 +44,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             MaxConcurrentWorkers);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var interactionStats = await ExecuteInteractionRefinementAsync(stats, cancellationToken);
+        await ExecuteInteractionRefinementAsync(stats, cancellationToken);
         int remainingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
 
-        var result = new RefinementResult(interactionStats.Processed, interactionStats.FilteredPrivate, interactionStats.FilteredIrrelevant, 0, 0, interactionStats.Errors,
-            new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        var result = BuildInteractionRefinementResult(stats);
 
         logger.LogInformation(
             "Finished interaction refinement with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, {Errors} errors, and {RemainingInteractions} interactions remaining.",
@@ -61,36 +68,13 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int processed = 0;
-        int filteredPrivate = 0;
-        int filteredIrrelevant = 0;
-        int errors = 0;
 
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var worker = CreateInteractionWorker(scope.ServiceProvider, contactManager);
         var result = await worker.RunAsync(interactionId, interactionMutationGate, cancellationToken);
-        switch (result.Status)
-        {
-            case InteractionEnrichmentWorker.InteractionWorkStatus.Enriched:
-                processed++;
-                IncrementStat(stats, result.InteractionType?.ToString() ?? "Unknown");
-                break;
-            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredPrivate:
-                processed++;
-                filteredPrivate++;
-                IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
-                break;
-            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredIrrelevant:
-                processed++;
-                filteredIrrelevant++;
-                IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
-                break;
-            case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
-                errors++;
-                break;
-        }
+        UpdateInteractionStats(stats, result.Status, result.InteractionType);
 
-        return new RefinementResult(processed, filteredPrivate, filteredIrrelevant, 0, 0, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        return BuildInteractionRefinementResult(stats);
     }
 
     /// <summary>
@@ -105,11 +89,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             MaxConcurrentWorkers);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var contactStats = await ExecuteContactRefinementAsync(stats, cancellationToken);
+        await ExecuteContactRefinementAsync(stats, cancellationToken);
         int remainingContactCount = await CountRemainingContactsAsync(cancellationToken);
 
-        var result = new RefinementResult(0, 0, 0, contactStats.Processed, contactStats.Skipped, contactStats.Errors,
-            new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        var result = BuildContactRefinementResult(stats);
 
         logger.LogInformation(
             "Finished contact refinement with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
@@ -129,30 +112,13 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
 
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var worker = scope.ServiceProvider.GetRequiredService<ContactEnrichmentWorker>();
         var result = await worker.RunAsync(contactId, cancellationToken);
-        switch (result.Status)
-        {
-            case ContactEnrichmentWorker.ContactWorkStatus.Enriched:
-                processed++;
-                IncrementStat(stats, "Contact");
-                IncrementStat(stats, $"Contact:{result.SourceKind}");
-                break;
-            case ContactEnrichmentWorker.ContactWorkStatus.Skipped:
-                skipped++;
-                IncrementStat(stats, "Contact:Skipped");
-                break;
-            case ContactEnrichmentWorker.ContactWorkStatus.Error:
-                errors++;
-                break;
-        }
+        UpdateContactEnrichmentStats(stats, result.Status, result.SourceKind);
 
-        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        return BuildContactRefinementResult(stats);
     }
 
     /// <summary>
@@ -164,10 +130,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting contact deduplication for {IdentityCount} unresolved identities.", startingIdentityCount);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var dedupStats = await ExecuteContactDeduplicationAsync(stats, cancellationToken);
+        await ExecuteContactDeduplicationAsync(stats, cancellationToken);
         int remainingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
 
-        var result = new RefinementResult(0, 0, 0, dedupStats.Processed, dedupStats.Skipped, dedupStats.Errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        var result = BuildContactRefinementResult(stats);
 
         logger.LogInformation(
             "Finished contact deduplication with {ContactsProcessed} processed identities, {ContactsSkipped} skipped identities, {Errors} errors, and {RemainingIdentities} identities remaining.",
@@ -187,36 +153,12 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting contact deduplication for identity {IdentityId}.", identityId);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
         var result = await worker.RunAsync(identityId, cancellationToken);
-        switch (result.Status)
-        {
-            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Attached:
-                processed++;
-                IncrementStat(stats, "Dedup:Attached");
-                break;
-            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted:
-                processed++;
-                IncrementStat(stats, "Dedup:Promoted");
-                break;
-            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted:
-                processed++;
-                IncrementStat(stats, "Dedup:Deleted");
-                break;
-            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped:
-                skipped++;
-                IncrementStat(stats, "Dedup:Skipped");
-                break;
-            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Error:
-                errors++;
-                break;
-        }
+        UpdateContactDeduplicationStats(stats, result.Status);
 
-        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        return BuildContactRefinementResult(stats);
     }
 
     /// <summary>
@@ -235,15 +177,13 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         // Attribution and rollup are orchestrated together because attribution only exists to improve rollup input.
         // They still stay as separate workers because attribution mutates the graph, while rollup reads the graph and writes contact-level summary state.
-        var attributionStats = await ExecuteContactAttributionAsync(stats, cancellationToken);
+        await ExecuteContactAttributionAsync(stats, cancellationToken);
         // Run rollup only after the attribution prepass so any inferred first-meeting participation is visible in the same batch.
-        var rollupStats = await ExecuteContactRollupAsync(stats, cancellationToken);
+        await ExecuteContactRollupAsync(stats, cancellationToken);
         int remainingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
 
-        var result = new RefinementResult(0, 0, 0, attributionStats.Processed + rollupStats.Processed, attributionStats.Skipped + rollupStats.Skipped,
-            attributionStats.Errors + rollupStats.Errors,
-            new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        var result = BuildContactRefinementResult(stats);
 
         logger.LogInformation(
             "Finished contact attribution and rollup with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, {RemainingAttributionContacts} attribution-eligible contacts remaining, and {RemainingContacts} rollup-eligible contacts remaining.",
@@ -264,29 +204,12 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
         var result = await worker.RunAsync(contactId, cancellationToken);
-        switch (result.Status)
-        {
-            case ContactRollupWorker.ContactRollupWorkStatus.RolledUp:
-                processed++;
-                IncrementStat(stats, "Rollup");
-                IncrementStat(stats, $"Rollup:{result.SourceKind}");
-                break;
-            case ContactRollupWorker.ContactRollupWorkStatus.Skipped:
-                skipped++;
-                IncrementStat(stats, "Rollup:Skipped");
-                break;
-            case ContactRollupWorker.ContactRollupWorkStatus.Error:
-                errors++;
-                break;
-        }
+        UpdateContactRollupStats(stats, result.Status, result.SourceKind);
 
-        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        return BuildContactRefinementResult(stats);
     }
 
     /// <summary>
@@ -297,29 +220,12 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         await using var scope = serviceScopeFactory.CreateAsyncScope();
         var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
         var result = await worker.RunAsync(contactId, cancellationToken);
-        switch (result.Status)
-        {
-            case ContactAttributionWorker.ContactAttributionWorkStatus.Attributed:
-                processed++;
-                IncrementStat(stats, "Attribution");
-                IncrementStat(stats, $"Attribution:{result.SourceKind}");
-                break;
-            case ContactAttributionWorker.ContactAttributionWorkStatus.Skipped:
-                skipped++;
-                IncrementStat(stats, "Attribution:Skipped");
-                break;
-            case ContactAttributionWorker.ContactAttributionWorkStatus.Error:
-                errors++;
-                break;
-        }
+        UpdateContactAttributionStats(stats, result.Status, result.SourceKind);
 
-        return new RefinementResult(0, 0, 0, processed, skipped, errors, new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase));
+        return BuildContactRefinementResult(stats);
     }
 
     /// <inheritdoc />
@@ -344,10 +250,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             .Select(interaction => interaction.Id)
             .ToListAsync(cancellationToken);
 
-        int processed = 0;
-        int filteredPrivate = 0;
-        int filteredIrrelevant = 0;
-        int errors = 0;
         var parallelOptions = new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxConcurrentWorkers,
@@ -366,37 +268,19 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 await using var scope = serviceScopeFactory.CreateAsyncScope();
                 var worker = CreateInteractionWorker(scope.ServiceProvider, contactManager);
                 var result = await worker.RunAsync(interactionId, interactionMutationGate, token);
-                switch (result.Status)
-                {
-                    case InteractionEnrichmentWorker.InteractionWorkStatus.Enriched:
-                        Interlocked.Increment(ref processed);
-                        IncrementStat(stats, result.InteractionType?.ToString() ?? "Unknown");
-                        break;
-                    case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredPrivate:
-                        Interlocked.Increment(ref processed);
-                        Interlocked.Increment(ref filteredPrivate);
-                        IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
-                        break;
-                    case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredIrrelevant:
-                        Interlocked.Increment(ref processed);
-                        Interlocked.Increment(ref filteredIrrelevant);
-                        IncrementStat(stats, $"Filtered:{result.InteractionType?.ToString() ?? "Unknown"}");
-                        break;
-                    case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
-                        Interlocked.Increment(ref errors);
-                        break;
-                }
+                UpdateInteractionStats(stats, result.Status, result.InteractionType);
             });
 
+        var interactionResult = BuildInteractionRefinementResult(stats);
         logger.LogInformation(
             "Finished interaction refinement worker pass with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, {Errors} errors, and {Remaining} interactions remaining.",
-            processed,
-            filteredPrivate,
-            filteredIrrelevant,
-            errors,
-            interactionIds.Count - processed);
+            interactionResult.Processed,
+            interactionResult.FilteredPrivate,
+            interactionResult.FilteredIrrelevant,
+            interactionResult.Errors,
+            interactionIds.Count - interactionResult.Processed);
 
-        return new InteractionStageStats(processed, filteredPrivate, filteredIrrelevant, errors);
+        return new InteractionStageStats(interactionResult.Processed, interactionResult.FilteredPrivate, interactionResult.FilteredIrrelevant, interactionResult.Errors);
     }
 
     /// <summary>
@@ -419,9 +303,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             })
             .ToListAsync(cancellationToken);
 
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         var parallelOptions = new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxConcurrentWorkers,
@@ -438,31 +319,18 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 await using var scope = serviceScopeFactory.CreateAsyncScope();
                 var worker = scope.ServiceProvider.GetRequiredService<ContactEnrichmentWorker>();
                 var result = await worker.RunAsync(contactRow.Id, token);
-                switch (result.Status)
-                {
-                    case ContactEnrichmentWorker.ContactWorkStatus.Enriched:
-                        Interlocked.Increment(ref processed);
-                        IncrementStat(stats, "Contact");
-                        IncrementStat(stats, $"Contact:{result.SourceKind ?? contactRow.SourceKind}");
-                        break;
-                    case ContactEnrichmentWorker.ContactWorkStatus.Skipped:
-                        Interlocked.Increment(ref skipped);
-                        IncrementStat(stats, "Contact:Skipped");
-                        break;
-                    case ContactEnrichmentWorker.ContactWorkStatus.Error:
-                        Interlocked.Increment(ref errors);
-                        break;
-                }
+                UpdateContactEnrichmentStats(stats, result.Status, result.SourceKind ?? contactRow.SourceKind);
             });
 
+        var contactStats = BuildContactRefinementResult(stats);
         logger.LogInformation(
             "Finished contact refinement worker pass with {Processed} processed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} contacts remaining.",
-            processed,
-            skipped,
-            errors,
-            contactIds.Count - processed - skipped);
+            contactStats.ContactsProcessed,
+            contactStats.ContactsSkipped,
+            contactStats.Errors,
+            contactIds.Count - contactStats.ContactsProcessed - contactStats.ContactsSkipped);
 
-        return new ContactStageStats(processed, skipped, errors);
+        return new ContactStageStats(contactStats.ContactsProcessed, contactStats.ContactsSkipped, contactStats.Errors);
     }
 
     /// <summary>
@@ -481,10 +349,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             .Select(identity => identity.Id)
             .ToArrayAsync(cancellationToken);
 
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
-
         // Deduplication must run serially because promote decisions are conditional on what contacts
         // currently exist. Two concurrent workers processing different identities for the same person
         // would both query the graph, both see no matching contact, both decide to promote, and both
@@ -495,37 +359,17 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             await using var scope = serviceScopeFactory.CreateAsyncScope();
             var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
             var result = await worker.RunAsync(identityId, cancellationToken);
-            switch (result.Status)
-            {
-                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Attached:
-                    processed++;
-                    IncrementStat(stats, "Dedup:Attached");
-                    break;
-                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted:
-                    processed++;
-                    IncrementStat(stats, "Dedup:Promoted");
-                    break;
-                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted:
-                    processed++;
-                    IncrementStat(stats, "Dedup:Deleted");
-                    break;
-                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped:
-                    skipped++;
-                    IncrementStat(stats, "Dedup:Skipped");
-                    break;
-                case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Error:
-                    errors++;
-                    break;
-            }
+            UpdateContactDeduplicationStats(stats, result.Status);
         }
 
+        var dedupStats = BuildContactRefinementResult(stats);
         logger.LogInformation(
             "Finished contact deduplication worker pass with {Processed} processed identities, {Skipped} skipped identities, and {Errors} errors.",
-            processed,
-            skipped,
-            errors);
+            dedupStats.ContactsProcessed,
+            dedupStats.ContactsSkipped,
+            dedupStats.Errors);
 
-        return new ContactStageStats(processed, skipped, errors);
+        return new ContactStageStats(dedupStats.ContactsProcessed, dedupStats.ContactsSkipped, dedupStats.Errors);
     }
 
     /// <summary>
@@ -553,9 +397,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             })
             .ToListAsync(cancellationToken);
 
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         var parallelOptions = new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxConcurrentWorkers,
@@ -573,31 +414,18 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
                 // The worker owns deterministic eligibility checks plus persistence. The agent only decides whether one supplied event is plausible.
                 var result = await worker.RunAsync(contactRow.Id, token);
-                switch (result.Status)
-                {
-                    case ContactAttributionWorker.ContactAttributionWorkStatus.Attributed:
-                        Interlocked.Increment(ref processed);
-                        IncrementStat(stats, "Attribution");
-                        IncrementStat(stats, $"Attribution:{result.SourceKind ?? contactRow.SourceKind}");
-                        break;
-                    case ContactAttributionWorker.ContactAttributionWorkStatus.Skipped:
-                        Interlocked.Increment(ref skipped);
-                        IncrementStat(stats, "Attribution:Skipped");
-                        break;
-                    case ContactAttributionWorker.ContactAttributionWorkStatus.Error:
-                        Interlocked.Increment(ref errors);
-                        break;
-                }
+                UpdateContactAttributionStats(stats, result.Status, result.SourceKind ?? contactRow.SourceKind);
             });
 
+        var attributionStats = BuildContactRefinementResult(stats);
         logger.LogInformation(
             "Finished contact attribution worker pass with {Processed} attributed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} attribution-eligible contacts remaining.",
-            processed,
-            skipped,
-            errors,
-            contactRows.Count - processed - skipped);
+            attributionStats.ContactsProcessed,
+            attributionStats.ContactsSkipped,
+            attributionStats.Errors,
+            contactRows.Count - attributionStats.ContactsProcessed - attributionStats.ContactsSkipped);
 
-        return new ContactStageStats(processed, skipped, errors);
+        return new ContactStageStats(attributionStats.ContactsProcessed, attributionStats.ContactsSkipped, attributionStats.Errors);
     }
 
     /// <summary>
@@ -630,9 +458,6 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             })
             .ToListAsync(cancellationToken);
 
-        int processed = 0;
-        int skipped = 0;
-        int errors = 0;
         var parallelOptions = new ParallelOptions
         {
             MaxDegreeOfParallelism = MaxConcurrentWorkers,
@@ -650,31 +475,18 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 await using var scope = serviceScopeFactory.CreateAsyncScope();
                 var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
                 var result = await worker.RunAsync(contactRow.Id, token);
-                switch (result.Status)
-                {
-                    case ContactRollupWorker.ContactRollupWorkStatus.RolledUp:
-                        Interlocked.Increment(ref processed);
-                        IncrementStat(stats, "Rollup");
-                        IncrementStat(stats, $"Rollup:{result.SourceKind ?? contactRow.SourceKind}");
-                        break;
-                    case ContactRollupWorker.ContactRollupWorkStatus.Skipped:
-                        Interlocked.Increment(ref skipped);
-                        IncrementStat(stats, "Rollup:Skipped");
-                        break;
-                    case ContactRollupWorker.ContactRollupWorkStatus.Error:
-                        Interlocked.Increment(ref errors);
-                        break;
-                }
+                UpdateContactRollupStats(stats, result.Status, result.SourceKind ?? contactRow.SourceKind);
             });
 
+        var rollupStats = BuildContactRefinementResult(stats);
         logger.LogInformation(
             "Finished contact rollup worker pass with {Processed} processed contacts, {Skipped} skipped contacts, {Errors} errors, and {Remaining} contacts remaining.",
-            processed,
-            skipped,
-            errors,
-            contactRows.Count - processed - skipped);
+            rollupStats.ContactsProcessed,
+            rollupStats.ContactsSkipped,
+            rollupStats.Errors,
+            contactRows.Count - rollupStats.ContactsProcessed - rollupStats.ContactsSkipped);
 
-        return new ContactStageStats(processed, skipped, errors);
+        return new ContactStageStats(rollupStats.ContactsProcessed, rollupStats.ContactsSkipped, rollupStats.Errors);
     }
 
     /// <summary>
@@ -729,20 +541,162 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         dbContext.ContactIdentities.CountAsync(identity => identity.ContactId == null, cancellationToken);
 
     /// <summary>
-    /// Increments an integer counter in the per-run statistics map.
-    /// </summary>
-    private static void IncrementStat(ConcurrentDictionary<string, int> stats, string key) =>
-        stats.AddOrUpdate(key, 1, static (_, current) => current + 1);
-
-    /// <summary>
     /// Creates one interaction worker in the current scope while reusing the run-scoped contact manager.
     /// </summary>
     private static InteractionEnrichmentWorker CreateInteractionWorker(IServiceProvider services, IContactManager contactManager) =>
         ActivatorUtilities.CreateInstance<InteractionEnrichmentWorker>(services, contactManager);
 
-    private int MaxConcurrentWorkers => Math.Max(1, options.Value.MaxConcurrentWorkers);
+    #region Stats helpers
+
+    /// <summary>
+    /// Increments an integer counter in the per-run statistics map.
+    /// </summary>
+    private static void IncrementStat(ConcurrentDictionary<string, int> stats, string key) =>
+        stats.AddOrUpdate(key, 1, static (_, current) => current + 1);
+
+    private static void UpdateInteractionStats(ConcurrentDictionary<string, int> stats, InteractionEnrichmentWorker.InteractionWorkStatus status, InteractionType? interactionType)
+    {
+        switch (status)
+        {
+            case InteractionEnrichmentWorker.InteractionWorkStatus.Enriched:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, interactionType?.ToString() ?? "Unknown");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredPrivate:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, FilteredPrivateStatKey);
+                IncrementStat(stats, $"Filtered:{interactionType?.ToString() ?? "Unknown"}");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.FilteredIrrelevant:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, FilteredIrrelevantStatKey);
+                IncrementStat(stats, $"Filtered:{interactionType?.ToString() ?? "Unknown"}");
+                break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
+                IncrementStat(stats, ErrorsStatKey);
+                break;
+        }
+    }
+
+    private static void UpdateContactEnrichmentStats(ConcurrentDictionary<string, int> stats, ContactEnrichmentWorker.ContactWorkStatus status, DataSourceKind? sourceKind)
+    {
+        switch (status)
+        {
+            case ContactEnrichmentWorker.ContactWorkStatus.Enriched:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Contact");
+                IncrementStat(stats, $"Contact:{sourceKind}");
+                break;
+            case ContactEnrichmentWorker.ContactWorkStatus.Skipped:
+                IncrementStat(stats, SkippedStatKey);
+                IncrementStat(stats, "Contact:Skipped");
+                break;
+            case ContactEnrichmentWorker.ContactWorkStatus.Error:
+                IncrementStat(stats, ErrorsStatKey);
+                break;
+        }
+    }
+
+    private static void UpdateContactDeduplicationStats(ConcurrentDictionary<string, int> stats, ContactDeduplicationWorker.ContactDeduplicationWorkStatus status)
+    {
+        switch (status)
+        {
+            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Attached:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Dedup:Attached");
+                break;
+            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Promoted:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Dedup:Promoted");
+                break;
+            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Deleted:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Dedup:Deleted");
+                break;
+            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped:
+                IncrementStat(stats, SkippedStatKey);
+                IncrementStat(stats, "Dedup:Skipped");
+                break;
+            case ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Error:
+                IncrementStat(stats, ErrorsStatKey);
+                break;
+        }
+    }
+
+    private static void UpdateContactAttributionStats(ConcurrentDictionary<string, int> stats, ContactAttributionWorker.ContactAttributionWorkStatus status, DataSourceKind? sourceKind)
+    {
+        switch (status)
+        {
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Attributed:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Attribution");
+                IncrementStat(stats, $"Attribution:{sourceKind}");
+                break;
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Skipped:
+                IncrementStat(stats, SkippedStatKey);
+                IncrementStat(stats, "Attribution:Skipped");
+                break;
+            case ContactAttributionWorker.ContactAttributionWorkStatus.Error:
+                IncrementStat(stats, ErrorsStatKey);
+                break;
+        }
+    }
+
+    private static void UpdateContactRollupStats(ConcurrentDictionary<string, int> stats, ContactRollupWorker.ContactRollupWorkStatus status, DataSourceKind? sourceKind)
+    {
+        switch (status)
+        {
+            case ContactRollupWorker.ContactRollupWorkStatus.RolledUp:
+                IncrementStat(stats, ProcessedStatKey);
+                IncrementStat(stats, "Rollup");
+                IncrementStat(stats, $"Rollup:{sourceKind}");
+                break;
+            case ContactRollupWorker.ContactRollupWorkStatus.Skipped:
+                IncrementStat(stats, SkippedStatKey);
+                IncrementStat(stats, "Rollup:Skipped");
+                break;
+            case ContactRollupWorker.ContactRollupWorkStatus.Error:
+                IncrementStat(stats, ErrorsStatKey);
+                break;
+        }
+    }
+
+    private static RefinementResult BuildInteractionRefinementResult(ConcurrentDictionary<string, int> stats)
+    {
+        var copiedStats = new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase);
+        int processed = RemoveStat(copiedStats, ProcessedStatKey);
+        int filteredPrivate = RemoveStat(copiedStats, FilteredPrivateStatKey);
+        int filteredIrrelevant = RemoveStat(copiedStats, FilteredIrrelevantStatKey);
+        int errors = RemoveStat(copiedStats, ErrorsStatKey);
+        RemoveStat(copiedStats, SkippedStatKey);
+        return new RefinementResult(processed, filteredPrivate, filteredIrrelevant, 0, 0, errors, copiedStats);
+    }
+
+    private static RefinementResult BuildContactRefinementResult(ConcurrentDictionary<string, int> stats)
+    {
+        var copiedStats = new Dictionary<string, int>(stats, StringComparer.OrdinalIgnoreCase);
+        int processed = RemoveStat(copiedStats, ProcessedStatKey);
+        int skipped = RemoveStat(copiedStats, SkippedStatKey);
+        int errors = RemoveStat(copiedStats, ErrorsStatKey);
+        RemoveStat(copiedStats, FilteredPrivateStatKey);
+        RemoveStat(copiedStats, FilteredIrrelevantStatKey);
+        return new RefinementResult(0, 0, 0, processed, skipped, errors, copiedStats);
+    }
+
+    private static int RemoveStat(IDictionary<string, int> stats, string key)
+    {
+        if (!stats.TryGetValue(key, out int value))
+        {
+            return 0;
+        }
+
+        stats.Remove(key);
+        return value;
+    }
 
     private sealed record InteractionStageStats(int Processed, int FilteredPrivate, int FilteredIrrelevant, int Errors);
 
     private sealed record ContactStageStats(int Processed, int Skipped, int Errors);
+
+    #endregion
 }
