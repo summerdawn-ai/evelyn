@@ -5,9 +5,9 @@ status: archival
 source: agent-generated
 ---
 
-This archival query set captures the sample prompts used for the 2026-07-05 Evelyn query-agent prompt-iteration evaluation.
-
 # Query Agent Sample Queries
+
+This archival query set captures the sample prompts used for the 2026-07-05 Evelyn query-agent prompt-iteration evaluation.
 
 | Query | Category | Why it was included |
 | --- | --- | --- |
