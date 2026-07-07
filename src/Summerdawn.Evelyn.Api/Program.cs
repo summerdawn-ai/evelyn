@@ -28,6 +28,24 @@ var app = builder.Build();
 
 app.UseCors();
 
+// If an API key is configured, require it on all requests via the X-Api-Key header.
+string? apiKey = app.Configuration["ApiKey"];
+if (!string.IsNullOrWhiteSpace(apiKey))
+{
+    app.Use(async (context, next) =>
+    {
+        if (!context.Request.Headers.TryGetValue("X-Api-Key", out var key) || key != apiKey)
+        {
+            context.Response.StatusCode = 403;
+            return;
+        }
+
+        await next(context);
+    });
+}
+
+app.MapGet("/check", () => Results.Ok());
+
 app.MapPost("/api/query", async (QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))

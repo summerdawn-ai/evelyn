@@ -8,6 +8,35 @@
 
 <PageTitle>Evelyn Dashboard</PageTitle>
 
+@if (showApiKeyPrompt)
+{
+    <div class="api-key-overlay">
+        <div class="api-key-card">
+            <h2>Please enter API key</h2>
+            <div class="api-key-input-row">
+                <input type="@(apiKeyVisible ? "text" : "password")"
+                       @bind="apiKeyInput"
+                       @bind:event="oninput"
+                       @onkeydown="HandleApiKeyKeyDown"
+                       placeholder="API key"
+                       class="api-key-input" />
+                <button class="api-key-toggle" @onclick="() => apiKeyVisible = !apiKeyVisible">
+                    @(apiKeyVisible ? "Hide" : "Show")
+                </button>
+            </div>
+            @if (apiKeyStatus == "incorrect")
+            {
+                <p class="api-key-message api-key-message--error">Key incorrect.</p>
+            }
+            else if (apiKeyStatus == "saved")
+            {
+                <p class="api-key-message api-key-message--ok">Key saved.</p>
+            }
+            <button class="api-key-save" @onclick="SaveApiKeyAsync">Save</button>
+        </div>
+    </div>
+}
+
 <div class="chat-container">
     <header class="chat-header">
         <div class="chat-header-copy">
@@ -114,6 +143,10 @@
     private int activeConversationIndex;
     private string? errorMessage;
     private IJSObjectReference? storageModule;
+    private bool showApiKeyPrompt;
+    private string apiKeyInput = string.Empty;
+    private bool apiKeyVisible;
+    private string? apiKeyStatus;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -124,7 +157,51 @@
 
         storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
         await LoadStateAsync();
+
+        // Restore any previously saved API key from session storage.
+        string? storedKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(storedKey))
+            ApiClient.SetApiKey(storedKey);
+
+        // Verify access; if denied, show the API key entry prompt.
+        bool canAccess = await ApiClient.CheckAsync();
+        if (!canAccess)
+        {
+            showApiKeyPrompt = true;
+            StateHasChanged();
+            return;
+        }
+
         isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task HandleApiKeyKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SaveApiKeyAsync();
+    }
+
+    private async Task SaveApiKeyAsync()
+    {
+        ApiClient.SetApiKey(apiKeyInput);
+        bool ok = await ApiClient.CheckAsync();
+        if (ok)
+        {
+            if (storageModule is not null)
+                await storageModule.InvokeVoidAsync("saveApiKey", apiKeyInput);
+            apiKeyStatus = "saved";
+            StateHasChanged();
+            await Task.Delay(800);
+            showApiKeyPrompt = false;
+            isReady = true;
+        }
+        else
+        {
+            ApiClient.SetApiKey(null);
+            apiKeyStatus = "incorrect";
+        }
+
         StateHasChanged();
     }
 
