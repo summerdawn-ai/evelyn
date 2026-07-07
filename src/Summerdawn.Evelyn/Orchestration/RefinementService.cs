@@ -330,14 +330,17 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private async Task<InteractionStageStats> ExecuteInteractionRefinementAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Build the batch up front so every worker sees one stable snapshot of the queue.
+        // Newest interactions go first so refinement works backward from the freshest evidence.
+        // CreatedUtc and Id are deterministic tie-breakers for rows that share the same interaction time.
         var interactionIds = await dbContext.Interactions
             .AsNoTracking()
             .Where(interaction =>
                 interaction.NeedsEnrichment &&
                 EnrichableInteractionTypes.Contains(interaction.Type))
-            .OrderBy(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
-            .ThenBy(interaction => interaction.CreatedUtc)
-            .ThenBy(interaction => interaction.Id)
+            .OrderByDescending(interaction => interaction.StartedAtUtc ?? interaction.EndedAtUtc)
+            .ThenByDescending(interaction => interaction.CreatedUtc)
+            .ThenByDescending(interaction => interaction.Id)
             .Select(interaction => interaction.Id)
             .ToListAsync(cancellationToken);
 
@@ -351,6 +354,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             CancellationToken = cancellationToken,
         };
 
+        // Each worker gets its own DI scope so no EF tracking state is shared across workers.
+        // The interactionMutationGate serializes only the write-critical section inside each worker
+        // (new identity/participation rows and the final interaction save), so concurrent workers
+        // overlap on the slow agent call but queue when mutating the shared graph.
         await Parallel.ForEachAsync(
             interactionIds,
             parallelOptions,
@@ -397,10 +404,14 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactRefinementAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Alphabetical by DisplayName with Id as a stable tie-breaker so the queue has a consistent,
+        // human-readable order and reruns always process contacts in the same sequence.
+        // SourceKind is selected alongside Id so the stat label can fall back to it when the worker does not return one.
         var contactIds = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact => contact.NeedsEnrichment)
-            .OrderBy(contact => contact.Id)
+            .OrderBy(contact => contact.DisplayName)
+            .ThenBy(contact => contact.Id)
             .Select(contact => new
             {
                 contact.Id,
@@ -417,6 +428,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             CancellationToken = cancellationToken,
         };
 
+        // Contact enrichment workers target different contacts and do not mutate shared identity or
+        // participation state, so they are safe to run concurrently without a gate.
         await Parallel.ForEachAsync(
             contactIds,
             parallelOptions,
@@ -453,20 +466,30 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
-    /// Runs the contact-deduplication pass one unresolved identity at a time because identity attachment mutates shared graph ownership.
+    /// Runs the contact-deduplication pass one unresolved identity at a time because promote decisions
+    /// read the current contact graph to determine whether a matching contact already exists.
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactDeduplicationAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Alphabetical by DisplayName with Id as a stable tie-breaker, consistent with how the other
+        // contact-processing passes order their queues.
         string[] identityIds = await dbContext.ContactIdentities
             .AsNoTracking()
             .Where(identity => identity.ContactId == null)
-            .OrderBy(identity => identity.Id)
+            .OrderBy(identity => identity.DisplayName)
+            .ThenBy(identity => identity.Id)
             .Select(identity => identity.Id)
             .ToArrayAsync(cancellationToken);
+
         int processed = 0;
         int skipped = 0;
         int errors = 0;
 
+        // Deduplication must run serially because promote decisions are conditional on what contacts
+        // currently exist. Two concurrent workers processing different identities for the same person
+        // would both query the graph, both see no matching contact, both decide to promote, and both
+        // create a duplicate contact. Serial execution ensures each worker sees the full committed
+        // result of all preceding decisions before making its own.
         foreach (string identityId in identityIds)
         {
             await using var scope = serviceScopeFactory.CreateAsyncScope();
@@ -510,6 +533,9 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactAttributionAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // Eligibility requires both conditions: the contact has never been rolled up (LastRollupUtc == null)
+        // and it has a LinkedIn identity with a known SourceCreatedUtc. Together those conditions mean
+        // the LinkedIn connection date is available as the anchor for the 7-day attribution window.
         var contactRows = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact =>
@@ -518,7 +544,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                     identity.ContactId == contact.Id &&
                     identity.Type == ContactIdentityType.LinkedInProfileUrl &&
                     identity.SourceCreatedUtc != null))
-            .OrderBy(contact => contact.Id)
+            .OrderBy(contact => contact.DisplayName)
+            .ThenBy(contact => contact.Id)
             .Select(contact => new
             {
                 contact.Id,
@@ -535,6 +562,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             CancellationToken = cancellationToken,
         };
 
+        // Attribution workers target different contacts and only ever add one inferred participation each,
+        // so they run concurrently. The worker enforces all deterministic guardrails before calling the agent.
         await Parallel.ForEachAsync(
             contactRows,
             parallelOptions,
@@ -576,6 +605,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
+        // A contact re-enters the rollup queue whenever a linked interaction or participation has a
+        // LastUpdatedUtc newer than the contact's LastRollupUtc, including participation rows added by
+        // the attribution prepass. That means any graph change touching a contact's evidence re-triggers
+        // rollup — not just direct interaction updates.
         var contactRows = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact =>
@@ -588,7 +621,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                     (contact.LastRollupUtc == null ||
                         participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc ||
                         participation.LastUpdatedUtc > contact.LastRollupUtc)))
-            .OrderBy(contact => contact.Id)
+            .OrderBy(contact => contact.DisplayName)
+            .ThenBy(contact => contact.Id)
             .Select(contact => new
             {
                 contact.Id,
@@ -605,6 +639,9 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             CancellationToken = cancellationToken,
         };
 
+        // Rollup workers target different contacts and write only that contact's rollup state, so they
+        // run concurrently. Each worker re-checks whether any linked interaction is still pending and
+        // skips rather than producing a partial rollup.
         await Parallel.ForEachAsync(
             contactRows,
             parallelOptions,

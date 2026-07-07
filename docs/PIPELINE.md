@@ -164,7 +164,7 @@ During this stage, derived entities are updated in place. Refinement is not a si
 
 ### Interaction Enrichment
 
-Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update.
+Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processsed first.
 
 - **Worker:** `InteractionEnrichmentWorker`
 - **Scope:** one derived interaction
@@ -177,11 +177,11 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 
 ### Contact Enrichment
 
-Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view.
+Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
 
 Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 
-This split probably wants a matching data-model boundary. The stable source-backed summary and the interaction-derived summary should be separate fields or separately owned outputs, then composed at read time into the full user-facing contact summary. That lets source-profile enrichment rerun without constantly rewriting relationship-history text, and lets interaction rollup rerun without thrashing the stable profile description.
+`Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
 
 - **Worker:** `ContactEnrichmentWorker`
 - **Scope:** one derived contact with source-backed profile material
@@ -194,7 +194,7 @@ This split probably wants a matching data-model boundary. The stable source-back
 
 ### Contact Deduplication
 
-Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup.
+Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are processed alphabetically by display name and run serially rather than in parallel, because each promote decision can create a new contact that a later worker may need as a merge target.
 
 Global scheduling can still overlap with other workers, but for any specific unresolved identity the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before identity assignment would force later re-enrichment and rollup repairs that should really happen once on the final owning contact.
 
@@ -209,7 +209,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 ### Contact Attribution
 
-Contact attribution infers one likely first calendar-event interaction for LinkedIn contacts when deterministic guardrails establish that a first-meeting attribution is worth attempting. This worker should run after contact enrichment, because enriched profile context makes it easier to judge which nearby event is the most plausible matching interaction.
+Contact attribution infers one likely first calendar-event interaction for LinkedIn contacts when deterministic guardrails establish that a first-meeting attribution is worth attempting. This worker should run after contact enrichment, because enriched profile context makes it easier to judge which nearby event is the most plausible matching interaction. Contacts are processed alphabetically by display name.
 
 - **Worker:** `ContactAttributionWorker`
 - **Scope:** one canonical contact with a LinkedIn identity and no earlier source-created identity
@@ -222,7 +222,7 @@ Contact attribution infers one likely first calendar-event interaction for Linke
 
 ### Contact Rollup
 
-Contact rollup is the interaction-derived contact worker. It runs after interaction enrichment has produced interaction-local summaries, notes, attributes, and participations, after deduplication has established which contact should own the result, and after attribution has inferred any likely first-meeting events. It updates the evolving relationship view of one canonical contact from the enriched interaction history.
+Contact rollup is the interaction-derived contact worker. It runs after interaction enrichment has produced interaction-local summaries, notes, attributes, and participations, after deduplication has established which contact should own the result, and after attribution has inferred any likely first-meeting events. It updates the evolving relationship view of one canonical contact from the enriched interaction history. Contacts are processed alphabetically by display name.
 
 This is where interaction propagation belongs. A contact can accumulate durable facts, recent-topic signals, relationship cues, and user-facing summary text from the interactions linked to that contact. That result should stay separate from source-profile enrichment so the system can preserve a stable "who this person is" summary alongside a dynamic "what your relationship with them currently looks like" summary.
 

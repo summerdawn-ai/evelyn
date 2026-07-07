@@ -8,11 +8,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Provides read-only administrative statistics over the Evelyn databases.
 /// </summary>
-public sealed class AdminService(
-    IEvelynRawRepository rawRepository,
-    EvelynDerivedDbContext derivedDbContext,
-    EvelynSharedDbContext sharedDbContext,
-    ILogger<AdminService> logger)
+public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, EvelynSharedDbContext sharedDbContext, ILogger<AdminService> logger)
 {
     private static readonly IReadOnlyList<InteractionType> EnrichableInteractionTypes =
     [
@@ -85,6 +81,8 @@ public sealed class AdminService(
 
     private static async Task<IReadOnlyDictionary<string, int>> CountRowsByTableAsync(EvelynDbContextBase dbContext, CancellationToken cancellationToken)
     {
+        // Discover table names from sqlite_master rather than maintaining a hardcoded list so the
+        // status report automatically covers any tables added during schema evolution.
         var tableNames = await dbContext.ExecuteReadOnlyQueryAsync(
             """
             SELECT name
@@ -96,6 +94,8 @@ public sealed class AdminService(
             """,
             cancellationToken);
 
+        // One COUNT(*) query per table is deliberate. This is an infrequent admin call and
+        // SQLite makes COUNT(*) on a table cheap, so the N+1 pattern is acceptable here.
         var tableCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in tableNames)
         {
