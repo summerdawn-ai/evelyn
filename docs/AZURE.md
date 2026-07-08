@@ -166,7 +166,7 @@ Upload only `derived.db`:
 az storage file upload \
   --account-name stsummerdawnevelyn \
   --share-name evelyn-data \
-  --source "C:\Users\Maverick\AppData\Local\Summerdawn.ai\Evelyn-Test\derived.db" \
+  --source "<local-path-to-derived.db>" \
   --path derived.db \
   --account-key "$KEY"
 ```
