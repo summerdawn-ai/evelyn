@@ -17,7 +17,6 @@ This file is append-only. Existing entries are historical records and later chan
 - **Default local paths live on `EvelynOptions`** — there is no separate `EvelynPaths` helper; code that truly needs the built-in default uses `EvelynOptions.DefaultDataDirectory`.
 - **No checked-in solution file** — `Evelyn.slnx` was removed because keeping the project list and virtual folders in sync with the repo was needless maintenance. Building `src\` and testing the relevant projects directly is enough.
 - **`IsPublishable` must be explicitly set for deployable projects** — `Directory.Build.props` sets `<IsPublishable>false</IsPublishable>` globally so that `dotnet publish` on the solution does not accidentally publish libraries, test projects, or dev harnesses. Projects that produce real deployment artifacts (e.g. `Summerdawn.Evelyn.Dashboard`, `Summerdawn.Evelyn.Api`) must opt in with `<IsPublishable>true</IsPublishable>` in their own `.csproj`. When this is missing, `dotnet publish` exits 0, prints no error, and produces no output — making downstream deployment steps fail with misleading path-not-found errors.
-
 ## Core
 
 ### Microsoft Downloader
@@ -194,6 +193,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Dashboard is Blazor WebAssembly calling the API over HTTP** — this keeps the UI aligned with a standalone remote deployment shape and future mobile/API clients.
 - **`@bind:event="oninput"` for chat input** — binding on input keeps the send state and keyboard submission logic in sync as the user types.
 - **Local `appsettings.json` is loaded automatically** — the same `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json` convention works across the runnable projects.
+- **Blazor HTML placeholder rewriting needs a full publish** — when `Summerdawn.Evelyn.Dashboard` uses Blazor fingerprinting with `<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>`, the publish step must run without `--no-build`. A `--no-build` publish can copy the source `index.html` through unchanged, leaving `_framework/blazor.webassembly.js` unrewritten and causing the deployed site to fail to load.
 
 ## Dev Harness
 
