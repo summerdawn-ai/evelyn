@@ -37,7 +37,7 @@ jobs:
         run: dotnet build src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj --configuration Release --no-restore
 
       - name: Publish Blazor WebAssembly app
-        run: dotnet publish src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj --configuration Release --output ./publish --no-build -p:BuildProjectReferences=false
+        run: dotnet publish src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj --configuration Release --output ./publish --no-restore
 
       - name: Deploy to Azure Static Web Apps
         id: deploy
