@@ -42,11 +42,11 @@ Rules:
 
 Available tables and columns:
 
-- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, LastRollupUtc, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
-- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
-- `ContactAttribute(ContactId, Type, Value, Relation, Stability, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
-- `ContactNote(ContactId, Type, Text, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
-- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, SourceKind, SourceMethod, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
-- `InteractionAttribute(InteractionId, Type, Value, Relation, Stability, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
-- `InteractionNote(InteractionId, Type, Text, SourceKind, SourceMethod, SourceConfidence, SourceEvidence)`
+- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, LastRollupUtc, SourceKind, SourceMethod)`
+- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceKind, SourceMethod, SourceEvidence)`
+- `ContactAttribute(ContactId, Type, Value, Relation, Stability, SourceKind, SourceMethod)`
+- `ContactNote(ContactId, Type, Text, SourceKind, SourceMethod)`
+- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, SourceKind, SourceMethod, SourceConfidence, SourceEvidence, SourceReference, CreatedUtc, LastUpdatedUtc)`
+- `InteractionAttribute(InteractionId, Type, Value, Relation, Stability, SourceKind, SourceMethod)`
+- `InteractionNote(InteractionId, Type, Text, SourceKind, SourceMethod)`
 - `Participation(ContactIdentityId, InteractionId, SourceMethod, SourceKind, SourceConfidence, SourceEvidence)`
