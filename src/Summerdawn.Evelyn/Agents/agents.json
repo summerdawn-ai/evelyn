@@ -9,63 +9,63 @@
     },
     {
       "Key": "conversation-enrichment",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
       "SystemPromptFile": "Prompts/conversation-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-enrichment",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
       "SystemPromptFile": "Prompts/event-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "privacy-filter",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Classifies interactions as private or not",
       "SystemPromptFile": "Prompts/privacy-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "conversation-importance-filter",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Classifies email and message threads as important or not",
       "SystemPromptFile": "Prompts/conversation-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-importance-filter",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Classifies calendar events as important or not",
       "SystemPromptFile": "Prompts/event-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-enrichment",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "SystemPromptFile": "Prompts/contact-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-deduplication",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
       "SystemPromptFile": "Prompts/contact-deduplication-system-prompt.md",
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "contact-rollup",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Applies interaction-derived contact history patches, relationship classification, and rollup notes/attributes",
       "SystemPromptFile": "Prompts/contact-rollup-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-attribution",
-      "Type": "Enrichment",
+      "Type": "Refinement",
       "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
       "SystemPromptFile": "Prompts/contact-attribution-system-prompt.md",
       "Tools": [ "execute_sql" ]

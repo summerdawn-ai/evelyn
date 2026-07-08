@@ -20,13 +20,18 @@ public sealed class ConversionService(EvelynDerivedDbContext dbContext, Microsof
     {
         logger.LogInformation("Starting conversion from the configured raw repository.");
 
+        // Contacts convert before interactions. Email, LinkedIn, and calendar workers use ContactManager
+        // to resolve participant identities, and ContactManager needs Microsoft and LinkedIn contact
+        // identities to be present in the derived graph before any interaction participant lookups run.
         var microsoftContacts = await contactConversionWorker.RunAsync(cancellationToken);
         var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);
         var emailConversations = await emailConversationWorker.RunAsync(cancellationToken);
         var linkedInConversations = await linkedInConversationWorker.RunAsync(cancellationToken);
         var calendarEvents = await calendarEventWorker.RunAsync(cancellationToken);
 
-        // Build run statistics after persistence so counts reflect the stored derived graph rather than only in-memory batches.
+        // Reload derived row counts after all workers have committed so the statistics reflect the
+        // stored graph rather than in-memory worker return values, which count creates vs updates
+        // rather than totals.
         var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
             ["contacts_total"] = await CountContactsAsync(cancellationToken),

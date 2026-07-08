@@ -5,9 +5,17 @@ status: archival
 source: agent-generated
 ---
 
+# Query Agent Prompt Iteration Report
+
 This archival report documents a 2026-07-05 prompt-improvement pass for the Evelyn query agent using `USECASES.md`, the live `derived.db`, and verbose dev-harness runs.
 
-# Query Agent Prompt Iteration Report
+## Summary
+
+The prompt changes materially improved the query agent.
+
+The biggest gains came from teaching the real attribute model, forcing multi-query verification, handling ambiguous names more deliberately, and giving explicit heuristics for recency, recruiter ranking, and fuzzy recommendation queries.
+
+The next meaningful step is no longer prompt-only work; it is adding stronger query-time primitives for contact resolution, location, first-meeting attribution, and reach-out ranking.
 
 ## Scope
 
@@ -259,15 +267,3 @@ Baseline and post-change test status:
 - `docs/analysis/2026-07-05-query-agent-prompt-iteration-report.md`
 - `docs/analysis/2026-07-05-query-agent-sample-queries.md`
 
-## Bottom Line
-
-The prompt changes materially improved the query agent.
-
-The biggest gains came from:
-
-1. teaching the real attribute model
-2. forcing multi-query verification
-3. handling ambiguous names more deliberately
-4. giving explicit heuristics for recency, recruiter ranking, and fuzzy recommendation queries
-
-The next meaningful step is no longer prompt-only work; it is adding stronger query-time primitives for contact resolution, location, first-meeting attribution, and reach-out ranking.

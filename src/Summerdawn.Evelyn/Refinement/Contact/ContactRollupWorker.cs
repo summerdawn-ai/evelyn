@@ -27,6 +27,9 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
             return new ContactRollupWorkResult(ContactRollupWorkStatus.Error, null);
         }
 
+        // Chronological order matters here: the rollup processor writes a relationship history narrative
+        // and the sequence of interactions is part of that story. Oldest-first means the agent sees the
+        // relationship arc from first contact to most recent without needing to sort in the prompt.
         var linkedInteractions = await dbContext.Interactions
             .Include(interaction => interaction.Attributes)
             .Include(interaction => interaction.Notes)
@@ -38,12 +41,18 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
             .ThenBy(interaction => interaction.Id)
             .ToListAsync(cancellationToken);
 
+        // Rolling up over partially-enriched interactions would produce an incomplete history that would
+        // need to be recomputed once those interactions finish. Skip now; the timestamp-watermark
+        // eligibility check re-queues this contact automatically once enrichment completes.
         if (linkedInteractions.Any(interaction => interaction.NeedsEnrichment))
         {
             logger.LogInformation("Skipped contact rollup for {Contact} because one or more linked interactions still need enrichment.", contact.ToDisplayString());
             return new ContactRollupWorkResult(ContactRollupWorkStatus.Skipped, contact.SourceKind);
         }
 
+        // Capture the run start before the processor call. Setting LastRollupUtc to this moment means
+        // that any interaction arriving while the agent is running will have LastUpdatedUtc > runStartedUtc,
+        // which re-queues the contact for a follow-up rollup rather than silently dropping the new evidence.
         var runStartedUtc = DateTime.UtcNow;
         var visibleInteractions = linkedInteractions
             .Where(IsVisibleInteraction)

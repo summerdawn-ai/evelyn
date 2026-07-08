@@ -65,6 +65,7 @@ Contact details:
 Summary:
 
 - Write an objective summary of who the person is, not how the user knows them.
+- Write the summary in English, even if the source data is in another language.
 - Keep it concise but useful. One or two short paragraphs is fine when the evidence is rich.
 - If public LinkedIn data exists, usually include one sentence that captures the person's current role or professional profile.
 - Do not start the summary with the person's name (for example, avoid `John Doe is ...`).

@@ -69,7 +69,8 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
             logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
         }
 
-        return new InteractionFilteringResult(false, false, null);
+        // Include (most recent) reason why interaction was _not_ filtered in result.
+        return new InteractionFilteringResult(false, false, importancePayload?.Reason);
     }
 
     /// <summary>

@@ -10,6 +10,9 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// </summary>
 public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services) : IDisposable
 {
+    // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
+    // config and builds the underlying chat client, which may involve network-bound auth setup; paying
+    // that cost at injection time would be wasteful if the service is resolved but never queried.
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.Query, services));
     private bool disposed;
 
@@ -24,6 +27,9 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     public async Task<QueryResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
+        // The query agent relies on provider-managed server-side conversation state so it can continue
+        // a prior turn without the caller tracking message history. That capability lives on
+        // ChatClientAgent.CreateSessionAsync(conversationId); a plain AIAgent does not have it.
         if (agent is not ChatClientAgent chatClientAgent)
         {
             throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
@@ -54,6 +60,8 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
             return;
         }
         disposed = true;
+        // Check IsValueCreated before touching agentLazy.Value to avoid triggering agent construction
+        // in Dispose, and check IsCompletedSuccessfully to avoid synchronously unwrapping a faulted task.
         if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
         {
             object agent = agentLazy.Value.Result;
