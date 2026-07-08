@@ -2,13 +2,19 @@
 
 This document describes the LLM agents in Evelyn. An agent is the LLM-facing reasoning component — it is not responsible for loading data or writing results; that is the caller's job.
 
-Agent definitions (key, type, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Agent types are defined in appsettings.
+Agent definitions (key, type, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs).
+
+## Agent Types
+
+Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. The Query agent is conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph.
+
+Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details. GPT-5 Mini is recommended for both Refinement and Query agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive querying.
 
 ## Privacy Filter
 
 **Key:** `privacy-filter`  
-**System prompt:** [`Prompts/privacy-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/privacy-filter-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/privacy-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/privacy-filter-system-prompt.md)
 
 Determines whether an interaction touches clearly sensitive personal territory — medical, legal, financial, family conflict — that should be hidden from the relationship graph entirely. Runs before any importance check. When uncertain, the agent defaults to not private.
 
@@ -30,8 +36,8 @@ Determines whether an interaction touches clearly sensitive personal territory �
 ## Conversation Importance Filter
 
 **Key:** `conversation-importance-filter`  
-**System prompt:** [`Prompts/conversation-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-importance-filter-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/conversation-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-importance-filter-system-prompt.md)
 
 Filters out automated noise — order confirmations, newsletters, system alerts, subscription emails — while keeping all real human communication. Applied to email conversations and LinkedIn conversations. When uncertain, the agent defaults to important.
 
@@ -55,8 +61,8 @@ Filters out automated noise — order confirmations, newsletters, system alerts,
 ## Event Importance Filter
 
 **Key:** `event-importance-filter`  
-**System prompt:** [`Prompts/event-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-importance-filter-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/event-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-importance-filter-system-prompt.md)
 
 Removes personal tasks, reminders, and solo blockers while keeping social and professional occasions — including named events that might identify when the user first met someone. When uncertain, the agent defaults to important.
 
@@ -78,8 +84,8 @@ Removes personal tasks, reminders, and solo blockers while keeping social and pr
 ## Conversation Enrichment
 
 **Key:** `conversation-enrichment`  
-**System prompt:** [`Prompts/conversation-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-enrichment-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/conversation-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-enrichment-system-prompt.md)
 
 Produces a recognizable, privacy-safe summary and a list of reusable topic tags for email and LinkedIn conversations. It does not introduce additional suggested participants.
 
@@ -123,8 +129,8 @@ Message selection is bounded to preserve opening and closing context without sen
 ## Event Enrichment
 
 **Key:** `event-enrichment`  
-**System prompt:** [`Prompts/event-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-enrichment-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/event-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-enrichment-system-prompt.md)
 
 Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of additional suggested mentions — real people mentioned in the content who are not already listed as participants or attendees.
 
@@ -156,8 +162,8 @@ The `suggested_mentions` are persisted as suggested `Participation` rows backed 
 ## Contact Enrichment
 
 **Key:** `contact-enrichment`  
-**System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)
 
 Produces the desired objective contact state from the current derived contact, Microsoft contact identity, LinkedIn profile identity, optional raw source material, and cached public profile data. It can update canonical contact fields, write an objective summary, produce structured contact-enrichment-owned attributes, and produce profile-excerpt notes. It must not invent facts, employers, or history that are not clearly supported by the input.
 
@@ -195,8 +201,8 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 ## Contact Attribution
 
 **Key:** `contact-attribution`  
+**Type:** `Refinement`  
 **System prompt:** [`Prompts/contact-attribution-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-attribution-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`  
 **Tools:** `execute_sql`
 
 Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails establish that a first-meeting attribution is worth attempting. Called only after the worker validates that the contact has a LinkedIn identity, no earlier source-created identity, and at least one candidate event within the 7-day window ending on the LinkedIn connection date.
@@ -234,8 +240,8 @@ The worker keeps deterministic guardrails in code and leaves only the fuzzy attr
 ## Contact Rollup
 
 **Key:** `contact-rollup`  
-**System prompt:** [`Prompts/contact-rollup-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-rollup-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`
+**Type:** `Refinement`  
+**System prompt:** [`Prompts/contact-rollup-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-rollup-system-prompt.md)
 
 Applies interaction-derived patch updates to one contact. Unlike contact enrichment, this agent returns only minimal changes to relationship-history fields and add-only contact attributes/notes owned by `ContactRollup`. This agent is designed to be lightweight and incremental: it sees the current state, reviews new evidence, and returns only the deltas needed to keep the relationship story fresh without constant churn.
 
@@ -267,8 +273,8 @@ Scheduling note: contact rollup should run after contact enrichment and after an
 ## Query
 
 **Key:** `query`  
+**Type:** `Query`  
 **System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
-**Model:** `openai/gpt-4.1-mini`  
 **Tools:** `execute_sql`
 
 The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
