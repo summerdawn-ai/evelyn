@@ -51,14 +51,14 @@ If an exact match fails:
 
 Use this practical schema view rather than assuming full SQL DDL:
 
-- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, CreatedUtc, LastUpdatedUtc)`
-- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, CreatedUtc)`
-- `ContactAttribute(ContactId, Type, Value, Relation, Stability, CreatedUtc, LastUpdatedUtc)`
-- `ContactNote(ContactId, Type, Text, CreatedUtc, LastUpdatedUtc)`
-- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceReference, CreatedUtc, LastUpdatedUtc)`
-- `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, CreatedUtc, LastUpdatedUtc)` - resolved contact-to-interaction links only
-- `InteractionAttribute(InteractionId, Type, Value, Relation, Stability, CreatedUtc, LastUpdatedUtc)`
-- `InteractionNote(InteractionId, Type, Text, CreatedUtc, LastUpdatedUtc)`
+- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)`
+- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, CreatedUtc, SourceConfidence, SourceEvidence)`
+- `ContactAttribute(ContactId, Type, Value, Relation, Stability, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)`
+- `ContactNote(ContactId, Type, Text, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)`
+- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
+- `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)` - resolved contact-to-interaction links only
+- `InteractionAttribute(InteractionId, Type, Value, Relation, Stability, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)`
+- `InteractionNote(InteractionId, Type, Text, CreatedUtc, LastUpdatedUtc, SourceConfidence, SourceEvidence)`
 
 ## Attribute Vocabulary
 
