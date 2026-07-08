@@ -56,6 +56,7 @@ Rules:
 - For weak single-interaction contacts, prefer a simple active sentence over abstract phrasing like `initial communication occurred` or date-led framing.
 - Mention interaction frequency qualitatively, not with exact counts.
 - Prefer a short relationship/history summary over a detailed event recap; omit redundant attendees, organizers, and procedural detail.
+- Write the history in English, even if the source interactions are in another language.
 - Strong relationships can justify a somewhat longer history than weak relationships when the evidence supports it.
 - Use the provided categories for `relationship`:
   - choose `Unknown` when evidence is insufficient to classify confidently

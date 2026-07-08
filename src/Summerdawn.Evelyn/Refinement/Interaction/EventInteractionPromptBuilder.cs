@@ -126,14 +126,15 @@ public sealed class EventInteractionPromptBuilder
         if (calendarEvent is not null)
         {
             string organizer = InteractionPromptHelper.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
-            string? userRole = InteractionPromptHelper.InferCalendarUserRole(calendarEvent.OrganizerName, existingParticipantNames);
-            if (userRole is not null)
-            {
-                builder.AppendLine($"User role: {userRole}");
-            }
+            string[] attendees = (calendarEvent.Attendees ?? [])
+                .Select(attendee => InteractionPromptHelper.PreferredDisplayName(attendee.DisplayName, displayNameMap))
+                .Where(name => name.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
 
-            if (organizer.Length > 0)
+            if (attendees.Length > 0)
             {
+                builder.AppendLine($"User role: {(calendarEvent.IsOrganizer ? "organizer" : "invitee")}");
                 builder.AppendLine($"Organizer: {organizer}");
             }
 
@@ -148,11 +149,6 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
-            string[] attendees = (calendarEvent.Attendees ?? [])
-                .Select(attendee => InteractionPromptHelper.PreferredDisplayName(attendee.DisplayName, displayNameMap))
-                .Where(name => name.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
             if (attendees.Length > 0)
             {
                 builder.AppendLine($"Attendees: {string.Join(", ", attendees)}");
