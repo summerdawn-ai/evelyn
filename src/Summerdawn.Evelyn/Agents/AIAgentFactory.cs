@@ -74,6 +74,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             .ToArray();
 
         var chatClient = chatClientFactory.CreateChatClient(config.Type);
+        var typeConfig = chatClientFactory.GetAgentType(config.Type);
 
         AIAgent agent = new ChatClientAgent(
             chatClient,
@@ -85,6 +86,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
                 {
                     Instructions = systemPrompt,
                     Tools = tools,
+                    Reasoning = new ReasoningOptions { Effort = typeConfig.ReasoningEffort }
                 },
             },
             services: scopedServices);

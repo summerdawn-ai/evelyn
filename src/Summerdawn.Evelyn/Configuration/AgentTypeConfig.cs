@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
@@ -14,4 +16,9 @@ public class AgentTypeConfig
     /// Gets or sets the provider model or deployment name.
     /// </summary>
     public string Model { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the optional reasoning effort for this agent type.
+    /// </summary>
+    public ReasoningEffort? ReasoningEffort { get; set; }
 }

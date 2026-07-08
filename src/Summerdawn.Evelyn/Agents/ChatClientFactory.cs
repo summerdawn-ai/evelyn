@@ -52,7 +52,7 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options)
     /// <summary>
     /// Looks up the configured agent type and validates the provider and model fields.
     /// </summary>
-    private AgentTypeConfig GetAgentType(string agentType)
+    public AgentTypeConfig GetAgentType(string agentType)
     {
         if (!agentTypes.TryGetValue(agentType, out var typeConfig))
         {
