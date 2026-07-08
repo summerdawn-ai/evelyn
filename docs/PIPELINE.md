@@ -164,7 +164,7 @@ During this stage, derived entities are updated in place. Refinement is not a si
 
 ### Interaction Enrichment
 
-Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processsed first.
+Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processed first.
 
 - **Worker:** `InteractionEnrichmentWorker`
 - **Scope:** one derived interaction
