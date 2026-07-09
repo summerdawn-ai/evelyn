@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,6 +16,11 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// </summary>
 public static class Program
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+    };
+
     /// <summary>
     /// Entry point.
     /// </summary>
@@ -22,58 +28,64 @@ public static class Program
     /// <returns>Exit code.</returns>
     public static int Main(string[] args)
     {
+        var jsonOption = new Option<bool>("--json")
+        {
+            Description = "Output the result as JSON instead of human-readable text.",
+            Arity = ArgumentArity.Zero,
+        };
+
         var rootCommand = new RootCommand("Evelyn dev harness")
         {
             CreateCommand("create-db-raw", "Create the raw Evelyn database and fail if it already exists. Args: [path].",
-                static (handler, arguments, cancellationToken) => handler.CreateRawDbAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.CreateRawDbAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("create-db-derived", "Create the derived Evelyn database and fail if it already exists. Args: [path].",
-                static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.CreateDerivedDbAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("create-db-shared", "Create the shared Evelyn database and fail if it already exists. Args: [path].",
-                static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.CreateSharedDbAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-linkedin", "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox>.",
-                static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportLinkedInAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-linkedin-resume", "Resume a LinkedIn import from the latest or specified run. Args: <connections|inbox> [resume-run-id].",
-                static (handler, arguments, cancellationToken) => handler.ImportLinkedInResumeAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportLinkedInResumeAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-linkedin-incremental", "Import one LinkedIn inbox incrementally from the latest completed run. Args: <inbox> [from-timestamp-utc].",
-                static (handler, arguments, cancellationToken) => handler.ImportLinkedInIncrementalAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportLinkedInIncrementalAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-microsoft", "Import one Microsoft resource directly into raw.db. Args: <contacts|email|calendar> [filter] [select] [start-date-time-utc] [end-date-time-utc]. Calendar defaults to a 20-year window ending today UTC when no start/end override is provided.",
-                static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportMicrosoftAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-microsoft-resume", "Resume a Microsoft import from the latest or specified run. Args: <contacts|email|calendar> [resume-run-id].",
-                static (handler, arguments, cancellationToken) => handler.ImportMicrosoftResumeAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportMicrosoftResumeAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("import-microsoft-incremental", "Import Microsoft data incrementally from the latest completed run. Args: <contacts|email|calendar> [from-timestamp-utc].",
-                static (handler, arguments, cancellationToken) => handler.ImportMicrosoftIncrementalAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ImportMicrosoftIncrementalAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("convert", "Run conversion from the raw database into the derived database. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ConvertAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("convert-microsoft", "Run one Microsoft conversion resource into the derived database. Args: <contacts|email|calendar>.",
-                static (handler, arguments, cancellationToken) => handler.ConvertMicrosoftAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ConvertMicrosoftAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("convert-linkedin", "Run one LinkedIn conversion resource into the derived database. Args: <connections|inbox>.",
-                static (handler, arguments, cancellationToken) => handler.ConvertLinkedInAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.ConvertLinkedInAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("enrich-interactions", "Run refinement on derived interactions. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.EnrichInteractionsAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("enrich-interaction", "Run refinement for one derived interaction id. Args: <interaction-id>.",
-                static (handler, arguments, cancellationToken) => handler.EnrichInteractionAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.EnrichInteractionAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("enrich-contacts", "Run refinement on derived contacts. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.EnrichContactsAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("enrich-contact", "Run refinement for one derived contact id. Args: <contact-id>.",
-                static (handler, arguments, cancellationToken) => handler.EnrichContactAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.EnrichContactAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("deduplicate-contacts", "Run contact deduplication on unresolved derived identities. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.DeduplicateContactsAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.DeduplicateContactsAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("deduplicate-contact", "Run contact deduplication for one unresolved derived identity id. Args: <identity-id>.",
-                static (handler, arguments, cancellationToken) => handler.DeduplicateContactAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.DeduplicateContactAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("rollup-contacts", "Run contact attribution and contact rollup on eligible contacts. Args: none.",
-                static (handler, arguments, cancellationToken) => handler.RollupContactsAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.RollupContactsAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("attribute-contact", "Run contact attribution for one derived contact id. Args: <contact-id>.",
-                static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.AttributeContactAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("rollup-contact", "Run contact rollup for one derived contact id. Args: <contact-id>.",
-                static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.RollupContactAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("load-linkedin-profile", "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON. Args: <profile-url>.",
-                static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("query", "Send a query to the Evelyn agent and print the response. Args: <question> [conversationId].",
-                static (handler, arguments, cancellationToken) => handler.QueryAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.QueryAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("run-agent", "Run any configured agent by key against a prompt and print the response. Args: <agent-key> <prompt...>.",
-                static (handler, arguments, cancellationToken) => handler.RunAgentAsync(arguments, cancellationToken)),
+                static (handler, arguments, useJson, cancellationToken) => handler.RunAgentAsync(arguments, useJson, cancellationToken), jsonOption),
             CreateCommand("status", "Report status information such as database sizes and refinement queue counts. Args: [refresh-seconds].",
-                static (handler, arguments, cancellationToken) => handler.GetStatusAsync(arguments, cancellationToken), disableLogging: true),
+                static (handler, arguments, useJson, cancellationToken) => handler.GetStatusAsync(arguments, useJson, cancellationToken), jsonOption, disableLogging: true),
         };
 
         try
@@ -87,7 +99,9 @@ public static class Program
         }
     }
 
-    private static Command CreateCommand(string name, string description, Func<CommandHandler, string[], CancellationToken, Task> action, bool disableLogging = false)
+    private static Command CreateCommand(string name, string description,
+        Func<CommandHandler, string[], bool, CancellationToken, Task<CommandResultBase>> action,
+        Option<bool> jsonOption, bool disableLogging = false)
     {
         var argumentsOption = new Option<string[]>("--arguments")
         {
@@ -114,6 +128,7 @@ public static class Program
             argumentsOption,
             settingsOption,
             verboseOption,
+            jsonOption,
         };
 
         command.SetAction(async (parseResult, cancellationToken) =>
@@ -121,11 +136,23 @@ public static class Program
             string[] arguments = parseResult.GetValue(argumentsOption) ?? [];
             string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
             bool verbose = parseResult.GetValue(verboseOption);
+            bool useJson = parseResult.GetValue(jsonOption);
 
             await using var provider = BuildServiceProvider(settingsFiles, verbose, disableLogging);
             var handler = provider.GetRequiredService<CommandHandler>();
 
-            await action(handler, arguments, cancellationToken);
+            var result = await action(handler, arguments, useJson, cancellationToken);
+            if (useJson)
+            {
+                Console.WriteLine(result.ToJsonString(JsonOptions));
+            }
+            else
+            {
+                foreach (string line in result.ToDisplayLines())
+                {
+                    Console.WriteLine(line);
+                }
+            }
         });
 
         return command;

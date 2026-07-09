@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
     <ProjectReference Include="..\..\src\Summerdawn.Evelyn.Database\Summerdawn.Evelyn.Database.csproj" />
+    <ProjectReference Include="..\..\src\Summerdawn.Evelyn.DevHarness\Summerdawn.Evelyn.DevHarness.csproj" />
   </ItemGroup>
 
 </Project>

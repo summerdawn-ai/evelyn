@@ -31,98 +31,117 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// Creates the raw Evelyn database.
     /// </summary>
     /// <param name="arguments">Optional positional arguments for the command.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateRawDbAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> CreateRawDbAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("raw.db");
         EnsureDatabaseDoesNotExist(path);
         await ManifestSqlRunner.CreateAsync(path, typeof(SqliteEvelynRawRepository).Namespace!, cancellationToken);
-        Console.WriteLine($"Raw database created at: {path}");
+        return new TextCommandResult($"Raw database created at: {path}", new Dictionary<string, object?> { ["path"] = path });
     }
 
     /// <summary>
     /// Creates the derived Evelyn database.
     /// </summary>
     /// <param name="arguments">Optional positional arguments for the command.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> CreateDerivedDbAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("derived.db");
         EnsureDatabaseDoesNotExist(path);
         await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Derived", cancellationToken);
-        Console.WriteLine($"Derived database created at: {path}");
+        return new TextCommandResult($"Derived database created at: {path}", new Dictionary<string, object?> { ["path"] = path });
     }
 
     /// <summary>
     /// Creates the shared Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateSharedDbAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> CreateSharedDbAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("shared.db");
         EnsureDatabaseDoesNotExist(path);
         await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Shared", cancellationToken);
-        Console.WriteLine($"Shared database created at: {path}");
+        return new TextCommandResult($"Shared database created at: {path}", new Dictionary<string, object?> { ["path"] = path });
     }
 
     /// <summary>
     /// Runs conversion from the raw database into the derived database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ConvertAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<ConversionService>().ConvertAsync(cancellationToken);
 
-        WriteKeyValue("contacts_total", result.ContactCount);
-        WriteKeyValue("contact_identities_total", result.ContactIdentityCount);
-        WriteKeyValue("interactions_total", result.InteractionCount);
-        WriteStats(result.Stats);
+        var dict = new Dictionary<string, object?>
+        {
+            ["contacts_total"] = result.ContactCount,
+            ["contact_identities_total"] = result.ContactIdentityCount,
+            ["interactions_total"] = result.InteractionCount,
+        };
+        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            dict[key] = value;
+        }
+
+        return new KeyValueCommandResult(dict);
     }
 
     /// <summary>
     /// Runs one Microsoft conversion resource.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ConvertMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ConvertMicrosoftAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         switch (GetTypedArgument<MicrosoftImportResource>(arguments, 0))
         {
             case MicrosoftImportResource.Contacts:
                 {
                     var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_contacts_total", result.SourceContactCount);
-                    WriteKeyValue("contacts_created", result.CreatedContactCount);
-                    WriteKeyValue("contacts_updated", result.UpdatedContactCount);
-                    WriteKeyValue("contacts_skipped", result.SkippedContactCount);
-                    WriteKeyValue("source_notes_total", result.SourceNoteCount);
-                    return;
+                    return new KeyValueCommandResult(new Dictionary<string, object?>
+                    {
+                        ["source_contacts_total"] = result.SourceContactCount,
+                        ["contacts_created"] = result.CreatedContactCount,
+                        ["contacts_updated"] = result.UpdatedContactCount,
+                        ["contacts_skipped"] = result.SkippedContactCount,
+                        ["source_notes_total"] = result.SourceNoteCount,
+                    });
                 }
 
             case MicrosoftImportResource.Email:
                 {
                     var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                    WriteKeyValue("conversations_total", result.ConversationCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
+                    return new KeyValueCommandResult(new Dictionary<string, object?>
+                    {
+                        ["source_messages_total"] = result.SourceMessageCount,
+                        ["conversations_total"] = result.ConversationCount,
+                        ["interactions_created"] = result.CreatedInteractionCount,
+                        ["interactions_updated"] = result.UpdatedInteractionCount,
+                        ["interactions_skipped"] = result.SkippedInteractionCount,
+                    });
                 }
 
             case MicrosoftImportResource.Calendar:
                 {
                     var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_events_total", result.SourceEventCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
+                    return new KeyValueCommandResult(new Dictionary<string, object?>
+                    {
+                        ["source_events_total"] = result.SourceEventCount,
+                        ["interactions_created"] = result.CreatedInteractionCount,
+                        ["interactions_updated"] = result.UpdatedInteractionCount,
+                        ["interactions_skipped"] = result.SkippedInteractionCount,
+                    });
                 }
 
             default:
@@ -134,30 +153,35 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// Runs one LinkedIn conversion resource.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ConvertLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ConvertLinkedInAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         switch (GetTypedArgument<LinkedInImportResource>(arguments, 0))
         {
             case LinkedInImportResource.Connections:
                 {
                     var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_connections_total", result.SourceConnectionCount);
-                    WriteKeyValue("identities_created", result.CreatedIdentityCount);
-                    WriteKeyValue("identities_updated", result.UpdatedIdentityCount);
-                    WriteKeyValue("identities_skipped", result.SkippedIdentityCount);
-                    return;
+                    return new KeyValueCommandResult(new Dictionary<string, object?>
+                    {
+                        ["source_connections_total"] = result.SourceConnectionCount,
+                        ["identities_created"] = result.CreatedIdentityCount,
+                        ["identities_updated"] = result.UpdatedIdentityCount,
+                        ["identities_skipped"] = result.SkippedIdentityCount,
+                    });
                 }
 
             case LinkedInImportResource.Inbox:
                 {
                     var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                    WriteKeyValue("conversations_total", result.ConversationCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
+                    return new KeyValueCommandResult(new Dictionary<string, object?>
+                    {
+                        ["source_messages_total"] = result.SourceMessageCount,
+                        ["conversations_total"] = result.ConversationCount,
+                        ["interactions_created"] = result.CreatedInteractionCount,
+                        ["interactions_updated"] = result.UpdatedInteractionCount,
+                        ["interactions_skipped"] = result.SkippedInteractionCount,
+                    });
                 }
 
             default:
@@ -169,188 +193,133 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// Runs refinement on derived interactions.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichInteractionsAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> EnrichInteractionsAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().EnrichInteractionsAsync(cancellationToken);
-
-        Console.WriteLine($"processed={result.Processed}");
-        Console.WriteLine($"filtered_private={result.FilteredPrivate}");
-        Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildRefinementResult(result.Processed, result.FilteredPrivate, result.FilteredIrrelevant, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs refinement for one chosen derived interaction identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichInteractionAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> EnrichInteractionAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().EnrichInteractionAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine($"processed={result.Processed}");
-        Console.WriteLine($"filtered_private={result.FilteredPrivate}");
-        Console.WriteLine($"filtered_irrelevant={result.FilteredIrrelevant}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildRefinementResult(result.Processed, result.FilteredPrivate, result.FilteredIrrelevant, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs refinement on derived contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> EnrichContactsAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().EnrichContactsAsync(cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs refinement for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task EnrichContactAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> EnrichContactAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().EnrichContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs contact deduplication on all unresolved identities.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task DeduplicateContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> DeduplicateContactsAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().DeduplicateContactsAsync(cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs contact deduplication for one chosen unresolved identity identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task DeduplicateContactAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> DeduplicateContactAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().DeduplicateContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs contact attribution and contact rollup on all eligible contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task RollupContactsAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> RollupContactsAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().RollupContactsAsync(cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs contact attribution for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task AttributeContactAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> AttributeContactAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().AttributeContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Runs contact rollup for one chosen derived contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task RollupContactAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> RollupContactAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<RefinementService>().RollupContactAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine($"contacts_processed={result.ContactsProcessed}");
-        Console.WriteLine($"contacts_skipped={result.ContactsSkipped}");
-        Console.WriteLine($"errors={result.Errors}");
-        foreach (var (key, value) in result.Stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.WriteLine($"{key}={value}");
-        }
+        return BuildContactRefinementResult(result.ContactsProcessed, result.ContactsSkipped, result.Errors, result.Stats);
     }
 
     /// <summary>
     /// Sends a query to the Evelyn agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task QueryAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> QueryAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         string question = GetTypedArgument<string>(arguments, 0);
         string? conversationId = GetOptionalStringArgument(arguments, 1);
         var response = await services.GetRequiredService<QueryService>().AskAsync(question, conversationId, cancellationToken);
-        Console.WriteLine($"answer: \"{response.Answer}\"");
-        Console.WriteLine($"conversation_id: {response.ConversationId}");
+        return new QueryCommandResult(response.Answer, response.ConversationId);
     }
 
     /// <summary>
     /// Runs a configured agent by key with the supplied prompt and prints the response text.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task RunAgentAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> RunAgentAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         string agentKey = GetTypedArgument<string>(arguments, 0);
         string prompt = arguments.Length > 1 ? string.Join(" ", arguments.Skip(1)) : throw new IndexOutOfRangeException("Missing required prompt argument.");
@@ -362,7 +331,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         {
             var session = await agent.CreateSessionAsync(cancellationToken);
             var response = await agent.RunAsync(prompt, session, options: null, cancellationToken);
-            Console.WriteLine(response.Text ?? string.Empty);
+            string text = response.Text ?? string.Empty;
+            return new TextCommandResult(text, new Dictionary<string, object?> { ["text"] = text });
         }
         finally
         {
@@ -374,95 +344,110 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// Loads one LinkedIn profile through the cache-backed profile client and prints the result as JSON.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> LoadLinkedInProfileAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+        return new JsonPassthroughCommandResult(JsonSerializer.Serialize(result, JsonOptions));
     }
 
     /// <summary>
     /// Imports one LinkedIn resource resume into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportLinkedInResumeAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Resume,
+        await service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Resume,
             resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Imports one LinkedIn resource into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportLinkedInAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Full, cancellationToken: cancellationToken);
+        await service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Full, cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Imports one LinkedIn resource incrementally into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportLinkedInIncrementalAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Incremental,
+        await service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Incremental,
             fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Imports one Microsoft resource into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportMicrosoftAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Full,
+        await service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Full,
             filter: GetOptionalStringArgument(arguments, 1),
             select: GetOptionalStringArgument(arguments, 2),
             startDateTimeUtc: GetOptionalDateTimeArgument(arguments, 3),
             endDateTimeUtc: GetOptionalDateTimeArgument(arguments, 4),
             cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Imports one Microsoft resource incrementally into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportMicrosoftIncrementalAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Incremental,
+        await service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Incremental,
             fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Imports one Microsoft resource resume into raw tables.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, the caller will emit the result as JSON.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportMicrosoftResumeAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> ImportMicrosoftResumeAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Resume,
+        await service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Resume,
             resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     /// <summary>
     /// Reports status information such as database sizes and refinement queue counts.
+    /// In JSON mode or single-shot text mode, returns a <see cref="StatusCommandResult"/>.
+    /// In refresh text mode, writes directly to the console and handles the loop internally.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="useJson">When <see langword="true"/>, returns a single JSON snapshot and skips the refresh loop.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task GetStatusAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task<CommandResultBase> GetStatusAsync(string[] arguments, bool useJson, CancellationToken cancellationToken)
     {
         try
         {
@@ -474,18 +459,22 @@ internal sealed class CommandHandler(IServiceProvider services)
             }
 
             var status = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+
+            // JSON mode and single-shot text mode both return a result for central output handling.
+            if (useJson || refreshSeconds is null)
+            {
+                return new StatusCommandResult(status, DateTimeOffset.UtcNow);
+            }
+
+            // Refresh text mode: write directly and loop until cancelled.
             string[] lines = FormatStatusLines(status, DateTimeOffset.UtcNow, refreshSeconds).ToArray();
             WriteStatusLines(lines);
-
-            if (refreshSeconds is null)
-            {
-                return;
-            }
 
             while (true)
             {
                 await Task.Delay(TimeSpan.FromSeconds(refreshSeconds.Value), cancellationToken);
-                string[] refreshedLines = FormatStatusLines(await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken), DateTimeOffset.UtcNow, refreshSeconds).ToArray();
+                status = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+                string[] refreshedLines = FormatStatusLines(status, DateTimeOffset.UtcNow, refreshSeconds).ToArray();
                 RedrawStatusLines(lines, refreshedLines);
                 lines = refreshedLines;
             }
@@ -493,6 +482,8 @@ internal sealed class CommandHandler(IServiceProvider services)
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
+
+        return new KeyValueCommandResult(new Dictionary<string, object?>());
     }
 
     private static T GetTypedArgument<T>(string[] arguments, int index)
@@ -588,5 +579,42 @@ internal sealed class CommandHandler(IServiceProvider services)
             .GetSection("Evelyn")
             .Get<EvelynOptions>() ?? new EvelynOptions();
         return Path.Combine(options.DataDirectory, fileName);
+    }
+
+    /// <summary>Builds a refinement result with interaction-level counters plus ordered stats.</summary>
+    private static KeyValueCommandResult BuildRefinementResult(int processed, int filteredPrivate, int filteredIrrelevant, int errors,
+        IReadOnlyDictionary<string, int> stats)
+    {
+        var dict = new Dictionary<string, object?>
+        {
+            ["processed"] = processed,
+            ["filtered_private"] = filteredPrivate,
+            ["filtered_irrelevant"] = filteredIrrelevant,
+            ["errors"] = errors,
+        };
+        foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            dict[key] = value;
+        }
+
+        return new KeyValueCommandResult(dict);
+    }
+
+    /// <summary>Builds a refinement result with contact-level counters plus ordered stats.</summary>
+    private static KeyValueCommandResult BuildContactRefinementResult(int contactsProcessed, int contactsSkipped, int errors,
+        IReadOnlyDictionary<string, int> stats)
+    {
+        var dict = new Dictionary<string, object?>
+        {
+            ["contacts_processed"] = contactsProcessed,
+            ["contacts_skipped"] = contactsSkipped,
+            ["errors"] = errors,
+        };
+        foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            dict[key] = value;
+        }
+
+        return new KeyValueCommandResult(dict);
     }
 }
