@@ -103,50 +103,143 @@ Owns shared contact/identity helpers and heuristics used across import, conversi
 
 ## Configuration
 
+Evelyn's configuration maps to the `EvelynOptions` class and is structured as follows:
+
+```jsonc
+{
+  "Evelyn": {
+    "DataDirectory": "C:\\Users\\Alice\\AppData\\Local\\Summerdawn.ai\\Evelyn",
+    // Refinement concurrency
+    "Refinement": {
+      "MaxConcurrentWorkers": 6
+    },
+    // Agent type routing and provider endpoint configuration
+    "Agents": {
+      "Types": {
+        "Refinement": {
+          "Provider": "my-provider",
+          "Model": "gpt-5-mini"
+        },
+        "Query": {
+          "Provider": "my-provider",
+          "Model": "gpt-5-mini",
+          "ReasoningEffort": "Medium"
+        }
+      },
+      "Providers": {
+        "my-provider": {
+          "Type": "Responses",
+          "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
+          "ApiKey": "ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"
+        }
+      }
+    },
+    // Known user identity filters
+    "User": {
+      "EmailAddresses": [ "alice@contoso.com" ],
+      "Names": [ "Alice Example" ],
+      "ProfileUrls": [ "https://linkedin.com/in/alice-example" ]
+    },
+    // Connector credentials and endpoints
+    "Connectors": {
+      "Microsoft": {
+        "TenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "UserId": "alice@contoso.com",
+        "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+        "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
+      },
+      "LinkedIn": {
+        "UserId": "alice@contoso.com",
+        "AccessToken": "AQVxAbcDefGhiJklMnoPqrStuVwxYz12"
+      },
+      "Apify": {
+        "BaseUrl": "https://api.apify.com/v2/acts",
+        "LinkedInProfileActor": "harvestapi~linkedin-profile-scraper",
+        "ApiKey": "apify_api_Abc123DefGhi456JklMno789Pqr"
+      }
+    }
+  }
+}
+```
+
 All settings live under the `Evelyn` key.
 
-### Core Settings
+### Configuration Reference
 
-| Key | Default | Description |
-|---|---|---|
-| `Evelyn:DataDirectory` | `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` | Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json` |
-| `Evelyn:Refinement:MaxConcurrentWorkers` | `6` | Maximum number of concurrent interaction/contact refinement workers while derived-db writes stay serialized |
+#### Root
 
-Do not put `%LOCALAPPDATA%` in JSON for `Evelyn:DataDirectory` — configuration does not expand it. Leave the key unset to use the built-in default or set an absolute path.
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|DataDirectory|`string`|Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json`|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
 
-### Agent Settings
+When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime. Do not put `%LOCALAPPDATA%` in JSON — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
 
-Agent settings route each embedded agent type to a named provider and model, then define the provider endpoint details themselves.
+#### Refinement
 
-| Key | Default | Description |
-|---|---|---|
-| `Evelyn:Agents:Types` | `{}` | Agent-type routing table that maps each embedded agent type to a named provider plus model or deployment name and optional reasoning effort |
-| `Evelyn:Agents:Providers` | `{}` | Named provider configurations keyed by provider name; each entry defines `Type`, `BaseUrl`, and `ApiKey` |
+The settings in the `Refinement` section control the bounded-concurrency behavior of the refinement pipeline:
 
-`Evelyn:Agents:Types` maps each stable agent `Type` from `agents.json` to a provider key, model, and optional reasoning effort, and `Evelyn:Agents:Providers` defines each named provider endpoint with `Type`, `BaseUrl`, and `ApiKey`. The supported provider endpoint types are `Chat` and `Responses`, and `ChatClientFactory` normalizes either a provider root URL or a full `/chat/completions` or `/responses` URL before creating the OpenAI client.
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|MaxConcurrentWorkers|`int`|Maximum number of concurrent interaction and contact refinement workers while derived-db writes stay serialized. Defaults to `6` as a conservative paid-key baseline for overlapping multi-second agent requests|`12`|
 
-### User Settings
+#### Agents: Types
 
-User settings define the local self-identity filters used by import, conversion, and refinement.
+The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Refinement` (used by all refinement workers) and `Query` (used by the query agent). Each entry key is a type string:
 
-| Key | Default | Description |
-|---|---|---|
-| `Evelyn:User:EmailAddresses` | `[]` | Global self-email filters used by helper-based conversion and refinement logic |
-| `Evelyn:User:Names` | `[]` | Global self-name filters used to suppress user-owned mention candidates |
-| `Evelyn:User:ProfileUrls` | `[]` | Global self-LinkedIn-profile filters used to suppress user-owned participants |
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"my-provider"`|
+|Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
+|ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 
-### Connector Settings
+#### Agents: Providers
 
-Connector settings provide credentials and endpoint values for the external systems Evelyn reads from or enriches against.
+The `Agents:Providers` dictionary defines named provider endpoints. Each entry key is the provider name referenced in `Agents:Types`:
 
-| Key | Default | Description |
-|---|---|---|
-| `Evelyn:Connectors:Microsoft:TenantId` | *(none)* | Microsoft connector tenant ID |
-| `Evelyn:Connectors:Microsoft:UserId` | *(none)* | Microsoft connector user ID |
-| `Evelyn:Connectors:Microsoft:ClientId` | *(none)* | Microsoft connector client ID |
-| `Evelyn:Connectors:Microsoft:ClientSecret` | *(none)* | Microsoft connector client secret |
-| `Evelyn:Connectors:LinkedIn:UserId` | *(none)* | LinkedIn connector user ID |
-| `Evelyn:Connectors:LinkedIn:AccessToken` | *(none)* | LinkedIn connector access token |
-| `Evelyn:Connectors:Apify:BaseUrl` | `https://api.apify.com/v2/acts` | Apify actor API base URL |
-| `Evelyn:Connectors:Apify:LinkedInProfileActor` | `harvestapi~linkedin-profile-scraper` | Apify actor name |
-| `Evelyn:Connectors:Apify:ApiKey` | *(none)* | Apify API key |
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses|`"Responses"`|
+|BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
+|ApiKey|`string` (required)|API key for the provider endpoint|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
+
+`ChatClientFactory` normalizes either a provider root URL or a full endpoint URL before creating the client. Server-side sessions are available on providers such as Microsoft Foundry when using the `Responses` endpoint type.
+
+#### User
+
+The settings in the `User` section define the known self-identity filters applied across import, conversion, and refinement. Each setting accepts exact strings or simple wildcard patterns:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|EmailAddresses|`string[]` (optional)|Self-email filters used to suppress user-owned participants|`["alice@contoso.com"]`|
+|Names|`string[]` (optional)|Self-name filters used to suppress user-owned mention candidates|`["Alice Example"]`|
+|ProfileUrls|`string[]` (optional)|Self-LinkedIn-profile filters used to suppress user-owned participants|`["https://linkedin.com/in/alice-example"]`|
+
+#### Connectors: Microsoft
+
+The settings in the `Connectors:Microsoft` section provide credentials for Microsoft Graph access:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|TenantId|`string` (required)|Azure tenant identifier|`"a1b2c3d4-e5f6-7890-abcd-ef1234567890"`|
+|UserId|`string` (required)|Microsoft account user identifier|`"alice@contoso.com"`|
+|ClientId|`string` (required)|Application client identifier|`"b2c3d4e5-f6a7-8901-bcde-f12345678901"`|
+|ClientSecret|`string` (required)|Application client secret|`"Xy9~Abc123DefGhi456JklMno789Pqr"`|
+
+#### Connectors: LinkedIn
+
+The settings in the `Connectors:LinkedIn` section provide credentials for LinkedIn DMA API access:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|UserId|`string` (required)|LinkedIn user identifier|`"alice@contoso.com"`|
+|AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
+
+#### Connectors: Apify
+
+The settings in the `Connectors:Apify` section configure the Apify actor used for LinkedIn profile enrichment:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|BaseUrl|`string` (optional)|Apify actor API base URL. Defaults to `"https://api.apify.com/v2/acts"`|`"https://api.apify.com/v2/acts"`|
+|LinkedInProfileActor|`string` (optional)|Apify actor name for LinkedIn profile scraping. Defaults to `"harvestapi~linkedin-profile-scraper"`|`"harvestapi~linkedin-profile-scraper"`|
+|ApiKey|`string` (required)|Apify API key|`"apify_api_Abc123DefGhi456JklMno789Pqr"`|
