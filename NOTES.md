@@ -110,6 +110,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Microsoft Agent Framework, not Semantic Kernel** — the current agent stack is built on Microsoft's agent abstractions rather than Semantic Kernel.
 - **Query needs provider-managed conversation continuity** — we are replacing the earlier broken session handling with provider-managed server-side sessions so the provider can continue the conversation without the caller tracking chat state.
 - **Chat endpoints remain available for non-query use cases** — keeping chat-completions providers supported preserves flexibility for agents and workflows that do not need server-managed conversation IDs.
+- **Declarative agents (`Microsoft.Agents.AI.Declarative`) were investigated and rejected** — the package would replace `agents.json` + Markdown prompt files with per-agent YAML files, but offers no meaningful upside: the custom provider/model/reasoning-effort routing in `agents.json` has no YAML equivalent so a custom layer is still required regardless; tools that close over scoped DI services (such as `execute_sql`) cannot be defined in YAML and must still be wired in code; and the scoped-`IServiceProvider` pattern already in `AIAgentFactory.CreateAsync` is intentional — it lets callers share a database context between the surrounding request and the agent tool, which a separate scope created inside the tool would break. The package is also pre-release only. Net conclusion: stick with `agents.json` + Markdown prompt files.
 
 ## Database
 
