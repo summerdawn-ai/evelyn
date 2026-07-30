@@ -16,11 +16,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Suppress SQLite warning because it is not relevant to this project and no fixed package version is available -->
-    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-2m69-gcr7-jv3q" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- Trigger Roslynator analysis rules from .editorconfig on build -->
     <PackageReference Include="Roslynator.Analyzers" Version="4.15.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
   </ItemGroup>
