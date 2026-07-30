@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Tests.Configuration;
 
-public sealed class ConfigurationManagerExtensionsTests
+public sealed class ConfigurationBuilderExtensionsTests
 {
     [Fact]
     public void AddJsonResource_LoadsEmbeddedResourceFromMarkerAssembly()

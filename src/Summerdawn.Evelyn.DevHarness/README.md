@@ -13,7 +13,7 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 
 ## Usage
 
-All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>` and `--verbose`.
+All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--no-default-settings] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--no-default-settings`, and `--verbose`.
 
 If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, and `shared.db` set for the test run.
 
@@ -27,6 +27,17 @@ evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPP
 # null placeholder to skip the optional filter while still supplying later arguments
 evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025-01-01T00:00:00Z 2025-06-01T00:00:00Z
 ```
+
+## Configuration
+
+The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
+
+1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
+2. **Content-directory settings files** - Settings files provided by the host, when present
+3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present
+4. **Environment variables** - System or process environment variables
+5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
+6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
 
 ### Database Setup
 
