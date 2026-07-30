@@ -103,6 +103,12 @@ public static class Program
             AllowMultipleArgumentsPerToken = true,
         };
 
+        var noDefaultSettingsOption = new Option<bool>("--no-default-settings")
+        {
+            Description = "Skip loading embedded default settings.",
+            Arity = ArgumentArity.Zero,
+        };
+
         var verboseOption = new Option<bool>("--verbose")
         {
             Description = "Enable verbose logging.",
@@ -113,6 +119,7 @@ public static class Program
         {
             argumentsOption,
             settingsOption,
+            noDefaultSettingsOption,
             verboseOption,
         };
 
@@ -120,9 +127,10 @@ public static class Program
         {
             string[] arguments = parseResult.GetValue(argumentsOption) ?? [];
             string[] settingsFiles = parseResult.GetValue(settingsOption) ?? [];
-            bool verbose = parseResult.GetValue(verboseOption);
+            bool noDefaultSettings = parseResult.GetValue(noDefaultSettingsOption);
+            bool verboseSettings = parseResult.GetValue(verboseOption);
 
-            await using var provider = BuildServiceProvider(settingsFiles, verbose, disableLogging);
+            await using var provider = BuildServiceProvider(settingsFiles, noDefaultSettings, verboseSettings, disableLogging);
             var handler = provider.GetRequiredService<CommandHandler>();
 
             await action(handler, arguments, cancellationToken);
@@ -131,19 +139,11 @@ public static class Program
         return command;
     }
 
-    private static ServiceProvider BuildServiceProvider(string[] settingsFiles, bool verbose, bool disableLogging = false)
+    private static ServiceProvider BuildServiceProvider(string[] settingsFiles, bool noDefaultSettings, bool verboseSettings, bool disableLogging = false)
     {
         var builder = Host.CreateApplicationBuilder();
 
-        builder.Configuration.AddJsonResource<AssemblyMarker>("appsettings.json", position: 0);
-        if (verbose)
-        {
-            builder.Configuration.AddJsonResource<AssemblyMarker>("appsettings.Verbose.json", position: 1);
-        }
-
-        builder.Configuration
-            .AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: verbose ? 2 : 1)
-            .AddJsonFiles(settingsFiles);
+        builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settingsFiles, verboseSettings);
 
         if (!disableLogging)
         {
