@@ -10,27 +10,49 @@ The API loads configuration, registers Evelyn services, and exposes query endpoi
 
 - **.NET 10** — target framework
 - **ASP.NET Core** — web host and endpoint mapping
+- **HTTP Server-Sent Events** — streaming query progress and answers
 - **Summerdawn.Evelyn** — all query and service logic
 
 ## Architecture
 
-This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's query service over HTTP. The existing JSON endpoint remains synchronous; the streaming endpoint is an additive transport for the same query operation.
+This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's query service over HTTP. `Program.cs` keeps the route registrations visible at the composition root, while `QueryEndpointHandlers` owns the request, SSE, and response-handling logic. The existing JSON endpoint remains synchronous; the streaming endpoint is an additive transport for the same query operation.
 
-### Streaming Queries With HTTP and SSE
+### Streaming Queries with HTTP and SSE
 
-`POST /api/query/stream` returns `text/event-stream`. The endpoint disables response caching and intermediary buffering, then uses ASP.NET Core's server-sent event result to serialize each event:
+`POST /api/query/stream` returns `text/event-stream`. The request flows through the API, query orchestration, and dashboard as follows:
+
+1. The API validates the question, disables caching and intermediary buffering, and starts an SSE response.
+2. It immediately sends a `Queued` progress event so the client receives feedback before agent work begins.
+3. The query operation emits `Started`, then runs the agent asynchronously.
+4. Database tool calls become safe `ToolStart` and `ToolComplete` labels. SQL, arguments, results, and private reasoning remain server-side.
+5. When answer text starts, the operation emits `DraftStart` and accumulates the answer on the server. Individual model tokens are not sent to the client.
+6. The completed answer is sent as one `Answer` event with the provider conversation ID when available.
+7. The dashboard requests headers with `ResponseHeadersRead`, reads each `data:` line until the blank-line SSE delimiter, and updates its status from progress events.
+8. Failures produce a safe `Error` event; cancellation closes the stream without a success event. An expired conversation is marked with `conversation_expired` so the dashboard can retry with a new conversation.
+
+The following shows the separate SSE events from one successful request. Each JSON payload is on one line, and the blank line terminates that event:
 
 ```text
 event: query
-data: {"type":"Progress","queryId":"...","phase":"ToolStart","label":"Checking the database"}
+data: {"type":"Progress","queryId":"8f3c...","phase":"Queued","label":"Received your question"}
 
+event: query
+data: {"type":"Progress","queryId":"8f3c...","phase":"Started","label":"Thinking about it"}
+
+event: query
+data: {"type":"Progress","queryId":"8f3c...","phase":"ToolStart","label":"Checking the database"}
+
+event: query
+data: {"type":"Progress","queryId":"8f3c...","phase":"ToolComplete","label":"Got database results"}
+
+event: query
+data: {"type":"Progress","queryId":"8f3c...","phase":"DraftStart","label":"Drafting response"}
+
+event: query
+data: {"type":"Answer","queryId":"8f3c...","phase":"Completed","answer":"You have 1,205 contacts.","conversationId":"resp_..."}
 ```
 
 Each event ends with a blank line. JSON property names are camelCase, while enum values are PascalCase because the endpoint uses web JSON defaults plus `JsonStringEnumConverter`.
-
-The request is accepted immediately and the server begins an asynchronous query operation. It sends a `Queued` event, then forwards safe progress events as the agent runs. Database-tool activity is reduced to user-facing labels; answer fragments are accumulated server-side and returned in one final `Answer` event rather than as model tokens. The dashboard requests headers with `ResponseHeadersRead`, reads `data:` lines until each blank-line delimiter, and updates its status while waiting for the final answer.
-
-Only user-safe progress labels leave the API. SQL text, tool arguments and results, private model reasoning, credentials, and raw database rows are not streamed. If the agent fails, the endpoint emits a safe `Error` event; client cancellation closes the stream without a misleading success event. An expired provider conversation is marked with `conversation_expired`, allowing the dashboard to retry with a fresh conversation. The returned `conversationId` is preserved for later turns when the provider supports server-side sessions.
 
 ## Usage
 
@@ -40,7 +62,9 @@ dotnet run --project src/Summerdawn.Evelyn.Api
 
 The API listens on `http://localhost:5000` by default (configurable in `Properties/launchSettings.json`).
 
-### Endpoint
+### Querying
+
+The query endpoint accepts a natural-language question and an optional provider-managed conversation ID.
 
 ```
 POST /api/query
@@ -55,13 +79,29 @@ Response:
 { "answer": "...", "conversationId": "..." }
 ```
 
-### Example
+
+#### Streaming Queries
+
+The streaming endpoint uses the same request shape and returns `text/event-stream`:
+
+```
+POST /api/query/stream
+Content-Type: application/json
+Accept: text/event-stream
+
+{ "question": "Who have I emailed most in the last month?", "conversationId": null }
+```
+
+For example:
 
 ```bash
-curl -s -X POST http://localhost:5000/api/query \
+curl --no-buffer -s -X POST http://localhost:5000/api/query/stream \
   -H "Content-Type: application/json" \
-  -d '{"question":"Who did I email last week?"}'
+  -H "Accept: text/event-stream" \
+  -d '{"question":"Who did I email last week?","conversationId":null}'
 ```
+
+For streaming responses, see [Streaming Queries with HTTP and SSE](#streaming-queries-with-http-and-sse) in the architecture section.
 
 ## Configuration
 

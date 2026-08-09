@@ -1,4 +1,8 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+
 using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
 
@@ -8,7 +12,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// Wraps the query agent for scoped query execution.
 /// Uses provider-managed conversation IDs to continue a prior turn when supported.
 /// </summary>
-public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services) : IDisposable
+public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services, ILogger<QueryService> logger) : IDisposable
 {
     // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
@@ -38,6 +42,83 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
         return new QueryResult(response.Text ?? string.Empty, GetConversationId(session), response.Usage);
     }
 
+    /// <summary>
+    /// Sends a natural-language question to the query agent and emits safe progress updates before the final answer.
+    /// </summary>
+    /// <param name="question">The natural-language question.</param>
+    /// <param name="queryId">The identifier to include with every emitted update.</param>
+    /// <param name="conversationId">An optional provider-managed conversation identifier to resume.</param>
+    /// <param name="cancellationToken">Cancels the agent request.</param>
+    public async IAsyncEnumerable<QueryStreamEvent> AskStreamingAsync(string question, Guid queryId, string? conversationId = null,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Started streaming query {QueryId}.", queryId);
+
+        // The API can show this immediately while the provider agent and session are being prepared.
+        yield return Progress(queryId, QueryStreamPhase.Started, "Thinking about it");
+
+        // Reuse the same provider-managed session behavior as the regular query path.
+        var agent = await agentLazy.Value;
+        var chatClientAgent = agent.GetService<ChatClientAgent>()
+            ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
+
+        var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
+
+        // Track tool calls by ID so repeated provider updates do not duplicate progress events.
+        var answer = new StringBuilder();
+        var toolCallIds = new HashSet<string>(StringComparer.Ordinal);
+        bool draftStarted = false;
+        int toolCallCount = 0;
+
+        // The agent stream contains both tool activity and answer text; translate only safe,
+        // high-level milestones and retain the answer fragments for the final result.
+        await foreach (var update in agent.RunStreamingAsync(question, session, options: null, cancellationToken)
+            .WithCancellation(cancellationToken))
+        {
+            foreach (var content in update.Contents)
+            {
+                // Expose the database phase without exposing SQL, arguments, or returned rows.
+                if (content is FunctionCallContent { Name: "execute_sql" } functionCall
+                    && toolCallIds.Add(functionCall.CallId))
+                {
+                    toolCallCount++;
+                    yield return Progress(queryId, QueryStreamPhase.ToolStart, "Checking the database");
+                }
+                else if (content is FunctionResultContent functionResult
+                    && toolCallIds.Remove(functionResult.CallId))
+                {
+                    yield return Progress(queryId, QueryStreamPhase.ToolComplete, "Got database results");
+                }
+            }
+
+            if (!string.IsNullOrEmpty(update.Text))
+            {
+                if (!draftStarted)
+                {
+                    // Emit this once, before the first answer fragment reaches the accumulator.
+                    draftStarted = true;
+                    yield return Progress(queryId, QueryStreamPhase.DraftStart, "Drafting response");
+                }
+
+                // The current contract streams progress labels, so answer fragments are combined
+                // server-side and emitted as one final answer event.
+                answer.Append(update.Text);
+            }
+        }
+
+        logger.LogInformation("Completed streaming query {QueryId} with {ToolCallCount} database tool call(s).", queryId, toolCallCount);
+
+        // Usage is unavailable from this streaming execution path, but the conversation ID remains
+        // available so the next request can continue the provider-managed session.
+        yield return new QueryStreamEvent(
+            queryId,
+            QueryStreamEventType.Answer,
+            QueryStreamPhase.Completed,
+            Label: null,
+            Result: new QueryResult(answer.ToString(), GetConversationId(session), Usage: null),
+            DateTimeOffset.UtcNow);
+    }
+
     private static async Task<AgentSession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(conversationId))
@@ -49,6 +130,9 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     }
 
     private static string? GetConversationId(AgentSession session) => (session as ChatClientAgentSession)?.ConversationId;
+
+    private static QueryStreamEvent Progress(Guid queryId, QueryStreamPhase phase, string label) =>
+        new(queryId, QueryStreamEventType.Progress, phase, label, Result: null, DateTimeOffset.UtcNow);
 
     /// <inheritdoc/>
     public void Dispose()

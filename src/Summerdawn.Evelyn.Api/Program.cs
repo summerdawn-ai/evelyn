@@ -1,7 +1,6 @@
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
-using Summerdawn.Evelyn.Orchestration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,19 +44,7 @@ if (!string.IsNullOrWhiteSpace(apiKey))
 }
 
 app.MapGet("/check", () => Results.Ok());
-
-app.MapPost("/api/query", async (QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Question))
-    {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["question"] = ["Question is required."],
-        });
-    }
-
-    var result = await queryService.AskAsync(request.Question, request.ConversationId, cancellationToken);
-    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId, result.Usage));
-});
+app.MapPost("/api/query", QueryEndpointHandlers.HandleQueryAsync);
+app.MapPost("/api/query/stream", QueryEndpointHandlers.HandleQueryStream);
 
 await app.RunAsync();
