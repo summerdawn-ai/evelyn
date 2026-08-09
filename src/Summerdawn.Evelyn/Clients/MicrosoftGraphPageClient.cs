@@ -50,12 +50,12 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
             string responseJson = await DownloadPageAsync(requestUrl, cancellationToken);
             int itemCount = CountItems(responseJson);
             string? graphNextLink = ReadNextLink(responseJson);
-            logger.LogDebug("Microsoft Graph page from {RequestUrl} returned {ItemCount} item(s) and nextLink={HasNextLink}.",
+            logger.LogDebug("Microsoft Graph page from {RequestUrl} returned {ItemCount} item(s) and has a next link {HasNextLink}.",
                 requestUrl, itemCount, !string.IsNullOrWhiteSpace(graphNextLink));
 
             string previousRequestUrl = token.RequestUrl;
             token = token.Advance(graphNextLink);
-            logger.LogDebug("Advanced Microsoft Graph token from {PreviousRequestUrl} to {NextRequestUrl}; done={IsDone}.",
+            logger.LogDebug("Advanced Microsoft Graph token from {PreviousRequestUrl} to {NextRequestUrl} and is done {IsDone}.",
                 previousRequestUrl, token.RequestUrl, token.IsDone);
 
             // Expose the provider page plus the normalized continuation token that direct-import workers persist.

@@ -82,7 +82,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                                 mode, resource, pageNumber, currentStart, runId);
                             await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                                 SerializeRunError(ex), cancellationToken);
-                            logger.LogWarning("LinkedIn import run {RunId} ended in {State}: pages={PageCount}.",
+                            logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
                                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
                             return runId;
                         }
@@ -116,7 +116,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                 mode, resource, pageNumber, currentStart, runId);
             await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                 SerializeRunError(ex), cancellationToken);
-            logger.LogWarning("LinkedIn import run {RunId} ended in {State}: pages={PageCount}.",
+            logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
             return runId;
         }
@@ -124,7 +124,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         // Clear the cursor on completion so the completed run cannot be resumed as if more pages were pending.
         details.NextStart = null;
         await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
-        logger.LogInformation("Completed LinkedIn import run {RunId}: state={State}, pages={PageCount}.",
+        logger.LogInformation("Completed LinkedIn import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
     }
