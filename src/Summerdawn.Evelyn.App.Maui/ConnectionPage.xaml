@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Summerdawn.Evelyn.App.Maui.ConnectionPage"
+             Title="Connection">
+
+    <ScrollView>
+        <Grid Padding="20,20,20,32" RowDefinitions="Auto,Auto,Auto" RowSpacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <VerticalStackLayout Spacing="2">
+                    <Label FontFamily="OpenSansSemibold" FontSize="22" Text="Connection" />
+                    <Label Style="{StaticResource SectionBodyLabelStyle}" Text="Point the app at your local or deployed Evelyn API." />
+                </VerticalStackLayout>
+
+                <Button Clicked="OnCloseClicked" Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Text="Close" VerticalOptions="Start" />
+            </Grid>
+
+            <Border Grid.Row="1" Style="{StaticResource HeroBorderStyle}">
+                <VerticalStackLayout Spacing="14">
+                    <Label Style="{StaticResource HeroEyebrowLabelStyle}" Text="summerdawn.ai" />
+                    <Label Style="{StaticResource HeroTitleLabelStyle}" Text="Connect Evelyn" />
+                    <Label Style="{StaticResource HeroSubtitleLabelStyle}" Text="Keep the endpoint separate from the main chat so the app feels like a focused mobile client instead of a setup form." />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Style="{StaticResource FieldLabelStyle}" Text="API Base URL" />
+                    <Entry ClearButtonVisibility="WhileEditing" Keyboard="Url" Placeholder="http://10.0.2.2:5001/" Text="{Binding BaseUrl}" />
+
+                    <Label Style="{StaticResource FieldLabelStyle}" Text="API Key (Optional)" />
+                    <Entry ClearButtonVisibility="WhileEditing" IsPassword="True" Placeholder="Optional API key" Text="{Binding ApiKey}" />
+
+                    <Label Style="{StaticResource StatusLabelStyle}" Text="Tip: on the Android emulator, `http://10.0.2.2:5001/` reaches the API running on your development PC." />
+                    <Label Style="{StaticResource StatusLabelStyle}" Text="{Binding StatusMessage}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Button Clicked="OnConnectClicked" IsEnabled="{Binding IsReadyToConnect}" Style="{StaticResource PrimaryButtonStyle}" Text="{Binding ConnectionButtonText}" />
+                        <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" VerticalOptions="Center" />
+                    </Grid>
+
+                    <Button Clicked="OnDisconnectClicked" IsEnabled="{Binding CanDisconnect}" Style="{StaticResource SecondaryButtonStyle}" Text="Forget Saved Connection" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+
+</ContentPage>

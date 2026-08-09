@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Summerdawn.Evelyn.App.Maui.MainPage"
+             Title="Evelyn">
+
+    <Grid Padding="20,18,20,18" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+        <Border Grid.Row="0" Style="{StaticResource HeroBorderStyle}">
+            <VerticalStackLayout Spacing="18">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Style="{StaticResource HeroEyebrowLabelStyle}" Text="summerdawn.ai" />
+                        <Label Style="{StaticResource HeroTitleLabelStyle}" Text="{Binding WelcomeTitle}" />
+                        <Label Style="{StaticResource HeroSubtitleLabelStyle}" Text="{Binding WelcomeBody}" />
+                    </VerticalStackLayout>
+
+                    <Border BackgroundColor="{StaticResource Accent}" HeightRequest="46" HorizontalOptions="End" StrokeThickness="0" StrokeShape="RoundRectangle 23" WidthRequest="46">
+                        <Label FontFamily="OpenSansSemibold" HorizontalOptions="Center" Text="E" TextColor="{StaticResource AccentInk}" VerticalOptions="Center" />
+                    </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Border BackgroundColor="{StaticResource Accent}" Padding="12,6" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
+                        <Label FontFamily="OpenSansSemibold" FontSize="12" Text="{Binding ConnectionStateLabel}" TextColor="{StaticResource AccentInk}" />
+                    </Border>
+
+                    <Label Grid.Column="1" LineBreakMode="TailTruncation" Style="{StaticResource HeroFootnoteLabelStyle}" Text="{Binding ConnectionSummary}" VerticalOptions="Center" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource SurfaceCardStyle}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource SectionTitleLabelStyle}" Text="Connection" />
+                    <Label Style="{StaticResource SectionBodyLabelStyle}" Text="{Binding ConnectionStatusDetail}" />
+                </VerticalStackLayout>
+
+                <Button Clicked="OnManageConnectionClicked" Grid.Column="1" Style="{StaticResource SecondaryButtonStyle}" Text="Manage" />
+                <Button Clicked="OnNewConversationClicked" Grid.Column="2" IsEnabled="{Binding CanStartNewChat}" Style="{StaticResource PrimaryButtonStyle}" Text="New Chat" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                <VerticalStackLayout Grid.Row="0" Spacing="4">
+                    <Label Style="{StaticResource SectionTitleLabelStyle}" Text="Quick Prompts" />
+                    <Label Style="{StaticResource SectionBodyLabelStyle}" Text="Tap a prompt to prefill the composer, then adjust it before you send." />
+                </VerticalStackLayout>
+
+                <ScrollView Grid.Row="1" Orientation="Horizontal">
+                    <HorizontalStackLayout Spacing="10">
+                        <Button Clicked="OnPromptClicked" CommandParameter="Who did I speak with most recently?" Style="{StaticResource ChipButtonStyle}" Text="Recent conversations" />
+                        <Button Clicked="OnPromptClicked" CommandParameter="Which relationships need attention this week?" Style="{StaticResource ChipButtonStyle}" Text="Needs attention" />
+                        <Button Clicked="OnPromptClicked" CommandParameter="Summarise my latest LinkedIn inbox activity." Style="{StaticResource ChipButtonStyle}" Text="LinkedIn summary" />
+                        <Button Clicked="OnPromptClicked" CommandParameter="Who have I not replied to yet?" Style="{StaticResource ChipButtonStyle}" Text="Reply gaps" />
+                    </HorizontalStackLayout>
+                </ScrollView>
+
+                <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource SectionTitleLabelStyle}" Text="Conversation" />
+                            <Label Style="{StaticResource SectionBodyLabelStyle}" Text="{Binding TranscriptSummary}" />
+                        </VerticalStackLayout>
+
+                        <ActivityIndicator Grid.Column="1" HorizontalOptions="End" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" VerticalOptions="Center" />
+                    </Grid>
+
+                    <CollectionView Grid.Row="1" ItemsSource="{Binding Messages}">
+                        <CollectionView.EmptyView>
+                            <VerticalStackLayout Padding="18,40" Spacing="10">
+                                <Label HorizontalTextAlignment="Center" Style="{StaticResource EmptyStateTitleStyle}" Text="{Binding EmptyStateTitle}" />
+                                <Label HorizontalTextAlignment="Center" Style="{StaticResource EmptyStateBodyStyle}" Text="{Binding EmptyStateBody}" />
+                            </VerticalStackLayout>
+                        </CollectionView.EmptyView>
+
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Padding="0,4">
+                                    <Border BackgroundColor="{StaticResource Accent}" HorizontalOptions="End" IsVisible="{Binding IsUser}" MaximumWidthRequest="520" Padding="14,10" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,6,18">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Label Text="{Binding Text}" TextColor="{StaticResource AccentInk}" />
+                                            <Label HorizontalTextAlignment="End" Style="{StaticResource MessageTimeOnAccentLabelStyle}" Text="{Binding TimeLabel}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+
+                                    <Border BackgroundColor="{StaticResource SurfaceMuted}" HorizontalOptions="Start" IsVisible="{Binding IsAgent}" MaximumWidthRequest="520" Padding="14,10" Stroke="{StaticResource SurfaceBorderBrush}" StrokeShape="RoundRectangle 18,18,18,6">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Label Style="{StaticResource AgentMessageLabelStyle}" Text="{Binding Text}" />
+                                            <Label Style="{StaticResource MessageTimeLabelStyle}" Text="{Binding TimeLabel}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="3" Style="{StaticResource ComposerBorderStyle}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Editor AutoSize="TextChanges"
+                        MaxLength="4000"
+                        Placeholder="Ask about a contact, company, or recent interaction..."
+                        Text="{Binding InputText}" />
+
+                <Button Clicked="OnSendClicked"
+                        Grid.Column="1"
+                        IsEnabled="{Binding CanSend}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Text="Send"
+                        VerticalOptions="End" />
+            </Grid>
+        </Border>
+    </Grid>
+
+</ContentPage>

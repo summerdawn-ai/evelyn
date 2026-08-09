@@ -16,6 +16,8 @@ This file is append-only. Existing entries are historical records and later chan
 - **Configuration is composition-root only** — `EvelynOptions` is just the bound settings shape; services do not inject it, and host startup owns path resolution plus HTTP client wiring.
 - **Default local paths live on `EvelynOptions`** — there is no separate `EvelynPaths` helper; code that truly needs the built-in default uses `EvelynOptions.DefaultDataDirectory`.
 - **No checked-in solution file** — `Evelyn.slnx` was removed because keeping the project list and virtual folders in sync with the repo was needless maintenance. Building `src\` and testing the relevant projects directly is enough.
+- **App surfaces now split into shared app-core plus native/web shells** — `Summerdawn.Evelyn.App` owns endpoint/auth state, chat session persistence, and app-facing query client logic; `Summerdawn.Evelyn.App.Maui` is the Android-first native shell for that shared core, while the existing Dashboard remains a separate reference implementation until a later `App.Web` migration happens.
+- **The mobile app keeps connection setup off the main chat surface** — the MAUI shell uses a dedicated connection screen for endpoint/API-key management, while the main screen stays focused on status, prompts, transcript, and compose/send flow.
 
 ## Core
 

@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Summerdawn.Evelyn.App\Summerdawn.Evelyn.App.csproj" />
     <ProjectReference Include="..\..\src\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
     <ProjectReference Include="..\..\src\Summerdawn.Evelyn.Database\Summerdawn.Evelyn.Database.csproj" />
   </ItemGroup>

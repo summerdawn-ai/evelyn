@@ -5,6 +5,8 @@
     (READMEs, docs, configuration, etc.) are intentionally omitted to simplify maintenance.
   -->
   <Project Path="src/Summerdawn.Evelyn/Summerdawn.Evelyn.csproj" />
+  <Project Path="src/Summerdawn.Evelyn.App/Summerdawn.Evelyn.App.csproj" />
+  <Project Path="src/Summerdawn.Evelyn.App.Maui/Summerdawn.Evelyn.App.Maui.csproj" />
   <Project Path="src/Summerdawn.Evelyn.Database/Summerdawn.Evelyn.Database.csproj" />
   <Project Path="src/Summerdawn.Evelyn.Api/Summerdawn.Evelyn.Api.csproj" />
   <Project Path="src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj" />

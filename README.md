@@ -26,6 +26,8 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 
 - `src`
   - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, import, conversion, refinement, query, and DI registration
+  - [Summerdawn.Evelyn.App](src/Summerdawn.Evelyn.App/README.md) — shared mobile/web app core: API contract, connection state, persisted chat state, and app view-model logic
+  - [Summerdawn.Evelyn.App.Maui](src/Summerdawn.Evelyn.App.Maui/README.md) — Android-first .NET MAUI mobile client
   - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, and shared databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core query host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat UI
@@ -79,3 +81,11 @@ dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
 Start the API first, then the dashboard.
+
+### Running the MAUI App
+
+```bash
+dotnet build src/Summerdawn.Evelyn.App.Maui/Summerdawn.Evelyn.App.Maui.csproj -f net10.0-android
+```
+
+The MAUI app defaults to `http://10.0.2.2:5001/` so an Android emulator can reach the API launched locally with the repository's current development profile. On first launch it opens a dedicated connection screen, then returns to the main chat surface once the API probe succeeds.
