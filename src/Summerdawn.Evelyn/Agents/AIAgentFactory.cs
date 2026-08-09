@@ -16,7 +16,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <c>Evelyn:Agents:Types</c>. Tool implementations are registered in code and composed per
 /// agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
-public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAgentFactory
+public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, ILogger<AIAgentFactory> logger) : IAIAgentFactory
 {
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
     private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
@@ -90,6 +90,10 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
                 },
             },
             services: scopedServices);
+
+        logger.LogDebug(
+            "Created agent: key={AgentKey}, type={AgentType}, provider={Provider}, model={Model}, tools={ToolCount}",
+            key, config.Type, typeConfig.Provider, typeConfig.Model, tools.Length);
 
         return Task.FromResult(agent);
     }

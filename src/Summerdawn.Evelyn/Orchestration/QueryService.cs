@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// Wraps the query agent for scoped query execution.
 /// Uses provider-managed conversation IDs to continue a prior turn when supported.
 /// </summary>
-public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services) : IDisposable
+public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services, ILogger<QueryService> logger) : IDisposable
 {
     // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
@@ -26,6 +26,8 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     /// <param name="cancellationToken">Cancels the agent request.</param>
     public async Task<QueryResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
+        logger.LogDebug("Query received: conversation_id={ConversationId}", conversationId ?? "(new)");
+
         var agent = await agentLazy.Value;
         // The query agent relies on provider-managed server-side conversation state so it can continue
         // a prior turn without the caller tracking message history. That capability lives on
@@ -34,7 +36,9 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
             ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
 
         var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
-        var response = await agent.RunAsync(question, session, options: null, cancellationToken);
+        var response = await agent.RunWithLoggingAsync(question, session, AgentKeys.Query, logger, cancellationToken: cancellationToken);
+
+        logger.LogDebug("Query completed: conversation_id={ConversationId}", GetConversationId(session));
         return new QueryResult(response.Text ?? string.Empty, GetConversationId(session));
     }
 

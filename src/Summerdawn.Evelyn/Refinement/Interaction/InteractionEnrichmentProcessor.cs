@@ -31,7 +31,7 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
     public async Task<InteractionEnrichmentResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await GetAgentAsync(interactionType);
-        string response = (await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunWithLoggingAsync(enrichmentPrompt, GetAgentKey(interactionType), logger, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var payload = TryParsePayload(response);
         if (payload is null)
         {
@@ -150,6 +150,11 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
         interactionType == InteractionType.CalendarEvent
             ? eventAgentLazy.Value
             : conversationAgentLazy.Value;
+
+    private static string GetAgentKey(InteractionType interactionType) =>
+        interactionType == InteractionType.CalendarEvent
+            ? AgentKeys.EventEnrichment
+            : AgentKeys.ConversationEnrichment;
 
     /// <summary>
     /// Disposes a lazily created agent only when construction completed successfully.

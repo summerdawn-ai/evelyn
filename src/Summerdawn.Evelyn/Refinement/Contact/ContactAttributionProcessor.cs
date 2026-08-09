@@ -18,7 +18,7 @@ public sealed class ContactAttributionProcessor(IAIAgentFactory factory, IServic
     {
         string prompt = promptBuilder.BuildAttributionPrompt(context);
         var agent = await agentLazy.Value;
-        string response = (await agent.RunAsync(prompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunWithLoggingAsync(prompt, AgentKeys.ContactAttribution, logger, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var result = ContactResponseParser.TryParseAttributionDecision(response);
         if (result is null)
         {
