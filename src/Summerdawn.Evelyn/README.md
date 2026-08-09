@@ -4,7 +4,7 @@ Core library containing Evelyn's business logic: import, conversion, refinement,
 
 ## Overview
 
-The core library is organized around the pipeline stages described in [docs/PIPELINE.md](../../../docs/PIPELINE.md). Each stage owns its workers, processors, and persistence boundary, with shared helpers and orchestration entry points composing them into a runnable pipeline. Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so the pipeline stages stay transport-agnostic.
+The core library is organized around the pipeline stages described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Each stage owns its workers, processors, and persistence boundary, with shared helpers and orchestration entry points composing them into a runnable pipeline. Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so the pipeline stages stay transport-agnostic.
 
 ### Project Structure
 
@@ -32,7 +32,7 @@ Summerdawn.Evelyn/
 
 ### Agents
 
-The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.md](../../../docs/AGENTS.md).
+The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.md](../../docs/AGENTS.md).
 
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, normalizes provider endpoints, and creates the concrete chat client for either chat-completions or responses-style providers
@@ -50,7 +50,7 @@ Owns external and cache-backed client abstractions. All clients are registered b
 
 ### Import
 
-Owns the direct-import workers that stream connector pages into `raw.db`. See the Import stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#import-stage).
+Owns the direct-import workers that stream connector pages into `raw.db`. See the Import stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#import-stage).
 
 - `ImportService` routes direct-import calls to the appropriate provider worker
 - `MicrosoftImportWorker` streams Microsoft Graph pages into `raw.db` one page at a time, committing each page and its checkpoint together in a single transaction
@@ -60,7 +60,7 @@ Owns the direct-import workers that stream connector pages into `raw.db`. See th
 
 ### Conversion
 
-Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#conversion-stage).
+Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#conversion-stage).
 
 - `MicrosoftContactConversionWorker` / `MicrosoftContactConversionProcessor` convert one raw Microsoft contact into a source-backed contact aggregate
 - `LinkedInConnectionConversionWorker` / `LinkedInConnectionConversionProcessor` create the standalone LinkedIn identity row for one raw connection
@@ -71,7 +71,7 @@ Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See th
 
 ### Refinement
 
-Owns refinement on top of the derived graph. See the Refinement stage in [docs/PIPELINE.md](../../../docs/PIPELINE.md#refinement-stage).
+Owns refinement on top of the derived graph. See the Refinement stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#refinement-stage).
 
 - `InteractionEnrichmentWorker` / `InteractionEnrichmentProcessor` enrich one interaction with summaries, attributes, and filtering flags
 - `InteractionFilteringProcessor` applies deterministic relevance filtering before enrichment
