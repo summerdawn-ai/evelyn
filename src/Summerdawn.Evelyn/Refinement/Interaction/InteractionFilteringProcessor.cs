@@ -30,8 +30,7 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
         var privacyAgent = await privacyAgentLazy.Value;
-        var privacySession = await privacyAgent.CreateSessionAsync(cancellationToken);
-        string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, privacySession, options: null, cancellationToken)).Text ?? string.Empty;
+        string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var privacyPayload = TryParsePrivacyPayload(privacyResponse);
         if (privacyPayload?.IsPrivate == true)
         {
@@ -56,8 +55,7 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
             : await conversationImportanceAgentLazy.Value;
-        var importanceSession = await importanceAgent.CreateSessionAsync(cancellationToken);
-        string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, importanceSession, options: null, cancellationToken)).Text ?? string.Empty;
+        string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var importancePayload = TryParseImportancePayload(importanceResponse);
         if (importancePayload?.IsImportant == false)
         {

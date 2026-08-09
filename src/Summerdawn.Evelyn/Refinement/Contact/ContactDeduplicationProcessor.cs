@@ -20,8 +20,7 @@ public sealed class ContactDeduplicationProcessor(IAIAgentFactory factory, IServ
     {
         string prompt = promptBuilder.BuildDeduplicationPrompt(context);
         var agent = await agentLazy.Value;
-        var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (await agent.RunAsync(prompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunAsync(prompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var result = TryParseDecision(response);
         if (result is null)
         {
