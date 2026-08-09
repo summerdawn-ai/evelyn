@@ -36,6 +36,7 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, normalizes provider endpoints, and creates the concrete chat client for either chat-completions or responses-style providers
+- `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
@@ -130,7 +131,8 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"
+          "ApiKey": "ghp_Abc123Xyz789Def456Ghi012Jkl345Mno",
+          "MaxConcurrentSessions": 12
         }
       }
     },
@@ -180,7 +182,9 @@ The settings in the `Refinement` section control the bounded-concurrency behavio
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|MaxConcurrentWorkers|`int`|Maximum number of concurrent interaction and contact refinement workers while derived-db writes stay serialized. Defaults to `6` as a conservative paid-key baseline for overlapping multi-second agent requests|`12`|
+|MaxConcurrentWorkers|`int`|Maximum number of concurrent workers allowed by each parallel refinement processor pass. Defaults to `6` as a conservative paid-key baseline for overlapping multi-second agent requests|`12`|
+
+`MaxConcurrentWorkers` is a per-processor fan-out limit, not one shared application-wide limit. Each parallel refinement processor pass can use up to this many workers, while the provider's `MaxConcurrentSessions` setting is the preferred control for limiting concurrent agent sessions across all agent types that use that provider. Workers wait at that provider-level gate until a session is available or cancellation is requested.
 
 #### Agents: Types
 
@@ -201,8 +205,11 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses|`"Responses"`|
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required)|API key for the provider endpoint|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
+|MaxConcurrentSessions|`int` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait indefinitely for an available session until their cancellation token is canceled. Omit the setting for no concurrency limit|`12`|
 
-`ChatClientFactory` normalizes either a provider root URL or a full endpoint URL before creating the client. Server-side sessions are available on providers such as Microsoft Foundry when using the `Responses` endpoint type.
+Server-side sessions are available on providers such as Microsoft Foundry when using the `Responses` endpoint type.
+
+The appropriate `MaxConcurrentSessions` value depends on the provider's maximum throughput, the average length of a session, and the average token usage of a session. If the provider returns `429` responses, reduce this value; to increase performance, increase it gradually while monitoring for throttling.
 
 #### User
 

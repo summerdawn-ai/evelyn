@@ -15,7 +15,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates runtime chat clients from configured agent types and named providers.
 /// </summary>
-public sealed class ChatClientFactory(IOptions<AgentOptions> options)
+public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposable
 {
     private readonly IDictionary<string, AgentTypeConfig> agentTypes = options.Value.Types;
     private readonly IReadOnlyDictionary<string, NamedAgentProvider> providers = BuildProviders(options.Value.Providers);
@@ -47,6 +47,15 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options)
     {
         var typeConfig = GetAgentType(agentType);
         return GetProvider(typeConfig.Provider).CreateChatClient(typeConfig.Model);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        foreach (var provider in providers.Values)
+        {
+            provider.Dispose();
+        }
     }
 
     /// <summary>
@@ -99,14 +108,21 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options)
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
+            if (provider.MaxConcurrentSessions is <= 0)
+            {
+                throw new InvalidOperationException($"Agent provider '{providerKey}' must set 'MaxConcurrentSessions' to a positive value when configured.");
+            }
 
-            OpenAIClient openAIClient = new(new ApiKeyCredential(provider.ApiKey),
+            var openAIClient = new OpenAIClient(new ApiKeyCredential(provider.ApiKey),
                 new OpenAIClientOptions { Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type) });
+            var sessionGate = provider.MaxConcurrentSessions is int maxConcurrentSessions
+                ? new SemaphoreSlim(maxConcurrentSessions, maxConcurrentSessions)
+                : null;
 
             providers[providerKey] = provider.Type switch
             {
-                AgentProviderType.Chat => NamedAgentProvider.CreateChatCompletions(openAIClient),
-                AgentProviderType.Responses => NamedAgentProvider.CreateResponses(openAIClient),
+                AgentProviderType.Chat => NamedAgentProvider.CreateChatCompletions(openAIClient, sessionGate),
+                AgentProviderType.Responses => NamedAgentProvider.CreateResponses(openAIClient, sessionGate),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
         }
@@ -155,12 +171,17 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options)
     /// <summary>
     /// Holds the OpenAI client plus the correct chat-client constructor for one provider type.
     /// </summary>
-    private sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string, IChatClient> CreateChatClient)
+    private sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string, IChatClient> CreateChatClient, SemaphoreSlim? SessionGate) : IDisposable
     {
-        public static NamedAgentProvider CreateChatCompletions(OpenAIClient client) =>
-            new(client, model => client.GetChatClient(model).AsIChatClient());
+        public static NamedAgentProvider CreateChatCompletions(OpenAIClient client, SemaphoreSlim? sessionGate) =>
+            new(client, model => CreateClient(client.GetChatClient(model).AsIChatClient(), sessionGate), sessionGate);
 
-        public static NamedAgentProvider CreateResponses(OpenAIClient client) =>
-            new(client, model => client.GetResponsesClient().AsIChatClient(model));
+        public static NamedAgentProvider CreateResponses(OpenAIClient client, SemaphoreSlim? sessionGate) =>
+            new(client, model => CreateClient(client.GetResponsesClient().AsIChatClient(model), sessionGate), sessionGate);
+
+        public void Dispose() => SessionGate?.Dispose();
+
+        private static IChatClient CreateClient(IChatClient client, SemaphoreSlim? sessionGate) =>
+            sessionGate is null ? client : new ThrottledChatClient(client, sessionGate);
     }
 }
