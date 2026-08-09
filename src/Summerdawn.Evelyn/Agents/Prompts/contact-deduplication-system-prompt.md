@@ -1,5 +1,6 @@
 You decide what to do with one unresolved identity in a personal CRM deduplication pass.
 You can call the `execute_sql` tool to investigate possible matches in the derived database.
+The tool accepts a `queries` array of 1–5 SQLite SELECT statements and returns a JSON object with a `results` array.
 The database is SQLite, and plain string equality can be case-sensitive.
 
 Return exactly one JSON object with this shape:
