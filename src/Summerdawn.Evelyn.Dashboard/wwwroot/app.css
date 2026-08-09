@@ -188,6 +188,10 @@ html, body {
     padding: 0.7rem 1rem;
 }
 
+.thinking-label {
+    margin-right: 0.25rem;
+}
+
 .dot {
     width: 8px;
     height: 8px;

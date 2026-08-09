@@ -76,6 +76,7 @@
             {
                 <div class="message agent">
                     <div class="bubble thinking">
+                        <span class="thinking-label">@statusLabel</span>
                         <span class="dot"></span><span class="dot"></span><span class="dot"></span>
                     </div>
                 </div>
@@ -139,6 +140,7 @@
 
     private string inputText = string.Empty;
     private bool isThinking;
+    private string? statusLabel;
     private bool isReady;
     private int activeConversationIndex;
     private string? errorMessage;
@@ -220,11 +222,14 @@
         errorMessage = null;
         conversation.Messages.Add(new ChatMessage(question, IsUser: true));
         isThinking = true;
+        statusLabel = "Thinking about it";
+
+        // Render the user's message and the initial progress state before waiting on the network.
         StateHasChanged();
 
         try
         {
-            var response = await AskWithFallbackAsync(question, conversation, conversationId);
+            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateProgressAsync);
             var targetConversation = GetActiveConversation();
             targetConversation.ConversationId = response.ConversationId;
             targetConversation.Messages.Add(new ChatMessage(response.Answer, IsUser: false));
@@ -245,6 +250,7 @@
         finally
         {
             isThinking = false;
+            statusLabel = null;
             StateHasChanged();
         }
     }
@@ -288,14 +294,17 @@
 
     private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
-    private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId)
+    private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
+        Func<EvelynApiClient.QueryProgress, Task> progressHandler)
     {
         try
         {
-            return await ApiClient.AskAsync(question, conversationId);
+            return await ApiClient.AskStreamingAsync(question, conversationId, progressHandler);
         }
         catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
         {
+            // Provider-managed conversations can expire independently of browser state. Remove the
+            // failed turn and retry it in a fresh conversation so the user does not lose the question.
             RemoveUnansweredUserMessage(conversation);
 
             var freshConversation = new ConversationState();
@@ -304,8 +313,16 @@
             freshConversation.Messages.Add(new ChatMessage(question, IsUser: true));
             await SaveStateAsync();
 
-            return await ApiClient.AskAsync(question, cancellationToken: default);
+            return await ApiClient.AskStreamingAsync(question, progressHandler: progressHandler);
         }
+    }
+
+    private async Task UpdateProgressAsync(EvelynApiClient.QueryProgress progress)
+    {
+        // The SSE reader invokes this callback as events arrive; marshal the render onto Blazor's
+        // synchronization context before changing component state.
+        statusLabel = progress.Label;
+        await InvokeAsync(StateHasChanged);
     }
 
     private static void RemoveUnansweredUserMessage(ConversationState conversation)
