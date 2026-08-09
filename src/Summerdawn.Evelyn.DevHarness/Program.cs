@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Globalization;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -151,7 +152,20 @@ public static class Program
             {
                 options.LogToStandardErrorThreshold = LogLevel.Trace;
             });
+
             builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
+
+            // File logging is disabled by default. When enabled, each run writes to a new timestamped file under
+            // Evelyn's data directory Logs folder; an explicit Logging:File:Files setting overrides that filename.
+            string outputDirectory = builder.Configuration["Logging:File:OutputDirectory"]
+                ?? Path.Combine(builder.Configuration["Evelyn:DataDirectory"] ?? EvelynOptions.DefaultDataDirectory, "Logs");
+            string defaultLogFilePath = $"evelyn-{DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture).Replace(':', '-')}.log";
+
+            builder.Logging.AddFile(options =>
+            {
+                options.RootPath = outputDirectory;
+                options.Files ??= [new() { Path = defaultLogFilePath }];
+            });
         }
         else
         {

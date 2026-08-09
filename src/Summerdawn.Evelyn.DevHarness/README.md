@@ -100,6 +100,10 @@ The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/e
 5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
 6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
 
+### File Logging
+
+File logging is disabled by default. To enable it without adding a command-line switch, set `Logging:File:LogLevel:Default` to `Information`, `Warning`, or another desired level in the application-data settings file, an explicit `--settings` file, or an environment variable. Each run that emits an enabled log entry gets a timestamped file such as `evelyn-2026-08-09T15-13-19.8860000+02-00.log` in the `Logs` subdirectory of Evelyn's configured data directory. Karambolo creates that directory only when the first enabled log entry is written. The default data directory is `%LOCALAPPDATA%\Summerdawn.ai\Evelyn`, but `Evelyn:DataDirectory` can point elsewhere. Set `Logging:File:OutputDirectory` to override the logs directory. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom.log" } ] }`. This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.
+
 ## Development
 
 - Keep `Program.cs` limited to command registration, configuration loading, and service setup.
