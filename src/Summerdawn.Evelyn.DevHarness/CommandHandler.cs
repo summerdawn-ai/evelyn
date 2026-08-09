@@ -20,7 +20,7 @@ namespace Summerdawn.Evelyn.DevHarness;
 /// <summary>
 /// Executes Evelyn dev harness commands.
 /// </summary>
-internal sealed class CommandHandler(IServiceProvider services, Microsoft.Extensions.Logging.ILogger<CommandHandler> logger)
+internal sealed class CommandHandler(IServiceProvider services)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -361,7 +361,7 @@ internal sealed class CommandHandler(IServiceProvider services, Microsoft.Extens
         try
         {
             var session = await agent.CreateSessionAsync(cancellationToken);
-            var response = await agent.RunWithLoggingAsync(prompt, session, agentKey, logger, cancellationToken: cancellationToken);
+            var response = await agent.RunAsync(prompt, session, options: null, cancellationToken);
             Console.WriteLine(response.Text ?? string.Empty);
         }
         finally
