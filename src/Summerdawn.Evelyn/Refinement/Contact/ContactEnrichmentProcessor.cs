@@ -28,8 +28,7 @@ public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IService
     public async Task<ContactEnrichmentResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
-        var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var result = ContactResponseParser.TryParseEnrichmentResult(response);
         if (result is null)
         {

@@ -57,7 +57,7 @@ app.MapPost("/api/query", async (QueryRequest request, QueryService queryService
     }
 
     var result = await queryService.AskAsync(request.Question, request.ConversationId, cancellationToken);
-    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId));
+    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId, result.Usage));
 });
 
 await app.RunAsync();

@@ -91,7 +91,9 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             },
             services: scopedServices);
 
-        return Task.FromResult(agent);
+        // Wrap the agent with the framework's built-in invocation logging middleware.
+        var loggingAgent = agent.AsBuilder().UseLogging().Build(scopedServices);
+        return Task.FromResult(loggingAgent);
     }
 
     private static string ResolveSystemPrompt(AgentConfig config)

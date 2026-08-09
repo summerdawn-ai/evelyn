@@ -26,6 +26,10 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         WriteIndented = true,
     };
+    private static readonly JsonSerializerOptions CompactJsonOptions = new(JsonOptions)
+    {
+        WriteIndented = false,
+    };
 
     /// <summary>
     /// Creates the raw Evelyn database.
@@ -343,6 +347,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         var response = await services.GetRequiredService<QueryService>().AskAsync(question, conversationId, cancellationToken);
         Console.WriteLine($"answer: \"{response.Answer}\"");
         Console.WriteLine($"conversation_id: {response.ConversationId}");
+        Console.WriteLine($"usage: {JsonSerializer.Serialize(response.Usage, CompactJsonOptions)}");
     }
 
     /// <summary>

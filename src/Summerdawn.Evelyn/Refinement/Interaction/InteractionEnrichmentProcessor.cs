@@ -31,8 +31,7 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
     public async Task<InteractionEnrichmentResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await GetAgentAsync(interactionType);
-        var session = await agent.CreateSessionAsync(cancellationToken);
-        string response = (await agent.RunAsync(enrichmentPrompt, session, options: null, cancellationToken)).Text ?? string.Empty;
+        string response = (await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var payload = TryParsePayload(response);
         if (payload is null)
         {
