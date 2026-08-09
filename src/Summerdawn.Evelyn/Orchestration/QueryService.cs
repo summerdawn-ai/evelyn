@@ -35,7 +35,7 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
 
         var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
         var response = await agent.RunAsync(question, session, options: null, cancellationToken);
-        return new QueryResult(response.Text ?? string.Empty, GetConversationId(session));
+        return new QueryResult(response.Text ?? string.Empty, GetConversationId(session), response.Usage);
     }
 
     private static async Task<AgentSession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
