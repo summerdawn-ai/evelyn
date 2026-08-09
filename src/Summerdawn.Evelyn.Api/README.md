@@ -26,7 +26,7 @@ This is an ASP.NET Core minimal API that uses fluent host configuration and endp
 3. The query operation emits `Started`, then runs the agent asynchronously.
 4. Database tool calls become safe `ToolStart` and `ToolComplete` labels. SQL, arguments, results, and private reasoning remain server-side.
 5. When answer text starts, the operation emits `DraftStart` and accumulates the answer on the server. Individual model tokens are not sent to the client.
-6. The completed answer is sent as one `Answer` event with the provider conversation ID when available.
+6. The completed answer is sent as one `Answer` event with the provider conversation ID and token/resource usage when available.
 7. The dashboard requests headers with `ResponseHeadersRead`, reads each `data:` line until the blank-line SSE delimiter, and updates its status from progress events.
 8. Failures produce a safe `Error` event; cancellation closes the stream without a success event. An expired conversation is marked with `conversation_expired` so the dashboard can retry with a new conversation.
 
@@ -49,7 +49,7 @@ event: query
 data: {"type":"Progress","queryId":"8f3c...","phase":"DraftStart","label":"Drafting response"}
 
 event: query
-data: {"type":"Answer","queryId":"8f3c...","phase":"Completed","answer":"You have 1,205 contacts.","conversationId":"resp_..."}
+data: {"type":"Answer","queryId":"8f3c...","phase":"Completed","answer":"You have 1,205 contacts.","conversationId":"resp_...","usage":{"inputTokenCount":123,"outputTokenCount":45,"totalTokenCount":168}}
 ```
 
 Each event ends with a blank line. JSON property names are camelCase, while enum values are PascalCase because the endpoint uses web JSON defaults plus `JsonStringEnumConverter`.

@@ -69,16 +69,22 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
         var toolCallIds = new HashSet<string>(StringComparer.Ordinal);
         bool draftStarted = false;
         int toolCallCount = 0;
+        UsageDetails? usage = null;
 
         // The agent stream contains both tool activity and answer text; translate only safe,
-        // high-level milestones and retain the answer fragments for the final result.
+        // high-level milestones, retain answer fragments, and keep its final usage payload for the result.
         await foreach (var update in agent.RunStreamingAsync(question, session, options: null, cancellationToken)
             .WithCancellation(cancellationToken))
         {
             foreach (var content in update.Contents)
             {
+                if (content is UsageContent usageContent)
+                {
+                    // Providers attach usage as stream content after generating a response, not as an update property.
+                    usage = usageContent.Details;
+                }
                 // Expose the database phase without exposing SQL, arguments, or returned rows.
-                if (content is FunctionCallContent { Name: "execute_sql" } functionCall
+                else if (content is FunctionCallContent { Name: "execute_sql" } functionCall
                     && toolCallIds.Add(functionCall.CallId))
                 {
                     toolCallCount++;
@@ -105,17 +111,15 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
                 answer.Append(update.Text);
             }
         }
-
         logger.LogInformation("Completed streaming query {QueryId} with {ToolCallCount} database tool call(s).", queryId, toolCallCount);
 
-        // Usage is unavailable from this streaming execution path, but the conversation ID remains
-        // available so the next request can continue the provider-managed session.
+        // The final answer transports both accumulated text and the latest usage reported by the provider.
         yield return new QueryStreamEvent(
             queryId,
             QueryStreamEventType.Answer,
             QueryStreamPhase.Completed,
             Label: null,
-            Result: new QueryResult(answer.ToString(), GetConversationId(session), Usage: null),
+            Result: new QueryResult(answer.ToString(), GetConversationId(session), usage),
             DateTimeOffset.UtcNow);
     }
 
