@@ -87,7 +87,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                         logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                             SerializeRunError(ex), cancellationToken);
-                        logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
+                        logger.LogWarning("Microsoft import run {RunId} ended in {State} after {PageCount} page(s).",
                             runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
                         return runId;
                     }
@@ -117,7 +117,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
             logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
             await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
                 SerializeRunError(ex), cancellationToken);
-            logger.LogWarning("Microsoft import run {RunId} ended in {State}: pages={PageCount}.",
+            logger.LogWarning("Microsoft import run {RunId} ended in {State} after {PageCount} page(s).",
                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
             return runId;
         }
@@ -125,7 +125,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         // Clear the cursor on completion so resume cannot restart a run that has already fully finished.
         details.ContinuationToken = null;
         await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
-        logger.LogInformation("Completed Microsoft import run {RunId}: state={State}, pages={PageCount}.",
+        logger.LogInformation("Completed Microsoft import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
     }
