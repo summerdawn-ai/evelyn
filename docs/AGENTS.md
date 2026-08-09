@@ -10,6 +10,20 @@ Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are 
 
 Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details. GPT-5 Mini is recommended for both Refinement and Query agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive querying.
 
+## Tools
+
+### `execute_sql`
+
+Executes SQLite SELECT queries against the derived database. All agents that use this tool share the same implementation registered in `AIAgentFactory`.
+
+**Input:** `queries` — an array of 1–5 SQLite `SELECT` statements (or CTEs ending in `SELECT`).
+
+**Output:** a JSON object with a `results` array, where each element is the JSON array of row objects for the corresponding query, in the same order as the input.
+
+**Notes:**
+- The database context executes each query individually; batching is handled at the agent-tool layer.
+- Any query that fails propagates a framework-level error for the entire tool call.
+
 ## Privacy Filter
 
 **Key:** `privacy-filter`  

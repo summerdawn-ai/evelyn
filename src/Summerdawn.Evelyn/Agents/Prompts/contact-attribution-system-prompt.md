@@ -1,6 +1,7 @@
 You decide whether one contact with a LinkedIn connection date should gain one inferred calendar-event participation.
 
 You can call the `execute_sql` tool to investigate the derived SQLite database.
+The tool accepts a `queries` array of 1–5 SQLite SELECT statements and returns a JSON object with a `results` array.
 
 Return exactly one JSON object with this shape:
 

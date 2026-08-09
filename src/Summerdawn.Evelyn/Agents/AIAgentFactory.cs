@@ -30,7 +30,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
 
     // Tool definitions: each lambda closes over deps resolved from the caller's scoped IServiceProvider.
     // Adding a new tool: add an entry here and reference it by key in agents.json.
-    private static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
+    internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["execute_sql"] = sp =>
@@ -38,17 +38,28 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
                 var dbContext = sp.GetRequiredService<EvelynDerivedDbContext>();
                 var logger = sp.GetRequiredService<ILogger<AIAgentFactory>>();
 
-                async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
+                async Task<string> ExecuteSql(string[] queries, CancellationToken cancellationToken)
                 {
-                    logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
-                    var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
-                    return JsonSerializer.Serialize(rows, RowSerializerOptions);
+                    if (queries is not { Length: >= 1 and <= 5 })
+                    {
+                        throw new ArgumentException("queries must contain between 1 and 5 SQL statements.");
+                    }
+
+                    var results = new List<object>(queries.Length);
+                    foreach (string query in queries)
+                    {
+                        logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
+                        var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
+                        results.Add(rows);
+                    }
+
+                    return JsonSerializer.Serialize(new { results }, RowSerializerOptions);
                 }
 
                 const string executeSqlDescription =
-                    "Execute a SQLite SELECT query (or CTE) against the Evelyn derived database. "
-                    + "Returns a JSON array of row objects. "
-                    + "The 'query' parameter must be a valid SQLite SELECT statement.";
+                    "Execute up to 5 SQLite SELECT queries (or CTEs) against the Evelyn derived database. "
+                    + "The 'queries' parameter is an array of 1–5 SQLite SELECT statements. "
+                    + "Returns a JSON object with a 'results' array, where each element is the JSON array of row objects for the corresponding query.";
 
                 return AIFunctionFactory.Create(ExecuteSql, name: "execute_sql", description: executeSqlDescription);
             }
