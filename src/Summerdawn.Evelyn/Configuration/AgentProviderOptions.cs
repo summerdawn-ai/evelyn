@@ -19,4 +19,13 @@ public class AgentProviderOptions
     /// Gets or sets the API key.
     /// </summary>
     public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the maximum number of concurrent agent sessions for this provider.
+    /// </summary>
+    /// <remarks>
+    /// When unset, calls to the provider are not concurrency limited. Waiting for an available
+    /// session does not time out and is instead controlled by the caller's cancellation token.
+    /// </remarks>
+    public int? MaxConcurrentSessions { get; set; }
 }

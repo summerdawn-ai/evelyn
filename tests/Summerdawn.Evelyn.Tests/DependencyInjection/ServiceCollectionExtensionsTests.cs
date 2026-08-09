@@ -100,11 +100,14 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:Providers:query-provider:Type"] = nameof(AgentProviderType.Chat),
                     ["Evelyn:Agents:Providers:query-provider:BaseUrl"] = "https://query-provider.example",
                     ["Evelyn:Agents:Providers:query-provider:ApiKey"] = "test-key-1",
+                    ["Evelyn:Agents:Providers:query-provider:MaxConcurrentSessions"] = "2",
                     ["Evelyn:Agents:Providers:refinement-provider:Type"] = nameof(AgentProviderType.Responses),
                     ["Evelyn:Agents:Providers:refinement-provider:BaseUrl"] = "https://refinement-provider.example",
                     ["Evelyn:Agents:Providers:refinement-provider:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Types:Query:Provider"] = "query-provider",
                     ["Evelyn:Agents:Types:Query:Model"] = "gpt-4.1",
+                    ["Evelyn:Agents:Types:Refinement:Provider"] = "refinement-provider",
+                    ["Evelyn:Agents:Types:Refinement:Model"] = "gpt-5-mini",
                 })
             .Build();
 
@@ -121,6 +124,8 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Contains("Query", chatClientFactory.AgentTypeKeys);
         Assert.NotNull(chatClientFactory.GetOpenAIClient("query-provider"));
         Assert.NotNull(chatClientFactory.GetOpenAIClient("refinement-provider"));
+        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Query"));
+        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Refinement"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 
