@@ -30,10 +30,8 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
         // The query agent relies on provider-managed server-side conversation state so it can continue
         // a prior turn without the caller tracking message history. That capability lives on
         // ChatClientAgent.CreateSessionAsync(conversationId); a plain AIAgent does not have it.
-        if (agent is not ChatClientAgent chatClientAgent)
-        {
-            throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
-        }
+        var chatClientAgent = agent.GetService<ChatClientAgent>()
+            ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
 
         var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
         var response = await agent.RunAsync(question, session, options: null, cancellationToken);
