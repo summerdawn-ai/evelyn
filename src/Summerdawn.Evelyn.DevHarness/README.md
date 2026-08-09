@@ -28,17 +28,6 @@ evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPP
 evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025-01-01T00:00:00Z 2025-06-01T00:00:00Z
 ```
 
-## Configuration
-
-The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
-
-1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
-2. **Content-directory settings files** - Settings files provided by the host, when present
-3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present
-4. **Environment variables** - System or process environment variables
-5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
-6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
-
 ### Database Setup
 
 | Command | Arguments | Description |
@@ -99,6 +88,21 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | Command | Arguments | Description |
 |---|---|---|
 | `status` | `[refresh-seconds]` | Report status information such as database sizes and refinement queue counts; pass a refresh interval as the first positional argument to refresh repeatedly |
+
+## Configuration
+
+The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
+
+1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
+2. **Content-directory settings files** - Settings files provided by the host, when present
+3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present
+4. **Environment variables** - System or process environment variables
+5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
+6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
+
+### File Logging
+
+File logging is disabled by default. To enable it without adding a command-line switch, set `Logging:File:LogLevel:Default` to `Information`, `Warning`, or another desired level in the application-data settings file, an explicit `--settings` file, or an environment variable. Each run that emits an enabled log entry gets a timestamped file such as `evelyn-2026-08-09T15-13-19.8860000+02-00.log` in the `Logs` subdirectory of Evelyn's configured data directory. Karambolo creates that directory only when the first enabled log entry is written. The default data directory is `%LOCALAPPDATA%\Summerdawn.ai\Evelyn`, but `Evelyn:DataDirectory` can point elsewhere. Set `Logging:File:OutputDirectory` to override the logs directory. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom.log" } ] }`. This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.
 
 ## Development
 
