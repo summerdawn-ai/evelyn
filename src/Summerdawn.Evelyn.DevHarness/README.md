@@ -13,7 +13,7 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 
 ## Usage
 
-All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>` and `--verbose`.
+All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--verbose] [--json]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--verbose`, and `--json`.
 
 If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, and `shared.db` set for the test run.
 
@@ -26,6 +26,9 @@ evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPP
 
 # null placeholder to skip the optional filter while still supplying later arguments
 evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025-01-01T00:00:00Z 2025-06-01T00:00:00Z
+
+# machine-readable output
+evelyn-dev status --json
 ```
 
 ### Database Setup
