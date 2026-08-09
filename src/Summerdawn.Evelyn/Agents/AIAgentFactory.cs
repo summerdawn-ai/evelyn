@@ -87,6 +87,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         var chatClient = chatClientFactory.CreateChatClient(config.Type);
         var typeConfig = chatClientFactory.GetAgentType(config.Type);
 
+        // The framework sends handled tool exceptions back to the model so it can retry,
+        // but logs each failed attempt at Error.
         AIAgent agent = new ChatClientAgent(
             chatClient,
             new ChatClientAgentOptions
