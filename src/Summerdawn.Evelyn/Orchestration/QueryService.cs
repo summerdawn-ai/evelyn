@@ -83,8 +83,8 @@ public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chat
                     // Providers attach usage as stream content after generating a response, not as an update property.
                     usage = usageContent.Details;
                 }
-                // Expose the database phase without exposing SQL, arguments, or returned rows.
-                else if (content is FunctionCallContent { Name: "execute_sql" } functionCall
+                // The agent middleware has already removed SQL, arguments, and returned rows.
+                else if (content is FunctionCallContent { Name: "database_query" } functionCall
                     && toolCallIds.Add(functionCall.CallId))
                 {
                     toolCallCount++;
@@ -125,7 +125,7 @@ public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chat
 
     private async Task<QuerySession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
     {
-        conversationId ??= await chatClientFactory.CreateConversationIdAsync(AgentKeys.Query, cancellationToken);
+        conversationId ??= await chatClientFactory.TryCreateConversationIdAsync(AgentKeys.Query, cancellationToken);
         var session = !string.IsNullOrWhiteSpace(conversationId)
             ? await chatClientAgent.CreateSessionAsync(conversationId, cancellationToken)
             : await chatClientAgent.CreateSessionAsync(cancellationToken);

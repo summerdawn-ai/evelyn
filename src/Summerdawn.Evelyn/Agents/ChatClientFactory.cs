@@ -47,15 +47,15 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     }
 
     /// <summary>
-    /// Creates a provider-hosted conversation for the specified agent type when its provider supports it.
+    /// Tries to create a provider-hosted conversation for the specified agent type.
     /// </summary>
     /// <param name="agentType">The agent type key from <c>agents.json</c>.</param>
     /// <param name="cancellationToken">Cancels the conversation creation request.</param>
     /// <returns>A provider conversation ID, or <see langword="null"/> when the provider does not support hosted conversations.</returns>
-    public Task<string?> CreateConversationIdAsync(string agentType, CancellationToken cancellationToken = default)
+    public Task<string?> TryCreateConversationIdAsync(string agentType, CancellationToken cancellationToken = default)
     {
         var typeConfig = GetAgentType(agentType);
-        return GetProvider(typeConfig.Provider).CreateConversationIdAsync(cancellationToken);
+        return GetProvider(typeConfig.Provider).TryCreateConversationIdAsync(cancellationToken);
     }
 
     /// <inheritdoc />

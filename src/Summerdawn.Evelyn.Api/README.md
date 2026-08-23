@@ -4,18 +4,27 @@ Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All bus
 
 ## Overview
 
-The API loads configuration, registers Evelyn services, and exposes query endpoints over HTTP. Requests carry a natural-language question plus an optional `conversationId`; responses carry the agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
+The API loads configuration, registers Evelyn services, and exposes both the existing query endpoints and a standard AG-UI protocol adapter over the same named query agent. Query requests carry a natural-language question plus an optional `conversationId`; responses carry the agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
 
 ### Key Technologies
 
 - **.NET 10** — target framework
 - **ASP.NET Core** — web host and endpoint mapping
 - **HTTP Server-Sent Events** — streaming query progress and answers
+- **AG-UI** — standard protocol adapter for remote agent clients
 - **Summerdawn.Evelyn** — all query and service logic
 
 ## Architecture
 
 This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's query service over HTTP. `Program.cs` keeps the route registrations visible at the composition root, while `QueryEndpointHandlers` owns the request, SSE, and response-handling logic. The existing JSON endpoint remains synchronous; the streaming endpoint is an additive transport for the same query operation.
+
+### Agent Protocol Endpoints
+
+`POST /api/agent` exposes the named query agent through AG-UI SSE. It executes the agent directly and does not route through `QueryService` or replace the existing query endpoints.
+
+When an AG-UI client omits a thread ID, the API creates a Foundry Project conversation and injects its `conv_*` ID as the thread ID. Subsequent requests using that thread ID resume the same provider-managed conversation.
+
+The agent middleware anonymizes `execute_sql` activity to the safe `database_query` name with empty arguments and a fixed completion status. SQL statements, database rows, and provider reasoning never appear in AG-UI output.
 
 ### Streaming Queries with HTTP and SSE
 
@@ -105,7 +114,7 @@ For streaming responses, see [Streaming Queries with HTTP and SSE](#streaming-qu
 
 ## Configuration
 
-Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [core README.md](../Summerdawn.Evelyn/README.md#configuration) for the complete settings contract.
+Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
 
 ## Development
 

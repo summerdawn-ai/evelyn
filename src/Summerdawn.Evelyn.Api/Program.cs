@@ -1,3 +1,7 @@
+﻿using Microsoft.Agents.AI.Hosting;
+using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
+
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
@@ -17,6 +21,12 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddEvelynServices(builder.Configuration);
+
+// Add AG-UI server and agent.
+builder.Services.AddAGUIServer();
+var queryAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Query, static (services, key) =>
+    services.GetRequiredService<IAIAgentFactory>().CreateAsync(key, services).GetAwaiter().GetResult());
+queryAgentBuilder.WithSessionStore(new FoundryConversationSessionAdapter(), withIsolation: false);
 
 builder.Logging.AddConsole(options =>
 {
@@ -43,8 +53,16 @@ if (!string.IsNullOrWhiteSpace(apiKey))
     });
 }
 
+// Add AG-UI middleware.
+app.UseMiddleware<AGUIRawEventRedactionMiddleware>();
+
 app.MapGet("/check", () => Results.Ok());
 app.MapPost("/api/query", QueryEndpointHandlers.HandleQueryAsync);
 app.MapPost("/api/query/stream", QueryEndpointHandlers.HandleQueryStream);
+
+// Add AG-UI endpoint.
+var aguiEndpoints = app.MapGroup("");
+aguiEndpoints.AddEndpointFilter<FoundryConversationThreadIdEndpointFilter>();
+aguiEndpoints.MapAGUIServer(AgentKeys.Query, "/api/agent");
 
 await app.RunAsync();

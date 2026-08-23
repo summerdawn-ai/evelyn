@@ -3,9 +3,8 @@ using System.Text.Json;
 
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.DependencyInjection;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Agents.Tools;
 
 namespace Summerdawn.Evelyn.Agents;
 
@@ -21,11 +20,6 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
     private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
 
-    private static readonly JsonSerializerOptions RowSerializerOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = false
-    };
-
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     // Tool definitions: each lambda closes over deps resolved from the caller's scoped IServiceProvider.
@@ -33,36 +27,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
     internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["execute_sql"] = sp =>
-            {
-                var dbContext = sp.GetRequiredService<EvelynDerivedDbContext>();
-                var logger = sp.GetRequiredService<ILogger<AIAgentFactory>>();
-
-                async Task<string> ExecuteSql(string[] queries, CancellationToken cancellationToken)
-                {
-                    if (queries is not { Length: >= 1 and <= 5 })
-                    {
-                        throw new ArgumentException("queries must contain between 1 and 5 SQL statements.");
-                    }
-
-                    var results = new List<object>(queries.Length);
-                    foreach (string query in queries)
-                    {
-                        logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
-                        var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
-                        results.Add(rows);
-                    }
-
-                    return JsonSerializer.Serialize(new { results }, RowSerializerOptions);
-                }
-
-                const string executeSqlDescription =
-                    "Execute up to 5 SQLite SELECT queries (or CTEs) against the Evelyn derived database. "
-                    + "The 'queries' parameter is an array of 1–5 SQLite SELECT statements. "
-                    + "Returns a JSON object with a 'results' array, where each element is the JSON array of row objects for the corresponding query.";
-
-                return AIFunctionFactory.Create(ExecuteSql, name: "execute_sql", description: executeSqlDescription);
-            }
+            ["execute_sql"] = ExecuteSqlToolHandler.Create
         };
 
     // Loaded once from the embedded agents.json at class initialization.
@@ -104,9 +69,13 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             },
             services: scopedServices);
 
-        // Wrap the agent with the framework's built-in invocation logging middleware.
+        // Apply the same tool anonymization to every consumer so protocols and the legacy stream
+        // endpoint cannot diverge in what they expose to callers.
         var loggingAgent = agent.AsBuilder().UseLogging().Build(scopedServices);
-        return Task.FromResult(loggingAgent);
+        var projectedAgent = loggingAgent.AsBuilder()
+            .Use(runFunc: null, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
+            .Build(scopedServices);
+        return Task.FromResult(projectedAgent);
     }
 
     private static string ResolveSystemPrompt(AgentConfig config)

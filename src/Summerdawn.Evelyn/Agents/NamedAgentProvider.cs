@@ -55,11 +55,11 @@ internal sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string
     }
 
     /// <summary>
-    /// Creates a provider-hosted conversation when the provider supports project conversations.
+    /// Tries to create a provider-hosted conversation when the provider supports project conversations.
     /// </summary>
     /// <param name="cancellationToken">Cancels the conversation creation request.</param>
     /// <returns>A stable provider conversation ID, or <see langword="null"/> when unsupported.</returns>
-    public Task<string?> CreateConversationIdAsync(CancellationToken cancellationToken) =>
+    public Task<string?> TryCreateConversationIdAsync(CancellationToken cancellationToken) =>
         CreateConversation is null ? Task.FromResult<string?>(null) : CreateConversation(cancellationToken);
 
     /// <inheritdoc />

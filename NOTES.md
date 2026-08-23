@@ -193,6 +193,13 @@ This file is append-only. Existing entries are historical records and later chan
 - **Minimal routing, not controllers** — the API is a thin adapter over services; controllers add ceremony the current surface does not need.
 - **API surface is query-first** — the current runnable HTTP surface exists to expose query behavior rather than to mirror every internal pipeline command.
 
+### AG-UI Learnings
+
+- **AG-UI does not automatically create the Foundry conversation thread we need** — a no-thread AG-UI request must first get a `conv_*` conversation ID from Foundry and have that ID injected into `threadId`; we rolled our own `FoundryConversationThreadIdEndpointFilter` to perform that bridge.
+- **AG-UI currently exposes provider `rawEvent` payloads in its responses** — while waiting for the relevant GitHub issue to be released, those payloads must be removed by the application; we rolled our own `AGUIRawEventRedactionMiddleware` to redact them.
+- **AG-UI surfaces tool calls with their sensitive arguments and results** — the current hosting surface does not provide the hook point needed to filter those calls before they are shown, so the application needs its own anonymization agent middleware; we rolled our own `ToolActivityAnonymizationMiddleware` and tool-specific anonymization in `ExecuteSqlToolHandler`.
+- **AG-UI streams responses as deltas by design** — clients that cannot consume the delta-based streaming format should not use the AG-UI endpoint and should use a non-AG-UI endpoint instead.
+
 ## Dashboard
 
 - **Dashboard is Blazor WebAssembly calling the API over HTTP** — this keeps the UI aligned with a standalone remote deployment shape and future mobile/API clients.
