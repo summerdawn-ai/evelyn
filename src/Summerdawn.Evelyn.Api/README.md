@@ -105,7 +105,7 @@ For streaming responses, see [Streaming Queries with HTTP and SSE](#streaming-qu
 
 ## Configuration
 
-Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
+Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [core README.md](../Summerdawn.Evelyn/README.md#configuration) for the complete settings contract.
 
 ## Development
 

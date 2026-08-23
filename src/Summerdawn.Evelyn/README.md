@@ -35,7 +35,7 @@ Summerdawn.Evelyn/
 The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.md](../../docs/AGENTS.md).
 
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
-- `ChatClientFactory` resolves agent types to named providers and models, normalizes provider endpoints, and creates the concrete chat client for either chat-completions or responses-style providers
+- `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or keyless Foundry Project providers
 - `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
@@ -133,6 +133,11 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
           "ApiKey": "ghp_Abc123Xyz789Def456Ghi012Jkl345Mno",
           "MaxConcurrentSessions": 12
+        },
+        "my-foundry-project": {
+          "Type": "FoundryProject",
+          "BaseUrl": "https://myfoundryaccount.services.ai.azure.com/api/projects/default",
+          "MaxConcurrentSessions": 12
         }
       }
     },
@@ -202,12 +207,12 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses|`"Responses"`|
-|BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
-|ApiKey|`string` (required)|API key for the provider endpoint|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
+|Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses, or `FoundryProject` for a Foundry project endpoint|`"Responses"`|
+|BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
+|ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
 |MaxConcurrentSessions|`int` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait indefinitely for an available session until their cancellation token is canceled. Omit the setting for no concurrency limit|`12`|
 
-Server-side sessions are available on providers such as Microsoft Foundry when using the `Responses` endpoint type.
+`FoundryProject` uses `DefaultAzureCredential` through `Azure.AI.Projects` and `Azure.AI.Extensions.OpenAI`. For local development, sign in first with `az login`; deployed hosts should use a managed identity or another credential supported by `DefaultAzureCredential`.
 
 The appropriate `MaxConcurrentSessions` value depends on the provider's maximum throughput, the average length of a session, and the average token usage of a session. If the provider returns `429` responses, reduce this value; to increase performance, increase it gradually while monitoring for throttling.
 

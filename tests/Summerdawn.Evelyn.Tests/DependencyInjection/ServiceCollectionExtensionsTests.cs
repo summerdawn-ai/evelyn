@@ -104,10 +104,15 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:Providers:refinement-provider:Type"] = nameof(AgentProviderType.Responses),
                     ["Evelyn:Agents:Providers:refinement-provider:BaseUrl"] = "https://refinement-provider.example",
                     ["Evelyn:Agents:Providers:refinement-provider:ApiKey"] = "test-key-2",
+                    ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
+                    ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
+                    ["Evelyn:Agents:Providers:foundry-project-provider:MaxConcurrentSessions"] = "3",
                     ["Evelyn:Agents:Types:Query:Provider"] = "query-provider",
                     ["Evelyn:Agents:Types:Query:Model"] = "gpt-4.1",
                     ["Evelyn:Agents:Types:Refinement:Provider"] = "refinement-provider",
                     ["Evelyn:Agents:Types:Refinement:Model"] = "gpt-5-mini",
+                    ["Evelyn:Agents:Types:Project:Provider"] = "foundry-project-provider",
+                    ["Evelyn:Agents:Types:Project:Model"] = "gpt-5.4",
                 })
             .Build();
 
@@ -121,11 +126,14 @@ public sealed class ServiceCollectionExtensionsTests
 
         Assert.Contains("query-provider", chatClientFactory.ProviderKeys);
         Assert.Contains("refinement-provider", chatClientFactory.ProviderKeys);
+        Assert.Contains("foundry-project-provider", chatClientFactory.ProviderKeys);
         Assert.Contains("Query", chatClientFactory.AgentTypeKeys);
         Assert.NotNull(chatClientFactory.GetOpenAIClient("query-provider"));
         Assert.NotNull(chatClientFactory.GetOpenAIClient("refinement-provider"));
+        Assert.NotNull(chatClientFactory.GetOpenAIClient("foundry-project-provider"));
         Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Query"));
         Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Refinement"));
+        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Project"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 
