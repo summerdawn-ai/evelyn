@@ -4,6 +4,7 @@ using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Orchestration;
 using Summerdawn.Evelyn.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -54,8 +55,19 @@ if (!string.IsNullOrWhiteSpace(apiKey))
 }
 
 app.MapGet("/check", () => Results.Ok());
-app.MapPost("/api/query", QueryEndpointHandlers.HandleQueryAsync);
-app.MapPost("/api/query/stream", QueryEndpointHandlers.HandleQueryStream);
+app.MapPost("/api/query", async (QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["question"] = ["Question is required."],
+        });
+    }
+
+    var result = await queryService.AskAsync(request.Question, request.ConversationId, cancellationToken);
+    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId, result.Usage));
+});
 
 // Add AG-UI endpoint.
 // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.

@@ -20,6 +20,7 @@ Summerdawn.Evelyn.Dashboard/
 
 - **.NET 10** — target framework
 - **Blazor WebAssembly** — client-side UI framework
+- **AG-UI over SSE** — incremental agent events and answer text
 - **Markdig** — markdown rendering for agent responses
 
 ## Configuration
@@ -41,7 +42,7 @@ dotnet run --project src/Summerdawn.Evelyn.Api
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
-Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. Use **+ New conversation** to insert a divider and begin a fresh thread. If the API says the current `conversationId` no longer exists, the dashboard silently starts a new thread and retries the same question instead of surfacing an error.
+Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. The dashboard reads `/api/agent` events over SSE, shows safe database progress, and renders answer text incrementally. Use **+ New conversation** to insert a divider and begin a fresh thread. If the API says the current `conversationId` no longer exists, the dashboard silently starts a new thread and retries the same question instead of surfacing an error.
 
 ## Development
 
