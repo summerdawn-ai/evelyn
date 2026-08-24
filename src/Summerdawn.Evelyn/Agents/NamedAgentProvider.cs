@@ -1,6 +1,6 @@
 using Azure.AI.Extensions.OpenAI;
 using Azure.AI.Projects;
-using Azure.Identity;
+using Azure.Core;
 
 using Microsoft.Extensions.AI;
 
@@ -39,11 +39,11 @@ internal sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string
     /// Creates a provider for a Microsoft Foundry project using Azure identity and project-scoped Responses and Conversations clients.
     /// </summary>
     /// <param name="endpoint">The Microsoft Foundry project endpoint.</param>
+    /// <param name="credential">The credential used to authenticate with Microsoft Foundry.</param>
     /// <param name="sessionGate">An optional shared concurrency gate for the provider.</param>
     /// <returns>A provider that can create chat clients and provider-hosted conversations.</returns>
-    public static NamedAgentProvider CreateFoundryProject(string endpoint, SemaphoreSlim? sessionGate)
+    public static NamedAgentProvider CreateFoundryProject(string endpoint, TokenCredential credential, SemaphoreSlim? sessionGate)
     {
-        var credential = new DefaultAzureCredential();
         var projectClient = new AIProjectClient(new Uri(endpoint, UriKind.Absolute), credential);
         OpenAIClient openAIClient = projectClient.ProjectOpenAIClient;
         var conversationsClient = projectClient.ProjectOpenAIClient.GetProjectConversationsClient();

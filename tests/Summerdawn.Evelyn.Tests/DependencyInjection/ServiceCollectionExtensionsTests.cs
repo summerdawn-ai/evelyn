@@ -1,3 +1,5 @@
+using Azure.Identity;
+
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -106,6 +108,7 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:Providers:refinement-provider:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
                     ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
+                    ["Evelyn:Agents:Providers:foundry-project-provider:Credential:CredentialType"] = nameof(DefaultAzureCredential),
                     ["Evelyn:Agents:Providers:foundry-project-provider:MaxConcurrentSessions"] = "3",
                     ["Evelyn:Agents:Types:Query:Provider"] = "query-provider",
                     ["Evelyn:Agents:Types:Query:Model"] = "gpt-4.1",
@@ -162,9 +165,30 @@ public sealed class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
 
-        var exception = Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<TokenCredential>());
-        Assert.Contains("Evelyn:Connectors:Microsoft:TenantId", exception.Message);
-        Assert.Contains("Evelyn:Connectors:Microsoft:ClientId", exception.Message);
-        Assert.Contains("Evelyn:Connectors:Microsoft:ClientSecret", exception.Message);
+        var exception = Assert.Throws<ArgumentException>(() => provider.GetRequiredService<TokenCredential>());
+        Assert.Contains("Unsupported credential type", exception.Message);
+    }
+
+    [Fact]
+    public void AddEvelynServices_BindsMicrosoftClientSecretCredentialFromConfiguration()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = nameof(ClientSecretCredential),
+                    ["Evelyn:Connectors:Microsoft:Credential:TenantId"] = "tenant-id",
+                    ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "client-id",
+                    ["Evelyn:Connectors:Microsoft:Credential:ClientSecret"] = "client-secret",
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<ClientSecretCredential>(provider.GetRequiredService<TokenCredential>());
     }
 }

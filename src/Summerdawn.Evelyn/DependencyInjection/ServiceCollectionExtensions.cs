@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 
 using Azure.Core;
-using Azure.Identity;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -54,10 +53,8 @@ public static class ServiceCollectionExtensions
         });
         services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
         {
-            microsoftOptions.TenantId = options.Connectors.Microsoft.TenantId;
             microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
-            microsoftOptions.ClientId = options.Connectors.Microsoft.ClientId;
-            microsoftOptions.ClientSecret = options.Connectors.Microsoft.ClientSecret;
+            microsoftOptions.Credential = options.Connectors.Microsoft.Credential;
         });
         services.Configure<AgentOptions>(agentOptions =>
         {
@@ -107,7 +104,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
         // --- Register import clients, auth, and retry policies. ---
-        services.AddSingleton<TokenCredential>(_ => CreateMicrosoftTokenCredential(options));
+        services.AddSingleton<TokenCredential>(_ => options.Connectors.Microsoft.Credential.CreateCredential());
         services.AddTransient<MicrosoftGraphAuthenticationHandler>();
         services.AddTransient<ImportService>();
         services.AddTransient<MicrosoftImportWorker>();
@@ -199,19 +196,4 @@ public static class ServiceCollectionExtensions
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 
-    private static TokenCredential CreateMicrosoftTokenCredential(EvelynOptions options)
-    {
-        string? tenantId = options.Connectors.Microsoft.TenantId;
-        string? clientId = options.Connectors.Microsoft.ClientId;
-        string? clientSecret = options.Connectors.Microsoft.ClientSecret;
-
-        if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-        {
-            throw new InvalidOperationException(
-                "Missing Microsoft connector configuration. Set 'Evelyn:Connectors:Microsoft:TenantId', " +
-                "'Evelyn:Connectors:Microsoft:ClientId', and 'Evelyn:Connectors:Microsoft:ClientSecret'.");
-        }
-
-        return new ClientSecretCredential(tenantId, clientId, clientSecret);
-    }
 }

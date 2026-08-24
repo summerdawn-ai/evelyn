@@ -128,7 +128,7 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
 
             if (provider.Type is AgentProviderType.FoundryProject)
             {
-                providers[providerKey] = NamedAgentProvider.CreateFoundryProject(provider.BaseUrl, CreateSessionGate(provider));
+                providers[providerKey] = NamedAgentProvider.CreateFoundryProject(provider.BaseUrl, provider.Credential.CreateCredential(), CreateSessionGate(provider));
                 continue;
             }
 

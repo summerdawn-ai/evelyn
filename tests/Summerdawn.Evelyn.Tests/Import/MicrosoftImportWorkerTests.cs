@@ -202,7 +202,7 @@ public sealed class MicrosoftImportWorkerTests
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));
         var pageClient = new MicrosoftGraphPageClient(client, NullLogger<MicrosoftGraphPageClient>.Instance);
-        var options = Options.Create(new MicrosoftConnectorOptions { TenantId = "tenant-id", UserId = "user@example.com" });
+        var options = Options.Create(new MicrosoftConnectorOptions { UserId = "user@example.com" });
         return new MicrosoftImportWorker(repository, pageClient, options, NullLogger<MicrosoftImportWorker>.Instance);
     }
 

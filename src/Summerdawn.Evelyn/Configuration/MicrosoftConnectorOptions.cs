@@ -6,22 +6,12 @@ namespace Summerdawn.Evelyn.Configuration;
 public class MicrosoftConnectorOptions
 {
     /// <summary>
-    /// Gets or sets the Azure tenant identifier.
-    /// </summary>
-    public string? TenantId { get; set; }
-
-    /// <summary>
     /// Gets or sets the Microsoft account user identifier.
     /// </summary>
     public string? UserId { get; set; }
 
     /// <summary>
-    /// Gets or sets the application client identifier.
+    /// Gets or sets the Azure credential configuration for Microsoft Graph access.
     /// </summary>
-    public string? ClientId { get; set; }
-
-    /// <summary>
-    /// Gets or sets the application client secret.
-    /// </summary>
-    public string? ClientSecret { get; set; }
+    public AzureCredentialOptions Credential { get; set; } = new();
 }
