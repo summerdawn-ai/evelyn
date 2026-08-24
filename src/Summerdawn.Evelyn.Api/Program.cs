@@ -1,4 +1,4 @@
-﻿using Microsoft.Agents.AI.Hosting;
+using Microsoft.Agents.AI.Hosting;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
 using Summerdawn.Evelyn.Agents;
@@ -53,14 +53,12 @@ if (!string.IsNullOrWhiteSpace(apiKey))
     });
 }
 
-// Add AG-UI middleware.
-app.UseMiddleware<AGUIRawEventRedactionMiddleware>();
-
 app.MapGet("/check", () => Results.Ok());
 app.MapPost("/api/query", QueryEndpointHandlers.HandleQueryAsync);
 app.MapPost("/api/query/stream", QueryEndpointHandlers.HandleQueryStream);
 
 // Add AG-UI endpoint.
+// The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
 var aguiEndpoints = app.MapGroup("");
 aguiEndpoints.AddEndpointFilter<FoundryConversationThreadIdEndpointFilter>();
 aguiEndpoints.MapAGUIServer(AgentKeys.Query, "/api/agent");
