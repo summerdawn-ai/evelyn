@@ -35,7 +35,7 @@ Summerdawn.Evelyn/
 The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.md](../../docs/AGENTS.md).
 
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
-- `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or keyless Foundry Project providers
+- `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
 - `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
@@ -137,6 +137,9 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "my-foundry-project": {
           "Type": "FoundryProject",
           "BaseUrl": "https://myfoundryaccount.services.ai.azure.com/api/projects/default",
+          "Credential": {
+            "CredentialType": "DefaultAzureCredential"
+          },
           "MaxConcurrentSessions": 12
         }
       }
@@ -150,10 +153,13 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
     // Connector credentials and endpoints
     "Connectors": {
       "Microsoft": {
-        "TenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
         "UserId": "alice@contoso.com",
-        "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-        "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
+        "Credential": {
+          "CredentialType": "ClientSecretCredential",
+          "TenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+          "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
+        }
       },
       "LinkedIn": {
         "UserId": "alice@contoso.com",
@@ -210,9 +216,10 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses, or `FoundryProject` for a Foundry project endpoint|`"Responses"`|
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
+|Credential|object (required only for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
 |MaxConcurrentSessions|`int` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait indefinitely for an available session until their cancellation token is canceled. Omit the setting for no concurrency limit|`12`|
 
-`FoundryProject` uses `DefaultAzureCredential` through `Azure.AI.Projects` and `Azure.AI.Extensions.OpenAI`. For local development, sign in first with `az login`; deployed hosts should use a managed identity or another credential supported by `DefaultAzureCredential`.
+Only `FoundryProject` providers support `Credential`; `Chat` and `Responses` providers require `ApiKey` instead. `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from its own `Credential` subsection: `DefaultAzureCredential` uses `TenantId` and `ClientId` as its tenant and managed-identity client ID, `AzureCliCredential` uses `TenantId`, `ClientSecretCredential` requires `TenantId`, `ClientId`, and `ClientSecret`, and `ManagedIdentityCredential` uses its default options. The API uses `ManagedIdentityCredential` by default and overrides it with `AzureCliCredential` in `appsettings.Development.json`.
 
 The appropriate `MaxConcurrentSessions` value depends on the provider's maximum throughput, the average length of a session, and the average token usage of a session. If the provider returns `429` responses, reduce this value; to increase performance, increase it gradually while monitoring for throttling.
 
@@ -232,10 +239,10 @@ The settings in the `Connectors:Microsoft` section provide credentials for Micro
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|TenantId|`string` (required)|Azure tenant identifier|`"a1b2c3d4-e5f6-7890-abcd-ef1234567890"`|
 |UserId|`string` (required)|Microsoft account user identifier|`"alice@contoso.com"`|
-|ClientId|`string` (required)|Application client identifier|`"b2c3d4e5-f6a7-8901-bcde-f12345678901"`|
-|ClientSecret|`string` (required)|Application client secret|`"Xy9~Abc123DefGhi456JklMno789Pqr"`|
+|Credential|object (required)|Credential configuration with `CredentialType`; `ClientSecretCredential` additionally requires `TenantId`, `ClientId`, and `ClientSecret`|`{ "CredentialType": "ClientSecretCredential", "TenantId": "...", "ClientId": "...", "ClientSecret": "..." }`|
+
+Microsoft Graph does not have a connector-level tenant setting. The nested `Credential` object exclusively controls credential tenant selection when its credential type supports one.
 
 #### Connectors: LinkedIn
 

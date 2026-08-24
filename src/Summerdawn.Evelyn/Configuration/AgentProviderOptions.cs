@@ -19,9 +19,14 @@ public class AgentProviderOptions
     /// Gets or sets the API key for chat and Responses providers.
     /// </summary>
     /// <remarks>
-    /// Foundry project providers authenticate with <c>DefaultAzureCredential</c> and do not use this value.
+    /// Foundry project providers authenticate with the credential configured in their <c>Credential</c> subsection and do not use this value.
     /// </remarks>
     public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the Azure credential configuration for Foundry project providers.
+    /// </summary>
+    public AzureCredentialOptions Credential { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the maximum number of concurrent agent sessions for this provider.

@@ -205,7 +205,6 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// </summary>
     private MicrosoftImportDetails CreateFullDetails(MicrosoftImportResource resource, string? filter, string? select, DateTime? start, DateTime? end)
     {
-        _ = options.Value.TenantId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:TenantId' configuration.");
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
         string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
