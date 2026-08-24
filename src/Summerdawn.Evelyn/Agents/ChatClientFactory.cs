@@ -1,6 +1,3 @@
-// Reponses and chat client bridge APIs are marked experimental by the OpenAI package.
-#pragma warning disable OPENAI001
-
 using System.ClientModel;
 
 using Microsoft.Extensions.AI;
@@ -47,6 +44,18 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     {
         var typeConfig = GetAgentType(agentType);
         return GetProvider(typeConfig.Provider).CreateChatClient(typeConfig.Model);
+    }
+
+    /// <summary>
+    /// Tries to create a provider-hosted conversation for the specified agent type.
+    /// </summary>
+    /// <param name="agentType">The agent type key from <c>agents.json</c>.</param>
+    /// <param name="cancellationToken">Cancels the conversation creation request.</param>
+    /// <returns>A provider conversation ID, or <see langword="null"/> when the provider does not support hosted conversations.</returns>
+    public Task<string?> TryCreateConversationIdAsync(string agentType, CancellationToken cancellationToken = default)
+    {
+        var typeConfig = GetAgentType(agentType);
+        return GetProvider(typeConfig.Provider).TryCreateConversationIdAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -107,17 +116,25 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
-            ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
+            if (provider.Type is not AgentProviderType.FoundryProject)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
+            }
+
             if (provider.MaxConcurrentSessions is <= 0)
             {
                 throw new InvalidOperationException($"Agent provider '{providerKey}' must set 'MaxConcurrentSessions' to a positive value when configured.");
             }
 
+            if (provider.Type is AgentProviderType.FoundryProject)
+            {
+                providers[providerKey] = NamedAgentProvider.CreateFoundryProject(provider.BaseUrl, CreateSessionGate(provider));
+                continue;
+            }
+
             var openAIClient = new OpenAIClient(new ApiKeyCredential(provider.ApiKey),
                 new OpenAIClientOptions { Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type) });
-            var sessionGate = provider.MaxConcurrentSessions is int maxConcurrentSessions
-                ? new SemaphoreSlim(maxConcurrentSessions, maxConcurrentSessions)
-                : null;
+            var sessionGate = CreateSessionGate(provider);
 
             providers[providerKey] = provider.Type switch
             {
@@ -129,6 +146,13 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
 
         return providers;
     }
+
+    /// <summary>
+    /// Creates the shared concurrency gate for a provider when one is configured.
+    /// </summary>
+    private static SemaphoreSlim? CreateSessionGate(AgentProviderOptions provider) => provider.MaxConcurrentSessions is int maxConcurrentSessions
+        ? new SemaphoreSlim(maxConcurrentSessions, maxConcurrentSessions)
+        : null;
 
     /// <summary>
     /// Normalizes provider URLs to the root endpoint expected by the OpenAI client constructors.
@@ -168,20 +192,4 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
         return string.IsNullOrEmpty(trimmed) ? "/" : trimmed;
     }
 
-    /// <summary>
-    /// Holds the OpenAI client plus the correct chat-client constructor for one provider type.
-    /// </summary>
-    private sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string, IChatClient> CreateChatClient, SemaphoreSlim? SessionGate) : IDisposable
-    {
-        public static NamedAgentProvider CreateChatCompletions(OpenAIClient client, SemaphoreSlim? sessionGate) =>
-            new(client, model => CreateClient(client.GetChatClient(model).AsIChatClient(), sessionGate), sessionGate);
-
-        public static NamedAgentProvider CreateResponses(OpenAIClient client, SemaphoreSlim? sessionGate) =>
-            new(client, model => CreateClient(client.GetResponsesClient().AsIChatClient(model), sessionGate), sessionGate);
-
-        public void Dispose() => SessionGate?.Dispose();
-
-        private static IChatClient CreateClient(IChatClient client, SemaphoreSlim? sessionGate) =>
-            sessionGate is null ? client : new ThrottledChatClient(client, sessionGate);
-    }
 }

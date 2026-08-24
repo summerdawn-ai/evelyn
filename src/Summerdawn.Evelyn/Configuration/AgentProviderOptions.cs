@@ -16,8 +16,11 @@ public class AgentProviderOptions
     public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the API key.
+    /// Gets or sets the API key for chat and Responses providers.
     /// </summary>
+    /// <remarks>
+    /// Foundry project providers authenticate with <c>DefaultAzureCredential</c> and do not use this value.
+    /// </remarks>
     public string ApiKey { get; set; } = string.Empty;
 
     /// <summary>

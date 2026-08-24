@@ -114,6 +114,7 @@ This file is append-only. Existing entries are historical records and later chan
 - **Declarative agents (`Microsoft.Agents.AI.Declarative`) were investigated and rejected** — the package would replace `agents.json` + Markdown prompt files with per-agent YAML files, but offers no meaningful upside: the custom provider/model/reasoning-effort routing in `agents.json` has no YAML equivalent so a custom layer is still required regardless; tools that close over scoped DI services (such as `execute_sql`) cannot be defined in YAML and must still be wired in code; and the scoped-`IServiceProvider` pattern already in `AIAgentFactory.CreateAsync` is intentional — it lets callers share a database context between the surrounding request and the agent tool, which a separate scope created inside the tool would break. The package is also pre-release only. Net conclusion: stick with `agents.json` + Markdown prompt files.
 - **`execute_sql` now accepts a batch of 1–5 queries and returns `{ results: [...] }`** — iteration over the array is handled at the agent-tool layer in `AIAgentFactory`; `EvelynDerivedDbContext.ExecuteReadOnlyQueryAsync` remains single-query and unchanged.
 - **Handled tool-call exceptions are recoverable framework behavior** — `FunctionInvokingChatClient` returns a failed invocation to the model so it can retry, but the framework logs the failed attempt at Error and exposes no per-event severity override. We decided to preserve that built-in behavior and document it rather than add a disproportionate logging adapter.
+- **Foundry Responses continue, but do not create, conversations** — an ordinary `/responses` call produces a `resp_*` response ID and no conversation ID. It can attach to an existing `conv_*` through its `conversation` request field, then returns that conversation reference. Creating the stable `conv_*` requires the Foundry Project `/openai/v1/conversations` endpoint.
 
 ## Database
 
@@ -191,6 +192,15 @@ This file is append-only. Existing entries are historical records and later chan
 
 - **Minimal routing, not controllers** — the API is a thin adapter over services; controllers add ceremony the current surface does not need.
 - **API surface is query-first** — the current runnable HTTP surface exists to expose query behavior rather than to mirror every internal pipeline command.
+
+### AG-UI And A2A Learnings
+
+- **AG-UI does not automatically create the Foundry conversation thread we need** — a no-thread AG-UI request must first get a `conv_*` conversation ID from Foundry and have that ID injected into `threadId`; we rolled our own `FoundryConversationThreadIdEndpointFilter` to perform that bridge.
+- **AG-UI currently exposes provider `rawEvent` payloads in its responses** — while waiting for the relevant GitHub issue to be released, those payloads must be removed by the application; we rolled our own `AGUIRawEventRedactionMiddleware` to redact them.
+- **AG-UI surfaces tool calls with their sensitive arguments and results** — the current hosting surface does not provide the hook point needed to filter those calls before they are shown, so the application needs its own anonymization agent middleware; we rolled our own `ToolActivityAnonymizationMiddleware` and tool-specific anonymization in `ExecuteSqlToolHandler`.
+- **AG-UI streams responses as deltas by design** — clients that cannot consume the delta-based streaming format should not use the AG-UI endpoint and should use a non-AG-UI endpoint instead.
+- **A2A context IDs need a Foundry bridge** — the native A2A server generates opaque context IDs when clients omit one, while Foundry requires a `conv_*` conversation ID for provider-managed history. The hosted session store creates one Foundry conversation per opaque context and reuses it for subsequent turns; clients that persist the opaque ID beyond an API restart must instead provide the corresponding `conv_*` ID because the current message-mode mapping is in-memory.
+- **A2A supports HTTP+JSON and JSON-RPC equally** — both bindings expose the same agent and session behavior, and we support both while the multi-user authentication and authorization model is established.
 
 ## Dashboard
 

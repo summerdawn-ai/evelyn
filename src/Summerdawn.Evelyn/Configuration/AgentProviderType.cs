@@ -14,4 +14,9 @@ public enum AgentProviderType
     /// Specifies an OpenAI Responses endpoint.
     /// </summary>
     Responses,
+
+    /// <summary>
+    /// Specifies a Microsoft Foundry project endpoint authenticated through Azure identity.
+    /// </summary>
+    FoundryProject,
 }

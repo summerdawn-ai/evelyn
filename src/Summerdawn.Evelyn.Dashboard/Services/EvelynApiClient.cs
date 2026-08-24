@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Summerdawn.Evelyn.Dashboard.Services;
 
@@ -10,7 +11,10 @@ namespace Summerdawn.Evelyn.Dashboard.Services;
 /// </summary>
 public sealed class EvelynApiClient(HttpClient httpClient)
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 
     /// <summary>
     /// Sets the API key sent with every request as the <c>X-Api-Key</c> header.
@@ -57,17 +61,23 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     }
 
     /// <summary>
-    /// Sends a natural-language question to the streaming API and reports safe progress labels as they arrive.
+    /// Sends a natural-language question to the AG-UI agent and reports protocol events as they arrive.
     /// </summary>
-    public async Task<QueryResponse> AskStreamingAsync(string question, string? conversationId = null, Func<QueryProgress, Task>? progressHandler = null,
-        CancellationToken cancellationToken = default)
+    public async Task<QueryResponse> AskAgentStreamingAsync(string question, string? conversationId = null,
+        Func<AgentStreamEvent, Task>? eventHandler = null, CancellationToken cancellationToken = default)
     {
-        // Response headers are returned as soon as the SSE connection is established; the body is
-        // intentionally consumed incrementally below.
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/query/stream")
+        var requestPayload = new AgentRequest(
+            conversationId,
+            Guid.NewGuid().ToString(),
+            [new AgentUserMessage(Guid.NewGuid().ToString(), question)]);
+
+        // Response headers are returned as soon as the AG-UI SSE connection is established; the
+        // body is intentionally consumed incrementally below.
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/agent")
         {
-            Content = JsonContent.Create(new QueryRequest(question, conversationId)),
+            Content = JsonContent.Create(requestPayload, options: JsonOptions),
         };
+        request.Headers.Accept.ParseAdd("text/event-stream");
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
         // HTTP failures occur before the SSE protocol starts, so preserve the status and response body.
@@ -84,7 +94,9 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
         var data = new StringBuilder();
-        QueryResponse? result = null;
+        var answer = new StringBuilder();
+        string? responseThreadId = conversationId;
+        bool runFinished = false;
 
         // Process one complete SSE data field after the blank-line event delimiter is observed.
         async Task ProcessEventAsync()
@@ -94,34 +106,40 @@ public sealed class EvelynApiClient(HttpClient httpClient)
                 return;
             }
 
-            var payload = JsonSerializer.Deserialize<QueryStreamPayload>(data.ToString(), JsonOptions)
-                ?? throw new InvalidOperationException("The streaming API returned an empty event.");
+            var payload = JsonSerializer.Deserialize<AgentStreamEvent>(data.ToString(), JsonOptions)
+                ?? throw new InvalidOperationException("The AG-UI stream returned an empty event.");
             data.Clear();
 
-            // Progress is forwarded to the UI; answer and error events terminate or fail the request.
+            if (!string.IsNullOrWhiteSpace(payload.ThreadId))
+            {
+                responseThreadId = payload.ThreadId;
+            }
+
+            if (payload.Type == "TEXT_MESSAGE_CONTENT" && payload.Delta is not null)
+            {
+                answer.Append(payload.Delta);
+            }
+
+            if (eventHandler is not null)
+            {
+                await eventHandler(payload);
+            }
+
             switch (payload.Type)
             {
-                case "Progress" when payload.Phase is not null && payload.Label is not null:
-                    if (progressHandler is not null)
-                    {
-                        await progressHandler(new QueryProgress(payload.QueryId, payload.Phase, payload.Label));
-                    }
+                case "RUN_FINISHED":
+                    runFinished = true;
                     break;
-                case "Answer":
-                    result = new QueryResponse(payload.Answer ?? string.Empty, payload.ConversationId);
-                    break;
-                case "Error":
+                case "RUN_ERROR":
                     if (payload.Code == "conversation_expired")
                     {
                         throw new HttpRequestException(
-                            payload.Message ?? "The streaming API returned an expired conversation.",
+                            payload.Message ?? "The AG-UI stream returned an expired conversation.",
                             inner: null,
                             HttpStatusCode.NotFound);
                     }
 
-                    throw new InvalidOperationException(payload.Message ?? "The streaming API returned an error.");
-                default:
-                    throw new InvalidOperationException($"The streaming API returned an unsupported event type '{payload.Type}'.");
+                    throw new InvalidOperationException(payload.Message ?? "The AG-UI stream returned an error.");
             }
         }
 
@@ -132,8 +150,10 @@ public sealed class EvelynApiClient(HttpClient httpClient)
             if (line.Length == 0)
             {
                 await ProcessEventAsync();
-                if (result is not null)
+                if (runFinished)
                 {
+                    // RUN_FINISHED is terminal for this client. Closing the browser fetch here
+                    // may be reported as net::ERR_ABORTED even though the run completed normally.
                     break;
                 }
 
@@ -158,14 +178,15 @@ public sealed class EvelynApiClient(HttpClient httpClient)
             }
         }
 
-        if (result is null && data.Length > 0)
+        if (!runFinished && data.Length > 0)
         {
             // Process a final event even if the server closes without an additional blank line.
             await ProcessEventAsync();
         }
 
-        return result
-            ?? throw new InvalidOperationException("The streaming API closed before returning a query result.");
+        return runFinished
+            ? new QueryResponse(answer.ToString(), responseThreadId)
+            : throw new InvalidOperationException("The AG-UI stream closed before the run finished.");
     }
 
     /// <summary>
@@ -176,19 +197,25 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     public sealed record QueryResponse(string Answer, string? ConversationId);
 
     /// <summary>
-    /// Represents a safe progress update received while a query is running.
+    /// Represents one safe AG-UI event received while a query is running.
     /// </summary>
-    public sealed record QueryProgress(Guid QueryId, string Phase, string Label);
+    public sealed record AgentStreamEvent(
+        string Type,
+        string? ThreadId,
+        string? RunId,
+        string? MessageId,
+        string? Delta,
+        string? ToolCallId,
+        string? ToolCallName,
+        string? Code,
+        string? Message);
 
     private sealed record QueryRequest(string Question, string? ConversationId);
 
-    private sealed record QueryStreamPayload(
-        string Type,
-        Guid QueryId,
-        string? Phase,
-        string? Label,
-        string? Answer,
-        string? ConversationId,
-        string? Code,
-        string? Message);
+    private sealed record AgentRequest(string? ThreadId, string RunId, IReadOnlyList<AgentUserMessage> Messages);
+
+    private sealed record AgentUserMessage(string Id, string Content)
+    {
+        public string Role => "user";
+    }
 }

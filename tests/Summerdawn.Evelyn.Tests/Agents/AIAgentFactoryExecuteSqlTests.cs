@@ -12,8 +12,9 @@ public sealed class AIAgentFactoryExecuteSqlTests
 {
     private static AIFunction CreateTool(EvelynDerivedDbContext dbContext)
     {
+        string connectionString = dbContext.Database.GetDbConnection().ConnectionString;
         var services = new ServiceCollection()
-            .AddSingleton(dbContext)
+            .AddDbContextFactory<EvelynDerivedDbContext>(options => options.UseSqlite(connectionString))
             .AddSingleton<ILogger<AIAgentFactory>>(NullLogger<AIAgentFactory>.Instance);
 
         return AIAgentFactory.Tools["execute_sql"](services.BuildServiceProvider());

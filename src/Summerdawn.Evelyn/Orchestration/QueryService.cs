@@ -1,8 +1,4 @@
-using System.Runtime.CompilerServices;
-using System.Text;
-
 using Microsoft.Agents.AI;
-using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
 
@@ -12,7 +8,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// Wraps the query agent for scoped query execution.
 /// Uses provider-managed conversation IDs to continue a prior turn when supported.
 /// </summary>
-public sealed class QueryService(IAIAgentFactory factory, IServiceProvider services, ILogger<QueryService> logger) : IDisposable
+public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chatClientFactory, IServiceProvider services) : IDisposable
 {
     // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
@@ -26,7 +22,7 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
     /// </summary>
     /// <param name="question">The natural-language question.</param>
     /// <param name="conversationId">An optional provider-managed conversation identifier to resume.
-    /// If <see langword="null"/>, a fresh session is created for this turn.</param>
+    /// If <see langword="null"/>, Foundry Project providers create a hosted conversation and other providers create a fresh session.</param>
     /// <param name="cancellationToken">Cancels the agent request.</param>
     public async Task<QueryResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
@@ -37,106 +33,30 @@ public sealed class QueryService(IAIAgentFactory factory, IServiceProvider servi
         var chatClientAgent = agent.GetService<ChatClientAgent>()
             ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
 
-        var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
-        var response = await agent.RunAsync(question, session, options: null, cancellationToken);
-        return new QueryResult(response.Text ?? string.Empty, GetConversationId(session), response.Usage);
+        var querySession = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
+        var response = await agent.RunAsync(question, querySession.Session, options: null, cancellationToken);
+        return new QueryResult(response.Text ?? string.Empty, querySession.GetConversationId(), response.Usage);
     }
 
-    /// <summary>
-    /// Sends a natural-language question to the query agent and emits safe progress updates before the final answer.
-    /// </summary>
-    /// <param name="question">The natural-language question.</param>
-    /// <param name="queryId">The identifier to include with every emitted update.</param>
-    /// <param name="conversationId">An optional provider-managed conversation identifier to resume.</param>
-    /// <param name="cancellationToken">Cancels the agent request.</param>
-    public async IAsyncEnumerable<QueryStreamEvent> AskStreamingAsync(string question, Guid queryId, string? conversationId = null,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    private async Task<QuerySession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Started streaming query {QueryId}.", queryId);
+        conversationId ??= await chatClientFactory.TryCreateConversationIdAsync(AgentKeys.Query, cancellationToken);
+        var session = !string.IsNullOrWhiteSpace(conversationId)
+            ? await chatClientAgent.CreateSessionAsync(conversationId, cancellationToken)
+            : await chatClientAgent.CreateSessionAsync(cancellationToken);
 
-        // The API can show this immediately while the provider agent and session are being prepared.
-        yield return Progress(queryId, QueryStreamPhase.Started, "Thinking about it");
-
-        // Reuse the same provider-managed session behavior as the regular query path.
-        var agent = await agentLazy.Value;
-        var chatClientAgent = agent.GetService<ChatClientAgent>()
-            ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
-
-        var session = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
-
-        // Track tool calls by ID so repeated provider updates do not duplicate progress events.
-        var answer = new StringBuilder();
-        var toolCallIds = new HashSet<string>(StringComparer.Ordinal);
-        bool draftStarted = false;
-        int toolCallCount = 0;
-        UsageDetails? usage = null;
-
-        // The agent stream contains both tool activity and answer text; translate only safe,
-        // high-level milestones, retain answer fragments, and keep its final usage payload for the result.
-        await foreach (var update in agent.RunStreamingAsync(question, session, options: null, cancellationToken)
-            .WithCancellation(cancellationToken))
-        {
-            foreach (var content in update.Contents)
-            {
-                if (content is UsageContent usageContent)
-                {
-                    // Providers attach usage as stream content after generating a response, not as an update property.
-                    usage = usageContent.Details;
-                }
-                // Expose the database phase without exposing SQL, arguments, or returned rows.
-                else if (content is FunctionCallContent { Name: "execute_sql" } functionCall
-                    && toolCallIds.Add(functionCall.CallId))
-                {
-                    toolCallCount++;
-                    yield return Progress(queryId, QueryStreamPhase.ToolStart, "Checking the database");
-                }
-                else if (content is FunctionResultContent functionResult
-                    && toolCallIds.Remove(functionResult.CallId))
-                {
-                    yield return Progress(queryId, QueryStreamPhase.ToolComplete, "Got database results");
-                }
-            }
-
-            if (!string.IsNullOrEmpty(update.Text))
-            {
-                if (!draftStarted)
-                {
-                    // Emit this once, before the first answer fragment reaches the accumulator.
-                    draftStarted = true;
-                    yield return Progress(queryId, QueryStreamPhase.DraftStart, "Drafting response");
-                }
-
-                // The current contract streams progress labels, so answer fragments are combined
-                // server-side and emitted as one final answer event.
-                answer.Append(update.Text);
-            }
-        }
-        logger.LogInformation("Completed streaming query {QueryId} with {ToolCallCount} database tool call(s).", queryId, toolCallCount);
-
-        // The final answer transports both accumulated text and the latest usage reported by the provider.
-        yield return new QueryStreamEvent(
-            queryId,
-            QueryStreamEventType.Answer,
-            QueryStreamPhase.Completed,
-            Label: null,
-            Result: new QueryResult(answer.ToString(), GetConversationId(session), usage),
-            DateTimeOffset.UtcNow);
+        string? providerConversationId = conversationId?.StartsWith("conv_", StringComparison.Ordinal) is true
+            ? conversationId
+            : null;
+        return new QuerySession(session, providerConversationId);
     }
 
-    private static async Task<AgentSession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
+    private sealed record QuerySession(AgentSession Session, string? ProviderConversationId)
     {
-        if (!string.IsNullOrWhiteSpace(conversationId))
-        {
-            return await chatClientAgent.CreateSessionAsync(conversationId, cancellationToken);
-        }
-
-        return await chatClientAgent.CreateSessionAsync(cancellationToken);
+        public string? GetConversationId() => ProviderConversationId ?? QueryService.GetConversationId(Session);
     }
 
     private static string? GetConversationId(AgentSession session) => (session as ChatClientAgentSession)?.ConversationId;
-
-    private static QueryStreamEvent Progress(Guid queryId, QueryStreamPhase phase, string label) =>
-        new(queryId, QueryStreamEventType.Progress, phase, label, Result: null, DateTimeOffset.UtcNow);
 
     /// <inheritdoc/>
     public void Dispose()

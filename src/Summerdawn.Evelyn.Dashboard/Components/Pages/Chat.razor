@@ -72,7 +72,7 @@
                 </div>
             }
 
-            if (isThinking && conversationIndex == activeConversationIndex)
+            if (isThinking && !hasStreamingAssistantMessage && conversationIndex == activeConversationIndex)
             {
                 <div class="message agent">
                     <div class="bubble thinking">
@@ -135,11 +135,13 @@
     private const string StorageKey = "summerdawn.evelyn.dashboard.chat-state.v1";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly MarkdownPipeline markdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
 
     private readonly List<ConversationState> conversations = [];
 
     private string inputText = string.Empty;
     private bool isThinking;
+    private bool hasStreamingAssistantMessage;
     private string? statusLabel;
     private bool isReady;
     private int activeConversationIndex;
@@ -222,6 +224,7 @@
         errorMessage = null;
         conversation.Messages.Add(new ChatMessage(question, IsUser: true));
         isThinking = true;
+        hasStreamingAssistantMessage = false;
         statusLabel = "Thinking about it";
 
         // Render the user's message and the initial progress state before waiting on the network.
@@ -229,10 +232,13 @@
 
         try
         {
-            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateProgressAsync);
+            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync);
             var targetConversation = GetActiveConversation();
             targetConversation.ConversationId = response.ConversationId;
-            targetConversation.Messages.Add(new ChatMessage(response.Answer, IsUser: false));
+            if (!hasStreamingAssistantMessage && !string.IsNullOrEmpty(response.Answer))
+            {
+                targetConversation.Messages.Add(new ChatMessage(response.Answer, IsUser: false));
+            }
 
             if (response.ConversationId is null)
             {
@@ -295,17 +301,19 @@
     private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
     private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
-        Func<EvelynApiClient.QueryProgress, Task> progressHandler)
+        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler)
     {
         try
         {
-            return await ApiClient.AskStreamingAsync(question, conversationId, progressHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler);
         }
         catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
         {
             // Provider-managed conversations can expire independently of browser state. Remove the
             // failed turn and retry it in a fresh conversation so the user does not lose the question.
+            RemovePartialAssistantMessage(conversation);
             RemoveUnansweredUserMessage(conversation);
+            hasStreamingAssistantMessage = false;
 
             var freshConversation = new ConversationState();
             conversations.Add(freshConversation);
@@ -313,16 +321,56 @@
             freshConversation.Messages.Add(new ChatMessage(question, IsUser: true));
             await SaveStateAsync();
 
-            return await ApiClient.AskStreamingAsync(question, progressHandler: progressHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler);
         }
     }
 
-    private async Task UpdateProgressAsync(EvelynApiClient.QueryProgress progress)
+    private async Task UpdateAgentEventAsync(EvelynApiClient.AgentStreamEvent streamEvent)
     {
         // The SSE reader invokes this callback as events arrive; marshal the render onto Blazor's
         // synchronization context before changing component state.
-        statusLabel = progress.Label;
+        var conversation = GetActiveConversation();
+        if (!string.IsNullOrWhiteSpace(streamEvent.ThreadId))
+        {
+            conversation.ConversationId = streamEvent.ThreadId;
+        }
+
+        switch (streamEvent.Type)
+        {
+            case "TOOL_CALL_START" when streamEvent.ToolCallName == "execute_sql":
+                statusLabel = "Checking the database";
+                break;
+            case "TOOL_CALL_RESULT":
+                statusLabel = "Got database results";
+                break;
+            case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
+                AppendAssistantText(conversation, streamEvent.Delta);
+                hasStreamingAssistantMessage = true;
+                statusLabel = null;
+                break;
+        }
+
         await InvokeAsync(StateHasChanged);
+    }
+
+    private static void AppendAssistantText(ConversationState conversation, string delta)
+    {
+        if (conversation.Messages.Count > 0 && !conversation.Messages[^1].IsUser)
+        {
+            ChatMessage previous = conversation.Messages[^1];
+            conversation.Messages[^1] = previous with { Text = previous.Text + delta };
+            return;
+        }
+
+        conversation.Messages.Add(new ChatMessage(delta, IsUser: false));
+    }
+
+    private static void RemovePartialAssistantMessage(ConversationState conversation)
+    {
+        if (conversation.Messages.Count > 0 && !conversation.Messages[^1].IsUser)
+        {
+            conversation.Messages.RemoveAt(conversation.Messages.Count - 1);
+        }
     }
 
     private static void RemoveUnansweredUserMessage(ConversationState conversation)
@@ -427,7 +475,7 @@
     }
 
     private static string RenderMarkdown(string text)
-        => Markdown.ToHtml(text, new MarkdownPipelineBuilder().UseAdvancedExtensions().Build());
+        => Markdown.ToHtml(text, markdownPipeline);
 
     public async ValueTask DisposeAsync()
     {
