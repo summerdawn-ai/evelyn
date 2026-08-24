@@ -1,11 +1,13 @@
+using A2A;
+
 using Microsoft.Agents.AI.Hosting;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Orchestration;
 using Summerdawn.Evelyn.DependencyInjection;
+using Summerdawn.Evelyn.Orchestration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,11 +25,19 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddEvelynServices(builder.Configuration);
 
-// Add AG-UI server and agent.
-builder.Services.AddAGUIServer();
+// Register agent builder and sessions adapter for AG-UI and A2A.
 var queryAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Query, static (services, key) =>
     services.GetRequiredService<IAIAgentFactory>().CreateAsync(key, services).GetAwaiter().GetResult());
-queryAgentBuilder.WithSessionStore(new FoundryConversationSessionAdapter(), withIsolation: false);
+queryAgentBuilder.WithSessionStore(
+    static (_, _) => new FoundryConversationSessionAdapter(),
+    ServiceLifetime.Singleton,
+    withIsolation: false);
+
+// Add AG-UI server.
+builder.Services.AddAGUIServer();
+
+// Add A2A server.
+queryAgentBuilder.AddA2AServer();
 
 builder.Logging.AddConsole(options =>
 {
@@ -74,5 +84,13 @@ app.MapPost("/api/query", async (QueryRequest request, QueryService queryService
 var aguiEndpoints = app.MapGroup("");
 aguiEndpoints.AddEndpointFilter<FoundryConversationThreadIdEndpointFilter>();
 aguiEndpoints.MapAGUIServer(AgentKeys.Query, "/api/agent");
+
+// Add A2A endpoints. The decorator injects the provider-owned conversation ID before the native server resolves a session.
+var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
+    app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Query),
+    app.Services.GetRequiredService<ChatClientFactory>());
+var a2aAgentCard = new AgentCard();
+A2A.AspNetCore.A2ARouteBuilderExtensions.MapHttpA2A(app, a2aRequestHandler, a2aAgentCard, "/api/a2a");
+A2A.AspNetCore.A2ARouteBuilderExtensions.MapA2A(app, a2aRequestHandler, "/api/a2a/rpc");
 
 await app.RunAsync();
