@@ -20,14 +20,14 @@
 
 - DO start small and compose. A type should own one primary responsibility and one main reason to change. Prefer extracting collaborators early instead of letting orchestration, transport, mapping, formatting, validation, and persistence logic accumulate in one type.
 - DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
-- DO consult `NOTES.md` before making significant changes, to understand why the codebase is in its current state.
+- DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
 
 ## Documentation
 
 - DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
 - DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
 - DO ensure the root `README.md`, the affected project `README.md`, and any relevant `docs/*.md` pages stay in sync with any significant code changes.
-- DO maintain a file `NOTES.md` in the repository root as an append-only historical log of design decisions, and add important new decisions only at the end of the relevant section rather than inserting them earlier in the section or rewriting older entries.
+- DO maintain `docs/DECISIONS.md` as an append-only table of durable repository-specific decisions. Add important decisions only as a new final row; do not rewrite or reorder existing rows. Use the columns `Date`, `Area`, `Subarea`, and `Decision and Notes`; leave `Subarea` blank when it adds no useful distinction. When a decision supersedes an earlier one, state that in its notes.
 - DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
 
 ## Validation and Formatting

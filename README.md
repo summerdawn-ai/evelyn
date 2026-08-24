@@ -14,13 +14,22 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 
 ### Documentation
 
-- [docs/PIPELINE.md](docs/PIPELINE.md) — pipeline stages, worker model, and execution design
-- [docs/AGENTS.md](docs/AGENTS.md) — LLM agent definitions, inputs, and outputs
-- [docs/DATAMODEL.md](docs/DATAMODEL.md) — database graph and table catalog
-- [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md) — attributes and notes design
+#### Product
+
 - [docs/VISION.md](docs/VISION.md) — product goals and direction
 - [docs/USECASES.md](docs/USECASES.md) — end-user scenarios
-- [NOTES.md](NOTES.md) — durable design decisions and architecture log
+
+#### Architecture
+
+- [docs/DATAMODEL.md](docs/DATAMODEL.md) — database graph and table catalog
+- [docs/ATTRIBUTES.md](docs/ATTRIBUTES.md) — attributes and notes design
+- [docs/PIPELINE.md](docs/PIPELINE.md) — pipeline stages, worker model, and execution design
+- [docs/AGENTS.md](docs/AGENTS.md) — LLM agent definitions, inputs, and outputs
+
+#### Historical
+
+- [docs/DECISIONS.md](docs/DECISIONS.md) — append-only record of durable architecture decisions
+- [docs/ANALYSIS.md](docs/ANALYSIS.md) — index of archival investigations
 
 ## Repository Structure
 
