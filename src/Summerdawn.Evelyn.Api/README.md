@@ -124,7 +124,7 @@ Content-Type: application/json
 {
   "message": {
     "messageId": "message-1",
-    "role": "user",
+    "role": "ROLE_USER",
     "parts": [
       { "kind": "text", "text": "Who have I emailed most in the last month?" }
     ]
@@ -162,7 +162,7 @@ Content-Type: application/json
   "params": {
     "message": {
       "messageId": "message-1",
-      "role": "user",
+      "role": "ROLE_USER",
       "parts": [
         { "kind": "text", "text": "Who have I emailed most in the last month?" }
       ]
