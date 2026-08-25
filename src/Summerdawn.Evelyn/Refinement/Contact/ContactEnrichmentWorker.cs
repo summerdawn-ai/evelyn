@@ -14,6 +14,8 @@ namespace Summerdawn.Evelyn.Refinement;
 public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
+    private const string AttributeSourceEvidence = "Inferred by contact enrichment from source-backed contact profile data.";
+
     /// <summary>
     /// Loads, enriches, and saves one contact work item.
     /// </summary>
@@ -162,6 +164,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
                 SourceConfidence = 0.9,
+                SourceEvidence = AttributeSourceEvidence,
             });
         }
 
@@ -225,7 +228,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
         existing.Stability = desired.Stability;
         existing.SourceKind = DataSourceKind.ContactEnrichment;
         existing.SourceMethod = DataSourceMethod.Llm;
-        existing.SourceEvidence = null;
+        existing.SourceEvidence = AttributeSourceEvidence;
         existing.SourceConfidence = 0.9;
     }
 

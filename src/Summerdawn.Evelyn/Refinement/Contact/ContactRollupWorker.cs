@@ -11,6 +11,8 @@ namespace Summerdawn.Evelyn.Refinement;
 /// </summary>
 public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
 {
+    private const string AttributeSourceEvidence = "Inferred by contact rollup from visible interaction history.";
+
     /// <summary>
     /// Loads, rolls up, and saves one contact work item.
     /// </summary>
@@ -160,7 +162,7 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
                     SourceMethod = DataSourceMethod.Llm,
                     SourceKind = DataSourceKind.ContactRollup,
                     SourceConfidence = 0.9,
-                    SourceEvidence = null,
+                    SourceEvidence = AttributeSourceEvidence,
                 });
         }
     }
