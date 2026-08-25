@@ -133,6 +133,9 @@ public sealed class ContactPromptBuilderTests
         Assert.Contains("Current notes", prompt);
         Assert.Contains("ProfileExcerpt", prompt);
         Assert.Contains("Categories: Recruiter, AI", prompt);
+        Assert.Contains("Created at UTC: 2024-01-02T00:00:00.0000000Z", prompt);
+        Assert.Contains("Last modified at UTC: 2025-02-03T00:00:00.0000000Z", prompt);
+        Assert.Contains("Connected on: 2024-03-04", prompt);
         Assert.Contains("Email address: alice@linkedin.example", prompt);
     }
 }

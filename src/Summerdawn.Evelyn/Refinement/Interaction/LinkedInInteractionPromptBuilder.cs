@@ -1,6 +1,7 @@
 using System.Text;
 
 using Summerdawn.Evelyn.Database.Derived;
+
 namespace Summerdawn.Evelyn.Refinement;
 
 /// <summary>
@@ -22,15 +23,8 @@ public sealed class LinkedInInteractionPromptBuilder
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
-        if (!string.IsNullOrWhiteSpace(interaction.Title))
-        {
-            builder.AppendLine($"Title: {interaction.Title}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(interaction.Description))
-        {
-            builder.AppendLine($"Description: {interaction.Description}");
-        }
+        builder.AppendIfPresent("Title", interaction.Title);
+        builder.AppendIfPresent("Description", interaction.Description);
 
         string[] participantNames = rawContent.ParticipantCandidates
             .Select(participant => participant.Name)
@@ -47,10 +41,7 @@ public sealed class LinkedInInteractionPromptBuilder
 
         string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? interaction.Title;
-        if (!string.IsNullOrWhiteSpace(subject))
-        {
-            builder.AppendLine($"Subject: {subject}");
-        }
+        builder.AppendIfPresent("Subject", subject);
 
         string preview = string.Join(" ", InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages)
                 .Select(message => message.Content)
@@ -109,10 +100,7 @@ public sealed class LinkedInInteractionPromptBuilder
         }
 
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        if (!string.IsNullOrWhiteSpace(interaction.Description))
-        {
-            builder.AppendLine($"Existing description: {interaction.Description}");
-        }
+        builder.AppendIfPresent("Existing description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
@@ -124,10 +112,7 @@ public sealed class LinkedInInteractionPromptBuilder
 
         string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.ConversationTitle ?? message.Subject))
             ?? interaction.Title;
-        if (!string.IsNullOrWhiteSpace(subject))
-        {
-            builder.AppendLine($"Subject: {subject}");
-        }
+        builder.AppendIfPresent("Subject", subject);
 
         var promptMessages = InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages);
         if (promptMessages.Count > 0)

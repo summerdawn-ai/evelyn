@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 using Summerdawn.Evelyn.Clients;
@@ -24,11 +23,11 @@ public sealed class ContactPromptBuilder
         var builder = new StringBuilder();
         builder.AppendLine("Current derived contact");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        AppendIfPresent(builder, "Given name", context.Contact.GivenName);
-        AppendIfPresent(builder, "Family name", context.Contact.FamilyName);
-        AppendIfPresent(builder, "Primary company", context.Contact.PrimaryCompany);
-        AppendIfPresent(builder, "Primary title", context.Contact.PrimaryTitle);
-        AppendIfPresent(builder, "Current summary", NormalizeMultiline(context.Contact.Summary));
+        builder.AppendIfPresent("Given name", context.Contact.GivenName);
+        builder.AppendIfPresent("Family name", context.Contact.FamilyName);
+        builder.AppendIfPresent("Primary company", context.Contact.PrimaryCompany);
+        builder.AppendIfPresent("Primary title", context.Contact.PrimaryTitle);
+        builder.AppendIfPresent("Current summary", NormalizeMultiline(context.Contact.Summary));
         builder.AppendLine($"Needs enrichment: {context.Contact.NeedsEnrichment}");
         builder.AppendLine($"Row created UTC: {context.Contact.CreatedUtc:O}");
         builder.AppendLine($"Row last updated UTC: {context.Contact.LastUpdatedUtc:O}");
@@ -64,15 +63,15 @@ public sealed class ContactPromptBuilder
         }
         else
         {
-            AppendIfPresent(builder, "Display name", context.RawMicrosoftContact.DisplayName);
-            AppendIfPresent(builder, "Given name", context.RawMicrosoftContact.GivenName);
-            AppendIfPresent(builder, "Family name", context.RawMicrosoftContact.Surname);
-            AppendIfPresent(builder, "Company", context.RawMicrosoftContact.CompanyName);
-            AppendIfPresent(builder, "Job title", context.RawMicrosoftContact.JobTitle);
-            AppendIfPresent(builder, "Categories", JoinValues(ParseAndCleanStringArray(context.RawMicrosoftContact.CategoriesJson)));
-            AppendIfPresent(builder, "Created at UTC", context.RawMicrosoftContact.CreatedAtUtc?.ToString("O"));
-            AppendIfPresent(builder, "Last modified at UTC", context.RawMicrosoftContact.LastModifiedAtUtc?.ToString("O"));
-            AppendIfPresent(builder, "Personal notes", NormalizeMultiline(context.RawMicrosoftContact.PersonalNotes));
+            builder.AppendIfPresent("Display name", context.RawMicrosoftContact.DisplayName);
+            builder.AppendIfPresent("Given name", context.RawMicrosoftContact.GivenName);
+            builder.AppendIfPresent("Family name", context.RawMicrosoftContact.Surname);
+            builder.AppendIfPresent("Company", context.RawMicrosoftContact.CompanyName);
+            builder.AppendIfPresent("Job title", context.RawMicrosoftContact.JobTitle);
+            builder.AppendIfPresent("Categories", JoinValues(ParseAndCleanStringArray(context.RawMicrosoftContact.CategoriesJson)));
+            builder.AppendIfPresent("Created at UTC", context.RawMicrosoftContact.CreatedAtUtc, "O");
+            builder.AppendIfPresent("Last modified at UTC", context.RawMicrosoftContact.LastModifiedAtUtc, "O");
+            builder.AppendIfPresent("Personal notes", NormalizeMultiline(context.RawMicrosoftContact.PersonalNotes));
         }
 
         builder.AppendLine();
@@ -83,13 +82,13 @@ public sealed class ContactPromptBuilder
         }
         else
         {
-            AppendIfPresent(builder, "Full name", context.RawLinkedInConnection.FullName);
-            AppendIfPresent(builder, "First name", context.RawLinkedInConnection.FirstName);
-            AppendIfPresent(builder, "Last name", context.RawLinkedInConnection.LastName);
-            AppendIfPresent(builder, "Company", context.RawLinkedInConnection.Company);
-            AppendIfPresent(builder, "Position", context.RawLinkedInConnection.Position);
-            AppendIfPresent(builder, "Connected on", context.RawLinkedInConnection.ConnectedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            AppendIfPresent(builder, "Email address", context.RawLinkedInConnection.EmailAddress);
+            builder.AppendIfPresent("Full name", context.RawLinkedInConnection.FullName);
+            builder.AppendIfPresent("First name", context.RawLinkedInConnection.FirstName);
+            builder.AppendIfPresent("Last name", context.RawLinkedInConnection.LastName);
+            builder.AppendIfPresent("Company", context.RawLinkedInConnection.Company);
+            builder.AppendIfPresent("Position", context.RawLinkedInConnection.Position);
+            builder.AppendIfPresent("Connected on", context.RawLinkedInConnection.ConnectedOn, "yyyy-MM-dd");
+            builder.AppendIfPresent("Email address", context.RawLinkedInConnection.EmailAddress);
         }
 
         builder.AppendLine();
@@ -127,13 +126,13 @@ public sealed class ContactPromptBuilder
         builder.AppendLine("Contact attribution candidate");
         builder.AppendLine($"Contact id: {context.Contact.Id}");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        AppendIfPresent(builder, "Given name", context.Contact.GivenName);
-        AppendIfPresent(builder, "Family name", context.Contact.FamilyName);
-        AppendIfPresent(builder, "Primary company", context.Contact.PrimaryCompany);
-        AppendIfPresent(builder, "Primary title", context.Contact.PrimaryTitle);
-        AppendIfPresent(builder, "Current summary", NormalizeMultiline(context.Contact.Summary));
+        builder.AppendIfPresent("Given name", context.Contact.GivenName);
+        builder.AppendIfPresent("Family name", context.Contact.FamilyName);
+        builder.AppendIfPresent("Primary company", context.Contact.PrimaryCompany);
+        builder.AppendIfPresent("Primary title", context.Contact.PrimaryTitle);
+        builder.AppendIfPresent("Current summary", NormalizeMultiline(context.Contact.Summary));
         builder.AppendLine($"LinkedIn identity id: {context.LinkedInIdentity.Id}");
-        AppendIfPresent(builder, "LinkedIn profile URL", context.LinkedInIdentity.Value);
+        builder.AppendIfPresent("LinkedIn profile URL", context.LinkedInIdentity.Value);
         builder.AppendLine($"LinkedIn connection date UTC: {context.LinkedInConnectionDateUtc}");
         builder.AppendLine($"Candidate window start UTC: {context.WindowStartUtc}");
         builder.AppendLine($"Candidate window end UTC (exclusive): {context.WindowEndExclusiveUtc}");
@@ -164,13 +163,13 @@ public sealed class ContactPromptBuilder
         builder.AppendLine("Current contact rollup state");
         builder.AppendLine($"Contact id: {context.Contact.Id}");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        AppendIfPresent(builder, "Current history", NormalizeMultiline(context.Contact.History));
+        builder.AppendIfPresent("Current history", NormalizeMultiline(context.Contact.History));
         builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "null"}");
         builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
         builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
-        AppendIfPresent(builder, "Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities)?.ToString("O"));
-        AppendIfPresent(builder, "Earliest Microsoft contact identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.MicrosoftContactId)?.ToString("O"));
-        AppendIfPresent(builder, "Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl)?.ToString("O"));
+        builder.AppendIfPresent("Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities), "O");
+        builder.AppendIfPresent("Earliest Microsoft contact identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.MicrosoftContactId), "O");
+        builder.AppendIfPresent("Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl), "O");
 
         builder.AppendLine();
         builder.AppendLine("Identity timeline");
@@ -277,11 +276,11 @@ public sealed class ContactPromptBuilder
     /// </summary>
     private static void AppendProfile(StringBuilder builder, LinkedInProfile profile)
     {
-        AppendIfPresent(builder, "Profile URL", profile.ProfileUrl);
-        AppendIfPresent(builder, "Headline", profile.Headline);
-        AppendIfPresent(builder, "Summary", NormalizeMultiline(profile.Summary));
-        AppendIfPresent(builder, "Location", profile.Location);
-        AppendIfPresent(builder, "Industry", profile.Industry);
+        builder.AppendIfPresent("Profile URL", profile.ProfileUrl);
+        builder.AppendIfPresent("Headline", profile.Headline);
+        builder.AppendIfPresent("Summary", NormalizeMultiline(profile.Summary));
+        builder.AppendIfPresent("Location", profile.Location);
+        builder.AppendIfPresent("Industry", profile.Industry);
 
         if (profile.Positions.Count == 0)
         {
@@ -299,8 +298,8 @@ public sealed class ContactPromptBuilder
                 : string.Empty;
             string? dateRange = BuildDateRange(position.StartedOn, position.EndedOn);
             builder.AppendLine($"- {role}{companySuffix}{(dateRange is null ? string.Empty : $" ({dateRange})")}");
-            AppendIfPresent(builder, "  Description", Truncate(NormalizeMultiline(position.Description), 500));
-            AppendIfPresent(builder, "  Location", position.Location);
+            builder.AppendIfPresent("  Description", Truncate(NormalizeMultiline(position.Description), 500));
+            builder.AppendIfPresent("  Location", position.Location);
         }
     }
 
@@ -311,10 +310,10 @@ public sealed class ContactPromptBuilder
     {
         builder.AppendLine($"Id: {identity.Id}");
         builder.AppendLine($"Type: {identity.Type}");
-        AppendIfPresent(builder, "Display name", identity.DisplayName);
-        AppendIfPresent(builder, "Value", identity.Value);
+        builder.AppendIfPresent("Display name", identity.DisplayName);
+        builder.AppendIfPresent("Value", identity.Value);
         builder.AppendLine($"Source: {identity.SourceKind} via {identity.SourceMethod}");
-        AppendIfPresent(builder, "Source evidence", identity.SourceEvidence);
+        builder.AppendIfPresent("Source evidence", identity.SourceEvidence);
         builder.AppendLine($"Resolved contact id: {identity.ContactId ?? "null"}");
 
         if (interactions.Count == 0)
@@ -593,17 +592,6 @@ public sealed class ContactPromptBuilder
         }
 
         return $"{startedOn ?? "?"} - {endedOn ?? "present"}";
-    }
-
-    /// <summary>
-    /// Appends a single labeled line when a value is present.
-    /// </summary>
-    private static void AppendIfPresent(StringBuilder builder, string label, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            builder.AppendLine($"{label}: {value.Trim()}");
-        }
     }
 
     /// <summary>
