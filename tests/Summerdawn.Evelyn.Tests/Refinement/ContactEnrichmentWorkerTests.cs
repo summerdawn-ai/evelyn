@@ -66,7 +66,9 @@ public sealed class ContactEnrichmentWorkerTests
         Assert.Equal(3, contact.Attributes.Count);
         var keptAttribute = Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "AI");
         Assert.Equal("attribute-keep", keptAttribute.Id);
-        Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "Zurich");
+        Assert.Equal("Inferred by contact enrichment from source-backed contact profile data.", keptAttribute.SourceEvidence);
+        var createdAttribute = Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "Zurich");
+        Assert.Equal("Inferred by contact enrichment from source-backed contact profile data.", createdAttribute.SourceEvidence);
         Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.MicrosoftContact && attribute.Value == "Example Ventures");
 
         Assert.Equal(2, contact.Notes.Count);
