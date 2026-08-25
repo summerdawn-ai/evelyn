@@ -25,15 +25,8 @@ public sealed class EventInteractionPromptBuilder
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
-        if (!string.IsNullOrWhiteSpace(interaction.Title))
-        {
-            builder.AppendLine($"Title: {interaction.Title}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(interaction.Description))
-        {
-            builder.AppendLine($"Description: {interaction.Description}");
-        }
+        builder.AppendIfPresent("Title", interaction.Title);
+        builder.AppendIfPresent("Description", interaction.Description);
 
         string[] participantNames = rawContent.ParticipantCandidates
             .Select(participant => participant.Name)
@@ -50,15 +43,8 @@ public sealed class EventInteractionPromptBuilder
 
         if (calendarEvent is not null)
         {
-            if (!string.IsNullOrWhiteSpace(calendarEvent.Subject))
-            {
-                builder.AppendLine($"Subject: {calendarEvent.Subject}");
-            }
-
-            if (!string.IsNullOrWhiteSpace(calendarEvent.LocationDisplayName))
-            {
-                builder.AppendLine($"Location: {calendarEvent.LocationDisplayName}");
-            }
+            builder.AppendIfPresent("Subject", calendarEvent.Subject);
+            builder.AppendIfPresent("Location", calendarEvent.LocationDisplayName);
 
             string preview = calendarEvent.BodyText ?? calendarEvent.BodyPreview ?? string.Empty;
             if (preview.Length > 0)
@@ -114,10 +100,7 @@ public sealed class EventInteractionPromptBuilder
         }
 
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        if (!string.IsNullOrWhiteSpace(interaction.Description))
-        {
-            builder.AppendLine($"Existing description: {interaction.Description}");
-        }
+        builder.AppendIfPresent("Existing description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
         builder.AppendLine(
@@ -138,10 +121,7 @@ public sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Organizer: {organizer}");
             }
 
-            if (!string.IsNullOrWhiteSpace(calendarEvent.Subject))
-            {
-                builder.AppendLine($"Title: {calendarEvent.Subject}");
-            }
+            builder.AppendIfPresent("Title", calendarEvent.Subject);
 
             string? location = NormalizeWhitespace(calendarEvent.LocationDisplayName);
             if (!string.IsNullOrWhiteSpace(location))
