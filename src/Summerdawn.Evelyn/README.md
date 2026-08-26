@@ -112,7 +112,7 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
     "DataDirectory": "C:\\Users\\Alice\\AppData\\Local\\Summerdawn.ai\\Evelyn",
     // Refinement concurrency
     "Refinement": {
-      "MaxConcurrentWorkers": 6
+      "MaxConcurrentWorkers": 50
     },
     // Agent type routing and provider endpoint configuration
     "Agents": {

@@ -7,8 +7,8 @@ public sealed class RefinementServiceOptions
 {
     /// <summary>
     /// Gets or sets the maximum number of concurrent refinement workers.
-    /// Defaults to six workers as a conservative paid-key baseline for overlapping
-    /// multi-second agent requests without immediately pushing into aggressive throttling.
+    /// Defaults to fifty workers so an isolated refinement pass can fill the provider-level
+    /// session pool; the configured provider gate remains the global concurrency authority.
     /// </summary>
-    public int MaxConcurrentWorkers { get; set; } = 6;
+    public int MaxConcurrentWorkers { get; set; } = 50;
 }

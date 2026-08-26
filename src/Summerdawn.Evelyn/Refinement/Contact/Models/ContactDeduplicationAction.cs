@@ -16,6 +16,11 @@ public enum ContactDeduplicationAction
     Promote,
 
     /// <summary>
+    /// Indicates that the identity should remain unresolved until a later deduplication pass.
+    /// </summary>
+    Skip,
+
+    /// <summary>
     /// Indicates that the candidate should be deleted.
     /// </summary>
     Delete,

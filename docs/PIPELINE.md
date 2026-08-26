@@ -194,7 +194,7 @@ Because this worker depends on contact-local source material rather than on enri
 
 ### Contact Deduplication
 
-Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are processed alphabetically by display name and run serially rather than in parallel, because each promote decision can create a new contact that a later worker may need as a merge target.
+Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are queued alphabetically by display name and processed in parallel up to `Refinement:MaxConcurrentWorkers`; the agent-provider session gate remains the global concurrency authority. Concurrent workers can rarely promote two unresolved identities for the same person before either promotion is visible. That duplicate-promotion race is accepted to avoid serializing independent long-running agent calls.
 
 Global scheduling can still overlap with other workers, but for any specific unresolved identity the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before identity assignment would force later re-enrichment and rollup repairs that should really happen once on the final owning contact.
 
@@ -203,9 +203,9 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun so the agent can see the full interaction picture once draft interactions have been enriched
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
-- **Work:** ask the deduplication processor whether to attach, promote, or delete, with the processor discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
+- **Work:** ask the deduplication processor whether to attach, promote, skip, or delete, with the processor discovering possible target contacts via `execute_sql`; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, leave the identity unresolved for later evidence, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
 - **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
-- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; delete removes the unresolved identity row
+- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
 
 ### Contact Attribution
 
