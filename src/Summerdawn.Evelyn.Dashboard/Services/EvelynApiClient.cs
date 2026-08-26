@@ -207,6 +207,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         string? Delta,
         string? ToolCallId,
         string? ToolCallName,
+        string? Content,
         string? Code,
         string? Message);
 

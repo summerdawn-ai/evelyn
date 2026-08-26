@@ -42,7 +42,11 @@ dotnet run --project src/Summerdawn.Evelyn.Api
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
-Open the URL printed to the console. Type a question in the chat input and press **Ctrl+Enter** or **Shift+Enter** to send. The dashboard reads `/api/agent` events over SSE, shows safe database progress, and renders answer text incrementally. Use **+ New conversation** to insert a divider and begin a fresh thread. If the API says the current `conversationId` no longer exists, the dashboard silently starts a new thread and retries the same question instead of surfacing an error.
+Open the URL printed to the console. Type a question in the chat input and press **Enter** or **Ctrl+Enter** to send, or **Shift+Enter** to add a new line.
+
+An animated `...` indicates that Evelyn is working. While working, the dashboard may show intermediate messages as well as tool calls - such as checking the database - and expandable reasoning summaries. The final answer appears as a regular message and is rendered as Markdown.
+
+Use the **＋** button to insert a divider and begin a fresh thread. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question.
 
 ## Development
 
