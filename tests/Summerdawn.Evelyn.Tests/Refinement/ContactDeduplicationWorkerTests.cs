@@ -138,6 +138,29 @@ public sealed class ContactDeduplicationWorkerTests
     }
 
     [Fact]
+    public async Task RunAsync_WithSkipDecision_LeavesIdentityUnresolved()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateIdentity("identity-1", displayName: "Charles", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
+            CreateInteraction("interaction-1", needsEnrichment: false, summary: "Lunch with Charles."),
+            CreateParticipation("participation-1", "identity-1", "interaction-1"));
+        await using var dbContext = fixture.CreateDbContext();
+        var worker = new ContactDeduplicationWorker(
+            dbContext,
+            new FakeContactDeduplicationProcessor(_ => new ContactDeduplicationDecision(ContactDeduplicationAction.Skip, null, "Only a first-name mention")),
+            NullLogger<ContactDeduplicationWorker>.Instance);
+
+        var result = await worker.RunAsync("identity-1");
+        var identity = await fixture.LoadContactIdentityAsync("identity-1");
+        var contacts = await fixture.LoadContactsAsync();
+
+        Assert.Equal(ContactDeduplicationWorker.ContactDeduplicationWorkStatus.Skipped, result.Status);
+        Assert.Null(identity!.ContactId);
+        Assert.Empty(contacts);
+    }
+
+    [Fact]
     public async Task RunAsync_WithDeleteDecision_ForLinkedInProfileUrl_PromotesInstead()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();

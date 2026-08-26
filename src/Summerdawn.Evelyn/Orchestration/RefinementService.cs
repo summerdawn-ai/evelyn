@@ -127,7 +127,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     public async Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default)
     {
         int startingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
-        logger.LogInformation("Starting contact deduplication for {IdentityCount} unresolved identities.", startingIdentityCount);
+        logger.LogInformation(
+            "Starting contact deduplication for {IdentityCount} unresolved identities with up to {WorkerCount} workers.",
+            startingIdentityCount,
+            MaxConcurrentWorkers);
 
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         await ExecuteContactDeduplicationAsync(stats, cancellationToken);
@@ -334,8 +337,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     }
 
     /// <summary>
-    /// Runs the contact-deduplication pass one unresolved identity at a time because promote decisions
-    /// read the current contact graph to determine whether a matching contact already exists.
+    /// Runs the contact-deduplication pass over unresolved identities in parallel.
     /// </summary>
     private async Task<ContactStageStats> ExecuteContactDeduplicationAsync(ConcurrentDictionary<string, int> stats, CancellationToken cancellationToken)
     {
@@ -349,18 +351,25 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             .Select(identity => identity.Id)
             .ToArrayAsync(cancellationToken);
 
-        // Deduplication must run serially because promote decisions are conditional on what contacts
-        // currently exist. Two concurrent workers processing different identities for the same person
-        // would both query the graph, both see no matching contact, both decide to promote, and both
-        // create a duplicate contact. Serial execution ensures each worker sees the full committed
-        // result of all preceding decisions before making its own.
-        foreach (string identityId in identityIds)
+        var parallelOptions = new ParallelOptions
         {
-            await using var scope = serviceScopeFactory.CreateAsyncScope();
-            var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
-            var result = await worker.RunAsync(identityId, cancellationToken);
-            UpdateContactDeduplicationStats(stats, result.Status);
-        }
+            MaxDegreeOfParallelism = MaxConcurrentWorkers,
+            CancellationToken = cancellationToken,
+        };
+
+        // Workers deliberately evaluate the graph concurrently. Two identities for the same person can
+        // both be promoted if neither sees the other's pending decision, but that rare race is preferable
+        // to serializing thousands of independent agent calls.
+        await Parallel.ForEachAsync(
+            identityIds,
+            parallelOptions,
+            async (identityId, token) =>
+            {
+                await using var scope = serviceScopeFactory.CreateAsyncScope();
+                var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
+                var result = await worker.RunAsync(identityId, token);
+                UpdateContactDeduplicationStats(stats, result.Status);
+            });
 
         var dedupStats = BuildContactRefinementResult(stats);
         logger.LogInformation(

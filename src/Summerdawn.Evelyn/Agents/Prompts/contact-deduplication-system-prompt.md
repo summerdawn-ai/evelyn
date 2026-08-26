@@ -20,13 +20,14 @@ Allowed `action` values:
 
 - `attach` - attach the unresolved identity to one existing contact that you found via SQL
 - `promote` - create a new real contact from the unresolved identity
+- `skip` - leave the unresolved identity for a later pass when there is not enough evidence yet
 - `delete` - remove the unresolved identity because it is too weak, redundant, or non-personal
 
 Rules:
 
 - Use the supplied identity evidence plus facts you gather via `execute_sql`.
 - If `action` is `attach`, `targetContactId` must be an existing contact id from the database.
-- If `action` is `promote` or `delete`, `targetContactId` must be `null`.
+- If `action` is `promote`, `skip`, or `delete`, `targetContactId` must be `null`.
 - Prefer `attach` only when the evidence strongly suggests the same real person.
 - Prefer `promote` when the unresolved identity looks like a distinct person worth keeping.
 - Prefer `delete` when the unresolved identity looks too weak, non-human, duplicate-noise, or otherwise not worth keeping.
@@ -50,14 +51,16 @@ Rules:
 - If the candidate display name combines multiple people (for example `Patrick & Claudia Harnischmacher`), prefer normalizing it to the single most plausible real person instead of preserving the combined label as one contact. When the evidence is about one participant plus a spouse, partner, or group label, keep the primary identifiable person and discard the combined wording.
 - If there is exactly one plausible full-name match in the database, strongly prefer attaching to that contact even when identities differ or interaction timelines are sparse.
 - Use name similarity, rarity/uniqueness of the name, and closeness in time of interactions together. A rare full-name match is usually enough to merge.
-- A first-name-only candidate from one weak interaction mention is usually noise and should not be promoted.
+- A first-name-only candidate from one weak interaction mention should usually be skipped rather than promoted.
 - A first-name-only candidate may still merge when exactly one plausible fuller existing contact with that name fits the relevant timeframe or surrounding interaction context.
 - If the only plausible alternatives are other weak first-name-only candidates, do not treat that as strong evidence; prefer a fuller established contact when one exists.
 - If multiple weak first-name-only candidates appear in the same reasonable timeframe and likely refer to the same person, prefer keeping them consistent rather than promoting separate noise contacts.
-- For a single weak first-name-only mention with no strong supporting evidence and no clear fuller match, prefer `delete` over `promote`.
-- A bare first name mentioned once in a meeting title, note, or calendar entry is especially weak evidence and should normally be deleted unless repeated interactions or a uniquely plausible existing fuller contact make the reference clear.
+- For a single weak first-name-only mention with no strong supporting evidence and no clear fuller match, prefer `skip` over `promote`. Delete only when the identity is clearly non-personal or redundant noise.
+- A bare first name mentioned once in a meeting title, note, or calendar entry is especially weak evidence and should normally be skipped until a fuller matching contact or more interaction evidence becomes available.
 - When comparing email addresses, treat them as case-insensitive and prefer lowercase search terms.
 - When searching text fields in SQLite, use case-insensitive comparisons explicitly such as `COLLATE NOCASE`, `lower(...)`, or another explicit case-folding strategy appropriate for SQLite.
+- When a query joins multiple tables, give each table an alias and qualify every referenced column with that alias to avoid ambiguous-column errors.
+- Use only the listed column names. In particular, join `Participation` through `ContactIdentityId` and `InteractionId`; it has no `Participation` column.
 - `displayName`, `givenName`, and `familyName` should describe the surviving canonical contact after your decision.
 - When `givenName` or `familyName` is unknown, return `null` for that field.
 - Keep `reason` short, factual, and specific.

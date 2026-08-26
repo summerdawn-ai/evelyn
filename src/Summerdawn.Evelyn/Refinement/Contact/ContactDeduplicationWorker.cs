@@ -49,6 +49,7 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
             {
                 ContactDeduplicationAction.Attach => await AttachAsync(identity, decision.TargetContactId, decision.Reason, cancellationToken),
                 ContactDeduplicationAction.Promote => await PromoteAsync(identity, decision.Reason, cancellationToken),
+                ContactDeduplicationAction.Skip => Skip(identity, decision.Reason),
                 ContactDeduplicationAction.Delete => await DeleteAsync(identity, decision.Reason, cancellationToken),
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
             };
@@ -150,6 +151,15 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
 
         logger.LogInformation("Promoted identity {Identity} into contact {Contact}. Reason: {Reason}", identity.ToDisplayString(), contact.ToDisplayString(), NormalizeLogReason(reason));
         return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Promoted, contact.Id);
+    }
+
+    /// <summary>
+    /// Leaves an identity unresolved until more evidence or a matching contact becomes available.
+    /// </summary>
+    private ContactDeduplicationWorkResult Skip(ContactIdentityEntity identity, string? reason)
+    {
+        logger.LogInformation("Left identity {Identity} unresolved for a later deduplication pass. Reason: {Reason}", identity.ToDisplayString(), NormalizeLogReason(reason));
+        return new ContactDeduplicationWorkResult(ContactDeduplicationWorkStatus.Skipped, null);
     }
 
     /// <summary>

@@ -104,6 +104,9 @@ public sealed class ContactDeduplicationProcessor(IAIAgentFactory factory, IServ
             case "promote":
                 action = ContactDeduplicationAction.Promote;
                 return true;
+            case "skip":
+                action = ContactDeduplicationAction.Skip;
+                return true;
             case "delete":
                 action = ContactDeduplicationAction.Delete;
                 return true;
