@@ -64,7 +64,11 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
                 {
                     Instructions = systemPrompt,
                     Tools = tools,
-                    Reasoning = new ReasoningOptions { Effort = typeConfig.ReasoningEffort }
+                    Reasoning = new ReasoningOptions
+                    {
+                        Effort = typeConfig.ReasoningEffort,
+                        Output = typeConfig.ReasoningOutput
+                    }
                 },
             },
             services: scopedServices);

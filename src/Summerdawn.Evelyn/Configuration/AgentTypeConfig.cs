@@ -21,4 +21,13 @@ public class AgentTypeConfig
     /// Gets or sets the optional reasoning effort for this agent type.
     /// </summary>
     public ReasoningEffort? ReasoningEffort { get; set; }
+
+    /// <summary>
+    /// Gets or sets how reasoning content is included in responses for this agent type.
+    /// </summary>
+    /// <remarks>
+    /// This is an internal deployment setting, not a user-facing option, and is relevant only to
+    /// the Query agent. When omitted, reasoning output remains disabled.
+    /// </remarks>
+    public ReasoningOutput? ReasoningOutput { get; set; }
 }

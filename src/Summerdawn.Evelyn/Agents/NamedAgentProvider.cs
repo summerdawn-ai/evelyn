@@ -45,11 +45,14 @@ internal sealed record NamedAgentProvider(OpenAIClient OpenAIClient, Func<string
     public static NamedAgentProvider CreateFoundryProject(string endpoint, TokenCredential credential, SemaphoreSlim? sessionGate)
     {
         var projectClient = new AIProjectClient(new Uri(endpoint, UriKind.Absolute), credential);
-        OpenAIClient openAIClient = projectClient.ProjectOpenAIClient;
-        var conversationsClient = projectClient.ProjectOpenAIClient.GetProjectConversationsClient();
+        var projectOpenAIClient = projectClient.ProjectOpenAIClient;
+        OpenAIClient openAIClient = projectOpenAIClient;
+        var conversationsClient = projectOpenAIClient.GetProjectConversationsClient();
         return new(
             openAIClient,
-            model => CreateClient(openAIClient.GetResponsesClient().AsIChatClient(model), sessionGate),
+            // Foundry project endpoints require the project-scoped Responses client so the SDK
+            // targets the project's model route rather than the account-level Responses route.
+            model => CreateClient(projectOpenAIClient.GetProjectResponsesClientForModel(model).AsIChatClient(model), sessionGate),
             sessionGate,
             cancellationToken => CreateFoundryProjectConversationAsync(conversationsClient, cancellationToken));
     }

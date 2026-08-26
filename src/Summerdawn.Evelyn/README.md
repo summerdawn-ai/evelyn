@@ -124,7 +124,8 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "Query": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini",
-          "ReasoningEffort": "Medium"
+          "ReasoningEffort": "Medium",
+          "ReasoningOutput": "Summary"
         }
       },
       "Providers": {
@@ -206,6 +207,7 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 |Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"my-provider"`|
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
+|ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
 
 #### Agents: Providers
 

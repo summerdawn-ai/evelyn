@@ -107,7 +107,7 @@ data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"message-2","delta":"You have e
 data: {"type":"RUN_FINISHED","threadId":"client-thread-1","runId":"run-1"}
 ```
 
-When `threadId` is omitted, the API creates a provider conversation and returns its `conv_*` ID in the events. A supplied `conv_*` or `resp_*` ID is passed to Foundry; other supplied IDs are rejected. The client should retain the returned `threadId` and send it with the next turn. The dashboard handles `TEXT_MESSAGE_CONTENT` deltas incrementally. SQL statements, tool arguments, database rows, provider reasoning, and raw provider events are not exposed to clients.
+When `threadId` is omitted, the API creates a provider conversation and returns its `conv_*` ID in the events. A supplied `conv_*` or `resp_*` ID is passed to Foundry; other supplied IDs are rejected. The client should retain the returned `threadId` and send it with the next turn. AG-UI sends `TEXT_MESSAGE`, `REASONING`, and `TOOL_CALL` events; tool-call arguments are anonymized so that SQL statements, database rows, and raw provider events are not exposed to clients.
 
 ### A2A
 

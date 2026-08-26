@@ -60,10 +60,24 @@
             {
                 @if (activity.Kind == ToolActivityKind)
                 {
-                    <div class="tool-activity">
-                        <span class="tool-label">Tool</span>
+                    <div class="agent-activity tool-activity">
                         <span class="tool-status">@(activity.ToolResult ?? activity.ToolLabel ?? "Working on it")</span>
                     </div>
+                }
+                else if (activity.Kind == ReasoningActivityKind)
+                {
+                    TrySplitReasoning(activity.Text, out string? reasoningTitle, out string reasoningBody);
+                    <details class="agent-activity reasoning-activity">
+                        <summary>
+                            <span>@(reasoningTitle ?? "Thinking")</span>
+                        </summary>
+                        @if (!string.IsNullOrWhiteSpace(reasoningBody))
+                        {
+                            <div class="reasoning-content">
+                                @((MarkupString)RenderMarkdown(reasoningBody))
+                            </div>
+                        }
+                    </details>
                 }
                 else
                 {
@@ -82,13 +96,10 @@
                 }
             }
 
-            if (isThinking && !hasStreamingAssistantMessage && conversationIndex == activeConversationIndex)
+            if (isThinking && conversationIndex == activeConversationIndex)
             {
-                <div class="message agent">
-                    <div class="bubble thinking">
-                        <span class="thinking-label">@statusLabel</span>
-                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                    </div>
+                <div class="activity-indicator" role="status" aria-label="Working">
+                    <span class="activity-dot">.</span><span class="activity-dot">.</span><span class="activity-dot">.</span>
                 </div>
             }
 
@@ -162,6 +173,7 @@
     private const string StorageKey = "summerdawn.evelyn.dashboard.chat-state.v1";
     private const string MessageActivityKind = "message";
     private const string ToolActivityKind = "tool";
+    private const string ReasoningActivityKind = "reasoning";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly MarkdownPipeline markdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
@@ -171,7 +183,6 @@
     private string inputText = string.Empty;
     private bool isThinking;
     private bool hasStreamingAssistantMessage;
-    private string? statusLabel;
     private bool isReady;
     private int activeConversationIndex;
     private string? errorMessage;
@@ -254,7 +265,6 @@
         conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
         hasStreamingAssistantMessage = false;
-        statusLabel = "Thinking about it";
 
         // Render the user's message and the initial progress state before waiting on the network.
         StateHasChanged();
@@ -285,7 +295,6 @@
         finally
         {
             isThinking = false;
-            statusLabel = null;
             StateHasChanged();
         }
     }
@@ -381,10 +390,20 @@
             case "TOOL_CALL_RESULT":
                 UpdateToolActivityResult(conversation, streamEvent);
                 break;
+            case "REASONING_START":
+            case "REASONING_MESSAGE_START":
+                GetReasoningActivity(conversation, streamEvent.MessageId);
+                break;
+            case "REASONING_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
+                AppendReasoningText(conversation, streamEvent.MessageId, streamEvent.Delta);
+                break;
+            case "REASONING_END":
+            case "REASONING_MESSAGE_END":
+                MarkReasoningActivityComplete(conversation, streamEvent.MessageId);
+                break;
             case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendAssistantText(conversation, streamEvent.MessageId, streamEvent.Delta);
                 hasStreamingAssistantMessage = true;
-                statusLabel = null;
                 break;
         }
 
@@ -420,6 +439,87 @@
         activity.Text += delta;
     }
 
+    private static ChatActivity GetReasoningActivity(ConversationState conversation, string? messageId)
+    {
+        if (!string.IsNullOrWhiteSpace(messageId))
+        {
+            ChatActivity? existing = conversation.Messages.LastOrDefault(activity =>
+                activity.Kind == ReasoningActivityKind
+                && activity.MessageId == messageId);
+            if (existing is not null)
+            {
+                return existing;
+            }
+        }
+
+        var activity = new ChatActivity
+        {
+            Kind = ReasoningActivityKind,
+            MessageId = messageId,
+        };
+        conversation.Messages.Add(activity);
+        return activity;
+    }
+
+    private static void AppendReasoningText(ConversationState conversation, string? messageId, string delta)
+    {
+        ChatActivity activity = GetReasoningActivity(conversation, messageId);
+        activity.Text += delta;
+    }
+
+    private static bool TrySplitReasoning(string text, out string? title, out string body)
+    {
+        title = null;
+        body = text;
+
+        string[] lines = text.Split(['\r', '\n']);
+        int firstContentLine = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
+        if (firstContentLine < 0)
+        {
+            return false;
+        }
+
+        string candidate = lines[firstContentLine].Trim();
+        string? extractedTitle = ExtractReasoningTitle(candidate);
+        if (string.IsNullOrWhiteSpace(extractedTitle))
+        {
+            return false;
+        }
+
+        title = extractedTitle;
+        body = string.Join('\n', lines[(firstContentLine + 1)..]).TrimStart();
+        return true;
+    }
+
+    private static string? ExtractReasoningTitle(string line)
+    {
+        if (line.StartsWith("**", StringComparison.Ordinal) && line.EndsWith("**", StringComparison.Ordinal) && line.Length > 4)
+        {
+            return line[2..^2].Trim();
+        }
+
+        if (line.StartsWith("__", StringComparison.Ordinal) && line.EndsWith("__", StringComparison.Ordinal) && line.Length > 4)
+        {
+            return line[2..^2].Trim();
+        }
+
+        if (line.StartsWith('#'))
+        {
+            return line.TrimStart('#').Trim();
+        }
+
+        return null;
+    }
+
+    private static void MarkReasoningActivityComplete(ConversationState conversation, string? messageId)
+    {
+        ChatActivity? activity = FindActivity(conversation, ReasoningActivityKind, messageId);
+        if (activity is not null)
+        {
+            activity.IsComplete = true;
+        }
+    }
+
     private static void MarkAssistantActivityComplete(ConversationState conversation, string? messageId)
     {
         ChatActivity? activity = FindActivity(conversation, MessageActivityKind, messageId);
@@ -438,10 +538,6 @@
             ToolLabel = GetToolLabel(streamEvent.ToolCallName),
         });
 
-        if (streamEvent.ToolCallName is "execute_sql" or "database_query")
-        {
-            statusLabel = "Checking the database";
-        }
     }
 
     private static string GetToolLabel(string? toolCallName)
@@ -474,7 +570,8 @@
         => conversation.Messages.LastOrDefault(activity =>
             activity.Kind == kind
             && ((kind == MessageActivityKind && activity.MessageId == id)
-                || (kind == ToolActivityKind && activity.ToolCallId == id)));
+                || (kind == ToolActivityKind && activity.ToolCallId == id)
+                || (kind == ReasoningActivityKind && activity.MessageId == id)));
 
     private static void RemovePartialAssistantActivities(ConversationState conversation)
     {
