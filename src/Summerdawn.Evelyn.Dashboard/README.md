@@ -48,8 +48,15 @@ An animated `...` indicates that Evelyn is working. While working, the dashboard
 
 Use the **＋** button to insert a divider and begin a fresh thread. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question.
 
+### Sessions
+
+The Dashboard saves conversations in your browser. If you open the Dashboard in multiple tabs of the same browser, those tabs share the same saved conversations and are not intended for simultaneous use. Opening it in another browser, browser account, or device starts with separate conversations.
+
+Closing the browser or navigating away does not normally remove your conversations. When you later return to the Dashboard at the same address in the same browser, it restores your previous conversations and can continue the active one when you send a follow-up.
+
+Conversation history is lost when you clear the browser's saved site data, use a private-browsing session, or open the Dashboard from a different browser, browser account, or device.
+
 ## Development
 
 - `EvelynApiClient` in `Services/` is the only coupling point to the API. All API communication goes through it.
-- The dashboard persists conversation threads in `localStorage` so the current browser profile restores its chat history on reload.
 - The Dashboard is purely client-side; do not add server-side logic here.
