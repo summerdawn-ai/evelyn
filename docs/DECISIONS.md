@@ -49,3 +49,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-08-24 | API | A2A | Bridge opaque A2A context IDs to Foundry conversations in the hosted session store. The in-memory mapping is intentionally limited to the API process lifetime. |
 | 2026-08-24 | API | A2A | Support both HTTP+JSON and JSON-RPC A2A bindings over the same agent and session behavior. |
 | 2026-08-24 | Configuration | Azure Credentials | Keep Azure Identity settings in typed `Credential` subsections for Foundry project providers and the Microsoft connector. Credentials are created solely from their own subsection; the Microsoft connector has no independent tenant setting. |
+| 2026-08-24 | Dashboard | Streaming | Switch the frontend from the custom streaming implementation to AG-UI over SSE to reduce client complexity and expose standardized reasoning traces and agent activity in the dashboard. |
