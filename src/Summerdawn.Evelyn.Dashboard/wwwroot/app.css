@@ -162,6 +162,32 @@ html, body {
     border-bottom-left-radius: 0.3rem;
 }
 
+.tool-activity {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.55rem;
+    max-width: 72%;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid rgba(62, 38, 14, 0.1);
+    border-radius: 0.7rem;
+    background: rgba(244, 237, 230, 0.82);
+    color: #655648;
+    font-size: 0.82rem;
+}
+
+.tool-label {
+    color: #8c6849;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.tool-status {
+    margin-left: auto;
+}
+
 .message.agent.error .bubble {
     background: #fff1e5;
     border-color: #d28a5d;

@@ -56,20 +56,30 @@
             }
 
             var conversation = conversations[conversationIndex];
-            foreach (var message in conversation.Messages)
+            foreach (var activity in conversation.Messages)
             {
-                <div class="message @(message.IsUser ? "user" : "agent")">
-                    <div class="bubble">
-                        @if (message.IsUser)
-                        {
-                            <span>@message.Text</span>
-                        }
-                        else
-                        {
-                            @((MarkupString)RenderMarkdown(message.Text))
-                        }
+                @if (activity.Kind == ToolActivityKind)
+                {
+                    <div class="tool-activity">
+                        <span class="tool-label">Tool</span>
+                        <span class="tool-status">@(activity.ToolResult ?? activity.ToolLabel ?? "Working on it")</span>
                     </div>
-                </div>
+                }
+                else
+                {
+                    <div class="message @(activity.IsUser ? "user" : "agent")" data-message-id="@activity.MessageId">
+                        <div class="bubble">
+                            @if (activity.IsUser)
+                            {
+                                <span>@activity.Text</span>
+                            }
+                            else
+                            {
+                                @((MarkupString)RenderMarkdown(activity.Text))
+                            }
+                        </div>
+                    </div>
+                }
             }
 
             if (isThinking && !hasStreamingAssistantMessage && conversationIndex == activeConversationIndex)
@@ -116,13 +126,30 @@
 </div>
 
 @code {
-    private sealed record ChatMessage(string Text, bool IsUser);
+    private sealed class ChatActivity
+    {
+        public string Kind { get; set; } = MessageActivityKind;
+
+        public string Text { get; set; } = string.Empty;
+
+        public bool IsUser { get; set; }
+
+        public string? MessageId { get; set; }
+
+        public string? ToolCallId { get; set; }
+
+        public string? ToolLabel { get; set; }
+
+        public string? ToolResult { get; set; }
+
+        public bool IsComplete { get; set; }
+    }
 
     private sealed class ConversationState
     {
         public string? ConversationId { get; set; }
 
-        public List<ChatMessage> Messages { get; set; } = [];
+        public List<ChatActivity> Messages { get; set; } = [];
     }
 
     private sealed class DashboardState
@@ -133,6 +160,8 @@
     }
 
     private const string StorageKey = "summerdawn.evelyn.dashboard.chat-state.v1";
+    private const string MessageActivityKind = "message";
+    private const string ToolActivityKind = "tool";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly MarkdownPipeline markdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
@@ -222,7 +251,7 @@
 
         inputText = string.Empty;
         errorMessage = null;
-        conversation.Messages.Add(new ChatMessage(question, IsUser: true));
+        conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
         hasStreamingAssistantMessage = false;
         statusLabel = "Thinking about it";
@@ -237,7 +266,7 @@
             targetConversation.ConversationId = response.ConversationId;
             if (!hasStreamingAssistantMessage && !string.IsNullOrEmpty(response.Answer))
             {
-                targetConversation.Messages.Add(new ChatMessage(response.Answer, IsUser: false));
+                targetConversation.Messages.Add(new ChatActivity { Text = response.Answer });
             }
 
             if (response.ConversationId is null)
@@ -311,14 +340,14 @@
         {
             // Provider-managed conversations can expire independently of browser state. Remove the
             // failed turn and retry it in a fresh conversation so the user does not lose the question.
-            RemovePartialAssistantMessage(conversation);
+            RemovePartialAssistantActivities(conversation);
             RemoveUnansweredUserMessage(conversation);
             hasStreamingAssistantMessage = false;
 
             var freshConversation = new ConversationState();
             conversations.Add(freshConversation);
             activeConversationIndex = conversations.Count - 1;
-            freshConversation.Messages.Add(new ChatMessage(question, IsUser: true));
+            freshConversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
             await SaveStateAsync();
 
             return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler);
@@ -337,14 +366,23 @@
 
         switch (streamEvent.Type)
         {
-            case "TOOL_CALL_START" when streamEvent.ToolCallName == "execute_sql":
-                statusLabel = "Checking the database";
+            case "TEXT_MESSAGE_START":
+                GetAssistantActivity(conversation, streamEvent.MessageId);
+                break;
+            case "TEXT_MESSAGE_END":
+                MarkAssistantActivityComplete(conversation, streamEvent.MessageId);
+                break;
+            case "TOOL_CALL_START":
+                AddToolActivity(conversation, streamEvent);
+                break;
+            case "TOOL_CALL_END":
+                MarkToolActivityComplete(conversation, streamEvent.ToolCallId);
                 break;
             case "TOOL_CALL_RESULT":
-                statusLabel = "Got database results";
+                UpdateToolActivityResult(conversation, streamEvent);
                 break;
             case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
-                AppendAssistantText(conversation, streamEvent.Delta);
+                AppendAssistantText(conversation, streamEvent.MessageId, streamEvent.Delta);
                 hasStreamingAssistantMessage = true;
                 statusLabel = null;
                 break;
@@ -353,23 +391,97 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    private static void AppendAssistantText(ConversationState conversation, string delta)
+    private static ChatActivity GetAssistantActivity(ConversationState conversation, string? messageId)
     {
-        if (conversation.Messages.Count > 0 && !conversation.Messages[^1].IsUser)
+        if (!string.IsNullOrWhiteSpace(messageId))
         {
-            ChatMessage previous = conversation.Messages[^1];
-            conversation.Messages[^1] = previous with { Text = previous.Text + delta };
-            return;
+            ChatActivity? existing = conversation.Messages.LastOrDefault(activity =>
+                !activity.IsUser
+                && activity.Kind == MessageActivityKind
+                && activity.MessageId == messageId);
+            if (existing is not null)
+            {
+                return existing;
+            }
         }
 
-        conversation.Messages.Add(new ChatMessage(delta, IsUser: false));
+        var activity = new ChatActivity
+        {
+            Kind = MessageActivityKind,
+            MessageId = messageId,
+        };
+        conversation.Messages.Add(activity);
+        return activity;
     }
 
-    private static void RemovePartialAssistantMessage(ConversationState conversation)
+    private static void AppendAssistantText(ConversationState conversation, string? messageId, string delta)
     {
-        if (conversation.Messages.Count > 0 && !conversation.Messages[^1].IsUser)
+        ChatActivity activity = GetAssistantActivity(conversation, messageId);
+        activity.Text += delta;
+    }
+
+    private static void MarkAssistantActivityComplete(ConversationState conversation, string? messageId)
+    {
+        ChatActivity? activity = FindActivity(conversation, MessageActivityKind, messageId);
+        if (activity is not null)
         {
-            conversation.Messages.RemoveAt(conversation.Messages.Count - 1);
+            activity.IsComplete = true;
+        }
+    }
+
+    private void AddToolActivity(ConversationState conversation, EvelynApiClient.AgentStreamEvent streamEvent)
+    {
+        conversation.Messages.Add(new ChatActivity
+        {
+            Kind = ToolActivityKind,
+            ToolCallId = streamEvent.ToolCallId,
+            ToolLabel = GetToolLabel(streamEvent.ToolCallName),
+        });
+
+        if (streamEvent.ToolCallName is "execute_sql" or "database_query")
+        {
+            statusLabel = "Checking the database";
+        }
+    }
+
+    private static string GetToolLabel(string? toolCallName)
+        => toolCallName is "execute_sql" or "database_query"
+            ? "Checking the database"
+            : "Working on it";
+
+    private static void MarkToolActivityComplete(ConversationState conversation, string? toolCallId)
+    {
+        ChatActivity? activity = FindActivity(conversation, ToolActivityKind, toolCallId);
+        if (activity is not null)
+        {
+            activity.IsComplete = true;
+        }
+    }
+
+    private static void UpdateToolActivityResult(ConversationState conversation, EvelynApiClient.AgentStreamEvent streamEvent)
+    {
+        ChatActivity? activity = FindActivity(conversation, ToolActivityKind, streamEvent.ToolCallId);
+        if (activity is not null)
+        {
+            activity.ToolResult = activity.ToolLabel == "Checking the database"
+                ? "Got database results"
+                : "Completed";
+            activity.IsComplete = true;
+        }
+    }
+
+    private static ChatActivity? FindActivity(ConversationState conversation, string kind, string? id)
+        => conversation.Messages.LastOrDefault(activity =>
+            activity.Kind == kind
+            && ((kind == MessageActivityKind && activity.MessageId == id)
+                || (kind == ToolActivityKind && activity.ToolCallId == id)));
+
+    private static void RemovePartialAssistantActivities(ConversationState conversation)
+    {
+        int lastUserIndex = conversation.Messages.FindLastIndex(activity => activity.IsUser);
+        if (lastUserIndex >= 0 && lastUserIndex < conversation.Messages.Count - 1)
+        {
+            conversation.Messages.RemoveRange(lastUserIndex + 1, conversation.Messages.Count - lastUserIndex - 1);
         }
     }
 
