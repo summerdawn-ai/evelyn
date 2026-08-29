@@ -454,10 +454,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, IReadOnlyCollection<string> completedAttributionContactIds,
         IReadOnlyCollection<string> staleAttributionContactIds, CancellationToken cancellationToken)
     {
-        // A contact re-enters the rollup queue whenever a linked interaction or participation has a
-        // LastUpdatedUtc newer than the contact's LastRollupUtc, including participation rows added by
-        // the attribution prepass. That means any graph change touching a contact's evidence re-triggers
-        // rollup — not just direct interaction updates.
+        // A contact re-enters the rollup queue whenever a linked interaction, participation, or identity has a
+        // LastUpdatedUtc newer than the contact's LastRollupUtc, including participation rows added by the
+        // attribution prepass. That means any graph change touching a contact's evidence re-triggers rollup —
+        // not just direct interaction updates.
         var contactRows = await dbContext.Contacts
             .AsNoTracking()
             .Where(contact =>
@@ -475,7 +475,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                         !participation.Interaction.IsIrrelevant &&
                         (contact.LastRollupUtc == null ||
                             participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc ||
-                            participation.LastUpdatedUtc > contact.LastRollupUtc))
+                            participation.LastUpdatedUtc > contact.LastRollupUtc ||
+                            participation.ContactIdentity.LastUpdatedUtc > contact.LastRollupUtc)) ||
+                        contact.Identities.Any(identity =>
+                                contact.LastRollupUtc != null && identity.LastUpdatedUtc > contact.LastRollupUtc)
                 ))
             .OrderBy(contact => contact.DisplayName)
             .ThenBy(contact => contact.Id)
@@ -536,7 +539,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
         dbContext.Contacts.CountAsync(contact => contact.NeedsEnrichment, cancellationToken);
 
     /// <summary>
-    /// Counts the contacts that currently have newer visible interaction evidence than their last rollup timestamp.
+    /// Counts the contacts that currently have newer visible interaction or identity evidence than their last rollup timestamp.
     /// </summary>
     private Task<int> CountRemainingRollupContactsAsync(CancellationToken cancellationToken) =>
         dbContext.Contacts.CountAsync(
@@ -548,7 +551,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                     !participation.Interaction.IsIrrelevant &&
                     (contact.LastRollupUtc == null ||
                         participation.Interaction.LastUpdatedUtc > contact.LastRollupUtc ||
-                        participation.LastUpdatedUtc > contact.LastRollupUtc)),
+                        participation.LastUpdatedUtc > contact.LastRollupUtc ||
+                        participation.ContactIdentity.LastUpdatedUtc > contact.LastRollupUtc)) ||
+                contact.Identities.Any(identity =>
+                    contact.LastRollupUtc != null && identity.LastUpdatedUtc > contact.LastRollupUtc),
             cancellationToken);
 
     /// <summary>
@@ -603,7 +609,9 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                     !interaction.IsIrrelevant &&
                     (interaction.StartedAtUtc ?? interaction.EndedAtUtc) >= linkedInIdentity.SourceCreatedUtc!.Value.Date.AddDays(-7) &&
                     (interaction.StartedAtUtc ?? interaction.EndedAtUtc) < linkedInIdentity.SourceCreatedUtc!.Value.Date.AddDays(1) &&
-                    (contact.LastRollupUtc == null || interaction.LastUpdatedUtc > contact.LastRollupUtc))));
+                    (contact.LastRollupUtc == null ||
+                        interaction.LastUpdatedUtc > contact.LastRollupUtc ||
+                        linkedInIdentity.LastUpdatedUtc > contact.LastRollupUtc))));
 
         // An attribution is no longer valid if a later import attaches another dated identity that predates the
         // LinkedIn connection. Restrict this to already attributed contacts and to identities changed since the
