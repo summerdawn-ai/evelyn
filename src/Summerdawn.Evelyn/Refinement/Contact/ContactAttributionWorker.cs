@@ -27,6 +27,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
             return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Error, null);
         }
 
+        // Capture the review boundary so a candidate event imported or changed while the agent is
+        // deciding leaves the contact pending for a fresh review in the next batch.
+        var reviewStartedUtc = DateTime.UtcNow;
+
         try
         {
             var linkedInIdentity = GetLinkedInIdentity(contact);
@@ -49,18 +53,27 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
                 return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
             }
 
+            // Prior inferred participations are provisional attribution output, not independent
+            // relationship evidence. Load their provenance so they cannot suppress a later retry.
             var linkedInteractions = await dbContext.Interactions
+                .Include(interaction => interaction.Participations)
+                .ThenInclude(participation => participation.ContactIdentity)
                 .Where(interaction => interaction.Participations.Any(participation => participation.ContactIdentity.ContactId == contactId))
                 .ToListAsync(cancellationToken);
+            var provenInteractions = linkedInteractions
+                .Where(interaction => interaction.Participations.Any(participation =>
+                    participation.ContactIdentity.ContactId == contactId &&
+                    !IsInferredAttribution(participation, linkedInIdentity.Id)))
+                .ToArray();
 
-            if (HasEarlierInteraction(linkedInteractions, connectionDayStartUtc))
+            if (HasEarlierInteraction(provenInteractions, connectionDayStartUtc))
             {
                 logger.LogInformation("Skipped contact attribution for {Contact} because an interaction already existed before the LinkedIn connection date.", contact.ToDisplayString());
                 await RemoveInferredParticipationsAsync(linkedInIdentity.Id, keepInteractionId: null, cancellationToken);
                 return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
             }
 
-            if (HasInteractionInWindow(linkedInteractions, windowStartUtc, windowEndExclusiveUtc))
+            if (HasInteractionInWindow(provenInteractions, windowStartUtc, windowEndExclusiveUtc))
             {
                 logger.LogInformation("Skipped contact attribution for {Contact} because an interaction already exists in the candidate window.", contact.ToDisplayString());
                 await RemoveInferredParticipationsAsync(linkedInIdentity.Id, keepInteractionId: null, cancellationToken);
@@ -89,7 +102,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
             {
                 logger.LogInformation("Skipped contact attribution for {Contact} because no visible calendar events exist in the 7-day window.", contact.ToDisplayString());
                 await RemoveInferredParticipationsAsync(linkedInIdentity.Id, keepInteractionId: null, cancellationToken);
-                return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
+                return new ContactAttributionWorkResult(
+                    ContactAttributionWorkStatus.Skipped,
+                    contact.SourceKind,
+                    await IsCandidateSnapshotCurrentAsync(windowStartUtc, windowEndExclusiveUtc, reviewStartedUtc, cancellationToken));
             }
 
             var context = new ContactAttributionContext(
@@ -105,7 +121,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
             {
                 await RemoveInferredParticipationsAsync(linkedInIdentity.Id, keepInteractionId: null, cancellationToken);
                 logger.LogInformation("Contact attribution found no plausible first event for {Contact}.", contact.ToDisplayString());
-                return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Skipped, contact.SourceKind);
+                return new ContactAttributionWorkResult(
+                    ContactAttributionWorkStatus.Skipped,
+                    contact.SourceKind,
+                    await IsCandidateSnapshotCurrentAsync(windowStartUtc, windowEndExclusiveUtc, reviewStartedUtc, cancellationToken));
             }
 
             var targetInteraction = windowEvents.SingleOrDefault(interaction => interaction.Id == decision.InteractionId)
@@ -113,7 +132,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
 
             await SaveInferredParticipationAsync(linkedInIdentity, targetInteraction, decision, cancellationToken);
             logger.LogInformation("Attributed contact {Contact} to event {Interaction}.", contact.ToDisplayString(), targetInteraction.ToDisplayString());
-            return new ContactAttributionWorkResult(ContactAttributionWorkStatus.Attributed, contact.SourceKind);
+            return new ContactAttributionWorkResult(
+                ContactAttributionWorkStatus.Attributed,
+                contact.SourceKind,
+                await IsCandidateSnapshotCurrentAsync(windowStartUtc, windowEndExclusiveUtc, reviewStartedUtc, cancellationToken));
         }
         catch (Exception ex)
         {
@@ -157,6 +179,14 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
             .Any(parsed => IsTimestampInWindow(parsed, windowStartUtc, windowEndExclusiveUtc));
 
     /// <summary>
+    /// Determines whether a participation is a provisional result from this worker.
+    /// </summary>
+    private static bool IsInferredAttribution(ParticipationEntity participation, string linkedInIdentityId) =>
+        participation.ContactIdentityId == linkedInIdentityId &&
+        participation.SourceMethod == DataSourceMethod.Llm &&
+        participation.SourceKind == DataSourceKind.LinkedInConnection;
+
+    /// <summary>
     /// Determines whether the parsed timestamp falls inside the candidate window.
     /// </summary>
     private static bool IsTimestampInWindow(DateTime? timestamp, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
@@ -171,6 +201,22 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
         interaction.StartedAtUtc ?? interaction.EndedAtUtc;
 
     /// <summary>
+    /// Determines whether the candidate-event snapshot is unchanged since this attribution review began.
+    /// </summary>
+    private Task<bool> IsCandidateSnapshotCurrentAsync(DateTime windowStartUtc, DateTime windowEndExclusiveUtc, DateTime reviewStartedUtc,
+        CancellationToken cancellationToken) =>
+        dbContext.Interactions.AllAsync(
+            interaction =>
+                interaction.Type != InteractionType.CalendarEvent ||
+                interaction.NeedsEnrichment ||
+                interaction.IsConfidential ||
+                interaction.IsIrrelevant ||
+                (interaction.StartedAtUtc ?? interaction.EndedAtUtc) < windowStartUtc ||
+                (interaction.StartedAtUtc ?? interaction.EndedAtUtc) >= windowEndExclusiveUtc ||
+                interaction.LastUpdatedUtc <= reviewStartedUtc,
+            cancellationToken);
+
+    /// <summary>
     /// Removes stale inferred participations for the chosen LinkedIn identity, optionally preserving one target interaction.
     /// </summary>
     private async Task RemoveInferredParticipationsAsync(string contactIdentityId, string? keepInteractionId, CancellationToken cancellationToken)
@@ -179,6 +225,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
             .Where(participation =>
                 participation.ContactIdentityId == contactIdentityId &&
                 participation.SourceMethod == DataSourceMethod.Llm &&
+                participation.SourceKind == DataSourceKind.LinkedInConnection &&
                 (keepInteractionId == null || participation.InteractionId != keepInteractionId))
             .ToListAsync(cancellationToken);
         if (staleParticipations.Count == 0)
@@ -199,7 +246,10 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
         CancellationToken cancellationToken)
     {
         var existingParticipations = await dbContext.Participations
-            .Where(participation => participation.ContactIdentityId == linkedInIdentity.Id && participation.SourceMethod == DataSourceMethod.Llm)
+            .Where(participation =>
+                participation.ContactIdentityId == linkedInIdentity.Id &&
+                participation.SourceMethod == DataSourceMethod.Llm &&
+                participation.SourceKind == DataSourceKind.LinkedInConnection)
             .ToListAsync(cancellationToken);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -250,7 +300,7 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
     /// <summary>
     /// Represents the worker outcome for one contact attribution attempt.
     /// </summary>
-    public sealed record ContactAttributionWorkResult(ContactAttributionWorkStatus Status, DataSourceKind? SourceKind);
+    public sealed record ContactAttributionWorkResult(ContactAttributionWorkStatus Status, DataSourceKind? SourceKind, bool IsSnapshotCurrent = true);
 
     /// <summary>
     /// Specifies the worker outcome for one contact attribution attempt.
