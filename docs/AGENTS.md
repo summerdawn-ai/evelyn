@@ -251,6 +251,8 @@ or, if no plausible first event:
 
 The worker keeps deterministic guardrails in code and leaves only the fuzzy attribution judgment to the agent. The agent prefers broad social or professional events that likely involved many attendees, and is skeptical of narrow meetings unless the evidence is unusually strong. Confidence is a decimal between 0.0 and 1.0, and evidence is kept short and factual.
 
+The batch orchestration submits only contacts with a visible calendar-event candidate in their seven-day window. An `interactionId: null` response is a completed abstention: a no-evidence contact rollup records the reviewed snapshot, so unchanged candidates do not generate another agent call. A newly imported or updated candidate event in the same window reopens attribution, and the agent receives the complete current candidate set. If a candidate changes while the agent is reviewing the snapshot, orchestration withholds the rollup watermark and retries on the next batch. An existing inferred participation is provisional and can be replaced or removed; a genuine interaction before or during the connection window is deterministic evidence that suppresses inference.
+
 ## Contact Rollup
 
 **Key:** `contact-rollup`  

@@ -154,7 +154,7 @@ Calendar event conversion acts on one raw event at a time and owns the determini
 - **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
 - **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
 - **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
-- **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context.
+- **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
 
 Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
@@ -211,14 +211,16 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 Contact attribution infers one likely first calendar-event interaction for LinkedIn contacts when deterministic guardrails establish that a first-meeting attribution is worth attempting. This worker should run after contact enrichment, because enriched profile context makes it easier to judge which nearby event is the most plausible matching interaction. Contacts are processed alphabetically by display name.
 
+Unlike most refinement selectors, attribution must react to newly arrived interaction data in several ways: it can add an inference for a new candidate event, update or replace an inference when another candidate arrives, or remove an inference when new genuine identity or participation evidence disproves it. Its orchestration therefore selects contacts from these separate incremental triggers before the worker applies the final deterministic guardrails.
+
 - **Worker:** `ContactAttributionWorker`
 - **Scope:** one canonical contact with a LinkedIn identity and no earlier source-created identity
-- **Criteria / Eligibility:** the contact passes deterministic guardrails: has a LinkedIn identity, no earlier source-created identity (like an Microsoft contact), and has at least one candidate calendar event within the 7-day window ending on the LinkedIn connection date; the contact must not already have an earlier linked interaction
+- **Criteria / Eligibility:** a dated LinkedIn identity anchors a seven-day window ending on its connection date; a newly visible candidate calendar event in that window with `Interaction.LastUpdatedUtc` or the linked identity's `LastUpdatedUtc` newer than `Contact.LastRollupUtc` selects the contact for an initial or replacement decision when no genuine earlier identity or pre-window-end participation exists; an existing inferred `LinkedInConnection` participation is selected for cleanup when a newly updated earlier identity or genuine pre-window-end participation disproves it; with `LastRollupUtc IS NULL`, any matching candidate or disqualifying evidence qualifies; inferred `LinkedInConnection` participations are provisional rather than genuine disqualifying evidence
 - **Input:** `contactId`
 - **Loaded Context:** the contact's name, title, company, and summary; candidate calendar events in the 7-day attribution window; existing participations and contact context
-- **Work:** the worker enforces the cheap deterministic guardrails first — no earlier identities, no already-linked earlier interaction, no existing interaction in the attribution window, and at least one visible candidate event. Only then does it call the `contact-attribution` agent to make the fuzzy choice among those candidates. The agent can use `execute_sql` to query more event detail if needed, but it should query `InteractionForQuery` so hidden events stay out of scope.
-- **Output:** optionally, one new `Participation` row linking the contact identity to the inferred first event, along with source provenance indicating the attribution confidence and reasoning
-- **Post-Condition:** if the agent returns a high-confidence result, a new participation is recorded; otherwise, no change is made and the contact remains eligible for re-evaluation if new evidence arrives
+- **Work:** the worker enforces the cheap deterministic guardrails first — no earlier identities, no genuine already-linked earlier interaction, no genuine interaction in the attribution window, and at least one visible candidate event; only then does it call the `contact-attribution` agent to make the fuzzy choice among the complete current candidate set; the agent can use `execute_sql` to query more event detail if needed, but it should query `InteractionForQuery` so hidden events stay out of scope
+- **Output:** one optional inferred `Participation` row linking the contact identity to the chosen first event, with source provenance indicating the attribution confidence and reasoning; a later review adds an inferred row, updates or replaces an existing inferred row, or removes it after an abstention or when later genuine evidence disproves it
+- **Post-Condition:** every non-error attribution outcome whose candidate snapshot remains current continues into contact rollup; an inferred participation becomes rollup evidence; an abstention or deterministic skip completes a no-evidence rollup and advances `Contact.LastRollupUtc`, so unchanged candidates do not submit the contact again; a newly imported or updated visible candidate event in the seven-day window reopens attribution; if a candidate changes during the agent review, rollup is withheld so its later watermark cannot acknowledge unseen evidence; the next batch retries attribution
 
 ### Contact Rollup
 
@@ -234,12 +236,12 @@ Incremental reruns matter here. The worker should be able to see the current int
 
 - **Worker:** `ContactRollupWorker`
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
-- **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies
+- **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc` or, after an initial rollup, an identity where `Identity.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies; a successful attribution outcome also queues the contact so no-evidence outcomes receive the same completed-review watermark
 - **Input:** `contactId`
 - **Loaded Context:** tracked contact aggregate (including existing rollup-owned notes and attributes), all linked visible interactions, grouped interaction attributes with occurrence counts, and per-interaction summaries + notes
 - **Work:** skip when linked interactions still need enrichment; otherwise call the `contact-rollup` processor with current rollup state plus interaction-derived evidence, parse patch output, apply top-level changes (`History`, `Relationship`, `RelationshipStrength`) and add-only deduped `ContactRollup` attributes/notes
 - **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, added rollup-owned `ContactAttribute` rows, added rollup-owned `ContactNote` rows, and updated `Contact.LastRollupUtc`
-- **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence so unchanged snapshots are no longer eligible
+- **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence, including when there are no visible interactions, so unchanged snapshots are no longer eligible
 
 ## Query Stage
 

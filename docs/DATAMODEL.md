@@ -149,7 +149,7 @@ Different source types can use those fields differently. Some rows have both fie
 | `RelationshipStrength` | `TEXT` | No | Derived relationship strength enum (`Weak`, `Medium`, `Strong`) |
 | `State` | `TEXT` | Yes | Computed user-facing state derived from worker flags |
 | `NeedsEnrichment` | `INTEGER` | Yes | Boolean worker-eligibility flag |
-| `LastRollupUtc` | `TEXT` | No | UTC timestamp of the latest completed contact rollup; null means never rolled up |
+| `LastRollupUtc` | `TEXT` | No | UTC timestamp of the latest completed contact rollup, including a completed no-evidence rollup after attribution; it is also the current snapshot watermark for candidate-event re-attribution; null means never rolled up |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `SourceReference`, `SourceVersion`, `CreatedUtc`, and `LastUpdatedUtc`.
 
