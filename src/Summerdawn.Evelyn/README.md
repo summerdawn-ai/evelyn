@@ -49,7 +49,7 @@ The sharing layer supports the external share endpoint hosted by the API.
 
 - `IShareContext` exposes the share identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedShareContext`
 - `IShareProfileProvider` / `ShareProfileProvider` load the approved `ShareProfile` (friendly name, policy text, allowed tables) from `management.db`
-- `RestrictedSqlValidator` is the enforced boundary: it accepts only a single read-only statement over the profile's allowed tables and reports refusals with the approved policy text
+- `RestrictedSqlValidator` is the enforced boundary: it accepts only a single read-only statement, checks every table SQLite reports the compiled query would read against the profile's allowlist, and reports refusals with the approved policy text
 
 ### Clients
 

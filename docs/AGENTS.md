@@ -34,7 +34,8 @@ Executes SQLite SELECT queries for one external caller against the tables that c
 
 **Notes:**
 - The caller is resolved from the authenticated request context, never from prompt text.
-- Each statement must be a single read-only query and may only reference tables in the caller's allowlist; otherwise the tool rejects it and returns the approved policy text so the agent can explain the limit.
+- Each statement must be a single read-only query. SQLite reports which tables the compiled query actually opens, and every one of them must be in the caller's allowlist; otherwise the tool rejects the query and returns the approved policy text so the agent can explain the limit.
+- Because the check follows what the engine reads, it also covers comma joins, subqueries, and views. A view is only readable when the tables behind it are allowed.
 
 ### `get_share_policy`
 

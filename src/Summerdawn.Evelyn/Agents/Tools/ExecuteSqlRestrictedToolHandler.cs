@@ -46,7 +46,7 @@ internal static class ExecuteSqlRestrictedToolHandler
 
             foreach (string query in queries)
             {
-                RestrictedSqlValidator.Validate(query, profile);
+                RestrictedSqlValidator.ValidateStatementShape(query, profile);
             }
 
             logger.LogInformation("Running {QueryCount} restricted query/queries for share {ShareName}.", queries.Length, profile.Name);
@@ -56,7 +56,8 @@ internal static class ExecuteSqlRestrictedToolHandler
             foreach (string query in queries)
             {
                 logger.LogDebug("Share {ShareName} execute_sql_restricted statement:{NewLine}{Query}", profile.Name, Environment.NewLine, query);
-                var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
+                // The database reports the tables the compiled query opens, and the profile decides whether the share may read them.
+                var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, tableName => RestrictedSqlValidator.EnsureTableAllowed(tableName, profile), cancellationToken);
                 results.Add(rows);
             }
 

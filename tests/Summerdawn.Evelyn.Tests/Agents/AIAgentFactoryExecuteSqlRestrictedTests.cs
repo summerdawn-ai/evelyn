@@ -47,6 +47,11 @@ public sealed class AIAgentFactoryExecuteSqlRestrictedTests
     [InlineData("SELECT c.Id FROM Contact c JOIN Interaction i ON i.Id = c.Id")]
     [InlineData("WITH allowed AS (SELECT Id FROM Contact) SELECT * FROM allowed JOIN Participation ON 1 = 1")]
     [InlineData("SELECT name FROM sqlite_master")]
+    [InlineData("SELECT * FROM Contact, Interaction")]
+    [InlineData("SELECT * FROM Interaction -- Interaction AS (")]
+    [InlineData("SELECT * FROM Interaction WHERE 'Interaction AS (' <> ''")]
+    [InlineData("SELECT (SELECT count(*) FROM Interaction) AS n FROM Contact")]
+    [InlineData("SELECT * FROM InteractionForQuery")]
     public async Task ExecuteSqlRestricted_TableOutsideShare_IsRejectedWithPolicyText(string query)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();

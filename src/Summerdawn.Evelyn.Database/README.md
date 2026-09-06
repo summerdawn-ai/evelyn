@@ -85,14 +85,14 @@ It currently owns:
 
 It currently owns:
 
-- `ShareGrant` — one approved share per external caller, with its friendly name, API key, human-readable policy text, and the comma-separated allowlist of derived tables the share may read
+- `ShareGrant` — one approved share per external caller, with its friendly name, API key, human-readable policy text, and the comma-separated allowlist of derived tables the share may read. The allowlist names physical tables, because a query that reads a view also reads the tables behind it
 - `ExternalPeer` — one known external agent per row, with its friendly name, API key, A2A endpoint URL, and the last known policy that peer granted
 
 Sharing metadata is kept out of `derived.db` so credentials and grants never sit next to the personal data they protect.
 
 ### Shared Helpers
 
-`EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases.
+`EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases. The read-only query helper can also report every table a compiled query opens, which lets callers such as the restricted share tool enforce a table allowlist through the engine rather than through statement text.
 
 It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive UTC `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`.
 
