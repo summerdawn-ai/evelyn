@@ -33,7 +33,7 @@ public sealed class ShareApiKeyMiddleware(RequestDelegate next, IShareProfilePro
     {
         if (!context.Request.Headers.TryGetValue(ApiKeyHeaderName, out var apiKeyValues) || string.IsNullOrWhiteSpace(apiKeyValues.ToString()))
         {
-            logger.LogWarning("Rejected a share request to {Path} because it carried no API key.", context.Request.Path);
+            logger.LogWarning("Rejected a request to the share endpoint because it carried no API key.");
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;
         }
@@ -41,7 +41,7 @@ public sealed class ShareApiKeyMiddleware(RequestDelegate next, IShareProfilePro
         var profile = await shareProfileProvider.GetProfileByApiKeyAsync(apiKeyValues.ToString(), context.RequestAborted);
         if (profile is null)
         {
-            logger.LogWarning("Rejected a share request to {Path} because the API key did not match an approved share.", context.Request.Path);
+            logger.LogWarning("Rejected a request to the share endpoint because the API key did not match an approved share.");
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }
@@ -49,7 +49,7 @@ public sealed class ShareApiKeyMiddleware(RequestDelegate next, IShareProfilePro
         // The claims identify the caller for the rest of the pipeline; the API key itself is not carried forward.
         var identity = new ClaimsIdentity([new Claim(ShareIdClaimType, profile.ShareId), new Claim(ClaimTypes.Name, profile.Name)], ApiKeyHeaderName);
         context.User = new ClaimsPrincipal(identity);
-        logger.LogInformation("Accepted a share request to {Path} for share {ShareName}.", context.Request.Path, profile.Name);
+        logger.LogInformation("Accepted a request to the share endpoint for share {ShareName}.", profile.Name);
 
         await next(context);
     }
