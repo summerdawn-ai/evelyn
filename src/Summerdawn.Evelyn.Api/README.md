@@ -28,6 +28,8 @@ Because a conversation ID represents existing conversation state, clients should
 
 ### Agent Protocols
 
+The API hosts two agents. The internal query agent has the full toolset and is served on `/api/agent` (AG-UI) and `/api/a2a` (A2A). The restricted shared agent is served only on `/api/a2a/share` and is meant for external callers; see [External Sharing](#external-sharing).
+
 The API supports two agent protocols for the same named query agent:
 
 - **AG-UI** is intended for interactive applications. It streams agent updates over Server-Sent Events (SSE).
@@ -171,6 +173,30 @@ Content-Type: application/json
 ```
 
 The JSON-RPC response places the A2A result in its `result` member and returns the JSON-RPC request `id`. HTTP+JSON and JSON-RPC reach the same agent; the difference is the wire envelope and endpoint, not the agent or session model. `GET /api/a2a/card` returns the A2A agent card.
+
+### External Sharing
+
+`/api/a2a/share` is a separate A2A route group backed by the `share` agent, which only has the restricted `execute_sql_restricted` and `get_share_policy` tools. Keeping it a separate agent on a separate endpoint means an external caller can never reach the internal toolset, even if the model is talked into trying.
+
+Requests to the share endpoint authenticate with a per-share API key in the `X-Api-Key` header, which `ShareApiKeyMiddleware` resolves against `ShareGrant` in `management.db`. Unknown or missing keys are rejected with `401`/`403` before the agent runs, and accepted requests carry the resolved share identity as claims. The globally configured `ApiKey` does not apply to this route group, because share callers present their own key.
+
+The agent itself never sees credentials. `HttpContextShareContext` exposes the authenticated share to the restricted tools, which load the approved profile — friendly name, human-readable policy text, and allowed tables — from `management.db`. Every statement is validated against that profile and run read-only, so the prompt explains the boundary while the tool enforces it.
+
+```http
+POST /api/a2a/share/message:send
+X-Api-Key: <the key of one share grant>
+Content-Type: application/json
+
+{
+  "message": {
+    "messageId": "message-1",
+    "role": "ROLE_USER",
+    "parts": [ { "kind": "text", "text": "Who do you know at Contoso?" } ]
+  }
+}
+```
+
+The JSON-RPC binding for the same agent is `/api/a2a/share/rpc`. Create the management database with the dev harness (`create-db-management`) and add a `ShareGrant` row per external caller.
 
 ## Configuration
 

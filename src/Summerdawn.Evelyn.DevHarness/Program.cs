@@ -31,6 +31,8 @@ public static class Program
                 static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken)),
             CreateCommand("create-db-shared", "Create the shared Evelyn database and fail if it already exists. Args: [path].",
                 static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken)),
+            CreateCommand("create-db-management", "Create the management Evelyn database for sharing metadata and fail if it already exists. Args: [path].",
+                static (handler, arguments, cancellationToken) => handler.CreateManagementDbAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin", "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox>.",
                 static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken)),
             CreateCommand("import-linkedin-resume", "Resume a LinkedIn import from the latest or specified run. Args: <connections|inbox> [resume-run-id].",

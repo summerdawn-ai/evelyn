@@ -11,6 +11,11 @@ public static class AgentKeys
     public const string Query = "query";
 
     /// <summary>
+    /// Identifies the shared agent that answers external callers within their approved share.
+    /// </summary>
+    public const string Share = "share";
+
+    /// <summary>
     /// Identifies the conversation-enrichment agent that summarizes clean conversations and extracts reusable topics.
     /// </summary>
     public const string ConversationEnrichment = "conversation-enrichment";

@@ -1,0 +1,4 @@
+[
+  "Sql/ShareGrant.sql",
+  "Sql/ExternalPeer.sql"
+]

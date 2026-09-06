@@ -27,11 +27,14 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
     internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["execute_sql"] = ExecuteSqlToolHandler.Create
+            ["execute_sql"] = ExecuteSqlToolHandler.Create,
+            ["execute_sql_restricted"] = ExecuteSqlRestrictedToolHandler.Create,
+            ["get_share_policy"] = GetSharePolicyToolHandler.Create,
+            ["ask_another_agent"] = AskAnotherAgentToolHandler.Create
         };
 
     // Loaded once from the embedded agents.json at class initialization.
-    private static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
+    internal static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
 
     /// <inheritdoc/>
     public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)

@@ -5,7 +5,14 @@
       "Type": "Query",
       "Description": "Personal relationship-intelligence assistant for the derived database",
       "SystemPromptFile": "Prompts/query-system-prompt.md",
-      "Tools": [ "execute_sql" ]
+      "Tools": [ "execute_sql", "ask_another_agent" ]
+    },
+    {
+      "Key": "share",
+      "Type": "Query",
+      "Description": "Restricted assistant that answers external callers within their approved share of the derived database",
+      "SystemPromptFile": "Prompts/share-system-prompt.md",
+      "Tools": [ "execute_sql_restricted", "get_share_policy" ]
     },
     {
       "Key": "conversation-enrichment",

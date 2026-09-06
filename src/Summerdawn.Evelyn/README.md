@@ -18,7 +18,8 @@ Summerdawn.Evelyn/
 ├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
-└── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
+├── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
+└── Sharing/               # Share context, approved share profiles, and restricted-SQL validation
 ```
 
 ### Key Technologies
@@ -40,6 +41,15 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
+- The shared agent gets `execute_sql_restricted` and `get_share_policy` instead, so external callers never reach the internal toolset
+
+### Sharing
+
+The sharing layer supports the external share endpoint hosted by the API.
+
+- `IShareContext` exposes the share identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedShareContext`
+- `IShareProfileProvider` / `ShareProfileProvider` load the approved `ShareProfile` (friendly name, policy text, allowed tables) from `management.db`
+- `RestrictedSqlValidator` is the enforced boundary: it accepts only a single read-only statement over the profile's allowed tables and reports refusals with the approved policy text
 
 ### Clients
 

@@ -24,6 +24,37 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 - Multiple independent queries can be issued as separate tool calls in the same turn.
 - A query failure propagates a framework-level error for that tool call.
 
+### `execute_sql_restricted`
+
+Executes SQLite SELECT queries for one external caller against the tables that caller's approved share allows. Only the shared agent is given this tool.
+
+**Input:** `queries` — an array of 1–5 SQLite `SELECT` statements (or CTEs ending in `SELECT`).
+
+**Output:** the same shape as `execute_sql`.
+
+**Notes:**
+- The caller is resolved from the authenticated request context, never from prompt text.
+- Each statement must be a single read-only query and may only reference tables in the caller's allowlist; otherwise the tool rejects it and returns the approved policy text so the agent can explain the limit.
+
+### `get_share_policy`
+
+Returns the current external caller's approved share: friendly share name, human-readable policy text, and allowed tables. Only the shared agent is given this tool.
+
+**Input:** none.
+
+**Output:** a JSON object with `share`, `policy`, and `allowedTables`.
+
+### `ask_another_agent`
+
+Asks another person's Evelyn agent a question over A2A. Only the internal query agent is given this tool.
+
+**Input:** `agentName` — the friendly name of a known external peer, or empty to list the peers that can be asked; `question` — the natural-language question to forward.
+
+**Output:** a JSON object with `agent` and `answer`, or the list of known peers for a discovery call.
+
+**Notes:**
+- Peer endpoints and API keys come from `ExternalPeer` in `management.db`, so credentials never reach the prompt or the model's arguments.
+
 ## Privacy Filter
 
 **Key:** `privacy-filter`  
@@ -291,12 +322,29 @@ Scheduling note: contact rollup should run after contact enrichment and after an
 **Key:** `query`  
 **Type:** `Query`  
 **System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
-**Tools:** `execute_sql`
+**Tools:** `execute_sql`, `ask_another_agent`
 
-The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
+The internal conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
 
 **Input:** a natural-language question from the user.
 
 **Output:** free-text assistant response, for example:
 
 > You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.
+
+## Share
+
+**Key:** `share`  
+**Type:** `Query`  
+**System prompt:** [`Prompts/share-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/share-system-prompt.md)  
+**Tools:** `execute_sql_restricted`, `get_share_policy`
+
+The conversational agent for external callers, served on the separate `/api/a2a/share` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
+
+Enforcement does not depend on the prompt: the caller is authenticated by API key at the HTTP layer, the approved share is loaded from `ShareGrant` in `management.db`, and `execute_sql_restricted` rejects any statement that is not a single read-only query over the allowed tables.
+
+**Input:** a natural-language question from the external caller.
+
+**Output:** free-text assistant response, for example:
+
+> Ada Lovelace and Grace Hopper are in the contacts shared with you. Interaction history is not part of your share.

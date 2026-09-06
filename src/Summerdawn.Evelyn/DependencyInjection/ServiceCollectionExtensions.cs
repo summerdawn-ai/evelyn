@@ -6,20 +6,24 @@ using Azure.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 
 using Polly;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Management;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Sharing;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -67,6 +71,7 @@ public static class ServiceCollectionExtensions
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
         string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
+        string managementDatabasePath = Path.Combine(dataDirectory, "management.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
         string? apifyApiKey = options.Connectors.Apify.ApiKey;
@@ -82,6 +87,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
+                sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+
+        // Sharing metadata lives in its own management database so share grants and peers stay separate from personal data.
+        services.AddDbContextFactory<EvelynManagementDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(managementDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
@@ -102,6 +112,11 @@ public static class ServiceCollectionExtensions
         // --- Register the agent layer. ---
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
+
+        // --- Register sharing. Hosts that authenticate share callers replace IShareContext with their own implementation. ---
+        services.TryAddSingleton<IShareContext, UnauthenticatedShareContext>();
+        services.AddSingleton<IShareProfileProvider, ShareProfileProvider>();
+        services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);
 
         // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => options.Connectors.Microsoft.Credential.CreateCredential());

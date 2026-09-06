@@ -4,15 +4,16 @@ SQLite persistence layer for Evelyn, containing the raw import repository, the E
 
 ## Overview
 
-Evelyn currently uses three local SQLite databases:
+Evelyn currently uses four local SQLite databases:
 
 | File | Purpose |
 |---|---|
 | `raw.db` | Imported Microsoft and LinkedIn source material |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
+| `management.db` | Sharing metadata: approved share grants and known external peer agents |
 
-The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived and shared databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived, shared, and management databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`, `EvelynManagementDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
 For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
@@ -23,8 +24,9 @@ Summerdawn.Evelyn.Database/
 ├── Raw/
 │   ├── Records/  # raw record types
 │   └── Sql/      # manifest-driven raw schema SQL
-├── Derived/  # EF Core derived entities, DbContext, and source SQL files
-└── Shared/   # EF Core shared-cache entities, DbContext, and source SQL files
+├── Derived/     # EF Core derived entities, DbContext, and source SQL files
+├── Shared/     # EF Core shared-cache entities, DbContext, and source SQL files
+└── Management/ # EF Core sharing-metadata entities, DbContext, and source SQL files
 ```
 
 ### Key Technologies
@@ -77,6 +79,17 @@ It currently owns:
 
 - `LinkedInProfile`
 
+### Management Model
+
+`EvelynManagementDbContext` exposes the sharing-metadata database in `management.db` through EF Core.
+
+It currently owns:
+
+- `ShareGrant` — one approved share per external caller, with its friendly name, API key, human-readable policy text, and the comma-separated allowlist of derived tables the share may read
+- `ExternalPeer` — one known external agent per row, with its friendly name, API key, A2A endpoint URL, and the last known policy that peer granted
+
+Sharing metadata is kept out of `derived.db` so credentials and grants never sit next to the personal data they protect.
+
 ### Shared Helpers
 
 `EvelynDbContextBase` provides manifest-driven schema creation, migration execution, and read-only SQL helpers for the EF Core databases.
@@ -123,3 +136,11 @@ The database project itself does not own user-facing configuration. The host pro
 3. Expose the set on `EvelynSharedDbContext`.
 4. Update `Shared\schema.json`.
 5. Update `Shared\migrations.json` only when you are explicitly asked to add a production migration.
+
+### Management Tables
+
+1. Add a `.sql` file under `Management\Sql\`.
+2. Add or update the matching entity type under `Management\Entities\`.
+3. Expose the set on `EvelynManagementDbContext`.
+4. Update `Management\schema.json`.
+5. Update `Management\migrations.json` only when you are explicitly asked to add a production migration.
