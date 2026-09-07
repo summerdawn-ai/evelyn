@@ -27,29 +27,18 @@ internal static class ExecuteSqlToolHandler
         var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynDerivedDbContext>>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(ExecuteSqlToolHandler)) ?? NullLogger.Instance;
 
-        async Task<string> ExecuteSql(string[] queries, CancellationToken cancellationToken)
+        async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
         {
-            if (queries is not { Length: >= 1 and <= 5 })
-            {
-                throw new ArgumentException("queries must contain between 1 and 5 SQL statements.");
-            }
-
             await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var results = new List<object>(queries.Length);
-            foreach (string query in queries)
-            {
-                logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
-                var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
-                results.Add(rows);
-            }
-
-            return JsonSerializer.Serialize(new { results }, RowSerializerOptions);
+            logger.LogDebug("Agent execute_sql statement:{NewLine}{Query}", Environment.NewLine, query);
+            var rows = await dbContext.ExecuteReadOnlyQueryAsync(query, cancellationToken);
+            return JsonSerializer.Serialize(rows, RowSerializerOptions);
         }
 
         const string executeSqlDescription =
-            "Execute up to 5 SQLite SELECT queries (or CTEs) against the Evelyn derived database. "
-            + "The 'queries' parameter is an array of 1–5 SQLite SELECT statements. "
-            + "Returns a JSON object with a 'results' array, where each element is the JSON array of row objects for the corresponding query.";
+            "Execute exactly one SQLite SELECT query (or CTE) against the Evelyn derived database. "
+            + "The 'query' parameter must be one valid SQLite SELECT statement. "
+            + "Returns a JSON array of row objects.";
 
         return AIFunctionFactory.Create(ExecuteSql, name: "execute_sql", description: executeSqlDescription);
     }
