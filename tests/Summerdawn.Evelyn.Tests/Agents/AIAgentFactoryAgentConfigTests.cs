@@ -5,11 +5,11 @@ namespace Summerdawn.Evelyn.Tests.Agents;
 public sealed class AIAgentFactoryAgentConfigTests
 {
     [Fact]
-    public void ShareAgent_UsesOnlyRestrictedShareTools()
+    public void ShareAgent_UsesOnlyItsConfiguredTools()
     {
         var shareConfig = AIAgentFactory.AgentConfigs[AgentKeys.Share];
 
-        Assert.Equal(["execute_sql_restricted", "get_share_policy"], shareConfig.Tools);
+        Assert.Equal(["execute_sql", "get_share_policy"], shareConfig.Tools);
         Assert.Equal("Prompts/share-system-prompt.md", shareConfig.SystemPromptFile);
     }
 

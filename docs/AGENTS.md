@@ -24,26 +24,13 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 - Multiple independent queries can be issued as separate tool calls in the same turn.
 - A query failure propagates a framework-level error for that tool call.
 
-### `execute_sql_restricted`
-
-Executes SQLite SELECT queries for one external caller against the tables that caller's approved share allows. Only the shared agent is given this tool.
-
-**Input:** `queries` — an array of 1–5 SQLite `SELECT` statements (or CTEs ending in `SELECT`).
-
-**Output:** the same shape as `execute_sql`.
-
-**Notes:**
-- The caller is resolved from the authenticated request context, never from prompt text.
-- Each statement must be a single read-only query. SQLite reports which tables the compiled query actually opens, and every one of them must be in the caller's allowlist; otherwise the tool rejects the query and returns the approved policy text so the agent can explain the limit.
-- Because the check follows what the engine reads, it also covers comma joins, subqueries, and views. A view is only readable when the tables behind it are allowed.
-
 ### `get_share_policy`
 
-Returns the current external caller's approved share: friendly share name, human-readable policy text, and allowed tables. Only the shared agent is given this tool.
+Returns the current external caller's approved share: friendly share name and human-readable policy text. Only the shared agent is given this tool.
 
 **Input:** none.
 
-**Output:** a JSON object with `share`, `policy`, and `allowedTables`.
+**Output:** a JSON object with `share` and `policy`.
 
 ### `ask_another_agent`
 
@@ -338,11 +325,11 @@ The internal conversational, tool-using agent. Answers natural-language question
 **Key:** `share`  
 **Type:** `Query`  
 **System prompt:** [`Prompts/share-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/share-system-prompt.md)  
-**Tools:** `execute_sql_restricted`, `get_share_policy`
+**Tools:** `execute_sql`, `get_share_policy`
 
 The conversational agent for external callers, served on the separate `/api/a2a/share` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
 
-Enforcement does not depend on the prompt: the caller is authenticated by API key at the HTTP layer, the approved share is loaded from `ShareGrant` in `management.db`, and `execute_sql_restricted` rejects any statement that is not a single read-only query over the allowed tables.
+The caller is authenticated by API key at the HTTP layer, and the approved share is loaded from `ShareGrant` in `management.db`. The share agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
 
 **Input:** a natural-language question from the external caller.
 

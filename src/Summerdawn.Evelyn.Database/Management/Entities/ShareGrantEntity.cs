@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Summerdawn.Evelyn.Database.Management;
 
 /// <summary>
-/// Represents one approved share that grants an external caller restricted read access to the derived database.
+/// Represents one approved share for an external caller.
 /// </summary>
 [Table("ShareGrant")]
 public sealed class ShareGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
@@ -31,18 +31,8 @@ public sealed class ShareGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     /// <summary>
     /// Gets or sets the approved human-readable policy text that describes what the share allows.
     /// </summary>
-    /// <remarks>
-    /// The policy text is the friendly explanation shown to external callers when a request falls outside the share.
-    /// It documents intent, while the enforced boundary is <see cref="AllowedTables"/>.
-    /// </remarks>
     [Required]
     public required string PolicyText { get; set; }
-
-    /// <summary>
-    /// Gets or sets the comma-separated list of derived database tables and views the share may read.
-    /// </summary>
-    [Required]
-    public required string AllowedTables { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -57,5 +47,5 @@ public sealed class ShareGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public DateTime LastUpdatedUtc { get; private set; }
 
     /// <inheritdoc />
-    public override string ToString() => $"ShareGrant {{ Name={Name}, AllowedTables={AllowedTables}, Id={Id} }}";
+    public override string ToString() => $"ShareGrant {{ Name={Name}, Id={Id} }}";
 }

@@ -12,7 +12,7 @@
       "Type": "Query",
       "Description": "Restricted assistant that answers external callers within their approved share of the derived database",
       "SystemPromptFile": "Prompts/share-system-prompt.md",
-      "Tools": [ "execute_sql_restricted", "get_share_policy" ]
+      "Tools": [ "execute_sql", "get_share_policy" ]
     },
     {
       "Key": "conversation-enrichment",

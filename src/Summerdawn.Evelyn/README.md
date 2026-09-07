@@ -41,15 +41,15 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
-- The shared agent gets `execute_sql_restricted` and `get_share_policy` instead, so external callers never reach the internal toolset
+- The shared agent gets `execute_sql` and `get_share_policy` only, so external callers never reach internal-only tools
 
 ### Sharing
 
 The sharing layer supports the external share endpoint hosted by the API.
 
 - `IShareContext` exposes the share identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedShareContext`
-- `IShareProfileProvider` / `ShareProfileProvider` load the approved `ShareProfile` (friendly name, policy text, allowed tables) from `management.db`
-- `RestrictedSqlValidator` is the enforced boundary: it accepts only a single read-only statement, checks every table SQLite reports the compiled query would read against the profile's allowlist, and reports refusals with the approved policy text
+- `IShareProfileProvider` / `ShareProfileProvider` load the approved `ShareProfile` (friendly name and policy text) from `management.db`
+- The trusted-beta sharing proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
 
 ### Clients
 

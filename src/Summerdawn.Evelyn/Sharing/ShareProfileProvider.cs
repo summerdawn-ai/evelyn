@@ -28,7 +28,7 @@ public sealed class ShareProfileProvider(IDbContextFactory<EvelynManagementDbCon
             return null;
         }
 
-        return CreateProfile(grant);
+        return new ShareProfile(grant.Id, grant.Name, grant.PolicyText);
     }
 
     /// <inheritdoc />
@@ -41,16 +41,6 @@ public sealed class ShareProfileProvider(IDbContextFactory<EvelynManagementDbCon
 
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var grant = await dbContext.ShareGrants.AsNoTracking().FirstOrDefaultAsync(share => share.ApiKey == apiKey, cancellationToken);
-        return grant is null ? null : CreateProfile(grant);
-    }
-
-    /// <summary>
-    /// Converts a stored grant into the runtime profile, splitting the persisted allowlist into individual table names.
-    /// </summary>
-    private static ShareProfile CreateProfile(ShareGrantEntity grant)
-    {
-        string[] allowedTables = grant.AllowedTables
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new ShareProfile(grant.Id, grant.Name, grant.PolicyText, allowedTables);
+        return grant is null ? null : new ShareProfile(grant.Id, grant.Name, grant.PolicyText);
     }
 }

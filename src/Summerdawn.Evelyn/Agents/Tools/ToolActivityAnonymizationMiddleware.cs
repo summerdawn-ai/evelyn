@@ -16,7 +16,6 @@ internal static class ToolActivityAnonymizationMiddleware
         new Dictionary<string, Func<AIContent, AIContent>>(StringComparer.OrdinalIgnoreCase)
         {
             ["execute_sql"] = ExecuteSqlToolHandler.Anonymize,
-            ["execute_sql_restricted"] = ExecuteSqlToolHandler.Anonymize,
         };
 
     /// <summary>

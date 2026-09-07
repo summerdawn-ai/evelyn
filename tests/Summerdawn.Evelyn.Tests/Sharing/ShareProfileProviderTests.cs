@@ -11,7 +11,6 @@ public sealed class ShareProfileProviderTests
         Name = "Charlie",
         ApiKey = "charlie-key",
         PolicyText = "Charlie may read my contacts, but not my interactions.",
-        AllowedTables = "Contact, ContactIdentity",
     };
 
     private static ShareProfileProvider CreateProvider(ManagementDatabaseFixture fixture, string? shareId) =>
@@ -29,7 +28,6 @@ public sealed class ShareProfileProviderTests
         Assert.NotNull(profile);
         Assert.Equal("Charlie", profile.Name);
         Assert.Equal("Charlie may read my contacts, but not my interactions.", profile.PolicyText);
-        Assert.Equal(["Contact", "ContactIdentity"], profile.AllowedTables);
     }
 
     [Theory]

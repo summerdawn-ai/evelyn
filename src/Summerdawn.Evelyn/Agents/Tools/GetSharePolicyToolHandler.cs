@@ -31,13 +31,13 @@ internal static class GetSharePolicyToolHandler
                 ?? throw new InvalidOperationException("This request has no approved share, so there is no policy to report.");
 
             return JsonSerializer.Serialize(
-                new { share = profile.Name, policy = profile.PolicyText, allowedTables = profile.AllowedTables },
+                new { share = profile.Name, policy = profile.PolicyText },
                 PolicySerializerOptions);
         }
 
         const string getSharePolicyDescription =
-            "Get the approved sharing policy for the current caller, including the friendly share name, the human-readable policy text, "
-            + "and the list of tables the caller may read. Use it to answer questions about what is shared and to explain refusals.";
+            "Get the approved sharing policy for the current caller, including the friendly share name and human-readable policy text. "
+            + "Use it to answer questions about what is shared.";
 
         return AIFunctionFactory.Create(GetSharePolicy, name: "get_share_policy", description: getSharePolicyDescription);
     }

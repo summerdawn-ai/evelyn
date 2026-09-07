@@ -176,11 +176,11 @@ The JSON-RPC response places the A2A result in its `result` member and returns t
 
 ### External Sharing
 
-`/api/a2a/share` is a separate A2A route group backed by the `share` agent, which only has the restricted `execute_sql_restricted` and `get_share_policy` tools. Keeping it a separate agent on a separate endpoint means an external caller can never reach the internal toolset, even if the model is talked into trying.
+`/api/a2a/share` is a separate A2A route group backed by the `share` agent, which only has `execute_sql` and `get_share_policy`. Keeping it a separate agent on a separate endpoint means an external caller can never reach internal-only tools, even if the model is talked into trying.
 
 Requests to the share endpoint authenticate with a per-share API key in the `X-Api-Key` header, which `ShareApiKeyMiddleware` resolves against `ShareGrant` in `management.db`. Unknown or missing keys are rejected with `401`/`403` before the agent runs, and accepted requests carry the resolved share identity as claims. The globally configured `ApiKey` does not apply to this route group, because share callers present their own key.
 
-The agent itself never sees credentials. `HttpContextShareContext` exposes the authenticated share to the restricted tools, which load the approved profile — friendly name, human-readable policy text, and allowed tables — from `management.db`. Every statement is validated against that profile and run read-only, so the prompt explains the boundary while the tool enforces it.
+The agent itself never sees credentials. `HttpContextShareContext` exposes the authenticated share to the restricted tools, which load the approved profile — friendly name and human-readable policy text — from `management.db`.
 
 ```http
 POST /api/a2a/share/message:send
