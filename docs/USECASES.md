@@ -29,21 +29,29 @@ This document collects concrete user-facing use cases and the product capabiliti
 
 ## Federation Use Cases
 
-| Use case | Required capabilities |
+
+### Grant
+
+| Use case | Granted policy |
 | --- | --- |
-| "Does Nathan know any recruiters?" | Contact federation |
-| "It says Nathan is connected to this person on LinkedIn - how?" | Contact federation; Browser extension |
-| "What exactly does Nathan know about this person on LinkedIn?" | Query federation (Agent2Agent); Browser extension |
-| "Who does Nathan know that's interested in AI and startups?" | Query federation (Agent2Agent) |
+| "Give Nathan access to my business contacts for the next month." | Access to contacts categorized as 'Professional', with expiration date |
+
+### Read
+
+| Use case | Required policy |
+| --- | --- |
+| "Does Nathan know any recruiters?" | Access to contacts and contact categorization needed to identify recruiters |
+| "Are any of my peers friends with investors? Give me their contact details" | Access to contacts, contact categorization, contact strength, contact identities |
 
 ## Claw Use Cases
 
-| Use case | Required capabilities |
+| Use case | Required skills |
 | --- | --- |
-| Execute all core use cases above | API access or Agent2Agent |
-| "I see on his calendar that Bjorn has free time on Wednesday, let me check who he could have lunch with" | Calendar access; API access or Agent2Agent |
-| "I see on his calendar that Bjorn had lunch with Marco, let me ask him what they talked about so I can update the history" | Calendar access; Agent2Agent |
-| "I see in Evelyn that a bunch of contacts were updated with additional notes and interests. Let me update the Microsoft contacts to reflect this." | API access or Agent2Agent; Contact access (write) |
+| Execute all core use cases above | Evelyn |
+| "Find my five most important recruiters on Evelyn, and draft an email to them that I'm looking for a new project." | Evelyn; Email draft |
+| _I see on his calendar that Bjorn has free time on Wednesday, let me check who he could have lunch with._ | Calendar read; Evelyn |
+| _I see on his calendar that Bjorn had lunch with Marco, let me ask him what they talked about so I can update the history._ | Calendar read; Evelyn |
+| _I see in Evelyn that a bunch of contacts were updated with additional notes and interests. Let me update the Microsoft contacts to reflect this._ | Evelyn; Contacts write |
 
 ## Out-of-Scope Use Cases
 
