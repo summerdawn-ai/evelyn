@@ -14,15 +14,15 @@ Model selection is not part of the agent definition in `agents.json`. Each `Type
 
 ### `execute_sql`
 
-Executes SQLite SELECT queries against the derived database. All agents that use this tool share the same implementation registered in `AIAgentFactory`.
+Executes a SQLite SELECT query (or CTE) against the derived database. All agents that use this tool share the same implementation registered in `AIAgentFactory`.
 
-**Input:** `queries` — an array of 1–5 SQLite `SELECT` statements (or CTEs ending in `SELECT`).
+**Input:** `query` — a valid SQLite `SELECT` statement.
 
-**Output:** a JSON object with a `results` array, where each element is the JSON array of row objects for the corresponding query, in the same order as the input.
+**Output:** a JSON array of row objects.
 
 **Notes:**
-- The database context executes each query individually; batching is handled at the agent-tool layer.
-- Any query that fails propagates a framework-level error for the entire tool call.
+- Multiple independent queries can be issued as separate tool calls in the same turn.
+- A query failure propagates a framework-level error for that tool call.
 
 ## Privacy Filter
 
