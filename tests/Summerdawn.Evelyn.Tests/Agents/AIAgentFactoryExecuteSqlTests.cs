@@ -28,42 +28,26 @@ public sealed class AIAgentFactoryExecuteSqlTests
     }
 
     [Fact]
-    public async Task ExecuteSql_SingleQuery_ReturnsOneResultEntry()
+    public async Task ExecuteSql_SingleQuery_ReturnsRows()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext);
-        var args = new AIFunctionArguments { ["queries"] = new[] { "SELECT 1 AS n" } };
+        var args = new AIFunctionArguments { ["query"] = "SELECT 1 AS n" };
 
         var root = ParseToolResult(await function.InvokeAsync(args));
 
-        Assert.Equal(1, root.GetProperty("results").GetArrayLength());
+        Assert.Equal(1, root.GetArrayLength());
+        Assert.Equal(1, root[0].GetProperty("n").GetInt32());
     }
 
     [Fact]
-    public async Task ExecuteSql_MultipleQueries_ReturnsOneResultEntryPerQuery()
+    public async Task ExecuteSql_RequiresSingleQueryArgument()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext);
-        var args = new AIFunctionArguments
-        {
-            ["queries"] = new[] { "SELECT 1 AS n", "SELECT 2 AS n", "SELECT 3 AS n" }
-        };
-
-        var root = ParseToolResult(await function.InvokeAsync(args));
-
-        Assert.Equal(3, root.GetProperty("results").GetArrayLength());
-    }
-
-    [Fact]
-    public async Task ExecuteSql_MoreThanFiveQueries_ThrowsArgumentException()
-    {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        await using var dbContext = fixture.CreateDbContext();
-        var function = CreateTool(dbContext);
-        string[] queries = ["SELECT 1", "SELECT 2", "SELECT 3", "SELECT 4", "SELECT 5", "SELECT 6"];
-        var args = new AIFunctionArguments { ["queries"] = queries };
+        var args = new AIFunctionArguments { ["queries"] = new[] { "SELECT 1", "SELECT 2" } };
 
         await Assert.ThrowsAsync<ArgumentException>(() => function.InvokeAsync(args).AsTask());
     }
