@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS ShareGrant (
+CREATE TABLE IF NOT EXISTS FederationGrant (
     Id             TEXT NOT NULL PRIMARY KEY,
     Name           TEXT NOT NULL,
     ApiKey         TEXT NOT NULL,
@@ -7,5 +7,5 @@ CREATE TABLE IF NOT EXISTS ShareGrant (
     LastUpdatedUtc TEXT NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS UX_ShareGrant_ApiKey
-    ON ShareGrant(ApiKey);
+CREATE UNIQUE INDEX IF NOT EXISTS UX_FederationGrant_ApiKey
+    ON FederationGrant(ApiKey);

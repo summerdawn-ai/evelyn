@@ -5,12 +5,12 @@ namespace Summerdawn.Evelyn.Tests.Agents;
 public sealed class AIAgentFactoryAgentConfigTests
 {
     [Fact]
-    public void ShareAgent_UsesOnlyItsConfiguredTools()
+    public void FederatedQueryAgent_UsesOnlyItsConfiguredTools()
     {
-        var shareConfig = AIAgentFactory.AgentConfigs[AgentKeys.Share];
+        var federatedQueryConfig = AIAgentFactory.AgentConfigs[AgentKeys.FederatedQuery];
 
-        Assert.Equal(["execute_sql", "get_share_policy"], shareConfig.Tools);
-        Assert.Equal("Prompts/share-system-prompt.md", shareConfig.SystemPromptFile);
+        Assert.Equal(["execute_sql", "get_grant_policy"], federatedQueryConfig.Tools);
+        Assert.Equal("Prompts/federated-query-system-prompt.md", federatedQueryConfig.SystemPromptFile);
     }
 
     [Fact]

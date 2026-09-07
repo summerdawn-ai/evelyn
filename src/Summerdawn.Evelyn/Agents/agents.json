@@ -8,11 +8,11 @@
       "Tools": [ "execute_sql", "ask_another_agent" ]
     },
     {
-      "Key": "share",
+      "Key": "federated-query-agent",
       "Type": "Query",
-      "Description": "Restricted assistant that answers external callers within their approved share of the derived database",
-      "SystemPromptFile": "Prompts/share-system-prompt.md",
-      "Tools": [ "execute_sql", "get_share_policy" ]
+      "Description": "Federated query assistant that answers external callers within their approved federation grant of the derived database",
+      "SystemPromptFile": "Prompts/federated-query-system-prompt.md",
+      "Tools": [ "execute_sql", "get_grant_policy" ]
     },
     {
       "Key": "conversation-enrichment",

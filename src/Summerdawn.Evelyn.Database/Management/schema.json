@@ -1,4 +1,4 @@
 [
-  "Sql/ShareGrant.sql",
-  "Sql/ExternalPeer.sql"
+  "Sql/FederationGrant.sql",
+  "Sql/FederationPeer.sql"
 ]

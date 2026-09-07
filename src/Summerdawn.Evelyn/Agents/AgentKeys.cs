@@ -11,9 +11,9 @@ public static class AgentKeys
     public const string Query = "query";
 
     /// <summary>
-    /// Identifies the shared agent that answers external callers within their approved share.
+    /// Identifies the federated query agent that answers external callers within their approved federation grant.
     /// </summary>
-    public const string Share = "share";
+    public const string FederatedQuery = "federated-query-agent";
 
     /// <summary>
     /// Identifies the conversation-enrichment agent that summarizes clean conversations and extracts reusable topics.

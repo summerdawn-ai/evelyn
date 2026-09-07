@@ -28,7 +28,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["execute_sql"] = ExecuteSqlToolHandler.Create,
-            ["get_share_policy"] = GetSharePolicyToolHandler.Create,
+            ["get_grant_policy"] = GetGrantPolicyToolHandler.Create,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create
         };
 

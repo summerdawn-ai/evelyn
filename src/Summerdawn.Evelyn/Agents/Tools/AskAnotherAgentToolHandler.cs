@@ -38,7 +38,7 @@ internal static class AskAnotherAgentToolHandler
         async Task<string> AskAnotherAgent(string? agentName, string? question, CancellationToken cancellationToken)
         {
             await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var peers = await dbContext.ExternalPeers.AsNoTracking().ToListAsync(cancellationToken);
+            var peers = await dbContext.FederationPeers.AsNoTracking().ToListAsync(cancellationToken);
 
             // An empty agent name is the discovery call: report who can be asked without exposing any credential.
             if (string.IsNullOrWhiteSpace(agentName))
@@ -88,7 +88,7 @@ internal static class AskAnotherAgentToolHandler
             "Ask another person's Evelyn agent a question over the A2A protocol. "
             + "The 'agentName' parameter is the friendly name of a known external agent; leave it empty to list the agents that can be asked. "
             + "The 'question' parameter is the natural-language question to forward. "
-            + "The other agent only shares what its owner approved, so a refusal is a normal answer.";
+            + "The other agent only exposes what its owner approved through federation, so a refusal is a normal answer.";
 
         return AIFunctionFactory.Create(AskAnotherAgent, name: "ask_another_agent", description: askAnotherAgentDescription);
     }

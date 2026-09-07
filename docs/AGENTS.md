@@ -24,13 +24,13 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 - Multiple independent queries can be issued as separate tool calls in the same turn.
 - A query failure propagates a framework-level error for that tool call.
 
-### `get_share_policy`
+### `get_grant_policy`
 
-Returns the current external caller's approved share: friendly share name and human-readable policy text. Only the shared agent is given this tool.
+Returns the current external caller's approved federation grant: friendly grant name and human-readable policy text. Only the federated query agent is given this tool.
 
 **Input:** none.
 
-**Output:** a JSON object with `share` and `policy`.
+**Output:** a JSON object with `grant` and `policy`.
 
 ### `ask_another_agent`
 
@@ -41,7 +41,7 @@ Asks another person's Evelyn agent a question over A2A. Only the internal query 
 **Output:** a JSON object with `agent` and `answer`, or the list of known peers for a discovery call.
 
 **Notes:**
-- Peer endpoints and API keys come from `ExternalPeer` in `management.db`, so credentials never reach the prompt or the model's arguments.
+- Peer endpoints and API keys come from `FederationPeer` in `management.db`, so credentials never reach the prompt or the model's arguments.
 
 ## Privacy Filter
 
@@ -320,19 +320,19 @@ The internal conversational, tool-using agent. Answers natural-language question
 
 > You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.
 
-## Share
+## Federated Query Agent
 
-**Key:** `share`  
+**Key:** `federated-query-agent`
 **Type:** `Query`  
-**System prompt:** [`Prompts/share-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/share-system-prompt.md)  
-**Tools:** `execute_sql`, `get_share_policy`
+**System prompt:** [`Prompts/federated-query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/federated-query-system-prompt.md)
+**Tools:** `execute_sql`, `get_grant_policy`
 
-The conversational agent for external callers, served on the separate `/api/a2a/share` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
+The `federated-query-agent` answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
 
-The caller is authenticated by API key at the HTTP layer, and the approved share is loaded from `ShareGrant` in `management.db`. The share agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
+The caller is authenticated by API key at the HTTP layer, and the approved federation grant is loaded from `FederationGrant` in `management.db`. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
 
 **Input:** a natural-language question from the external caller.
 
 **Output:** free-text assistant response, for example:
 
-> Ada Lovelace and Grace Hopper are in the contacts shared with you. Interaction history is not part of your share.
+> Ada Lovelace and Grace Hopper are in the contacts available through your federation grant. Interaction history is not part of the grant.

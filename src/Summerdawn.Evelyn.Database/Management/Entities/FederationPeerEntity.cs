@@ -4,35 +4,40 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Summerdawn.Evelyn.Database.Management;
 
 /// <summary>
-/// Represents one approved share for an external caller.
+/// Represents one federation peer agent that this Evelyn instance may query over A2A.
 /// </summary>
-[Table("ShareGrant")]
-public sealed class ShareGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
+[Table("FederationPeer")]
+public sealed class FederationPeerEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
-    /// Gets or sets the unique identifier of the share grant.
+    /// Gets or sets the unique identifier of the peer row.
     /// </summary>
     [Key]
     [Required]
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the friendly name of the share, for example the name of the person it was granted to.
+    /// Gets or sets the friendly name used to address the peer, for example the name of its owner.
     /// </summary>
     [Required]
     public required string Name { get; set; }
 
     /// <summary>
-    /// Gets or sets the API key that identifies the external caller of this share.
+    /// Gets or sets the API key this instance presents when calling the peer.
     /// </summary>
     [Required]
     public required string ApiKey { get; set; }
 
     /// <summary>
-    /// Gets or sets the approved human-readable policy text that describes what the share allows.
+    /// Gets or sets the base URL of the peer A2A endpoint.
     /// </summary>
     [Required]
-    public required string PolicyText { get; set; }
+    public required string EndpointUrl { get; set; }
+
+    /// <summary>
+    /// Gets or sets the last known human-readable policy the peer granted to this instance.
+    /// </summary>
+    public string? PolicyText { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -47,5 +52,5 @@ public sealed class ShareGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public DateTime LastUpdatedUtc { get; private set; }
 
     /// <inheritdoc />
-    public override string ToString() => $"ShareGrant {{ Name={Name}, Id={Id} }}";
+    public override string ToString() => $"FederationPeer {{ Name={Name}, EndpointUrl={EndpointUrl}, Id={Id} }}";
 }

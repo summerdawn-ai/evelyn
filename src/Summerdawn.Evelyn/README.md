@@ -19,7 +19,7 @@ Summerdawn.Evelyn/
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
 ├── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
-└── Sharing/               # Share context, approved share profiles, and restricted-SQL validation
+└── Federation/            # Federation context and approved federation grants
 ```
 
 ### Key Technologies
@@ -41,15 +41,15 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
-- The shared agent gets `execute_sql` and `get_share_policy` only, so external callers never reach internal-only tools
+- The federated query agent gets `execute_sql` and `get_grant_policy` only, so external callers never reach internal-only tools
 
-### Sharing
+### Federation
 
-The sharing layer supports the external share endpoint hosted by the API.
+The federation layer supports the external federation endpoint hosted by the API.
 
-- `IShareContext` exposes the share identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedShareContext`
-- `IShareProfileProvider` / `ShareProfileProvider` load the approved `ShareProfile` (friendly name and policy text) from `management.db`
-- The trusted-beta sharing proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
+- `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
+- `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `management.db`
+- The trusted-beta federation proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
 
 ### Clients
 

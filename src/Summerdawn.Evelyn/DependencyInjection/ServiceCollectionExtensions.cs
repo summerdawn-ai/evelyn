@@ -20,10 +20,10 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Management;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
+using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 using Summerdawn.Evelyn.Refinement;
-using Summerdawn.Evelyn.Sharing;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -89,7 +89,7 @@ public static class ServiceCollectionExtensions
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
-        // Sharing metadata lives in its own management database so share grants and peers stay separate from personal data.
+        // Federation metadata lives in its own management database so grants and peers stay separate from personal data.
         services.AddDbContextFactory<EvelynManagementDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(managementDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
@@ -113,9 +113,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // --- Register sharing. Hosts that authenticate share callers replace IShareContext with their own implementation. ---
-        services.TryAddSingleton<IShareContext, UnauthenticatedShareContext>();
-        services.AddSingleton<IShareProfileProvider, ShareProfileProvider>();
+        // --- Register federation. Hosts that authenticate federation callers replace IFederationContext with their own implementation. ---
+        services.TryAddSingleton<IFederationContext, UnauthenticatedFederationContext>();
+        services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
         services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);
 
         // --- Register import clients, auth, and retry policies. ---

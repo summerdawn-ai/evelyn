@@ -4,40 +4,35 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Summerdawn.Evelyn.Database.Management;
 
 /// <summary>
-/// Represents one external peer agent that this Evelyn instance may query over A2A.
+/// Represents one approved federation grant for an external caller.
 /// </summary>
-[Table("ExternalPeer")]
-public sealed class ExternalPeerEntity : IHasCreatedUtc, IHasLastUpdatedUtc
+[Table("FederationGrant")]
+public sealed class FederationGrantEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
-    /// Gets or sets the unique identifier of the peer row.
+    /// Gets or sets the unique identifier of the federation grant.
     /// </summary>
     [Key]
     [Required]
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the friendly name used to address the peer, for example the name of its owner.
+    /// Gets or sets the friendly name of the federation grant, for example the name of the person it was granted to.
     /// </summary>
     [Required]
     public required string Name { get; set; }
 
     /// <summary>
-    /// Gets or sets the API key this instance presents when calling the peer.
+    /// Gets or sets the API key that identifies the external caller for this federation grant.
     /// </summary>
     [Required]
     public required string ApiKey { get; set; }
 
     /// <summary>
-    /// Gets or sets the base URL of the peer A2A endpoint.
+    /// Gets or sets the approved human-readable policy text that describes what the federation grant allows.
     /// </summary>
     [Required]
-    public required string EndpointUrl { get; set; }
-
-    /// <summary>
-    /// Gets or sets the last known human-readable policy the peer granted to this instance.
-    /// </summary>
-    public string? PolicyText { get; set; }
+    public required string PolicyText { get; set; }
 
     /// <summary>
     /// Gets the UTC timestamp when the entity row was created.
@@ -52,5 +47,5 @@ public sealed class ExternalPeerEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public DateTime LastUpdatedUtc { get; private set; }
 
     /// <inheritdoc />
-    public override string ToString() => $"ExternalPeer {{ Name={Name}, EndpointUrl={EndpointUrl}, Id={Id} }}";
+    public override string ToString() => $"FederationGrant {{ Name={Name}, Id={Id} }}";
 }
