@@ -149,7 +149,13 @@
 
         public string? ToolCallId { get; set; }
 
+        public string? ToolCallName { get; set; }
+
+        public string? ToolAgentName { get; set; }
+
         public string? ToolLabel { get; set; }
+
+        public string? ToolArguments { get; set; }
 
         public string? ToolResult { get; set; }
 
@@ -387,6 +393,9 @@
             case "TOOL_CALL_END":
                 MarkToolActivityComplete(conversation, streamEvent.ToolCallId);
                 break;
+            case "TOOL_CALL_ARGS":
+                UpdateToolActivityArguments(conversation, streamEvent);
+                break;
             case "TOOL_CALL_RESULT":
                 UpdateToolActivityResult(conversation, streamEvent);
                 break;
@@ -535,15 +544,71 @@
         {
             Kind = ToolActivityKind,
             ToolCallId = streamEvent.ToolCallId,
-            ToolLabel = GetToolLabel(streamEvent.ToolCallName),
+            ToolCallName = streamEvent.ToolCallName,
+            ToolAgentName = TryGetToolArgument(streamEvent.Content, "agentName"),
+            ToolLabel = GetToolLabel(streamEvent.ToolCallName, streamEvent.Content),
+            ToolArguments = streamEvent.Content,
         });
 
     }
 
-    private static string GetToolLabel(string? toolCallName)
-        => toolCallName is "execute_sql" or "database_query"
-            ? "Checking the database"
-            : "Working on it";
+    private static string GetToolLabel(string? toolCallName, string? content)
+    {
+        if (toolCallName is "execute_sql" or "database_query")
+        {
+            return "Checking the database...";
+        }
+
+        if (toolCallName is "ask_another_agent")
+        {
+            string? agentName = TryGetToolArgument(content, "agentName");
+            return string.IsNullOrWhiteSpace(agentName)
+                ? "Asking another agent"
+                : $"Asking {agentName}...";
+        }
+
+        return "Working on it";
+    }
+
+    private static void UpdateToolActivityArguments(ConversationState conversation, EvelynApiClient.AgentStreamEvent streamEvent)
+    {
+        ChatActivity? activity = FindActivity(conversation, ToolActivityKind, streamEvent.ToolCallId);
+        if (activity is null || string.IsNullOrEmpty(streamEvent.Delta))
+        {
+            return;
+        }
+
+        activity.ToolArguments += streamEvent.Delta;
+        if (activity.ToolCallName is "ask_another_agent")
+        {
+            string? agentName = TryGetToolArgument(activity.ToolArguments, "agentName");
+            if (!string.IsNullOrWhiteSpace(agentName))
+            {
+                activity.ToolAgentName = agentName;
+                activity.ToolLabel = $"Asking {agentName}...";
+            }
+        }
+    }
+
+    private static string? TryGetToolArgument(string? content, string argumentName)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return document.RootElement.TryGetProperty(argumentName, out var value)
+                ? value.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static void MarkToolActivityComplete(ConversationState conversation, string? toolCallId)
     {
@@ -559,12 +624,29 @@
         ChatActivity? activity = FindActivity(conversation, ToolActivityKind, streamEvent.ToolCallId);
         if (activity is not null)
         {
-            activity.ToolResult = activity.ToolLabel == "Checking the database"
+            activity.ToolResult = activity.ToolCallName is "execute_sql" or "database_query"
                 ? "Got database results"
-                : "Completed";
+                : activity.ToolCallName is "ask_another_agent"
+                    ? GetExternalToolResultLabel(activity, streamEvent.Content)
+                    : "Completed";
             activity.IsComplete = true;
         }
     }
+
+    private static string GetExternalToolResultLabel(ChatActivity activity, string? content)
+    {
+        string agentDescription = string.IsNullOrWhiteSpace(activity.ToolAgentName)
+            ? "another agent"
+            : activity.ToolAgentName;
+
+        return IsFailedToolResult(content)
+            ? $"Failed to get response from {agentDescription}"
+            : $"Got response from {agentDescription}";
+    }
+
+    private static bool IsFailedToolResult(string? content)
+        => string.IsNullOrWhiteSpace(content)
+            || content.TrimStart().StartsWith("Error:", StringComparison.OrdinalIgnoreCase);
 
     private static ChatActivity? FindActivity(ConversationState conversation, string kind, string? id)
         => conversation.Messages.LastOrDefault(activity =>
