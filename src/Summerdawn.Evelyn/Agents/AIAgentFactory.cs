@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
+using Summerdawn.Evelyn.Agents.Middleware;
 using Summerdawn.Evelyn.Agents.Tools;
 
 namespace Summerdawn.Evelyn.Agents;
@@ -15,6 +16,10 @@ namespace Summerdawn.Evelyn.Agents;
 /// <c>Evelyn:Agents:Types</c>. Tool implementations are registered in code and composed per
 /// agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
+/// <remarks>
+/// Configured prompt additions are loaded immediately before an agent run and passed as system
+/// messages. This keeps application and request data current without rebuilding long-lived agents.
+/// </remarks>
 public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAgentFactory
 {
     private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
@@ -22,14 +27,25 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    // Tool definitions: each lambda closes over deps resolved from the caller's scoped IServiceProvider.
-    // Adding a new tool: add an entry here and reference it by key in agents.json.
+    /// <summary>
+    /// Dictionary of available tool factories keyed by tool name.
+    /// Each factory receives an IServiceProvider and returns an AIFunction instance.
+    /// </summary>
     internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["execute_sql"] = ExecuteSqlToolHandler.Create,
-            ["get_grant_policy"] = GetGrantPolicyToolHandler.Create,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create
+        };
+
+    /// <summary>
+    /// Dictionary of available system-message builders keyed by configured message name.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<IServiceProvider, CancellationToken, Task<ChatMessage>>> SystemMessageBuilders =
+        new Dictionary<string, Func<IServiceProvider, CancellationToken, Task<ChatMessage>>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["federation_peers"] = FederationSystemMessageBuilder.BuildPeersMessageAsync,
+            ["federation_grant"] = FederationSystemMessageBuilder.BuildGrantMessageAsync
         };
 
     // Loaded once from the embedded agents.json at class initialization.
@@ -43,12 +59,17 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             throw new KeyNotFoundException($"No agent defined for key '{key}'. Check agents.json.");
         }
 
+        // Resolve the (singleton) system prompt for the agent based on its configuration.
         string systemPrompt = ResolveSystemPrompt(config);
 
+        // Resolve the system-message builders configured for this agent.
+        var systemMessageBuilders = config.SystemMessages
+            .Select(messageName => (Func<CancellationToken, Task<ChatMessage>>)(cancellationToken => SystemMessageBuilders[messageName](scopedServices, cancellationToken)))
+            .ToArray();
+
+        // Resolve the (singleton) tools for the agent based on its configuration.
         var tools = config.Tools
-            .Select(toolKey => Tools.TryGetValue(toolKey, out var factory)
-                ? factory(scopedServices)
-                : throw new KeyNotFoundException($"Tool '{toolKey}' referenced by agent '{key}' is not registered in {nameof(AIAgentFactory)}."))
+            .Select(toolKey => Tools[toolKey](scopedServices))
             .ToArray();
 
         var chatClient = chatClientFactory.CreateChatClient(config.Type);
@@ -76,12 +97,18 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             },
             services: scopedServices);
 
-        // Apply the same tool anonymization to every consumer so protocols and the legacy stream
-        // endpoint cannot diverge in what they expose to callers.
-        var loggingAgent = agent.AsBuilder().UseLogging().Build(scopedServices);
+        // Add current system messages before every agent invocation.
+        var systemMessageAgent = agent.AsBuilder()
+            .Use(runFunc: null, runStreamingFunc: new SystemMessageMiddleware(systemMessageBuilders).RunStreamingAsync)
+            .Build(scopedServices);
+
+        // Add the logging middleware to the agent's pipeline so that all tool activities
+        // and errors are logged.
+        var loggingAgent = systemMessageAgent.AsBuilder().UseLogging().Build(scopedServices);
         var projectedAgent = loggingAgent.AsBuilder()
             .Use(runFunc: null, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
             .Build(scopedServices);
+
         return Task.FromResult(projectedAgent);
     }
 

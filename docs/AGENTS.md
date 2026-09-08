@@ -2,7 +2,7 @@
 
 This document describes the LLM agents in Evelyn. An agent is the LLM-facing reasoning component — it is not responsible for loading data or writing results; that is the caller's job.
 
-Agent definitions (key, type, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs).
+Agent definitions (key, type, static system prompt, runtime system messages, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs).
 
 ## Agent Types
 
@@ -24,24 +24,17 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 - Multiple independent queries can be issued as separate tool calls in the same turn.
 - A query failure propagates a framework-level error for that tool call.
 
-### `get_grant_policy`
-
-Returns the current external caller's approved federation grant: friendly grant name and human-readable policy text. Only the federated query agent is given this tool.
-
-**Input:** none.
-
-**Output:** a JSON object with `grant` and `policy`.
-
 ### `ask_another_agent`
 
 Asks another person's Evelyn agent a question over A2A. Only the internal query agent is given this tool.
 
-**Input:** `agentName` — the friendly name of a known external peer, or empty to list the peers that can be asked; `question` — the natural-language question to forward; `conversationId` — an optional conversation identifier returned by an earlier call to the same peer.
+**Input:** `agentName` — the friendly name of an available external peer; `question` — the natural-language question to forward; `conversationId` — an optional conversation identifier returned by an earlier call to the same peer.
 
-**Output:** a JSON object with `agent`, `answer`, and `conversationId`, or the list of known peers for a discovery call.
+**Output:** a JSON object with `agent`, `answer`, and `conversationId`.
 
 **Notes:**
-- Peer endpoints and API keys come from `FederationPeer` in `app.db`, so credentials never reach the prompt or the model's arguments.
+- The query agent receives configured peer names and policy descriptions in a fresh runtime system message for every invocation, so it does not need a discovery tool call and peer changes take effect without an API restart. The peers are loaded from `FederationPeer` in `app.db`.
+- The responsibility for constructing the call to the other external peer is with the tool handler, not the agent, so the agent never sees the endpoint URL or credentials.
 
 ## Privacy Filter
 
@@ -312,7 +305,7 @@ Scheduling note: contact rollup should run after contact enrichment and after an
 **System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
 **Tools:** `execute_sql`, `ask_another_agent`
 
-The internal conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
+Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
 
 **Input:** a natural-language question from the user.
 
@@ -320,19 +313,17 @@ The internal conversational, tool-using agent. Answers natural-language question
 
 > You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.
 
-## Federated Query Agent
+## Federated Query
 
-**Key:** `federated-query-agent`
+**Key:** `federated-query`
 **Type:** `Query`  
 **System prompt:** [`Prompts/federated-query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/federated-query-system-prompt.md)
-**Tools:** `execute_sql`, `get_grant_policy`
+**Tools:** `execute_sql`
 
-The `federated-query-agent` answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
-
-The caller is authenticated by API key at the HTTP layer, and the approved federation grant is loaded from `FederationGrant` in `app.db`. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
+Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, and receives the caller's approved grant policy in a fresh runtime system message for every invocation. Its static system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
 
 **Input:** a natural-language question from the external caller.
 
 **Output:** free-text assistant response, for example:
 
-> Ada Lovelace and Grace Hopper are in the contacts available through your federation grant. Interaction history is not part of the grant.
+> Ada Lovelace and Grace Hopper are in Nathan's contacts. I do not have access to their interactions.

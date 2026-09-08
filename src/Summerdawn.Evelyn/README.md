@@ -41,7 +41,7 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
 - Prompts are embedded markdown resources under `Agents\Prompts`
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
-- The federated query agent gets `execute_sql` and `get_grant_policy` only, so external callers never reach internal-only tools
+- The federated query agent gets only `execute_sql`; its approved federation grant is added to its system prompt, so external callers never reach internal-only tools
 
 ### Federation
 

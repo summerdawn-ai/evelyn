@@ -24,11 +24,11 @@ Conversations work by having the API create a provider conversation for a first 
 
 Conversation sessions depend on provider support for persistent conversations; the API does not store session history. Currently, only the `FoundryProject` provider for Microsoft Foundry creates persistent conversations with a stable `conv_*` ID. When configured as a `Responses` provider, Foundry supports follow-up requests differently: each response returns a `resp_*` ID that can be used for the next follow-up, but changes on every response rather than identifying one stable conversation.
 
+Foundry retains the conversation's prior turns, while the agent's instructions, tool definitions, and response options are submitted with each follow-up request. This is intentional: these settings are request-scoped in the Responses API so they reliably apply to every turn rather than becoming mutable conversation state.
+
 Because a conversation ID represents existing conversation state, clients should treat it as sensitive. A future multi-user API must associate conversations with their users before accepting an ID to continue or read a conversation. It may also need persistent storage for each user's conversation list and history.
 
 ### Agent Protocols
-
-The API hosts two agents. The internal query agent has the full toolset and is served on `/api/agent` (AG-UI) and `/api/a2a` (A2A). The restricted `federated-query-agent` is served only on `/api/a2a/federation` and is meant for external callers; see [External Federation](#external-federation).
 
 The API supports two agent protocols for the same named query agent:
 

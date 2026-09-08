@@ -35,26 +35,23 @@ internal static class AskAnotherAgentToolHandler
         var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(AskAnotherAgentToolHandler)) ?? NullLogger.Instance;
 
-        async Task<string> AskAnotherAgent(string? agentName, string? question, string? conversationId, CancellationToken cancellationToken)
+        async Task<string> AskAnotherAgent(string agentName, string question, string? conversationId, CancellationToken cancellationToken)
         {
-            await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-            var peers = await dbContext.FederationPeers.AsNoTracking().ToListAsync(cancellationToken);
-
-            // An empty agent name is the discovery call: report who can be asked without exposing any credential.
             if (string.IsNullOrWhiteSpace(agentName))
             {
-                return JsonSerializer.Serialize(
-                    new { peers = peers.Select(peer => new { peer.Name, policy = peer.PolicyText }) },
-                    ResponseSerializerOptions);
+                throw new ArgumentException("agentName is required and must name an available external agent.", nameof(agentName));
             }
-
-            var match = peers.FirstOrDefault(peer => string.Equals(peer.Name, agentName, StringComparison.OrdinalIgnoreCase))
-                ?? throw new ArgumentException($"No external agent named '{agentName}' is known. Known agents: {string.Join(", ", peers.Select(peer => peer.Name))}.", nameof(agentName));
 
             if (string.IsNullOrWhiteSpace(question))
             {
-                throw new ArgumentException("question is required when an agent name is provided.", nameof(question));
+                throw new ArgumentException("question is required.", nameof(question));
             }
+
+            await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            var match = await dbContext.FederationPeers
+                .AsNoTracking()
+                .SingleOrDefaultAsync(peer => EF.Functions.Collate(peer.Name, "NOCASE") == agentName, cancellationToken)
+                ?? throw new ArgumentException($"No external agent named '{agentName}' is currently available.", nameof(agentName));
 
             logger.LogInformation("Asking external agent {PeerName} at {PeerEndpoint} one question.", match.Name, match.EndpointUrl);
 
@@ -88,7 +85,7 @@ internal static class AskAnotherAgentToolHandler
 
         const string askAnotherAgentDescription =
             "Ask another person's Evelyn agent a question over the A2A protocol. "
-            + "The 'agentName' parameter is the friendly name of a known external agent; leave it empty to list the agents that can be asked. "
+            + "The 'agentName' parameter is the friendly name of an available external agent. "
             + "The 'question' parameter is the natural-language question to forward. "
             + "The optional 'conversationId' parameter resumes a previous conversation with the selected agent. "
             + "The other agent only exposes what its owner approved through federation, so a refusal is a normal answer.";
