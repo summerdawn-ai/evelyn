@@ -36,9 +36,9 @@ Returns the current external caller's approved federation grant: friendly grant 
 
 Asks another person's Evelyn agent a question over A2A. Only the internal query agent is given this tool.
 
-**Input:** `agentName` — the friendly name of a known external peer, or empty to list the peers that can be asked; `question` — the natural-language question to forward.
+**Input:** `agentName` — the friendly name of a known external peer, or empty to list the peers that can be asked; `question` — the natural-language question to forward; `conversationId` — an optional conversation identifier returned by an earlier call to the same peer.
 
-**Output:** a JSON object with `agent` and `answer`, or the list of known peers for a discovery call.
+**Output:** a JSON object with `agent`, `answer`, and `conversationId`, or the list of known peers for a discovery call.
 
 **Notes:**
 - Peer endpoints and API keys come from `FederationPeer` in `management.db`, so credentials never reach the prompt or the model's arguments.

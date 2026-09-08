@@ -35,7 +35,7 @@ internal static class AskAnotherAgentToolHandler
         var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(AskAnotherAgentToolHandler)) ?? NullLogger.Instance;
 
-        async Task<string> AskAnotherAgent(string? agentName, string? question, CancellationToken cancellationToken)
+        async Task<string> AskAnotherAgent(string? agentName, string? question, string? conversationId, CancellationToken cancellationToken)
         {
             await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
             var peers = await dbContext.FederationPeers.AsNoTracking().ToListAsync(cancellationToken);
@@ -67,6 +67,7 @@ internal static class AskAnotherAgentToolHandler
                     {
                         messageId = Guid.NewGuid().ToString("N"),
                         role = "ROLE_USER",
+                        contextId = conversationId,
                         parts = new[] { new { kind = "text", text = question } },
                     },
                 }),
@@ -81,27 +82,31 @@ internal static class AskAnotherAgentToolHandler
                 throw new InvalidOperationException($"The agent of '{match.Name}' rejected the request with status {(int)response.StatusCode}.");
             }
 
-            return JsonSerializer.Serialize(new { agent = match.Name, answer = ExtractText(body) }, ResponseSerializerOptions);
+            var peerResponse = ExtractResponse(body);
+            return JsonSerializer.Serialize(new { agent = match.Name, answer = peerResponse.Answer, peerResponse.ConversationId }, ResponseSerializerOptions);
         }
 
         const string askAnotherAgentDescription =
             "Ask another person's Evelyn agent a question over the A2A protocol. "
             + "The 'agentName' parameter is the friendly name of a known external agent; leave it empty to list the agents that can be asked. "
             + "The 'question' parameter is the natural-language question to forward. "
+            + "The optional 'conversationId' parameter resumes a previous conversation with the selected agent. "
             + "The other agent only exposes what its owner approved through federation, so a refusal is a normal answer.";
 
         return AIFunctionFactory.Create(AskAnotherAgent, name: "ask_another_agent", description: askAnotherAgentDescription);
     }
 
     /// <summary>
-    /// Extracts the text parts of an A2A message response, falling back to the raw payload for unexpected shapes.
+    /// Extracts the response text and conversation identifier from an A2A message response.
     /// </summary>
-    private static string ExtractText(string responseBody)
+    private static PeerResponse ExtractResponse(string responseBody)
     {
         try
         {
             using var document = JsonDocument.Parse(responseBody);
-            if (document.RootElement.TryGetProperty("parts", out var parts) && parts.ValueKind == JsonValueKind.Array)
+            if (document.RootElement.TryGetProperty("message", out var message) &&
+                message.TryGetProperty("parts", out var parts) &&
+                parts.ValueKind == JsonValueKind.Array)
             {
                 string text = string.Join(
                     Environment.NewLine,
@@ -110,7 +115,8 @@ internal static class AskAnotherAgentToolHandler
                         .Select(part => part.GetProperty("text").GetString()));
                 if (!string.IsNullOrWhiteSpace(text))
                 {
-                    return text;
+                    string? conversationId = message.TryGetProperty("contextId", out var contextId) ? contextId.GetString() : null;
+                    return new(text, conversationId);
                 }
             }
         }
@@ -119,6 +125,8 @@ internal static class AskAnotherAgentToolHandler
             // A non-JSON body is still useful to the model as raw text.
         }
 
-        return responseBody;
+        return new(responseBody, null);
     }
+
+    private sealed record PeerResponse(string Answer, string? ConversationId);
 }
