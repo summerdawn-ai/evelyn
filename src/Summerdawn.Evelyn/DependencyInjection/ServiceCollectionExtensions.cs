@@ -16,8 +16,8 @@ using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
+using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Management;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Federation;
@@ -71,7 +71,7 @@ public static class ServiceCollectionExtensions
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
         string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
-        string managementDatabasePath = Path.Combine(dataDirectory, "management.db");
+        string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
         string? apifyApiKey = options.Connectors.Apify.ApiKey;
@@ -89,9 +89,9 @@ public static class ServiceCollectionExtensions
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
-        // Federation metadata lives in its own management database so grants and peers stay separate from personal data.
-        services.AddDbContextFactory<EvelynManagementDbContext>((_, optionsBuilder) => optionsBuilder
-            .UseSqlite(BuildSqliteConnectionString(managementDatabasePath),
+        // Application state lives outside the relationship graph so grants and peers stay separate from personal data.
+        services.AddDbContextFactory<EvelynAppDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(appDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))

@@ -64,7 +64,7 @@ var app = builder.Build();
 
 app.UseCors();
 
-// External federation callers authenticate with their own federation API key against the management database.
+// External federation callers authenticate with their own federation API key against the application database.
 app.UseWhen(
     static context => context.Request.Path.StartsWithSegments(FederationApiKeyMiddleware.FederationPathPrefix),
     static branch => branch.UseMiddleware<FederationApiKeyMiddleware>());

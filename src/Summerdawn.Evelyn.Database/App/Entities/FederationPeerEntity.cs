@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Management;
+namespace Summerdawn.Evelyn.Database.App;
 
 /// <summary>
 /// Represents one federation peer agent that this Evelyn instance may query over A2A.

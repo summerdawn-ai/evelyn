@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Management;
+using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Federation;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
@@ -13,13 +13,13 @@ public sealed class FederationGrantProviderTests
         PolicyText = "Charlie may read my contacts, but not my interactions.",
     };
 
-    private static FederationGrantProvider CreateProvider(ManagementDatabaseFixture fixture, string? federationGrantId) =>
+    private static FederationGrantProvider CreateProvider(AppDatabaseFixture fixture, string? federationGrantId) =>
         new(fixture.CreateDbContextFactory(), new StubFederationContext(federationGrantId), NullLogger<FederationGrantProvider>.Instance);
 
     [Fact]
     public async Task GetCurrentGrantAsync_WithAuthenticatedFederationGrant_ReturnsApprovedGrant()
     {
-        await using var fixture = await ManagementDatabaseFixture.CreateAsync();
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateGrant());
         var provider = CreateProvider(fixture, "federation-grant-1");
 
@@ -35,7 +35,7 @@ public sealed class FederationGrantProviderTests
     [InlineData("unknown-federation-grant")]
     public async Task GetCurrentGrantAsync_WithoutMatchingFederationGrant_ReturnsNull(string? federationGrantId)
     {
-        await using var fixture = await ManagementDatabaseFixture.CreateAsync();
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateGrant());
         var provider = CreateProvider(fixture, federationGrantId);
 
@@ -47,7 +47,7 @@ public sealed class FederationGrantProviderTests
     [InlineData("wrong-key", false)]
     public async Task GetGrantByApiKeyAsync_ResolvesOnlyKnownKeys(string apiKey, bool expectGrant)
     {
-        await using var fixture = await ManagementDatabaseFixture.CreateAsync();
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateGrant());
         var provider = CreateProvider(fixture, federationGrantId: null);
 

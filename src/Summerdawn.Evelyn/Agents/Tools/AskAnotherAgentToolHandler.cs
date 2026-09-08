@@ -6,7 +6,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-using Summerdawn.Evelyn.Database.Management;
+using Summerdawn.Evelyn.Database.App;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 
@@ -14,7 +14,7 @@ namespace Summerdawn.Evelyn.Agents.Tools;
 /// Defines the tool that lets the internal agent ask another person's Evelyn agent a question over A2A.
 /// </summary>
 /// <remarks>
-/// Peer names, endpoints, and API keys come from the management database, so credentials stay inside the
+/// Peer names, endpoints, and API keys come from the application database, so credentials stay inside the
 /// tool and never appear in the prompt or in the model's arguments.
 /// </remarks>
 internal static class AskAnotherAgentToolHandler
@@ -31,7 +31,7 @@ internal static class AskAnotherAgentToolHandler
     /// </summary>
     internal static AIFunction Create(IServiceProvider services)
     {
-        var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynManagementDbContext>>();
+        var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynAppDbContext>>();
         var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(AskAnotherAgentToolHandler)) ?? NullLogger.Instance;
 

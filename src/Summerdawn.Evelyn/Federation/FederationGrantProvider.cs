@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Management;
+using Summerdawn.Evelyn.Database.App;
 
 namespace Summerdawn.Evelyn.Federation;
 
 /// <summary>
-/// Loads approved federation grants from the management database.
+/// Loads approved federation grants from the application database.
 /// </summary>
-public sealed class FederationGrantProvider(IDbContextFactory<EvelynManagementDbContext> dbContextFactory, IFederationContext federationContext,
+public sealed class FederationGrantProvider(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IFederationContext federationContext,
     ILogger<FederationGrantProvider> logger) : IFederationGrantProvider
 {
     /// <inheritdoc />

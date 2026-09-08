@@ -11,9 +11,9 @@ Evelyn currently uses four local SQLite databases:
 | `raw.db` | Imported Microsoft and LinkedIn source material |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
-| `management.db` | Federation metadata: approved federation grants and known federation peer agents |
+| `app.db` | Application state, including federation grants and known federation peer agents |
 
-The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived, shared, and management databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`, `EvelynManagementDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived, shared, and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
 For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
@@ -26,7 +26,7 @@ Summerdawn.Evelyn.Database/
 │   └── Sql/      # manifest-driven raw schema SQL
 ├── Derived/     # EF Core derived entities, DbContext, and source SQL files
 ├── Shared/     # EF Core shared-cache entities, DbContext, and source SQL files
-└── Management/ # EF Core sharing-metadata entities, DbContext, and source SQL files
+└── App/        # EF Core application-state entities, DbContext, and source SQL files
 ```
 
 ### Key Technologies
@@ -79,9 +79,9 @@ It currently owns:
 
 - `LinkedInProfile`
 
-### Management Model
+### Application Model
 
-`EvelynManagementDbContext` exposes the sharing-metadata database in `management.db` through EF Core.
+`EvelynAppDbContext` exposes the application database in `app.db` through EF Core.
 
 It currently owns:
 
@@ -137,10 +137,10 @@ The database project itself does not own user-facing configuration. The host pro
 4. Update `Shared\schema.json`.
 5. Update `Shared\migrations.json` only when you are explicitly asked to add a production migration.
 
-### Management Tables
+### Application Tables
 
-1. Add a `.sql` file under `Management\Sql\`.
-2. Add or update the matching entity type under `Management\Entities\`.
-3. Expose the set on `EvelynManagementDbContext`.
-4. Update `Management\schema.json`.
-5. Update `Management\migrations.json` only when you are explicitly asked to add a production migration.
+1. Add a `.sql` file under `App\Sql\`.
+2. Add or update the matching entity type under `App\Entities\`.
+3. Expose the set on `EvelynAppDbContext`.
+4. Update `App\schema.json`.
+5. Update `App\migrations.json` only when you are explicitly asked to add a production migration.

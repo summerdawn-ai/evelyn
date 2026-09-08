@@ -41,7 +41,7 @@ Asks another person's Evelyn agent a question over A2A. Only the internal query 
 **Output:** a JSON object with `agent`, `answer`, and `conversationId`, or the list of known peers for a discovery call.
 
 **Notes:**
-- Peer endpoints and API keys come from `FederationPeer` in `management.db`, so credentials never reach the prompt or the model's arguments.
+- Peer endpoints and API keys come from `FederationPeer` in `app.db`, so credentials never reach the prompt or the model's arguments.
 
 ## Privacy Filter
 
@@ -329,7 +329,7 @@ The internal conversational, tool-using agent. Answers natural-language question
 
 The `federated-query-agent` answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. Its system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
 
-The caller is authenticated by API key at the HTTP layer, and the approved federation grant is loaded from `FederationGrant` in `management.db`. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
+The caller is authenticated by API key at the HTTP layer, and the approved federation grant is loaded from `FederationGrant` in `app.db`. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, but its separate configuration excludes internal-only tools. This trusted-beta proof of concept does not enforce the human-readable policy against generated SQL; deterministic policy enforcement is deferred to the future federation design.
 
 **Input:** a natural-language question from the external caller.
 

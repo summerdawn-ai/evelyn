@@ -74,17 +74,17 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Creates the management Evelyn database that stores sharing metadata.
+    /// Creates the Evelyn application database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateManagementDbAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task CreateAppDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? GetConfiguredDatabasePath("management.db");
+            ?? GetConfiguredDatabasePath("app.db");
         EnsureDatabaseDoesNotExist(path);
-        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Management", cancellationToken);
-        Console.WriteLine($"Management database created at: {path}");
+        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.App", cancellationToken);
+        Console.WriteLine($"Application database created at: {path}");
     }
 
     /// <summary>

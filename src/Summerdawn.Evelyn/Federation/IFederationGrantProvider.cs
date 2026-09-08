@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Federation;
 
 /// <summary>
-/// Resolves approved federation grants from the management database.
+/// Resolves approved federation grants from the application database.
 /// </summary>
 public interface IFederationGrantProvider
 {

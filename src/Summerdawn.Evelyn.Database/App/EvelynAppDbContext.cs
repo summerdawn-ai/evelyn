@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Summerdawn.Evelyn.Database.Management;
+namespace Summerdawn.Evelyn.Database.App;
 
 /// <summary>
-/// Provides EF Core access to the management Evelyn SQLite database that stores federation metadata.
+/// Provides EF Core access to the Evelyn application SQLite database.
 /// </summary>
-public sealed class EvelynManagementDbContext(DbContextOptions<EvelynManagementDbContext> options)
+public sealed class EvelynAppDbContext(DbContextOptions<EvelynAppDbContext> options)
     : EvelynDbContextBase(options)
 {
     /// <summary>
@@ -19,6 +19,6 @@ public sealed class EvelynManagementDbContext(DbContextOptions<EvelynManagementD
     public DbSet<FederationPeerEntity> FederationPeers => Set<FederationPeerEntity>();
 
     /// <inheritdoc />
-    protected override string ResourceNamespace => typeof(EvelynManagementDbContext).Namespace
-        ?? throw new InvalidOperationException($"{typeof(EvelynManagementDbContext).FullName} does not have a namespace.");
+    protected override string ResourceNamespace => typeof(EvelynAppDbContext).Namespace
+        ?? throw new InvalidOperationException($"{typeof(EvelynAppDbContext).FullName} does not have a namespace.");
 }

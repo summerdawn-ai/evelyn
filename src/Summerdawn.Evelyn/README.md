@@ -48,7 +48,7 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 The federation layer supports the external federation endpoint hosted by the API.
 
 - `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
-- `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `management.db`
+- `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
 - The trusted-beta federation proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
 
 ### Clients

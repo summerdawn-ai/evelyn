@@ -35,7 +35,7 @@ evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025
 | `create-db-raw` | `[path]` | Create `raw.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-derived` | `[path]` | Create `derived.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-shared` | `[path]` | Create `shared.db` at the configured default path or an override; fails if the target file already exists |
-| `create-db-management` | `[path]` | Create `management.db` for sharing metadata at the configured default path or an override; fails if the target file already exists |
+| `create-db-app` | `[path]` | Create `app.db` at the configured default path or an override; fails if the target file already exists |
 
 ### Import
 
