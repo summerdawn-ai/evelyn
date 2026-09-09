@@ -11,8 +11,7 @@ namespace Summerdawn.Evelyn.Orchestration;
 /// <summary>
 /// Manages federation grants and validates federation peers against their remote policy endpoint.
 /// </summary>
-public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IHttpClientFactory httpClientFactory,
-    ILogger<FederationService> logger)
+public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IHttpClientFactory httpClientFactory, ILogger<FederationService> logger)
 {
     /// <summary>
     /// Identifies the named client used to validate peer federation policies.
