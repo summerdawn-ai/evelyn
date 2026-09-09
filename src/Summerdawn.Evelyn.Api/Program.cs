@@ -103,7 +103,7 @@ federationAdministration.MapPost("/grants", async (CreateFederationGrantRequest 
         var grant = await federationService.CreateGrantAsync(request, cancellationToken);
         return Results.Created($"/api/federation/grants/{grant.Id}", grant);
     }
-    catch (FederationNameConflictException exception)
+    catch (InvalidOperationException exception)
     {
         return Results.Conflict(exception.Message);
     }
@@ -127,7 +127,7 @@ federationAdministration.MapPut("/grants/{id}", async (string id, UpdateFederati
             ? Results.NotFound()
             : Results.Ok(new FederationGrantSummary(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc));
     }
-    catch (FederationNameConflictException exception)
+    catch (InvalidOperationException exception)
     {
         return Results.Conflict(exception.Message);
     }
@@ -153,13 +153,9 @@ federationAdministration.MapPost("/peers", async (CreateFederationPeerRequest re
         var peer = await federationService.CreatePeerAsync(request, cancellationToken);
         return Results.Created($"/api/federation/peers/{peer.Id}", peer);
     }
-    catch (FederationNameConflictException exception)
+    catch (InvalidOperationException exception)
     {
         return Results.Conflict(exception.Message);
-    }
-    catch (FederationPeerValidationException exception)
-    {
-        return Results.BadRequest(exception.Message);
     }
     catch (ArgumentException exception)
     {
@@ -174,13 +170,9 @@ federationAdministration.MapPut("/peers/{id}", async (string id, UpdateFederatio
         var peer = await federationService.UpdatePeerAsync(id, request, cancellationToken);
         return peer is null ? Results.NotFound() : Results.Ok(peer);
     }
-    catch (FederationNameConflictException exception)
+    catch (InvalidOperationException exception)
     {
         return Results.Conflict(exception.Message);
-    }
-    catch (FederationPeerValidationException exception)
-    {
-        return Results.BadRequest(exception.Message);
     }
     catch (ArgumentException exception)
     {

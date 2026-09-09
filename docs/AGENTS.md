@@ -6,7 +6,7 @@ Agent definitions (key, type, static system prompt, runtime system messages, too
 
 ## Agent Types
 
-Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. The Query agent is conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph.
+Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. Query agents are conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph. The `query` agent serves the owner and can use federation tools; the separate `federated-query` agent serves inbound peer requests with a restricted toolset.
 
 Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details. GPT-5 Mini is recommended for both Refinement and Query agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive querying.
 
@@ -35,6 +35,48 @@ Asks another person's Evelyn agent a question over A2A. Only the internal query 
 **Notes:**
 - The query agent receives configured peer names and policy descriptions in a fresh runtime system message for every invocation, so it does not need a discovery tool call and peer changes take effect without an API restart. The peers are loaded from `FederationPeer` in `app.db`.
 - The responsibility for constructing the call to the other external peer is with the tool handler, not the agent, so the agent never sees the endpoint URL or credentials.
+
+### `list_federation_peers`
+
+Lists configured remote Evelyn peers, including their friendly names, endpoint URLs, and the last policy returned by each peer's authenticated policy endpoint. The tool result may contain internal summary fields, but the agent must not repeat peer IDs, API keys, or other tool payloads to the user.
+
+**Input:** none.
+
+**Output:** a JSON object containing the `listed` operation and peer summaries.
+
+### `list_federation_grants`
+
+Lists inbound sharing grants without API keys.
+
+**Input:** none.
+
+**Output:** a JSON object containing the `listed` operation and grant summaries. The user-facing response must be a Markdown table with exactly `Name` and `Policy` columns.
+
+### `create_federation_grant`
+
+Creates an inbound sharing grant for a remote caller. The grant receives a generated API key, but the tool does not return that key to the model.
+
+**Input:** `name` — the caller's friendly name; `policyText` — a concise policy in the form `Access to <scope>.`, preserving meaningful restrictions.
+
+**Output:** a JSON object containing the `created` operation and a safe grant summary. The user-facing response must show the grant's name and full policy in a Markdown table and must not expose the grant ID or API key.
+
+### `update_federation_grant`
+
+Updates an inbound sharing grant's friendly name and policy without rotating its API key.
+
+**Input:** `id` — the grant identifier; `name` — the caller's friendly name; `policyText` — the replacement policy in the form `Access to <scope>.`.
+
+**Output:** a JSON object containing the `updated` operation and a safe grant summary. The user-facing response must show only `Name` and `Policy` columns.
+
+### `delete_federation_grant`
+
+Deletes an inbound sharing grant.
+
+**Input:** `id` — the grant identifier.
+
+**Output:** a JSON object containing the `deleted` operation and a safe grant summary. The user-facing response confirms deletion without repeating the grant ID or API key.
+
+Peer creation, update, and deletion remain setup operations exposed through the Sharing dashboard, federation API, or dev harness; the internal query agent can list peers but cannot mutate them.
 
 ## Privacy Filter
 

@@ -18,7 +18,11 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// </summary>
     public const string PeerValidationHttpClientName = "evelyn-federation-peer-validation";
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Lists federation grants without exposing their API keys.
+    /// </summary>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The configured grants ordered by name.</returns>
     public async Task<IReadOnlyList<FederationGrantSummary>> ListGrantsAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -28,7 +32,12 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
             .ToListAsync(cancellationToken);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Creates a federation grant and generates its API key.
+    /// </summary>
+    /// <param name="request">The grant name and policy to save.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The created grant, including its administrator API key.</returns>
     public async Task<FederationGrantDetails> CreateGrantAsync(CreateFederationGrantRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
@@ -49,7 +58,12 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return ToDetails(grant);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets a federation grant by identifier.
+    /// </summary>
+    /// <param name="id">The grant identifier.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The grant, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
     public async Task<FederationGrantDetails?> GetGrantAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -57,7 +71,13 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return grant is null ? null : ToDetails(grant);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Updates a federation grant's name and policy without rotating its API key.
+    /// </summary>
+    /// <param name="id">The grant identifier.</param>
+    /// <param name="request">The updated grant name and policy.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The updated grant, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
     public async Task<FederationGrantDetails?> UpdateGrantAsync(string id, UpdateFederationGrantRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
@@ -77,7 +97,12 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return ToDetails(grant);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Deletes a federation grant.
+    /// </summary>
+    /// <param name="id">The grant identifier.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns><see langword="true" /> when the grant was deleted; otherwise, <see langword="false" />.</returns>
     public async Task<bool> DeleteGrantAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -93,7 +118,11 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return true;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Lists federation peers without exposing their API keys.
+    /// </summary>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The configured peers ordered by name.</returns>
     public async Task<IReadOnlyList<FederationPeerSummary>> ListPeersAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -106,6 +135,9 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <summary>
     /// Gets one federation peer with its administrator-editable API key.
     /// </summary>
+    /// <param name="id">The peer identifier.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The peer details, including its API key, or <see langword="null" /> when it does not exist.</returns>
     public async Task<FederationPeerDetails?> GetPeerAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -113,7 +145,12 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return peer is null ? null : ToDetails(peer);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Creates a federation peer after validating its endpoint and API key unless validation is skipped.
+    /// </summary>
+    /// <param name="request">The peer name, endpoint, API key, and validation behavior to save.</param>
+    /// <param name="cancellationToken">The token used to cancel the database and HTTP operations.</param>
+    /// <returns>The created peer, including its administrator API key and validated policy when available.</returns>
     public async Task<FederationPeerDetails> CreatePeerAsync(CreateFederationPeerRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
@@ -137,7 +174,13 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return ToDetails(peer);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Updates a federation peer after validating its endpoint and API key unless validation is skipped.
+    /// </summary>
+    /// <param name="id">The peer identifier.</param>
+    /// <param name="request">The updated peer name, endpoint, API key, and validation behavior.</param>
+    /// <param name="cancellationToken">The token used to cancel the database and HTTP operations.</param>
+    /// <returns>The updated peer, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
     public async Task<FederationPeerDetails?> UpdatePeerAsync(string id, UpdateFederationPeerRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
@@ -161,7 +204,12 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         return ToDetails(peer);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Deletes a federation peer.
+    /// </summary>
+    /// <param name="id">The peer identifier.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns><see langword="true" /> when the peer was deleted; otherwise, <see langword="false" />.</returns>
     public async Task<bool> DeletePeerAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
@@ -187,14 +235,14 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         {
             logger.LogWarning("Could not validate federation peer {FederationPeerName} because its policy endpoint returned status {StatusCode}.", peerName,
                 (int)response.StatusCode);
-            throw new FederationPeerValidationException($"The federation peer '{peerName}' rejected its policy validation request with status {(int)response.StatusCode}.");
+            throw new ArgumentException($"The federation peer '{peerName}' rejected its policy validation request with status {(int)response.StatusCode}.");
         }
 
         var policy = await response.Content.ReadFromJsonAsync<FederationPolicyResponse>(cancellationToken);
         if (policy is null || string.IsNullOrWhiteSpace(policy.Name) || string.IsNullOrWhiteSpace(policy.PolicyText))
         {
             logger.LogWarning("Could not validate federation peer {FederationPeerName} because its policy endpoint returned no usable policy.", peerName);
-            throw new FederationPeerValidationException($"The federation peer '{peerName}' did not return a usable caller policy.");
+            throw new ArgumentException($"The federation peer '{peerName}' did not return a usable caller policy.");
         }
 
         logger.LogInformation("Validated the federation policy for peer {FederationPeerName}.", peerName);
@@ -207,7 +255,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
             EF.Functions.Collate(grant.Name, "NOCASE") == name && grant.Id != excludingId, cancellationToken);
         if (exists)
         {
-            throw new FederationNameConflictException("grant", name);
+            throw new InvalidOperationException($"A federation grant named '{name}' already exists.");
         }
     }
 
@@ -217,7 +265,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
             EF.Functions.Collate(peer.Name, "NOCASE") == name && peer.Id != excludingId, cancellationToken);
         if (exists)
         {
-            throw new FederationNameConflictException("peer", name);
+            throw new InvalidOperationException($"A federation peer named '{name}' already exists.");
         }
     }
 

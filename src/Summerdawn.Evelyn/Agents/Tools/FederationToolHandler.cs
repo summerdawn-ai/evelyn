@@ -9,14 +9,33 @@ using Summerdawn.Evelyn.Orchestration;
 namespace Summerdawn.Evelyn.Agents.Tools;
 
 /// <summary>
-/// Defines safe grant-administration tools for the personal query agent.
+/// Defines safe federation-administration tools for the personal query agent.
 /// </summary>
-internal static class FederationGrantToolHandler
+internal static class FederationToolHandler
 {
+    /// <summary>
+    /// Creates the function that lists safe federation peer summaries.
+    /// </summary>
+    internal static AIFunction CreateListPeers(IServiceProvider services)
+    {
+        var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
+
+        async Task<string> ListFederationPeers(CancellationToken cancellationToken)
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var federationService = scope.ServiceProvider.GetRequiredService<FederationService>();
+            var peers = await federationService.ListPeersAsync(cancellationToken);
+            return SerializePeers("listed", peers);
+        }
+
+        return AIFunctionFactory.Create(ListFederationPeers, name: "list_federation_peers",
+            description: "List configured sharing peers with their names, endpoints, and current policies. Never include peer API keys, IDs, or other tool payload.");
+    }
+
     /// <summary>
     /// Creates the function that lists safe federation grant summaries.
     /// </summary>
-    internal static AIFunction CreateList(IServiceProvider services)
+    internal static AIFunction CreateListGrants(IServiceProvider services)
     {
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
 
@@ -35,7 +54,7 @@ internal static class FederationGrantToolHandler
     /// <summary>
     /// Creates the function that adds a federation grant.
     /// </summary>
-    internal static AIFunction CreateAdd(IServiceProvider services)
+    internal static AIFunction CreateAddGrant(IServiceProvider services)
     {
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
 
@@ -54,7 +73,7 @@ internal static class FederationGrantToolHandler
     /// <summary>
     /// Creates the function that updates a federation grant.
     /// </summary>
-    internal static AIFunction CreateUpdate(IServiceProvider services)
+    internal static AIFunction CreateUpdateGrant(IServiceProvider services)
     {
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
 
@@ -74,7 +93,7 @@ internal static class FederationGrantToolHandler
     /// <summary>
     /// Creates the function that deletes a federation grant.
     /// </summary>
-    internal static AIFunction CreateDelete(IServiceProvider services)
+    internal static AIFunction CreateDeleteGrant(IServiceProvider services)
     {
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
 
@@ -95,8 +114,13 @@ internal static class FederationGrantToolHandler
     private static string Serialize(string operation, IReadOnlyList<FederationGrantSummary> grants) =>
         JsonSerializer.Serialize(new FederationGrantToolResult(operation, grants), JsonSerializerOptions.Web);
 
+    private static string SerializePeers(string operation, IReadOnlyList<FederationPeerSummary> peers) =>
+        JsonSerializer.Serialize(new FederationPeerToolResult(operation, peers), JsonSerializerOptions.Web);
+
     private static FederationGrantSummary ToSummary(FederationGrantDetails grant) =>
         new(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc);
 
     private sealed record FederationGrantToolResult(string Operation, IReadOnlyList<FederationGrantSummary> Grants);
+
+    private sealed record FederationPeerToolResult(string Operation, IReadOnlyList<FederationPeerSummary> Peers);
 }

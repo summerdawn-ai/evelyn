@@ -43,17 +43,6 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
 - The federated query agent gets only `execute_sql`; its approved federation grant is added to its system prompt, so external callers never reach internal-only tools
 
-### Federation
-
-The federation layer supports the external federation endpoint hosted by the API.
-
-- `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
-- `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
-- `FederationService` manages grants and peers, generates grant API keys, and validates a peer's authenticated `/api/a2a/federation/policy` response before storing its policy
-- Grant and peer names are unique without regard to case; administrator grant details include API keys, while lists and agent tools intentionally do not
-- The internal query agent can administer share grants through safe policy-summary tools only; peer endpoints and all credentials remain unavailable to it
-- The trusted-beta federation proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
-
 ### Clients
 
 Owns external and cache-backed client abstractions. All clients are registered behind interfaces so pipeline stages stay transport-agnostic.
@@ -95,6 +84,13 @@ Owns refinement on top of the derived graph. See the Refinement stage in [docs/P
 - `ContactAttributionWorker` / `ContactAttributionProcessor` attribute eligible LinkedIn contacts to a plausible first-meeting event
 - `ContactRollupWorker` / `ContactRollupProcessor` roll one contact up from its visible interactions and participation provenance
 
+### Federation
+
+Owns peer-to-peer federation between independently hosted Evelyn instances.
+
+- `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
+- `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
+
 ### Orchestration
 
 Owns the stage entry points and long-running coordinators.
@@ -103,6 +99,7 @@ Owns the stage entry points and long-running coordinators.
 - `RefinementService` runs refinement workers over derived interactions and contacts.
 - `ImportService` dispatches direct provider imports by delegating to `MicrosoftImportWorker` or `LinkedInImportWorker`.
 - `QueryService` wraps the query agent and runs natural-language questions against the derived database, resuming continued conversations through the returned `conversationId`.
+- `FederationService` manages grants and peers, generates grant API keys, and validates a peer's authenticated `/api/a2a/federation/policy` response before storing its policy
 - `AdminService` returns read-only per-table database counts and refinement queue statistics for harness/admin inspection.
 
 ### Helpers
@@ -197,7 +194,7 @@ All settings live under the `Evelyn` key.
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|DataDirectory|`string`|Base directory for `raw.db`, `derived.db`, `shared.db`, and local `appsettings.json`|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
+|DataDirectory|`string`|Base directory for `raw.db`, `derived.db`, `shared.db`, `app.db`, and local `appsettings.json`|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
 
 When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime. Do not put `%LOCALAPPDATA%` in JSON — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
 
@@ -213,7 +210,7 @@ The settings in the `Refinement` section control the bounded-concurrency behavio
 
 #### Agents: Types
 
-The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Refinement` (used by all refinement workers) and `Query` (used by the query agent). Each entry key is a type string:
+The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Refinement` (used by all refinement workers) and `Query` (used by all query agents). Each entry key is a type string:
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|

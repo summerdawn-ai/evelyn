@@ -36,10 +36,11 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         {
             ["execute_sql"] = ExecuteSqlToolHandler.Create,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
-            ["list_federation_grants"] = FederationGrantToolHandler.CreateList,
-            ["create_federation_grant"] = FederationGrantToolHandler.CreateAdd,
-            ["update_federation_grant"] = FederationGrantToolHandler.CreateUpdate,
-            ["delete_federation_grant"] = FederationGrantToolHandler.CreateDelete
+            ["list_federation_peers"] = FederationToolHandler.CreateListPeers,
+            ["list_federation_grants"] = FederationToolHandler.CreateListGrants,
+            ["create_federation_grant"] = FederationToolHandler.CreateAddGrant,
+            ["update_federation_grant"] = FederationToolHandler.CreateUpdateGrant,
+            ["delete_federation_grant"] = FederationToolHandler.CreateDeleteGrant
         };
 
     /// <summary>
@@ -102,18 +103,18 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             services: scopedServices);
 
         // Add current system messages before every agent invocation.
-        var systemMessageAgent = agent.AsBuilder()
+        agent = agent.AsBuilder()
             .Use(runFunc: null, runStreamingFunc: new SystemMessageMiddleware(systemMessageBuilders).RunStreamingAsync)
             .Build(scopedServices);
 
         // Add the logging middleware to the agent's pipeline so that all tool activities
         // and errors are logged.
-        var loggingAgent = systemMessageAgent.AsBuilder().UseLogging().Build(scopedServices);
-        var projectedAgent = loggingAgent.AsBuilder()
+        agent = agent.AsBuilder().UseLogging().Build(scopedServices);
+        agent = agent.AsBuilder()
             .Use(runFunc: null, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
             .Build(scopedServices);
 
-        return Task.FromResult(projectedAgent);
+        return Task.FromResult(agent);
     }
 
     private static string ResolveSystemPrompt(AgentConfig config)

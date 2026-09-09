@@ -31,7 +31,7 @@ public sealed class FederationServiceTests
         var service = CreateService(fixture);
         await service.CreateGrantAsync(new CreateFederationGrantRequest("Charlie", "Contacts only."));
 
-        var exception = await Assert.ThrowsAsync<FederationNameConflictException>(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.CreateGrantAsync(new CreateFederationGrantRequest("charlie", "Interactions only.")));
 
         Assert.Contains("grant named 'charlie' already exists", exception.Message, StringComparison.OrdinalIgnoreCase);

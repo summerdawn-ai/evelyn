@@ -6,7 +6,7 @@ Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and ren
 
 The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. Chat history is persisted in the browser so reopening the app restores the existing threads for the current profile.
 
-The **Sharing** link opens API-backed share-grant and peer administration. It lists grants and peers, adds, edits, and deletes each type, explicitly retrieves grant API keys for administrators, and lets administrators review and edit peer API keys while validating peer endpoint/key pairs through the API before saving them. Share-grant tool calls in chat render as ordinary tool activity rather than policy cards.
+The **Sharing** link opens API-backed share-grant and peer administration. It lists grants and peers, adds, edits, and deletes each type, explicitly retrieves grant API keys for administrators, and lets administrators review and edit peer API keys while validating peer endpoint/key pairs through the API before saving them.
 
 ### Project Structure
 

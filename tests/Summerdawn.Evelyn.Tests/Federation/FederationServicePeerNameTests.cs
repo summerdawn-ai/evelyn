@@ -18,7 +18,7 @@ public sealed class FederationServicePeerNameTests
             NullLogger<FederationService>.Instance);
         await service.CreatePeerAsync(new CreateFederationPeerRequest("Sam", "https://sam.example/api/a2a/federation", "first-key"));
 
-        var exception = await Assert.ThrowsAsync<FederationNameConflictException>(
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.CreatePeerAsync(new CreateFederationPeerRequest("sam", "https://sam.example/api/a2a/federation", "second-key")));
 
         Assert.Contains("peer named 'sam' already exists", exception.Message, StringComparison.OrdinalIgnoreCase);

@@ -29,6 +29,7 @@ This document collects concrete user-facing use cases and the product capabiliti
 
 ## Federation Use Cases
 
+Federation lets one person's Evelyn ask another person's Evelyn a question over A2A. The remote owner keeps the graph locally and decides what the caller may ask through a plain-language sharing policy; federation returns an answer rather than copying graph data into the caller's database.
 
 ### Grant
 
