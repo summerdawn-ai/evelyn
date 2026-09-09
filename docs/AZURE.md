@@ -158,9 +158,9 @@ In the portal: **App Service → Configuration → Application settings**
 
 ## Step 6: Upload the Derived Database to Azure Files
 
-The API only serves queries, which only requires `derived.db`. `raw.db` and `shared.db` are only used during import, conversion, and enrichment — those operations run locally on a developer machine, not in Azure.
+The API serves local queries and federation. Upload `derived.db` for the relationship graph and `app.db` for federation grants and configured peers. `raw.db` and `shared.db` are only used during import, conversion, and enrichment — those operations run locally on a developer machine, not in Azure.
 
-Upload only `derived.db`:
+Upload `derived.db` and `app.db`:
 
 ```bash
 az storage file upload \
@@ -169,10 +169,18 @@ az storage file upload \
   --source "<local-path-to-derived.db>" \
   --path derived.db \
   --account-key "$KEY"
+
+az storage file upload \
+  --account-name stsummerdawnevelyn \
+  --share-name evelyn-data \
+  --source "<local-path-to-app.db>" \
+  --path app.db \
+  --account-key "$KEY"
 ```
 
 After uploading, the file will be accessible inside the App Service at:
 - `/home/evelyn-data/derived.db`
+- `/home/evelyn-data/app.db`
 
 To view the file in the portal:  
 **Storage account → File shares → evelyn-data**

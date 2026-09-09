@@ -57,6 +57,171 @@ html, body {
     flex-direction: column;
 }
 
+.header-link {
+    align-self: center;
+    color: #655648;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.header-link:hover {
+    color: #20160f;
+    text-decoration: underline;
+}
+
+.federation-page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 1.25rem;
+}
+
+.federation-header,
+.federation-section {
+    margin-bottom: 1.25rem;
+    padding: 1.5rem;
+    background: rgba(255, 250, 244, 0.9);
+    border: 1px solid rgba(62, 38, 14, 0.08);
+    border-radius: 1.25rem;
+    box-shadow: 0 16px 45px rgba(62, 38, 14, 0.08);
+}
+
+.federation-header,
+.federation-section-header,
+.federation-item,
+.form-actions,
+.item-actions {
+    display: flex;
+    gap: 1rem;
+}
+
+.federation-header,
+.federation-section-header,
+.federation-item {
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.federation-header h1,
+.federation-section h2,
+.federation-section h3 {
+    margin-top: 0;
+}
+
+.federation-header p,
+.federation-section-header p,
+.federation-item p {
+    color: #655648;
+}
+
+.federation-form {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 44rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    background: #fffdf9;
+    border: 1px solid rgba(62, 38, 14, 0.12);
+    border-radius: 0.75rem;
+}
+
+.federation-form label {
+    display: grid;
+    gap: 0.35rem;
+    font-weight: 600;
+}
+
+.federation-form input,
+.federation-form textarea {
+    width: 100%;
+    padding: 0.65rem;
+    font: inherit;
+    background: #fff;
+    border: 1px solid rgba(62, 38, 14, 0.2);
+    border-radius: 0.5rem;
+}
+
+.federation-list {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.federation-item,
+.api-key-details {
+    padding: 1rem;
+    background: #fffdf9;
+    border: 1px solid rgba(62, 38, 14, 0.12);
+    border-radius: 0.75rem;
+}
+
+.federation-item h3,
+.federation-item p {
+    margin: 0 0 0.4rem;
+}
+
+.federation-item p:last-child {
+    margin-bottom: 0;
+}
+
+.federation-item .item-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.federation-form button,
+.api-key-details button,
+.item-actions button {
+    padding: 0.55rem 0.9rem;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    background: #20160f;
+    border: none;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.federation-form .secondary-button,
+.api-key-details .secondary-button,
+.item-actions .secondary-button {
+    color: #20160f;
+    background: #ede3d8;
+}
+
+.item-actions .danger-button {
+    background: #a34425;
+}
+
+.api-key-details {
+    display: grid;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.api-key-details h3 {
+    margin-bottom: 0;
+}
+
+.api-key-details code {
+    padding: 0.75rem;
+    overflow-wrap: anywhere;
+    background: #f4ede6;
+    border-radius: 0.5rem;
+}
+
+.federation-error {
+    padding: 0.75rem 1rem;
+    color: #8d4d22;
+    background: #fff1e5;
+    border: 1px solid #d28a5d;
+    border-radius: 0.75rem;
+}
+
+.federation-warning {
+    margin: 0;
+    color: #655648;
+}
+
 .conversation-button {
     align-self: center;
     padding: 0.7rem 1rem;
@@ -202,6 +367,33 @@ html, body {
 }
 
 .reasoning-content p:last-child {
+    margin-bottom: 0;
+}
+
+.federation-policy-card {
+    align-self: flex-start;
+    max-width: min(72%, 42rem);
+    padding: 0.9rem 1rem;
+    background: #eef7ef;
+    border: 1px solid #93ba9a;
+    border-radius: 0.85rem;
+    box-shadow: 0 8px 24px rgba(44, 32, 18, 0.08);
+}
+
+.federation-policy-card .policy-card-title {
+    margin: 0 0 0.6rem;
+    color: #32633d;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.federation-policy-card h3 {
+    margin: 0 0 0.35rem;
+}
+
+.federation-policy-card p:last-child {
     margin-bottom: 0;
 }
 

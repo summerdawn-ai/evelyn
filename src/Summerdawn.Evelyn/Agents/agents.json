@@ -5,6 +5,15 @@
       "Type": "Query",
       "Description": "Personal relationship-intelligence assistant for the derived database",
       "SystemPromptFile": "Prompts/query-system-prompt.md",
+      "SystemMessages": [ "federation_peers" ],
+      "Tools": [ "execute_sql", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ]
+    },
+    {
+      "Key": "federated-query",
+      "Type": "Query",
+      "Description": "Sharing query assistant that answers external callers within their approved sharing grant of the derived database",
+      "SystemPromptFile": "Prompts/federated-query-system-prompt.md",
+      "SystemMessages": [ "federation_grant" ],
       "Tools": [ "execute_sql" ]
     },
     {

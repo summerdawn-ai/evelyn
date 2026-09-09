@@ -15,7 +15,7 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 
 All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--no-default-settings] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--no-default-settings`, and `--verbose`.
 
-If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, and `shared.db` set for the test run.
+If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, `shared.db`, and `app.db` set for the test run.
 
 ```bash
 # no arguments
@@ -35,6 +35,7 @@ evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025
 | `create-db-raw` | `[path]` | Create `raw.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-derived` | `[path]` | Create `derived.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-shared` | `[path]` | Create `shared.db` at the configured default path or an override; fails if the target file already exists |
+| `create-db-app` | `[path]` | Create `app.db` at the configured default path or an override; fails if the target file already exists |
 
 ### Import
 
@@ -88,6 +89,22 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | Command | Arguments | Description |
 |---|---|---|
 | `status` | `[refresh-seconds]` | Report status information such as database sizes and refinement queue counts; pass a refresh interval as the first positional argument to refresh repeatedly |
+
+### Federation
+
+Federation commands manage application-database grants and peers. Grant create and get commands deliberately print the plaintext WIP key for an administrator; grant and peer list commands do not print keys. Peer create and update validate the supplied endpoint/key against its authenticated policy endpoint before saving.
+
+| Command | Arguments | Description |
+|---|---|---|
+| `federation-list-grants` | — | List share grants without API keys |
+| `federation-create-grant` | `<name> <policy>` | Create a share grant and print its API key |
+| `federation-get-grant` | `<id>` | Get a share grant including its API key |
+| `federation-update-grant` | `<id> <name> <policy>` | Update a share grant without rotating or printing its key |
+| `federation-delete-grant` | `<id>` | Delete a share grant |
+| `federation-list-peers` | — | List peers without API keys |
+| `federation-create-peer` | `<name> <endpoint-url> <api-key> [skip-validation]` | Create a peer, validating by default |
+| `federation-update-peer` | `<id> <name> <endpoint-url> <api-key> [skip-validation]` | Update a peer, validating by default |
+| `federation-delete-peer` | `<id>` | Delete a peer |
 
 ## Configuration
 

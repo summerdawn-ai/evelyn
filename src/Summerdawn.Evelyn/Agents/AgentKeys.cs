@@ -11,6 +11,11 @@ public static class AgentKeys
     public const string Query = "query";
 
     /// <summary>
+    /// Identifies the federated query agent that answers external callers within their approved federation grant.
+    /// </summary>
+    public const string FederatedQuery = "federated-query";
+
+    /// <summary>
     /// Identifies the conversation-enrichment agent that summarizes clean conversations and extracts reusable topics.
     /// </summary>
     public const string ConversationEnrichment = "conversation-enrichment";

@@ -39,6 +39,8 @@ public abstract class EvelynDbContextBase(DbContextOptions options) : DbContext(
     /// <summary>
     /// Executes a read-only SQL query against the database.
     /// </summary>
+    /// <param name="sql">The SELECT or WITH statement to execute.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteReadOnlyQueryAsync(string sql, CancellationToken cancellationToken = default)
     {
         // We are not doing a deeper guard because the database is already opened read-only.

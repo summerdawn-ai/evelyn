@@ -24,6 +24,8 @@ Conversations work by having the API create a provider conversation for a first 
 
 Conversation sessions depend on provider support for persistent conversations; the API does not store session history. Currently, only the `FoundryProject` provider for Microsoft Foundry creates persistent conversations with a stable `conv_*` ID. When configured as a `Responses` provider, Foundry supports follow-up requests differently: each response returns a `resp_*` ID that can be used for the next follow-up, but changes on every response rather than identifying one stable conversation.
 
+Foundry retains the conversation's prior turns, while the agent's instructions, tool definitions, and response options are submitted with each follow-up request. This is intentional: these settings are request-scoped in the Responses API so they reliably apply to every turn rather than becoming mutable conversation state.
+
 Because a conversation ID represents existing conversation state, clients should treat it as sensitive. A future multi-user API must associate conversations with their users before accepting an ID to continue or read a conversation. It may also need persistent storage for each user's conversation list and history.
 
 ### Agent Protocols
@@ -68,6 +70,8 @@ The API listens on `http://localhost:5000` by default (configurable in `Properti
 
 ### REST
 
+#### Query
+
 The REST endpoint accepts a natural-language question and an optional provider-managed conversation ID. Use the same `conversationId` for a follow-up question.
 
 ```http
@@ -82,6 +86,10 @@ Response:
 ```json
 { "answer": "...", "conversationId": "conv_..." }
 ```
+
+#### Federation
+
+Authenticated API administrators manage grants at `/api/federation/grants` and peers at `/api/federation/peers`. Grant list responses omit API keys; grant creation and `GET /api/federation/grants/{id}` include the plaintext WIP key so it can be delivered to the caller. Peer list responses omit API keys; `GET /api/federation/peers/{id}`, creation, and update include the editable plaintext peer API key for administration. Peer create and update requests include a peer endpoint and key, validate `GET {endpoint}/policy` first, and persist the returned caller policy. Names are unique case-insensitively within grants and within peers; conflicts return HTTP 409.
 
 ### AG-UI
 
@@ -171,6 +179,21 @@ Content-Type: application/json
 ```
 
 The JSON-RPC response places the A2A result in its `result` member and returns the JSON-RPC request `id`. HTTP+JSON and JSON-RPC reach the same agent; the difference is the wire envelope and endpoint, not the agent or session model. `GET /api/a2a/card` returns the A2A agent card.
+
+### A2A Federation
+
+Federated callers use the same A2A request and response formats described above through `/api/a2a/federation`. They authenticate with an API key in the `X-Api-Key` header. Access is granted only when the key matches an approved federation grant, and the grant's policy limits the caller's access.
+
+```http
+POST /api/a2a/federation/message:send
+X-Api-Key: <the key of one federation grant>
+```
+
+The JSON-RPC binding is `/api/a2a/federation/rpc`.
+
+#### Validation
+
+`GET /api/a2a/federation/policy` uses the same federation-key middleware and returns the authenticated grant's name and current policy. It is used by peer administration to validate supplied peer credentials before a peer is saved.
 
 ## Configuration
 

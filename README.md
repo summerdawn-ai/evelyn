@@ -11,6 +11,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine
 - **Shared cache boundary** — reusable public-profile cache entries live in a separate cache rather than in the raw import database or the main graph tables
+- **Peer-to-peer federation** — ask another person's Evelyn about the relationship context they choose to share, over a restricted A2A endpoint governed by plain-language policies
 
 ### Documentation
 
@@ -34,11 +35,11 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 ## Repository Structure
 
 - `src`
-  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, import, conversion, refinement, query, and DI registration
-  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, and shared databases
-  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core query host
-  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly chat UI
-  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI validation surface
+  - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, import, conversion, refinement, query, federation, and DI registration
+  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, shared, and application-state databases
+  - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
+  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
+  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI developer surface
 - `docs` — product and architecture reference documents
 - `tests` — automated tests for the core/database code
 

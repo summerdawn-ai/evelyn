@@ -2,11 +2,11 @@
 
 This document describes the LLM agents in Evelyn. An agent is the LLM-facing reasoning component — it is not responsible for loading data or writing results; that is the caller's job.
 
-Agent definitions (key, type, system prompt, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs).
+Agent definitions (key, type, static system prompt, runtime system messages, tools) are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs).
 
 ## Agent Types
 
-Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. The Query agent is conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph.
+Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. Query agents are conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph. The `query` agent serves the owner and can use federation tools; the separate `federated-query` agent serves inbound peer requests with a restricted toolset.
 
 Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details. GPT-5 Mini is recommended for both Refinement and Query agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive querying.
 
@@ -23,6 +23,60 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 **Notes:**
 - Multiple independent queries can be issued as separate tool calls in the same turn.
 - A query failure propagates a framework-level error for that tool call.
+
+### `ask_another_agent`
+
+Asks another person's Evelyn agent a question over A2A. Only the internal query agent is given this tool.
+
+**Input:** `agentName` — the friendly name of an available external peer; `question` — the natural-language question to forward; `conversationId` — an optional conversation identifier returned by an earlier call to the same peer.
+
+**Output:** a JSON object with `agent`, `answer`, and `conversationId`.
+
+**Notes:**
+- The query agent receives configured peer names and policy descriptions in a fresh runtime system message for every invocation, so it does not need a discovery tool call and peer changes take effect without an API restart. The peers are loaded from `FederationPeer` in `app.db`.
+- The responsibility for constructing the call to the other external peer is with the tool handler, not the agent, so the agent never sees the endpoint URL or credentials.
+
+### `list_federation_peers`
+
+Lists configured remote Evelyn peers, including their friendly names, endpoint URLs, and the last policy returned by each peer's authenticated policy endpoint. The tool result may contain internal summary fields, but the agent must not repeat peer IDs, API keys, or other tool payloads to the user.
+
+**Input:** none.
+
+**Output:** a JSON object containing the `listed` operation and peer summaries.
+
+### `list_federation_grants`
+
+Lists inbound sharing grants without API keys.
+
+**Input:** none.
+
+**Output:** a JSON object containing the `listed` operation and grant summaries. The user-facing response must be a Markdown table with exactly `Name` and `Policy` columns.
+
+### `create_federation_grant`
+
+Creates an inbound sharing grant for a remote caller. The grant receives a generated API key, but the tool does not return that key to the model.
+
+**Input:** `name` — the caller's friendly name; `policyText` — a concise policy in the form `Access to <scope>.`, preserving meaningful restrictions.
+
+**Output:** a JSON object containing the `created` operation and a safe grant summary. The user-facing response must show the grant's name and full policy in a Markdown table and must not expose the grant ID or API key.
+
+### `update_federation_grant`
+
+Updates an inbound sharing grant's friendly name and policy without rotating its API key.
+
+**Input:** `id` — the grant identifier; `name` — the caller's friendly name; `policyText` — the replacement policy in the form `Access to <scope>.`.
+
+**Output:** a JSON object containing the `updated` operation and a safe grant summary. The user-facing response must show only `Name` and `Policy` columns.
+
+### `delete_federation_grant`
+
+Deletes an inbound sharing grant.
+
+**Input:** `id` — the grant identifier.
+
+**Output:** a JSON object containing the `deleted` operation and a safe grant summary. The user-facing response confirms deletion without repeating the grant ID or API key.
+
+Peer creation, update, and deletion remain setup operations exposed through the Sharing dashboard, federation API, or dev harness; the internal query agent can list peers but cannot mutate them.
 
 ## Privacy Filter
 
@@ -291,12 +345,27 @@ Scheduling note: contact rollup should run after contact enrichment and after an
 **Key:** `query`  
 **Type:** `Query`  
 **System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
-**Tools:** `execute_sql`
+**Tools:** `execute_sql`, `ask_another_agent`
 
-The only conversational, tool-using agent. Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
+Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
 
 **Input:** a natural-language question from the user.
 
 **Output:** free-text assistant response, for example:
 
 > You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.
+
+## Federated Query
+
+**Key:** `federated-query`
+**Type:** `Query`  
+**System prompt:** [`Prompts/federated-query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/federated-query-system-prompt.md)
+**Tools:** `execute_sql`
+
+Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, and receives the caller's approved grant policy in a fresh runtime system message for every invocation. Its static system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
+
+**Input:** a natural-language question from the external caller.
+
+**Output:** free-text assistant response, for example:
+
+> Ada Lovelace and Grace Hopper are in Nathan's contacts. I do not have access to their interactions.

@@ -12,6 +12,7 @@ The active storage layout is:
 - `raw.db` for imported source material
 - `derived.db` for the queryable relationship graph
 - `shared.db` for reusable cache data
+- `app.db` for application state
 
 ## Conventions
 
@@ -53,6 +54,11 @@ flowchart LR
     LP["LinkedInProfile"]
   end
 
+  subgraph APP["app.db"]
+    FG["FederationGrant"]
+    FP["FederationPeer"]
+  end
+
   C --> CI
   C --> CN
   C --> CAT
@@ -68,6 +74,8 @@ flowchart LR
   CI -. "derived from / matched against" .-> RC
   CI -. "derived from / matched against" .-> LC
   C -. "enrichment input" .-> LP
+  FG -. "authorizes inbound A2A queries" .-> DERIVED
+  FP -. "configures outbound A2A queries" .-> DERIVED
 ```
 
 ### How To Read The Diagram
@@ -76,6 +84,7 @@ flowchart LR
 - Use the **solid arrows** to trace enforced relational structure.
 - Use the **dashed arrows** to trace provenance and lookup dependencies.
 - Treat this file as the authoritative graph overview; the database project README should link here for the full table catalog.
+- `app.db` stores federation configuration and credentials separately from the relationship graph; its federation rows control remote access but do not become relationship-graph data.
 
 ## Raw Database
 
@@ -288,3 +297,37 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `RawResponseJson` | `TEXT` | Yes | Raw provider response JSON |
 
 This table is a shared cache lookup used during contact enrichment; it is not linked by foreign key from `derived.db`.
+
+## Application Database
+
+`app.db` stores application state that governs peer-to-peer federation. It is intentionally separate from `derived.db`, so federation credentials and sharing policies do not become queryable relationship-graph data.
+
+### Table List
+
+| Table | Entity | Purpose |
+| --- | --- | --- |
+| [`FederationGrant`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationGrant.sql) | [`FederationGrantEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationGrantEntity.cs) | Inbound sharing grant for a remote caller, including its API key and plain-language policy |
+| [`FederationPeer`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationPeer.sql) | [`FederationPeerEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationPeerEntity.cs) | Configured remote Evelyn peer, including its A2A endpoint, API key, and last known caller policy |
+
+### Federation Grant Table
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- |
+| `Id` | `TEXT` | Yes | Application-owned primary key |
+| `Name` | `TEXT` | Yes | Friendly name for the remote caller; unique case-insensitively |
+| `ApiKey` | `TEXT` | Yes | Generated credential presented by the remote caller; unique |
+| `PolicyText` | `TEXT` | Yes | Plain-language boundary for the caller's read-only access |
+| `CreatedUtc` | `TEXT` | Yes | Row creation timestamp |
+| `LastUpdatedUtc` | `TEXT` | Yes | Row update timestamp |
+
+### Federation Peer Table
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- | --- |
+| `Id` | `TEXT` | Yes | Application-owned primary key |
+| `Name` | `TEXT` | Yes | Friendly name used by `ask_another_agent`; unique case-insensitively |
+| `ApiKey` | `TEXT` | Yes | Credential presented to the remote peer |
+| `EndpointUrl` | `TEXT` | Yes | Remote federation A2A base URL |
+| `PolicyText` | `TEXT` | No | Last policy returned by the peer's authenticated `/policy` endpoint |
+| `CreatedUtc` | `TEXT` | Yes | Row creation timestamp |
+| `LastUpdatedUtc` | `TEXT` | Yes | Row update timestamp |

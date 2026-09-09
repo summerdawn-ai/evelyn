@@ -61,6 +61,71 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     }
 
     /// <summary>
+    /// Lists federation grants without their API keys.
+    /// </summary>
+    public async Task<IReadOnlyList<FederationGrantSummary>> ListFederationGrantsAsync(CancellationToken cancellationToken = default) =>
+        await GetRequiredAsync<IReadOnlyList<FederationGrantSummary>>("api/federation/grants", cancellationToken);
+
+    /// <summary>
+    /// Creates a federation grant and returns its administrator details, including its API key.
+    /// </summary>
+    public async Task<FederationGrantDetails> CreateFederationGrantAsync(string name, string policyText, CancellationToken cancellationToken = default) =>
+        await SendRequiredAsync<FederationGrantDetails>(HttpMethod.Post, "api/federation/grants", new FederationGrantRequest(name, policyText), cancellationToken);
+
+    /// <summary>
+    /// Gets a federation grant and its API key for the administrator.
+    /// </summary>
+    public async Task<FederationGrantDetails> GetFederationGrantAsync(string id, CancellationToken cancellationToken = default) =>
+        await GetRequiredAsync<FederationGrantDetails>($"api/federation/grants/{Uri.EscapeDataString(id)}", cancellationToken);
+
+    /// <summary>
+    /// Updates a federation grant without rotating its API key.
+    /// </summary>
+    public async Task<FederationGrantSummary> UpdateFederationGrantAsync(string id, string name, string policyText, CancellationToken cancellationToken = default) =>
+        await SendRequiredAsync<FederationGrantSummary>(HttpMethod.Put, $"api/federation/grants/{Uri.EscapeDataString(id)}",
+            new FederationGrantRequest(name, policyText), cancellationToken);
+
+    /// <summary>
+    /// Deletes a federation grant.
+    /// </summary>
+    public async Task DeleteFederationGrantAsync(string id, CancellationToken cancellationToken = default) =>
+        await SendNoContentAsync(HttpMethod.Delete, $"api/federation/grants/{Uri.EscapeDataString(id)}", cancellationToken);
+
+    /// <summary>
+    /// Lists federation peers without their API keys.
+    /// </summary>
+    public async Task<IReadOnlyList<FederationPeerSummary>> ListFederationPeersAsync(CancellationToken cancellationToken = default) =>
+        await GetRequiredAsync<IReadOnlyList<FederationPeerSummary>>("api/federation/peers", cancellationToken);
+
+    /// <summary>
+    /// Gets one federation peer with its administrator-editable API key.
+    /// </summary>
+    public async Task<FederationPeerDetails> GetFederationPeerAsync(string id, CancellationToken cancellationToken = default) =>
+        await GetRequiredAsync<FederationPeerDetails>($"api/federation/peers/{Uri.EscapeDataString(id)}", cancellationToken);
+
+    /// <summary>
+    /// Validates and creates a federation peer.
+    /// </summary>
+    public async Task<FederationPeerDetails> CreateFederationPeerAsync(string name, string endpointUrl, string apiKey, bool skipValidation = false,
+        CancellationToken cancellationToken = default) =>
+        await SendRequiredAsync<FederationPeerDetails>(HttpMethod.Post, "api/federation/peers",
+            new FederationPeerRequest(name, endpointUrl, apiKey, skipValidation), cancellationToken);
+
+    /// <summary>
+    /// Validates and updates a federation peer.
+    /// </summary>
+    public async Task<FederationPeerDetails> UpdateFederationPeerAsync(string id, string name, string endpointUrl, string apiKey, bool skipValidation = false,
+        CancellationToken cancellationToken = default) =>
+        await SendRequiredAsync<FederationPeerDetails>(HttpMethod.Put, $"api/federation/peers/{Uri.EscapeDataString(id)}",
+            new FederationPeerRequest(name, endpointUrl, apiKey, skipValidation), cancellationToken);
+
+    /// <summary>
+    /// Deletes a federation peer.
+    /// </summary>
+    public async Task DeleteFederationPeerAsync(string id, CancellationToken cancellationToken = default) =>
+        await SendNoContentAsync(HttpMethod.Delete, $"api/federation/peers/{Uri.EscapeDataString(id)}", cancellationToken);
+
+    /// <summary>
     /// Sends a natural-language question to the AG-UI agent and reports protocol events as they arrive.
     /// </summary>
     public async Task<QueryResponse> AskAgentStreamingAsync(string question, string? conversationId = null,
@@ -189,6 +254,47 @@ public sealed class EvelynApiClient(HttpClient httpClient)
             : throw new InvalidOperationException("The AG-UI stream closed before the run finished.");
     }
 
+    private async Task<T> GetRequiredAsync<T>(string requestUri, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(requestUri, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API response did not contain the expected data.");
+    }
+
+    private async Task<T> SendRequiredAsync<T>(HttpMethod method, string requestUri, object payload, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, requestUri)
+        {
+            Content = JsonContent.Create(payload, options: JsonOptions),
+        };
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("The API response did not contain the expected data.");
+    }
+
+    private async Task SendNoContentAsync(HttpMethod method, string requestUri, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(method, requestUri);
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        string error = await response.Content.ReadAsStringAsync(cancellationToken);
+        throw new HttpRequestException(
+            string.IsNullOrWhiteSpace(error) ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})." : error.Trim(),
+            inner: null,
+            response.StatusCode);
+    }
+
     /// <summary>
     /// Represents the dashboard-facing query response payload.
     /// </summary>
@@ -207,7 +313,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         string? Delta,
         string? ToolCallId,
         string? ToolCallName,
-        string? Content,
+        [property: JsonConverter(typeof(StringOrJsonElementConverter))] string? Content,
         string? Code,
         string? Message);
 
@@ -218,5 +324,46 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     private sealed record AgentUserMessage(string Id, string Content)
     {
         public string Role => "user";
+    }
+
+    /// <summary>
+    /// Represents a federation grant without its API key.
+    /// </summary>
+    public sealed record FederationGrantSummary(string Id, string Name, string PolicyText, DateTime CreatedUtc, DateTime LastUpdatedUtc);
+
+    /// <summary>
+    /// Represents a federation grant including the API key displayed to an administrator.
+    /// </summary>
+    public sealed record FederationGrantDetails(string Id, string Name, string PolicyText, string ApiKey, DateTime CreatedUtc, DateTime LastUpdatedUtc);
+
+    /// <summary>
+    /// Represents a federation peer summary without its API key.
+    /// </summary>
+    public sealed record FederationPeerSummary(string Id, string Name, string EndpointUrl, string? PolicyText, DateTime CreatedUtc, DateTime LastUpdatedUtc);
+
+    /// <summary>
+    /// Represents a federation peer including its administrator-editable API key.
+    /// </summary>
+    public sealed record FederationPeerDetails(string Id, string Name, string EndpointUrl, string ApiKey, string? PolicyText, DateTime CreatedUtc, DateTime LastUpdatedUtc);
+
+    private sealed record FederationGrantRequest(string Name, string PolicyText);
+
+    private sealed record FederationPeerRequest(string Name, string EndpointUrl, string ApiKey, bool SkipValidation);
+
+    private sealed class StringOrJsonElementConverter : JsonConverter<string?>
+    {
+        public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                return reader.GetString();
+            }
+
+            using var document = JsonDocument.ParseValue(ref reader);
+            return document.RootElement.GetRawText();
+        }
+
+        public override void Write(Utf8JsonWriter writer, string? value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value);
     }
 }

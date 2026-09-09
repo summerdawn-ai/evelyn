@@ -6,17 +6,21 @@ using Azure.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 
 using Polly;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
+using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
+using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 using Summerdawn.Evelyn.Refinement;
@@ -67,6 +71,7 @@ public static class ServiceCollectionExtensions
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
         string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
+        string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
         string? apifyApiKey = options.Connectors.Apify.ApiKey;
@@ -82,6 +87,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));
         services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
+                sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
+
+        // Application state lives outside the relationship graph so grants and peers stay separate from personal data.
+        services.AddDbContextFactory<EvelynAppDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(appDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
@@ -102,6 +112,13 @@ public static class ServiceCollectionExtensions
         // --- Register the agent layer. ---
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
+
+        // --- Register federation. Hosts that authenticate federation callers replace IFederationContext with their own implementation. ---
+        services.TryAddSingleton<IFederationContext, UnauthenticatedFederationContext>();
+        services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
+        services.AddScoped<FederationService>();
+        services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);
+        services.AddHttpClient(FederationService.PeerValidationHttpClientName);
 
         // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => options.Connectors.Microsoft.Credential.CreateCredential());

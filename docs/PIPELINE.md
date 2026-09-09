@@ -4,13 +4,14 @@ This document describes the Evelyn pipeline. For the LLM agents, see [AGENTS.md]
 
 ## Overview
 
-Sensitive source material stays local. The pipeline uses three local SQLite files:
+Sensitive source material stays local. The pipeline uses four local SQLite files:
 
 - `raw.db` — imported source data from Microsoft and LinkedIn; the source of truth for sensitive payloads
 - `derived.db` — contacts, interactions, participations, attributes, and workflow state
 - `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
+- `app.db` — application state for peer-to-peer federation, including inbound sharing grants and configured remote Evelyn peers
 
-The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. Execution is organized around orchestrators that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay.
+The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. Execution is organized around orchestrators that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay. Application data is independent of the graph and lives in `app.db`.
 
 ## Architecture
 
