@@ -116,7 +116,9 @@ public static class ServiceCollectionExtensions
         // --- Register federation. Hosts that authenticate federation callers replace IFederationContext with their own implementation. ---
         services.TryAddSingleton<IFederationContext, UnauthenticatedFederationContext>();
         services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
+        services.AddScoped<FederationService>();
         services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);
+        services.AddHttpClient(FederationService.PeerValidationHttpClientName);
 
         // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => options.Connectors.Microsoft.Credential.CreateCredential());

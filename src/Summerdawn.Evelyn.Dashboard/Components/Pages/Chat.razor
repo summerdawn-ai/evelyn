@@ -43,6 +43,7 @@
             <h1>Evelyn</h1>
             <p class="subtitle">Ask a question about your contacts or interactions.</p>
         </div>
+        <a class="header-link" href="/sharing">Sharing</a>
     </header>
 
     <div class="chat-messages">
@@ -160,6 +161,7 @@
         public string? ToolResult { get; set; }
 
         public bool IsComplete { get; set; }
+
     }
 
     private sealed class ConversationState
@@ -628,9 +630,70 @@
                 ? "Got database results"
                 : activity.ToolCallName is "ask_another_agent"
                     ? GetExternalToolResultLabel(activity, streamEvent.Content)
+                    : IsFederationGrantTool(activity.ToolCallName)
+                        ? GetFederationGrantToolResultLabel(streamEvent.Content)
                     : "Completed";
             activity.IsComplete = true;
         }
+    }
+
+    private static bool IsFederationGrantTool(string? toolCallName) => toolCallName is "list_federation_grants"
+        or "create_federation_grant"
+        or "update_federation_grant"
+        or "delete_federation_grant";
+
+    private static string GetFederationGrantToolResultLabel(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return "Grant operation failed";
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return GetFederationGrantToolResultLabel(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return "Grant operation failed";
+        }
+    }
+
+    private static string GetFederationGrantToolResultLabel(JsonElement content)
+    {
+        if (content.ValueKind == JsonValueKind.String)
+        {
+            string? nestedContent = content.GetString();
+            if (string.IsNullOrWhiteSpace(nestedContent))
+            {
+                return "Grant operation failed";
+            }
+
+            try
+            {
+                using var nestedDocument = JsonDocument.Parse(nestedContent);
+                return GetFederationGrantToolResultLabel(nestedDocument.RootElement);
+            }
+            catch (JsonException)
+            {
+                return "Grant operation failed";
+            }
+        }
+
+        if (content.ValueKind != JsonValueKind.Object || !content.TryGetProperty("operation", out var operationElement))
+        {
+            return "Grant operation failed";
+        }
+
+        return (operationElement.ValueKind == JsonValueKind.String ? operationElement.GetString() : null) switch
+        {
+            "listed" => "Share grants listed",
+            "created" => "Share grant created",
+            "updated" => "Share grant updated",
+            "deleted" => "Share grant deleted",
+            _ => "Share grant operation completed",
+        };
     }
 
     private static string GetExternalToolResultLabel(ChatActivity activity, string? content)

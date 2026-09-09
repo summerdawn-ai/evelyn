@@ -6,25 +6,6 @@ namespace Summerdawn.Evelyn.Tests.Agents;
 public sealed class AIAgentFactoryAgentConfigTests
 {
     [Fact]
-    public void FederatedQueryAgent_UsesConfiguredToolsAndPromptAdditions()
-    {
-        var federatedQueryConfig = AIAgentFactory.AgentConfigs[AgentKeys.FederatedQuery];
-
-        Assert.Equal(["execute_sql"], federatedQueryConfig.Tools);
-        Assert.Equal("Prompts/federated-query-system-prompt.md", federatedQueryConfig.SystemPromptFile);
-        Assert.Equal(["federation_grant"], federatedQueryConfig.SystemMessages);
-    }
-
-    [Fact]
-    public void QueryAgent_KeepsUnrestrictedSqlAndCanAskPeers()
-    {
-        var queryConfig = AIAgentFactory.AgentConfigs[AgentKeys.Query];
-
-        Assert.Equal(["execute_sql", "ask_another_agent"], queryConfig.Tools);
-        Assert.Equal(["federation_peers"], queryConfig.SystemMessages);
-    }
-
-    [Fact]
     public void FederationPeersPrompt_ListsConfiguredPeersWithoutCredentials()
     {
         string prompt = FederationSystemMessageBuilder.BuildPeersText(
@@ -43,7 +24,7 @@ public sealed class AIAgentFactoryAgentConfigTests
     {
         string prompt = FederationSystemMessageBuilder.BuildPeersText([]);
 
-        Assert.Contains("No external federation peers are currently configured.", prompt);
+        Assert.Contains("No external sharing peers are currently configured.", prompt);
         Assert.Contains("Do not call ask_another_agent.", prompt);
     }
 

@@ -57,7 +57,7 @@ internal static class FederationSystemMessageBuilder
         if (peers.Count == 0)
         {
             return """
-                No external federation peers are currently configured. Do not call ask_another_agent.
+                No external sharing peers are currently configured. Do not call ask_another_agent.
                 """;
         }
 
@@ -66,7 +66,7 @@ internal static class FederationSystemMessageBuilder
             : $"- {peer.Name}: {peer.PolicyText}");
 
         return """
-            The following external federation peers are available to the ask_another_agent tool.
+            The following external sharing peers are available to the ask_another_agent tool.
             Use a peer name exactly as listed and do not invent peer names:
             """ + Environment.NewLine + string.Join(Environment.NewLine, lines);
     }

@@ -88,7 +88,7 @@ internal static class AskAnotherAgentToolHandler
             + "The 'agentName' parameter is the friendly name of an available external agent. "
             + "The 'question' parameter is the natural-language question to forward. "
             + "The optional 'conversationId' parameter resumes a previous conversation with the selected agent. "
-            + "The other agent only exposes what its owner approved through federation, so a refusal is a normal answer.";
+            + "The other agent only exposes what its owner approved through sharing, so a refusal is a normal answer.";
 
         return AIFunctionFactory.Create(AskAnotherAgent, name: "ask_another_agent", description: askAnotherAgentDescription);
     }

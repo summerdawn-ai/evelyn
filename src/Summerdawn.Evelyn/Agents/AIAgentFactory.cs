@@ -35,7 +35,11 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["execute_sql"] = ExecuteSqlToolHandler.Create,
-            ["ask_another_agent"] = AskAnotherAgentToolHandler.Create
+            ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
+            ["list_federation_grants"] = FederationGrantToolHandler.CreateList,
+            ["create_federation_grant"] = FederationGrantToolHandler.CreateAdd,
+            ["update_federation_grant"] = FederationGrantToolHandler.CreateUpdate,
+            ["delete_federation_grant"] = FederationGrantToolHandler.CreateDelete
         };
 
     /// <summary>

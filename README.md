@@ -11,6 +11,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine
 - **Shared cache boundary** — reusable public-profile cache entries live in a separate cache rather than in the raw import database or the main graph tables
+- **Federation administration** — manage policy-based external grants and validated remote Evelyn peers through the API, dashboard, or dev harness
 
 ### Documentation
 

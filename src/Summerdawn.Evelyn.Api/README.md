@@ -85,6 +85,10 @@ Response:
 { "answer": "...", "conversationId": "conv_..." }
 ```
 
+### Federation Administration
+
+Authenticated API administrators manage grants at `/api/federation/grants` and peers at `/api/federation/peers`. Grant list responses omit API keys; grant creation and `GET /api/federation/grants/{id}` include the plaintext WIP key so it can be delivered to the caller. Peer list responses omit API keys; `GET /api/federation/peers/{id}`, creation, and update include the editable plaintext peer API key for administration. Peer create and update requests include a peer endpoint and key, validate `GET {endpoint}/policy` first, and persist the returned caller policy. Names are unique case-insensitively within grants and within peers; conflicts return HTTP 409.
+
 ### AG-UI
 
 AG-UI is the streaming interface for UI clients. `POST /api/agent` returns `text/event-stream` events. For a first request, the client sends a run ID and the latest user message without a thread ID:
@@ -184,6 +188,8 @@ X-Api-Key: <the key of one federation grant>
 ```
 
 The JSON-RPC binding is `/api/a2a/federation/rpc`.
+
+`GET /api/a2a/federation/policy` uses the same federation-key middleware and returns the authenticated grant's name and current policy. It is used by peer administration to validate supplied peer credentials before a peer is saved.
 
 ## Configuration
 

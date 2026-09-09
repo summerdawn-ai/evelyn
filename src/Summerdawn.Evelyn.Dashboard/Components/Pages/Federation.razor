@@ -1,0 +1,332 @@
+@page "/sharing"
+@page "/federation"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject EvelynApiClient ApiClient
+
+<PageTitle>Sharing | Evelyn Dashboard</PageTitle>
+
+<main class="federation-page">
+    <header class="federation-header">
+        <div>
+            <h1>Sharing</h1>
+            <p>Manage the policies you share and the Evelyn instances you can ask.</p>
+        </div>
+        <a class="header-link" href="/">Chat</a>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading sharing administration…</p>
+    }
+    else
+    {
+        <section class="federation-section">
+            <div class="federation-section-header">
+                <div>
+                    <h2>Share Grants</h2>
+                    <p>Each grant gives an external caller a policy-bound API key.</p>
+                </div>
+            </div>
+
+            <div class="federation-form">
+                <h3>@(grantEditId is null ? "Add Share Grant" : "Edit Share Grant")</h3>
+                <label>Name <input @bind="grantName" /></label>
+                <label>Policy <textarea @bind="grantPolicyText" rows="3"></textarea></label>
+                <div class="form-actions">
+                    <button @onclick="SaveGrantAsync">@(grantEditId is null ? "Add Grant" : "Save Grant")</button>
+                    @if (grantEditId is not null)
+                    {
+                        <button class="secondary-button" @onclick="ClearGrantForm">Cancel</button>
+                    }
+                </div>
+            </div>
+
+            @if (grantDetails is not null)
+            {
+                <div class="api-key-details">
+                    <h3>Share Grant API Key: @grantDetails.Name</h3>
+                    <code>@grantDetails.ApiKey</code>
+                    <button class="secondary-button" @onclick="() => grantDetails = null">Hide Key</button>
+                </div>
+            }
+
+            <div class="federation-list">
+                @foreach (var grant in grants)
+                {
+                    <article class="federation-item">
+                        <div>
+                            <h3>@grant.Name</h3>
+                            <p>@grant.PolicyText</p>
+                        </div>
+                        <div class="item-actions">
+                            <button class="secondary-button" @onclick="() => ShowGrantKeyAsync(grant.Id)">View API Key</button>
+                            <button class="secondary-button" @onclick="() => EditGrant(grant)">Edit</button>
+                            <button class="danger-button" @onclick="() => DeleteGrantAsync(grant.Id)">Delete</button>
+                        </div>
+                    </article>
+                }
+                @if (grants.Count == 0)
+                {
+                    <p>No share grants are configured.</p>
+                }
+            </div>
+        </section>
+
+        <section class="federation-section">
+            <div class="federation-section-header">
+                <div>
+                    <h2>Peers</h2>
+                    <p>Peer credentials are validated before they are saved, and their current policy is recorded.</p>
+                </div>
+            </div>
+
+            <div class="federation-form">
+                <h3>@(peerEditId is null ? "Add Peer" : "Edit Peer")</h3>
+                <label>Name <input @bind="peerName" /></label>
+                <label>Peer Endpoint <input @bind="peerEndpointUrl" placeholder="https://example/api/a2a/federation" /></label>
+                <label>Peer API Key <input @bind="peerApiKey" /></label>
+                @if (peerValidationError is not null)
+                {
+                    <p class="federation-error">@peerValidationError</p>
+                    <p class="federation-warning">The peer was not saved. You can save it without validation, but its policy will remain unknown until it is validated by a later update.</p>
+                    <button class="secondary-button" @onclick="() => SavePeerAsync(skipValidation: true)">Save Without Validation</button>
+                }
+                <div class="form-actions">
+                    <button @onclick="() => SavePeerAsync()">@(peerEditId is null ? "Add Peer" : "Save Peer")</button>
+                    @if (peerEditId is not null)
+                    {
+                        <button class="secondary-button" @onclick="ClearPeerForm">Cancel</button>
+                    }
+                </div>
+            </div>
+
+            <div class="federation-list">
+                @foreach (var peer in peers)
+                {
+                    <article class="federation-item">
+                        <div>
+                            <h3>@peer.Name</h3>
+                            <p><strong>Endpoint:</strong> @peer.EndpointUrl</p>
+                            <p><strong>Current policy:</strong> @(peer.PolicyText ?? "No policy was returned.")</p>
+                        </div>
+                        <div class="item-actions">
+                            <button class="secondary-button" @onclick="() => EditPeerAsync(peer)">Edit</button>
+                            <button class="danger-button" @onclick="() => DeletePeerAsync(peer.Id)">Delete</button>
+                        </div>
+                    </article>
+                }
+                @if (peers.Count == 0)
+                {
+                    <p>No peers are configured.</p>
+                }
+            </div>
+        </section>
+    }
+</main>
+
+@code {
+    private readonly List<EvelynApiClient.FederationGrantSummary> grants = [];
+    private readonly List<EvelynApiClient.FederationPeerSummary> peers = [];
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+    private string? grantEditId;
+    private string grantName = string.Empty;
+    private string grantPolicyText = string.Empty;
+    private EvelynApiClient.FederationGrantDetails? grantDetails;
+    private string? peerEditId;
+    private string peerName = string.Empty;
+    private string peerEndpointUrl = string.Empty;
+    private string peerApiKey = string.Empty;
+    private string? peerValidationError;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        await ReloadAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            var loadedGrants = await ApiClient.ListFederationGrantsAsync();
+            var loadedPeers = await ApiClient.ListFederationPeersAsync();
+            grants.Clear();
+            grants.AddRange(loadedGrants);
+            peers.Clear();
+            peers.AddRange(loadedPeers);
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load sharing administration: {exception.Message}";
+        }
+    }
+
+    private async Task SaveGrantAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            if (grantEditId is null)
+            {
+                grantDetails = await ApiClient.CreateFederationGrantAsync(grantName, grantPolicyText);
+            }
+            else
+            {
+                await ApiClient.UpdateFederationGrantAsync(grantEditId, grantName, grantPolicyText);
+            }
+
+            ClearGrantForm();
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task ShowGrantKeyAsync(string id)
+    {
+        try
+        {
+            errorMessage = null;
+            grantDetails = await ApiClient.GetFederationGrantAsync(id);
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void EditGrant(EvelynApiClient.FederationGrantSummary grant)
+    {
+        grantEditId = grant.Id;
+        grantName = grant.Name;
+        grantPolicyText = grant.PolicyText;
+        grantDetails = null;
+    }
+
+    private void ClearGrantForm()
+    {
+        grantEditId = null;
+        grantName = string.Empty;
+        grantPolicyText = string.Empty;
+    }
+
+    private async Task DeleteGrantAsync(string id)
+    {
+        try
+        {
+            errorMessage = null;
+            await ApiClient.DeleteFederationGrantAsync(id);
+            if (grantDetails?.Id == id)
+            {
+                grantDetails = null;
+            }
+
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task SavePeerAsync(bool skipValidation = false)
+    {
+        try
+        {
+            errorMessage = null;
+            peerValidationError = null;
+            if (peerEditId is null)
+            {
+                await ApiClient.CreateFederationPeerAsync(peerName, peerEndpointUrl, peerApiKey, skipValidation);
+            }
+            else
+            {
+                await ApiClient.UpdateFederationPeerAsync(peerEditId, peerName, peerEndpointUrl, peerApiKey, skipValidation);
+            }
+
+            ClearPeerForm();
+            await ReloadAsync();
+        }
+        catch (HttpRequestException exception) when (!skipValidation && exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            peerValidationError = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private async Task EditPeerAsync(EvelynApiClient.FederationPeerSummary peer)
+    {
+        try
+        {
+            errorMessage = null;
+            var details = await ApiClient.GetFederationPeerAsync(peer.Id);
+            peerEditId = details.Id;
+            peerName = details.Name;
+            peerEndpointUrl = details.EndpointUrl;
+            peerApiKey = details.ApiKey;
+            peerValidationError = null;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private void ClearPeerForm()
+    {
+        peerEditId = null;
+        peerName = string.Empty;
+        peerEndpointUrl = string.Empty;
+        peerApiKey = string.Empty;
+        peerValidationError = null;
+    }
+
+    private async Task DeletePeerAsync(string id)
+    {
+        try
+        {
+            errorMessage = null;
+            await ApiClient.DeleteFederationPeerAsync(id);
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

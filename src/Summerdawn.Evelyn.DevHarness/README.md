@@ -37,6 +37,22 @@ evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025
 | `create-db-shared` | `[path]` | Create `shared.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-app` | `[path]` | Create `app.db` at the configured default path or an override; fails if the target file already exists |
 
+### Federation
+
+Federation commands manage application-database grants and peers. Grant create and get commands deliberately print the plaintext WIP key for an administrator; grant and peer list commands do not print keys. Peer create and update validate the supplied endpoint/key against its authenticated policy endpoint before saving.
+
+| Command | Arguments | Description |
+|---|---|---|
+| `federation-list-grants` | — | List share grants without API keys |
+| `federation-create-grant` | `<name> <policy>` | Create a share grant and print its API key |
+| `federation-get-grant` | `<id>` | Get a share grant including its API key |
+| `federation-update-grant` | `<id> <name> <policy>` | Update a share grant without rotating or printing its key |
+| `federation-delete-grant` | `<id>` | Delete a share grant |
+| `federation-list-peers` | — | List peers without API keys |
+| `federation-create-peer` | `<name> <endpoint-url> <api-key> [skip-validation]` | Create a peer, validating by default |
+| `federation-update-peer` | `<id> <name> <endpoint-url> <api-key> [skip-validation]` | Update a peer, validating by default |
+| `federation-delete-peer` | `<id>` | Delete a peer |
+
 ### Import
 
 Import commands stream connector pages directly into `raw.db` and track run state in the `Run` table. Each command logs the run identifier on completion so it can be used to resume a faulted run.

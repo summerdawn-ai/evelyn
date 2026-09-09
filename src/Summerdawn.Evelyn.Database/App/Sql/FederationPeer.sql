@@ -9,4 +9,4 @@ CREATE TABLE IF NOT EXISTS FederationPeer (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_FederationPeer_Name
-    ON FederationPeer(Name);
+    ON FederationPeer(Name COLLATE NOCASE);

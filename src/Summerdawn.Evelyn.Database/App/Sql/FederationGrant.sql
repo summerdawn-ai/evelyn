@@ -9,3 +9,6 @@ CREATE TABLE IF NOT EXISTS FederationGrant (
 
 CREATE UNIQUE INDEX IF NOT EXISTS UX_FederationGrant_ApiKey
     ON FederationGrant(ApiKey);
+
+CREATE UNIQUE INDEX IF NOT EXISTS UX_FederationGrant_Name
+    ON FederationGrant(Name COLLATE NOCASE);

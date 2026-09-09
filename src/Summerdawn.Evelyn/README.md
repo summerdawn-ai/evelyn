@@ -19,7 +19,7 @@ Summerdawn.Evelyn/
 ├── Import/                # Raw-data acquisition types and import helpers
 ├── Orchestration/         # Pipeline services and orchestration entry points
 ├── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
-└── Federation/            # Federation context and approved federation grants
+└── Federation/            # Federation context, grants, peer validation, and administration
 ```
 
 ### Key Technologies
@@ -49,6 +49,9 @@ The federation layer supports the external federation endpoint hosted by the API
 
 - `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
 - `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
+- `FederationService` manages grants and peers, generates grant API keys, and validates a peer's authenticated `/api/a2a/federation/policy` response before storing its policy
+- Grant and peer names are unique without regard to case; administrator grant details include API keys, while lists and agent tools intentionally do not
+- The internal query agent can administer share grants through safe policy-summary tools only; peer endpoints and all credentials remain unavailable to it
 - The trusted-beta federation proof of concept authenticates external callers and restricts their agent to read-only queries; deterministic policy enforcement is deferred to the future federation design
 
 ### Clients

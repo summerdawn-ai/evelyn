@@ -10,6 +10,7 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Import;
 using Summerdawn.Evelyn.Orchestration;
 
@@ -85,6 +86,110 @@ internal sealed class CommandHandler(IServiceProvider services)
         EnsureDatabaseDoesNotExist(path);
         await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.App", cancellationToken);
         Console.WriteLine($"Application database created at: {path}");
+    }
+
+    /// <summary>
+    /// Lists federation grants without API keys.
+    /// </summary>
+    public async Task ListFederationGrantsAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        EnsureNoArguments(arguments);
+        var grants = await services.GetRequiredService<FederationService>().ListGrantsAsync(cancellationToken);
+        WriteJson(grants);
+    }
+
+    /// <summary>
+    /// Creates a federation grant and prints its administrator details.
+    /// </summary>
+    public async Task CreateFederationGrantAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var request = new CreateFederationGrantRequest(GetTypedArgument<string>(arguments, 0), GetTypedArgument<string>(arguments, 1));
+        var grant = await services.GetRequiredService<FederationService>().CreateGrantAsync(request, cancellationToken);
+        WriteJson(grant);
+    }
+
+    /// <summary>
+    /// Gets a federation grant including its API key.
+    /// </summary>
+    public async Task GetFederationGrantAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var grant = await services.GetRequiredService<FederationService>().GetGrantAsync(GetTypedArgument<string>(arguments, 0), cancellationToken)
+            ?? throw new ArgumentException("No federation grant exists with the supplied id.", nameof(arguments));
+        WriteJson(grant);
+    }
+
+    /// <summary>
+    /// Updates a federation grant without rotating its API key.
+    /// </summary>
+    public async Task UpdateFederationGrantAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var request = new UpdateFederationGrantRequest(GetTypedArgument<string>(arguments, 1), GetTypedArgument<string>(arguments, 2));
+        var grant = await services.GetRequiredService<FederationService>().UpdateGrantAsync(GetTypedArgument<string>(arguments, 0), request, cancellationToken)
+            ?? throw new ArgumentException("No federation grant exists with the supplied id.", nameof(arguments));
+        WriteJson(new FederationGrantSummary(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc));
+    }
+
+    /// <summary>
+    /// Deletes a federation grant.
+    /// </summary>
+    public async Task DeleteFederationGrantAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        bool deleted = await services.GetRequiredService<FederationService>().DeleteGrantAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+        if (!deleted)
+        {
+            throw new ArgumentException("No federation grant exists with the supplied id.", nameof(arguments));
+        }
+    }
+
+    /// <summary>
+    /// Lists federation peers without API keys.
+    /// </summary>
+    public async Task ListFederationPeersAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        EnsureNoArguments(arguments);
+        var peers = await services.GetRequiredService<FederationService>().ListPeersAsync(cancellationToken);
+        WriteJson(peers);
+    }
+
+    /// <summary>
+    /// Creates a federation peer, validating its policy endpoint unless the optional skip-validation argument is true.
+    /// </summary>
+    public async Task CreateFederationPeerAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var request = new CreateFederationPeerRequest(
+            GetTypedArgument<string>(arguments, 0),
+            GetTypedArgument<string>(arguments, 1),
+            GetTypedArgument<string>(arguments, 2),
+            arguments.Length > 3 && GetTypedArgument<bool>(arguments, 3));
+        var peer = await services.GetRequiredService<FederationService>().CreatePeerAsync(request, cancellationToken);
+        WriteJson(peer);
+    }
+
+    /// <summary>
+    /// Updates a federation peer, validating its policy endpoint unless the optional skip-validation argument is true.
+    /// </summary>
+    public async Task UpdateFederationPeerAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var request = new UpdateFederationPeerRequest(
+            GetTypedArgument<string>(arguments, 1),
+            GetTypedArgument<string>(arguments, 2),
+            GetTypedArgument<string>(arguments, 3),
+            arguments.Length > 4 && GetTypedArgument<bool>(arguments, 4));
+        var peer = await services.GetRequiredService<FederationService>().UpdatePeerAsync(GetTypedArgument<string>(arguments, 0), request, cancellationToken)
+            ?? throw new ArgumentException("No federation peer exists with the supplied id.", nameof(arguments));
+        WriteJson(peer);
+    }
+
+    /// <summary>
+    /// Deletes a federation peer.
+    /// </summary>
+    public async Task DeleteFederationPeerAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        bool deleted = await services.GetRequiredService<FederationService>().DeletePeerAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
+        if (!deleted)
+        {
+            throw new ArgumentException("No federation peer exists with the supplied id.", nameof(arguments));
+        }
     }
 
     /// <summary>
@@ -523,6 +628,16 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         return ConvertArgument<T>(arguments[index]);
     }
+
+    private static void EnsureNoArguments(string[] arguments)
+    {
+        if (arguments.Length > 0)
+        {
+            throw new ArgumentException("This command does not accept arguments.", nameof(arguments));
+        }
+    }
+
+    private static void WriteJson<T>(T value) => Console.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
 
     private static T? GetOptionalTypedArgument<T>(string[] arguments, int index)
     {
