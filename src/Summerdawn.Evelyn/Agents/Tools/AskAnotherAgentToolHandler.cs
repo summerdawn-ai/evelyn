@@ -35,7 +35,7 @@ internal static class AskAnotherAgentToolHandler
         var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(AskAnotherAgentToolHandler)) ?? NullLogger.Instance;
 
-        async Task<string> AskAnotherAgent(string agentName, string question, string? conversationId, CancellationToken cancellationToken)
+        async Task<string> AskAnotherAgent(string agentName, string question, string? conversationId = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(agentName))
             {
