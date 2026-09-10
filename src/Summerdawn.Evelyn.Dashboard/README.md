@@ -4,7 +4,7 @@ Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and ren
 
 ## Overview
 
-The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. Chat history is persisted in the browser so reopening the app restores the existing threads for the current profile.
+The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. The active chat is persisted in the browser so reopening the app restores it.
 
 The **Settings** gear opens the full-page settings experience. Federation settings contain separate Grants and Peers pages, with dedicated add/edit pages, delete confirmation, API-key display for newly created grants, and peer endpoint/key validation before saving.
 
@@ -50,15 +50,13 @@ Open the URL printed to the console. Type a question in the chat input and press
 
 An animated `...` indicates that Evelyn is working. While working, the dashboard may show intermediate assistant messages, tool calls - such as checking the database - and expandable reasoning summaries. The final answer appears as a regular message and is rendered as Markdown. Use the stop button to cancel an active response.
 
-Use the **＋** button to insert a divider and begin a fresh thread. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question.
+### Conversations
 
-### Sessions
+You can ask follow-up questions within the same conversation. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question. Use the **✎** button to clear the current chat and begin a fresh conversation.
 
-The Dashboard saves conversations in your browser. If you open the Dashboard in multiple tabs of the same browser, those tabs share the same saved conversations and are not intended for simultaneous use. Opening it in another browser, browser account, or device starts with separate conversations.
+The Dashboard saves the active conversation in your browser. Closing the browser or navigating away does not normally remove the active conversation. When you later return to the Dashboard at the same address in the same browser, it restores that conversation and can continue it when you send a follow-up.
 
-Closing the browser or navigating away does not normally remove your conversations. When you later return to the Dashboard at the same address in the same browser, it restores your previous conversations and can continue the active one when you send a follow-up.
-
-Conversation history is lost when you clear the browser's saved site data, use a private-browsing session, or open the Dashboard from a different browser, browser account, or device.
+Conversation history is lost when you clear the browser's saved site data. Opening the dashboard from a different browser, browser account, or device starts with a separate conversation.
 
 ## Development
 

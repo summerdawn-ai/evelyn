@@ -146,8 +146,12 @@
         {
             <button class="stop-button" @onclick="StopMessage" aria-label="Stop response" title="Stop response">■</button>
         }
-        <button class="conversation-button" @onclick="StartNewConversation" disabled="@(isThinking || !isReady || !HasExistingConversation)">
-            ＋
+        <button class="conversation-button"
+                @onclick="StartNewConversation"
+                disabled="@(isThinking || !isReady || !HasExistingConversation)"
+                aria-label="New conversation"
+                title="New conversation">
+            <span aria-hidden="true">✎</span>
         </button>
     </div>
 
@@ -410,9 +414,15 @@
             return;
         }
 
-        conversations.Add(new ConversationState());
-        activeConversationIndex = conversations.Count - 1;
+        conversations.Clear();
+        activeConversationIndex = 0;
+        EnsureDefaultConversation();
+        inputText = string.Empty;
         errorMessage = null;
+        keepScrolledToBottom = true;
+        showScrollToBottom = false;
+        shouldScrollAfterRender = true;
+        await SetScrollButtonVisibilityAsync(false);
         await SaveStateAsync();
         StateHasChanged();
     }
