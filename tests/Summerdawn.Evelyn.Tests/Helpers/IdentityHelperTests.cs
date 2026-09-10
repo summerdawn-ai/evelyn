@@ -8,7 +8,7 @@ public sealed class IdentityHelperTests
     [InlineData("(079) 123-45-67", "0791234567")]
     public void NormalizePhoneNumber_NormalizesToCanonicalFormat(string value, string expected)
     {
-        string result = Summerdawn.Evelyn.IdentityHelper.NormalizePhoneNumber(value);
+        string result = IdentityHelper.NormalizePhoneNumber(value);
 
         Assert.Equal(expected, result);
     }
@@ -19,7 +19,7 @@ public sealed class IdentityHelperTests
     [InlineData("   ")]
     public void NormalizePhoneNumber_ReturnsEmptyForBlankValues(string? value)
     {
-        string result = Summerdawn.Evelyn.IdentityHelper.NormalizePhoneNumber(value);
+        string result = IdentityHelper.NormalizePhoneNumber(value);
 
         Assert.Equal(string.Empty, result);
     }
@@ -29,7 +29,7 @@ public sealed class IdentityHelperTests
     [InlineData("0791234567")]
     public void NormalizePhoneNumber_NormalizesNationalFormatNumbers(string value)
     {
-        string result = Summerdawn.Evelyn.IdentityHelper.NormalizePhoneNumber(value);
+        string result = IdentityHelper.NormalizePhoneNumber(value);
 
         Assert.Equal("0791234567", result);
     }

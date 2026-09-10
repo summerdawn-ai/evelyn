@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
@@ -327,9 +328,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
 
         // LinkedIn emits values like "2024-06-01 12:34:56 UTC", so normalize before exact parsing.
         string normalized = raw.Trim().Replace(" UTC", "Z").Replace(' ', 'T');
-        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AdjustToUniversal, out var value)
-            ? value.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture)
+        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal, out var value)
+            ? value.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
             : raw;
     }
 
