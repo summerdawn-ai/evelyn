@@ -46,14 +46,15 @@
         <a class="icon-link" href="/settings" aria-label="Settings" title="Settings">⚙</a>
     </header>
 
-    <div class="chat-messages">
-        @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
-        {
+    <div class="chat-messages-shell">
+        <div class="chat-messages" @ref="messagesElement" @onscroll="HandleMessagesScroll">
+            @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
+            {
             if (conversationIndex > 0)
             {
-                <div class="conversation-divider">
-                    <span>New conversation</span>
-                </div>
+                    <div class="conversation-divider">
+                        <span>New conversation</span>
+                    </div>
             }
 
             var conversation = conversations[conversationIndex];
@@ -118,6 +119,13 @@
                 <p>Your conversation history will appear here after the dashboard loads.</p>
             </div>
         }
+        </div>
+
+        <button @ref="scrollToBottomButton"
+                class="scroll-to-bottom-button is-hidden"
+                @onclick="ScrollToBottomAsync"
+                aria-label="Scroll to latest"
+                title="Scroll to latest">↓</button>
     </div>
 
     <div class="chat-input-area">
@@ -199,33 +207,89 @@
     private string apiKeyInput = string.Empty;
     private bool apiKeyVisible;
     private string? apiKeyStatus;
+    private ElementReference messagesElement;
+    private CancellationTokenSource? queryCancellation;
+    private bool keepScrolledToBottom = true;
+    private bool showScrollToBottom;
+    private bool shouldScrollAfterRender;
+    private ElementReference scrollToBottomButton;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (firstRender)
         {
-            return;
-        }
+            storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+            await LoadStateAsync();
 
-        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
-        await LoadStateAsync();
+            // Restore any previously saved API key from session storage.
+            string? storedKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+            if (!string.IsNullOrWhiteSpace(storedKey))
+                ApiClient.SetApiKey(storedKey);
 
-        // Restore any previously saved API key from session storage.
-        string? storedKey = await storageModule.InvokeAsync<string?>("loadApiKey");
-        if (!string.IsNullOrWhiteSpace(storedKey))
-            ApiClient.SetApiKey(storedKey);
+            // Verify access; if denied, show the API key entry prompt.
+            bool canAccess = await ApiClient.CheckAsync();
+            if (!canAccess)
+            {
+                showApiKeyPrompt = true;
+                StateHasChanged();
+                return;
+            }
 
-        // Verify access; if denied, show the API key entry prompt.
-        bool canAccess = await ApiClient.CheckAsync();
-        if (!canAccess)
-        {
-            showApiKeyPrompt = true;
+            isReady = true;
+            shouldScrollAfterRender = true;
             StateHasChanged();
             return;
         }
 
-        isReady = true;
-        StateHasChanged();
+        if (storageModule is not null && shouldScrollAfterRender && keepScrolledToBottom)
+        {
+            shouldScrollAfterRender = false;
+            await storageModule.InvokeVoidAsync("scrollToBottom", messagesElement);
+            showScrollToBottom = false;
+            await SetScrollButtonVisibilityAsync(false);
+        }
+    }
+
+    private async Task HandleMessagesScroll()
+    {
+        if (storageModule is null)
+        {
+            return;
+        }
+
+        bool isAtBottom = await storageModule.InvokeAsync<bool>("isAtBottom", messagesElement);
+        bool shouldShowButton = !isAtBottom;
+        if (!isAtBottom)
+        {
+            shouldScrollAfterRender = false;
+            await storageModule.InvokeVoidAsync("cancelPendingScroll", messagesElement);
+        }
+
+        if (keepScrolledToBottom != isAtBottom || showScrollToBottom != shouldShowButton)
+        {
+            keepScrolledToBottom = isAtBottom;
+            showScrollToBottom = shouldShowButton;
+            await SetScrollButtonVisibilityAsync(shouldShowButton);
+        }
+    }
+
+    private async Task ScrollToBottomAsync()
+    {
+        keepScrolledToBottom = true;
+        showScrollToBottom = false;
+        await SetScrollButtonVisibilityAsync(false);
+        if (storageModule is not null)
+        {
+            await storageModule.InvokeVoidAsync("scrollToBottom", messagesElement, "smooth");
+        }
+    }
+
+    private async Task SetScrollButtonVisibilityAsync(bool isVisible)
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.InvokeVoidAsync("setScrollButtonVisibility", scrollToBottomButton, isVisible);
+        }
     }
 
     private async Task HandleApiKeyKeyDown(KeyboardEventArgs e)
@@ -247,6 +311,7 @@
             await Task.Delay(800);
             showApiKeyPrompt = false;
             isReady = true;
+            shouldScrollAfterRender = true;
         }
         else
         {
