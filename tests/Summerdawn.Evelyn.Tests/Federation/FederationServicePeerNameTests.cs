@@ -1,7 +1,6 @@
 using System.Net;
 
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Orchestration;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
 

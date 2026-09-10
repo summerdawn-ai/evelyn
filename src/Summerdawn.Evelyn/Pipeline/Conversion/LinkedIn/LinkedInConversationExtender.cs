@@ -1,0 +1,173 @@
+using Summerdawn.Evelyn.Database.Derived;
+
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
+
+/// <summary>
+/// Plans how LinkedIn conversation windows should merge against existing derived windows.
+/// </summary>
+public static class LinkedInConversationExtender
+{
+    private static readonly TimeSpan DefaultMaximumGap = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Represents one persisted LinkedIn conversation window in the current planning set.
+    /// </summary>
+    public sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
+    {
+        /// <summary>
+        /// Gets the derived interaction id for the existing window.
+        /// </summary>
+        public string InteractionId { get; } = interactionId;
+
+        /// <summary>
+        /// Gets the raw conversation id that owns the window.
+        /// </summary>
+        public string ConversationId { get; } = conversationId;
+
+        /// <summary>
+        /// Gets or sets the first timestamp in the window.
+        /// </summary>
+        public DateTime StartedAtUtc { get; set; } = startedAtUtc;
+
+        /// <summary>
+        /// Gets or sets the last timestamp in the window.
+        /// </summary>
+        public DateTime EndedAtUtc { get; set; } = endedAtUtc;
+
+        /// <summary>
+        /// Gets or sets the canonical source reference for the window.
+        /// </summary>
+        public string SourceReference { get; set; } = sourceReference;
+    }
+
+    /// <summary>
+    /// Describes the outcome of planning a conversation window.
+    /// </summary>
+    public sealed record ConversationPlan(ConversationPlanStatus Status, ExistingConversationWindow? Target, SplitLinkedInConversation? Window);
+
+    /// <summary>
+    /// Specifies the action taken for an incoming conversation window.
+    /// </summary>
+    public enum ConversationPlanStatus
+    {
+        Create,
+        Update,
+        Skip,
+    }
+
+    /// <summary>
+    /// Creates an existing-window snapshot from a persisted interaction.
+    /// </summary>
+    public static ExistingConversationWindow? TryCreateExistingWindow(InteractionEntity interaction)
+    {
+        var parsed = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
+        if (parsed?.ConversationId is null)
+        {
+            return null;
+        }
+
+        // Currently the conversation window is defined by the persisted timestamps, not by the source reference.
+        // This might change later, so we still parse the source reference for the conversation id.
+        var startedAtUtc = interaction.StartedAtUtc;
+        var endedAtUtc = interaction.EndedAtUtc;
+        if (startedAtUtc is null || endedAtUtc is null)
+        {
+            return null;
+        }
+
+        return new ExistingConversationWindow(interaction.Id, parsed.ConversationId, startedAtUtc.Value, endedAtUtc.Value, interaction.SourceReference);
+    }
+
+    /// <summary>
+    /// Creates an existing-window snapshot from a converted interaction.
+    /// </summary>
+    public static ExistingConversationWindow CreateExistingWindow(InteractionEntity interaction)
+    {
+        var startedAtUtc = interaction.StartedAtUtc ?? throw new InvalidOperationException("Converted LinkedIn conversations must include a start timestamp.");
+        var endedAtUtc = interaction.EndedAtUtc ?? throw new InvalidOperationException("Converted LinkedIn conversations must include an end timestamp.");
+        var parsed = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference);
+        string conversationId = parsed?.ConversationId ?? throw new InvalidOperationException("Converted LinkedIn conversations must include a conversation id in the source reference.");
+
+        return new ExistingConversationWindow(interaction.Id, conversationId, startedAtUtc, endedAtUtc, interaction.SourceReference);
+    }
+
+    /// <summary>
+    /// Plans whether the incoming window should create, update, or skip an existing derived interaction.
+    /// </summary>
+    public static ConversationPlan PlanConversation(SplitLinkedInConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
+    {
+        var effectiveMaximumGap = maximumGap ?? DefaultMaximumGap;
+        var newStart = conversation.StartedAtUtc;
+        var newEnd = conversation.EndedAtUtc;
+
+        var sameConversation = existingWindows
+            .Where(item => string.Equals(item.ConversationId, conversation.ConversationId, StringComparison.Ordinal))
+            .OrderBy(item => item.StartedAtUtc)
+            .ToList();
+
+        if (sameConversation.Any(item => item.StartedAtUtc == newStart && item.EndedAtUtc == newEnd))
+        {
+            return new ConversationPlan(ConversationPlanStatus.Skip, null, null);
+        }
+
+        var target = sameConversation
+            .Where(item => item.StartedAtUtc <= newStart)
+            .Where(item => item.EndedAtUtc >= newStart - effectiveMaximumGap)
+            .OrderByDescending(item => item.StartedAtUtc)
+            .FirstOrDefault();
+
+        var adjustedStart = newStart;
+        var adjustedEnd = newEnd;
+        if (target is not null)
+        {
+            adjustedStart = target.StartedAtUtc;
+            adjustedEnd = adjustedEnd > target.EndedAtUtc ? adjustedEnd : target.EndedAtUtc;
+        }
+
+        var nextLater = sameConversation
+            .Where(item => !ReferenceEquals(item, target))
+            .Where(item => item.StartedAtUtc > adjustedStart)
+            .OrderBy(item => item.StartedAtUtc)
+            .FirstOrDefault();
+        if (nextLater is not null && nextLater.StartedAtUtc <= adjustedEnd)
+        {
+            adjustedEnd = nextLater.StartedAtUtc.AddTicks(-1);
+        }
+
+        var adjustedWindow = RebuildWindow(conversation, adjustedStart, adjustedEnd);
+        if (target is not null && adjustedWindow is not null && target.StartedAtUtc == adjustedWindow.StartedAtUtc
+            && target.EndedAtUtc == adjustedWindow.EndedAtUtc)
+        {
+            return new ConversationPlan(ConversationPlanStatus.Skip, null, null);
+        }
+
+        return adjustedWindow is null
+            ? new ConversationPlan(ConversationPlanStatus.Skip, target, null)
+            : new ConversationPlan(target is null ? ConversationPlanStatus.Create : ConversationPlanStatus.Update, target, adjustedWindow);
+    }
+
+    private static SplitLinkedInConversation? RebuildWindow(SplitLinkedInConversation conversation, DateTime adjustedStart, DateTime adjustedEnd)
+    {
+        if (adjustedEnd < adjustedStart)
+        {
+            return null;
+        }
+
+        var filteredMessages = conversation.Messages
+            .Where(
+                message =>
+                {
+                    var timestamp = message.SentAtUtc;
+                    return timestamp >= adjustedStart && timestamp <= adjustedEnd;
+                })
+            .ToArray();
+        if (filteredMessages.Length == 0)
+        {
+            return null;
+        }
+
+        var startedAtUtc = adjustedStart;
+        var endedAtUtc = adjustedEnd;
+        return new SplitLinkedInConversation(conversation.ConversationId, conversation.WindowSequence, SourceReferenceCodec.LinkedInConversation(conversation.ConversationId, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, filteredMessages);
+    }
+}

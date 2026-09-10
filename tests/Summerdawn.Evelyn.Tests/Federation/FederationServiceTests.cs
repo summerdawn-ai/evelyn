@@ -3,7 +3,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Orchestration;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
 

@@ -4,7 +4,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Orchestration;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 

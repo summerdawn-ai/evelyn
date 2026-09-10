@@ -1,0 +1,72 @@
+using Summerdawn.Evelyn.Database.Raw;
+
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
+
+
+/// <summary>
+/// Splits raw email messages into conversation windows using conversation id and an inactivity gap.
+/// </summary>
+public sealed class MicrosoftEmailConversationSplitter(TimeSpan? maximumGap = null)
+{
+    private readonly TimeSpan maximumGap = maximumGap ?? TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Splits the supplied raw email messages into conversation windows.
+    /// </summary>
+    /// <param name="messages">The raw email messages to split.</param>
+    /// <returns>The ordered conversation windows split by inactivity gaps.</returns>
+    public IReadOnlyList<MicrosoftSplitEmailConversation> Split(IReadOnlyCollection<MicrosoftEmailRecord> messages)
+    {
+        var results = new List<MicrosoftSplitEmailConversation>();
+
+        foreach (var group in messages
+            .Where(message => !string.IsNullOrWhiteSpace(message.ConversationId))
+            .GroupBy(message => message.ConversationId!, StringComparer.OrdinalIgnoreCase))
+        {
+            var orderedMessages = group
+                .OrderBy(message => message.GetCanonicalTimestampUtc())
+                .ToList();
+
+            var windows = new List<List<MicrosoftEmailRecord>>();
+            var currentWindow = new List<MicrosoftEmailRecord>();
+            DateTime? previousTimestamp = null;
+
+            foreach (var message in orderedMessages)
+            {
+                var currentTimestamp = message.GetCanonicalTimestampUtc();
+                bool startNewWindow = currentWindow.Count > 0 &&
+                    currentTimestamp is not null &&
+                    previousTimestamp is not null &&
+                    currentTimestamp.Value - previousTimestamp.Value > maximumGap;
+
+                if (startNewWindow)
+                {
+                    windows.Add(currentWindow);
+                    currentWindow = [];
+                }
+
+                currentWindow.Add(message);
+                previousTimestamp = currentTimestamp ?? previousTimestamp;
+            }
+
+            if (currentWindow.Count > 0)
+            {
+                windows.Add(currentWindow);
+            }
+
+            for (int index = 0; index < windows.Count; index++)
+            {
+                IReadOnlyList<MicrosoftEmailRecord> window = windows[index];
+                var startedAtUtc = window[0].GetCanonicalTimestampUtc();
+                var endedAtUtc = window[^1].GetCanonicalTimestampUtc();
+
+                results.Add(new MicrosoftSplitEmailConversation(group.Key, index, SourceReferenceCodec.EmailConversation(group.Key, startedAtUtc, endedAtUtc), startedAtUtc, endedAtUtc, window));
+            }
+        }
+
+        return results
+            .OrderBy(result => result.SourceReference, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+}
