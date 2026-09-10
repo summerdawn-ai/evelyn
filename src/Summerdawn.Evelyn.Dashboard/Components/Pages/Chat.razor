@@ -1,5 +1,6 @@
 @page "/"
 @using System.Net
+@using System.Text
 @using System.Text.Json
 @using Markdig
 @implements IAsyncDisposable
@@ -68,18 +69,20 @@
                 }
                 else if (activity.Kind == ReasoningActivityKind)
                 {
-                    TrySplitReasoning(activity.Text, out string? reasoningTitle, out string reasoningBody);
-                    <details class="agent-activity reasoning-activity">
-                        <summary>
-                            <span>@(reasoningTitle ?? "Thinking")</span>
-                        </summary>
-                        @if (!string.IsNullOrWhiteSpace(reasoningBody))
-                        {
-                            <div class="reasoning-content">
-                                @((MarkupString)RenderMarkdown(reasoningBody))
-                            </div>
-                        }
-                    </details>
+                    foreach (ReasoningSection section in SplitReasoningSections(activity.Text))
+                    {
+                        <details class="agent-activity reasoning-activity" @ontoggle="HandleMessagesScroll">
+                            <summary>
+                                <span>@(section.Title ?? "Thinking")</span>
+                            </summary>
+                            @if (!string.IsNullOrWhiteSpace(section.Body))
+                            {
+                                <div class="reasoning-content">
+                                    @((MarkupString)RenderMarkdown(section.Body))
+                                </div>
+                            }
+                        </details>
+                    }
                 }
                 else
                 {
@@ -176,6 +179,8 @@
         public bool IsComplete { get; set; }
 
     }
+
+    private sealed record ReasoningSection(string? Title, string Body);
 
     private sealed class ConversationState
     {
@@ -485,15 +490,18 @@
                 UpdateToolActivityResult(conversation, streamEvent);
                 break;
             case "REASONING_START":
+                break;
             case "REASONING_MESSAGE_START":
-                GetReasoningActivity(conversation, streamEvent.MessageId);
+                StartReasoningActivity(conversation, streamEvent.MessageId);
                 break;
             case "REASONING_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendReasoningText(conversation, streamEvent.MessageId, streamEvent.Delta);
                 break;
-            case "REASONING_END":
             case "REASONING_MESSAGE_END":
                 MarkReasoningActivityComplete(conversation, streamEvent.MessageId);
+                break;
+            case "REASONING_END":
+                MarkOpenReasoningActivitiesComplete(conversation);
                 break;
             case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendAssistantText(conversation, streamEvent.MessageId, streamEvent.Delta);
@@ -501,6 +509,7 @@
                 break;
         }
 
+        shouldScrollAfterRender = keepScrolledToBottom;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -533,13 +542,14 @@
         activity.Text += delta;
     }
 
-    private static ChatActivity GetReasoningActivity(ConversationState conversation, string? messageId)
+    private static ChatActivity StartReasoningActivity(ConversationState conversation, string? messageId)
     {
         if (!string.IsNullOrWhiteSpace(messageId))
         {
             ChatActivity? existing = conversation.Messages.LastOrDefault(activity =>
                 activity.Kind == ReasoningActivityKind
-                && activity.MessageId == messageId);
+                && activity.MessageId == messageId
+                && !activity.IsComplete);
             if (existing is not null)
             {
                 return existing;
@@ -555,34 +565,60 @@
         return activity;
     }
 
+    private static ChatActivity GetCurrentReasoningActivity(ConversationState conversation, string? messageId)
+    {
+        ChatActivity? existing = string.IsNullOrWhiteSpace(messageId)
+            ? conversation.Messages.LastOrDefault(activity => activity.Kind == ReasoningActivityKind && !activity.IsComplete)
+            : conversation.Messages.LastOrDefault(activity =>
+                activity.Kind == ReasoningActivityKind
+                && activity.MessageId == messageId
+                && !activity.IsComplete);
+
+        return existing ?? StartReasoningActivity(conversation, messageId);
+    }
+
     private static void AppendReasoningText(ConversationState conversation, string? messageId, string delta)
     {
-        ChatActivity activity = GetReasoningActivity(conversation, messageId);
+        ChatActivity activity = GetCurrentReasoningActivity(conversation, messageId);
         activity.Text += delta;
     }
 
-    private static bool TrySplitReasoning(string text, out string? title, out string body)
+    private static IReadOnlyList<ReasoningSection> SplitReasoningSections(string text)
     {
-        title = null;
-        body = text;
+        var sections = new List<ReasoningSection>();
+        string? title = null;
+        var body = new StringBuilder();
 
-        string[] lines = text.Split(['\r', '\n']);
-        int firstContentLine = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
-        if (firstContentLine < 0)
+        foreach (string line in text.Split(['\r', '\n']))
         {
-            return false;
+            string? lineTitle = ExtractReasoningTitle(line.Trim());
+            if (lineTitle is not null)
+            {
+                AddReasoningSection(sections, title, body);
+                title = lineTitle;
+                body.Clear();
+                continue;
+            }
+
+            if (body.Length > 0)
+            {
+                body.Append('\n');
+            }
+
+            body.Append(line);
         }
 
-        string candidate = lines[firstContentLine].Trim();
-        string? extractedTitle = ExtractReasoningTitle(candidate);
-        if (string.IsNullOrWhiteSpace(extractedTitle))
-        {
-            return false;
-        }
+        AddReasoningSection(sections, title, body);
+        return sections;
+    }
 
-        title = extractedTitle;
-        body = string.Join('\n', lines[(firstContentLine + 1)..]).TrimStart();
-        return true;
+    private static void AddReasoningSection(List<ReasoningSection> sections, string? title, StringBuilder body)
+    {
+        string bodyText = body.ToString().Trim();
+        if (title is not null || bodyText.Length > 0)
+        {
+            sections.Add(new ReasoningSection(title, bodyText));
+        }
     }
 
     private static string? ExtractReasoningTitle(string line)
@@ -607,8 +643,20 @@
 
     private static void MarkReasoningActivityComplete(ConversationState conversation, string? messageId)
     {
-        ChatActivity? activity = FindActivity(conversation, ReasoningActivityKind, messageId);
+        ChatActivity? activity = string.IsNullOrWhiteSpace(messageId)
+            ? conversation.Messages.LastOrDefault(candidate =>
+                candidate.Kind == ReasoningActivityKind && !candidate.IsComplete)
+            : FindActivity(conversation, ReasoningActivityKind, messageId);
         if (activity is not null)
+        {
+            activity.IsComplete = true;
+        }
+    }
+
+    private static void MarkOpenReasoningActivitiesComplete(ConversationState conversation)
+    {
+        foreach (ChatActivity activity in conversation.Messages.Where(activity =>
+            activity.Kind == ReasoningActivityKind && !activity.IsComplete))
         {
             activity.IsComplete = true;
         }
