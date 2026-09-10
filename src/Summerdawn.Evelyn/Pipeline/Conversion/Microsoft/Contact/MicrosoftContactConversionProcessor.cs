@@ -7,7 +7,7 @@ using static Summerdawn.Evelyn.IdentityHelper;
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>

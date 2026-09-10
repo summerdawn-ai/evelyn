@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
 /// Converts split LinkedIn conversation windows into derived interactions and participations.

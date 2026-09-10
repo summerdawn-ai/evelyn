@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
 /// Plans how LinkedIn conversation windows should merge against existing derived windows.

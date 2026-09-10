@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Loads the raw source material needed to enrich one interaction from the raw database boundary.

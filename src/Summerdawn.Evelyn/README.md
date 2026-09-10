@@ -1,25 +1,26 @@
 # Summerdawn.Evelyn
 
-Core library containing Evelyn's business logic: import, conversion, refinement, orchestration, agent definitions, clients, and DI registration. Other runnable projects compose this library rather than duplicating workflow logic.
+Core library containing Evelyn's assistant, pipeline, federation, agent infrastructure, clients, shared helpers, configuration, and DI registration. Other runnable projects compose this library rather than duplicating application logic.
 
 ## Overview
 
-The core library is organized around the pipeline stages described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Each stage owns its workers, processors, and persistence boundary, with shared helpers and orchestration entry points composing them into a runnable pipeline. Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so the pipeline stages stay transport-agnostic.
+The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so their consumers stay transport-agnostic.
 
 ### Project Structure
 
 ```text
 Summerdawn.Evelyn/
-├── Agents/                # AI agent factory, embedded config, and system prompts
-├── Clients/               # External/cache-backed client abstractions
+├── Agents/                # Agent Framework integration, embedded definitions, prompts, middleware, and tool handlers
+├── Assistant/             # Owner-facing conversational service and result model
+├── Clients/               # Shared client contracts plus physical Microsoft, LinkedIn, and Apify folders
 ├── Configuration/         # EvelynOptions and related option types
-├── Conversion/            # Deterministic raw -> derived conversion helpers and builders
 ├── DependencyInjection/   # AddEvelynServices and related setup
-├── Helpers/               # Shared contact/identity helpers and heuristics used across stages
-├── Import/                # Raw-data acquisition types and import helpers
-├── Orchestration/         # Pipeline services and orchestration entry points
-├── Refinement/            # Interaction and contact refinement workers, processors, and Models subfolders
-└── Federation/            # Federation context, grants, peer validation, and administration
+├── Federation/            # Federation context, grants, peer validation, models, and administration service
+├── Helpers/               # Shared contact/identity helpers and heuristics
+└── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
+    ├── Import/            # Raw-data acquisition workers and models
+    ├── Conversion/        # Deterministic raw -> derived workers and processors
+    └── Refinement/        # Interaction and contact workers, processors, builders, and models
 ```
 
 ### Key Technologies
@@ -51,17 +52,27 @@ Owns external and cache-backed client abstractions. All clients are registered b
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
 
-### Import
+Microsoft, LinkedIn, and Apify implementation files are grouped in provider folders while remaining in the shared `Summerdawn.Evelyn.Clients` namespace.
+
+### Pipeline
+
+Owns the durable data-processing entry points, result models, pipeline statistics, and three stage namespaces. These types remain in the core assembly until a separate assembly would create a useful runtime or dependency boundary.
+
+- `ImportService` dispatches direct provider imports
+- `ConversionService` rebuilds the derived graph by orchestrating conversion workers
+- `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
+- `StatsService` reports per-table database totals and pending pipeline work for the development harness
+
+#### Import
 
 Owns the direct-import workers that stream connector pages into `raw.db`. See the Import stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#import-stage).
 
-- `ImportService` routes direct-import calls to the appropriate provider worker
 - `MicrosoftImportWorker` streams Microsoft Graph pages into `raw.db` one page at a time, committing each page and its checkpoint together in a single transaction
 - `LinkedInImportWorker` streams LinkedIn DMA pages into `raw.db` with the same page-per-transaction checkpoint pattern; accounts for the DMA API's offset-only paging and error-signaled end-of-data
 - `MicrosoftImportDetails` / `LinkedInImportDetails` are the serializable checkpoint shapes stored in the `Run.DetailsJson` column
 - `ImportMode` controls worker initialization (`Full`, `Incremental`, or `Resume`); `ImportRunState` tracks the run lifecycle (`Running`, `Completed`, `Faulted`)
 
-### Conversion
+#### Conversion
 
 Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#conversion-stage).
 
@@ -72,7 +83,7 @@ Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See th
 - `MicrosoftEventConversionWorker` / `MicrosoftEventConversionProcessor` convert one raw calendar event into a derived interaction with deterministic participations
 - `MicrosoftEmailConversationSplitter` / `LinkedInConversationSplitter` group raw messages into inactivity-bounded conversation windows
 
-### Refinement
+#### Refinement
 
 Owns refinement on top of the derived graph. See the Refinement stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#refinement-stage).
 
@@ -84,23 +95,19 @@ Owns refinement on top of the derived graph. See the Refinement stage in [docs/P
 - `ContactAttributionWorker` / `ContactAttributionProcessor` attribute eligible LinkedIn contacts to a plausible first-meeting event
 - `ContactRollupWorker` / `ContactRollupProcessor` roll one contact up from its visible interactions and participation provenance
 
+### Assistant
+
+Owns the owner-facing conversational entry point independently of the agent framework infrastructure used to implement it.
+
+- `AssistantService` runs natural-language requests through the assistant agent and resumes provider-managed conversations through the returned `conversationId`
+
 ### Federation
 
 Owns peer-to-peer federation between independently hosted Evelyn instances.
 
 - `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
 - `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
-
-### Orchestration
-
-Owns the stage entry points and long-running coordinators.
-
-- `ConversionService` rebuilds the derived graph by orchestrating the conversion workers.
-- `RefinementService` runs refinement workers over derived interactions and contacts.
-- `ImportService` dispatches direct provider imports by delegating to `MicrosoftImportWorker` or `LinkedInImportWorker`.
-- `QueryService` wraps the query agent and runs natural-language questions against the derived database, resuming continued conversations through the returned `conversationId`.
 - `FederationService` manages grants and peers, generates grant API keys, and validates a peer's authenticated `/api/a2a/federation/policy` response before storing its policy
-- `AdminService` returns read-only per-table database counts and refinement queue statistics for harness/admin inspection.
 
 ### Helpers
 

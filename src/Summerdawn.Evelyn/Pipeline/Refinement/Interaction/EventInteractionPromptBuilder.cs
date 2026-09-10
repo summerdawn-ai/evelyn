@@ -4,7 +4,7 @@ using Summerdawn.Evelyn.Database.Derived;
 
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Builds prompts and participants for calendar-event enrichment.

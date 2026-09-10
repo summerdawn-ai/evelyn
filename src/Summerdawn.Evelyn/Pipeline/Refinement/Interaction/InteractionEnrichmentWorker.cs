@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Runs the refinement pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.

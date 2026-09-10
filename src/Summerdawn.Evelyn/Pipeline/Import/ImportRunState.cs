@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
 /// Specifies the persisted state of a direct raw-import run.

@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Enriches one contact from its loaded source context.

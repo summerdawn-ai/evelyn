@@ -4,7 +4,7 @@ using Summerdawn.Evelyn.Database.Derived;
 
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Rolls one contact up from interaction-derived evidence inside its own scoped service graph.

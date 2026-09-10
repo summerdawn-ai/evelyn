@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the structured contact-deduplication decision returned by the agent.

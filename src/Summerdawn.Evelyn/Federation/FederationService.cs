@@ -4,9 +4,8 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.App;
-using Summerdawn.Evelyn.Federation;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Federation;
 
 /// <summary>
 /// Manages federation grants and validates federation peers against their remote policy endpoint.

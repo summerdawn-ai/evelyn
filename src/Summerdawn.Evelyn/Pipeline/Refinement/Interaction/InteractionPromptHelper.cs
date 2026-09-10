@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Provides shared formatting and raw-source helpers for the source-specific interaction prompt builders.

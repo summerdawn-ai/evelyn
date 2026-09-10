@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Infers and persists one likely first calendar-event participation for a contact when deterministic guardrails allow it.

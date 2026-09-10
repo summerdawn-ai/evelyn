@@ -6,7 +6,7 @@ using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.

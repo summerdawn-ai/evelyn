@@ -5,9 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
 /// Coordinates refinement by running per-item workers in parallel scopes.

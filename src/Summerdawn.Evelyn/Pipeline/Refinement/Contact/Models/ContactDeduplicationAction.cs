@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Specifies the action chosen by the contact-deduplication agent.

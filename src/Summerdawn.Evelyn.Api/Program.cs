@@ -7,10 +7,10 @@ using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Api.Federation;
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Orchestration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -183,7 +183,7 @@ federationAdministration.MapPut("/peers/{id}", async (string id, UpdateFederatio
 federationAdministration.MapDelete("/peers/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
     await federationService.DeletePeerAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
-app.MapPost("/api/query", async (QueryRequest request, QueryService queryService, CancellationToken cancellationToken) =>
+app.MapPost("/api/query", async (QueryRequest request, AssistantService assistantService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {
@@ -193,7 +193,7 @@ app.MapPost("/api/query", async (QueryRequest request, QueryService queryService
         });
     }
 
-    var result = await queryService.AskAsync(request.Question, request.ConversationId, cancellationToken);
+    var result = await assistantService.AskAsync(request.Question, request.ConversationId, cancellationToken);
     return Results.Ok(new QueryResponse(result.Answer, result.ConversationId, result.Usage));
 });
 

@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the evidence bundle used for one contact-attribution decision.

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Deduplicates one unresolved identity by skipping unstable interaction evidence and then applying an agent-backed attach/promote/delete decision.

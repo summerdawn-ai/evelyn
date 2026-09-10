@@ -13,17 +13,18 @@ using Polly;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Import;
-using Summerdawn.Evelyn.Orchestration;
-using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Pipeline;
+using Summerdawn.Evelyn.Pipeline.Conversion;
+using Summerdawn.Evelyn.Pipeline.Import;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -170,8 +171,8 @@ public static class ServiceCollectionExtensions
                 });
             });
 
-        // --- Register the conversion, refinement, and query pipeline services. ---
-        services.AddScoped<QueryService>();
+        // --- Register the assistant and pipeline services. ---
+        services.AddScoped<AssistantService>();
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddSingleton<IInteractionFilter, InteractionFilter>();
         services.AddScoped<IContactManager, ContactManager>();
@@ -204,7 +205,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactAttributionWorker>();
         services.AddScoped<ContactRollupWorker>();
         services.AddScoped<ContactDeduplicationWorker>();
-        services.AddScoped<AdminService>();
+        services.AddScoped<StatsService>();
         services.AddScoped<RefinementService>();
 
         return new EvelynServicesBuilder(services);

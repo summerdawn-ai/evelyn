@@ -5,7 +5,7 @@ using Microsoft.Agents.AI;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Runs the privacy gate first and, when the interaction survives, the source-appropriate importance gate for a single interaction.

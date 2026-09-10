@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
 /// Splits raw LinkedIn messages into conversation windows using conversation id and an inactivity gap.

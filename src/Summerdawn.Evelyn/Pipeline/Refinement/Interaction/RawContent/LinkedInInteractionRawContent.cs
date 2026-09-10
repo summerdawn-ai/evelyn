@@ -2,7 +2,7 @@ using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.JsonHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the raw LinkedIn messages loaded for one LinkedIn interaction.

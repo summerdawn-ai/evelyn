@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Decides whether a candidate contact should attach, delete, or promote.

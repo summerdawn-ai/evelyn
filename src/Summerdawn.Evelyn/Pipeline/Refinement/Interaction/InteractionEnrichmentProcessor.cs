@@ -5,7 +5,7 @@ using Microsoft.Agents.AI;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Calls the interaction enrichment agent and parses the structured result.

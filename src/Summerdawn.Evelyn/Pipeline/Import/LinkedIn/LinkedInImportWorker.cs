@@ -4,9 +4,9 @@ using System.Text.Json;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
 /// Imports LinkedIn connector pages directly into raw tables while persisting run state in the raw database.

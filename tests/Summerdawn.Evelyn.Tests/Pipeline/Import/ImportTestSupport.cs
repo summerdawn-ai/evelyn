@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 
-namespace Summerdawn.Evelyn.Tests.Import;
+namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
 
 internal static class ImportTestSupport
 {

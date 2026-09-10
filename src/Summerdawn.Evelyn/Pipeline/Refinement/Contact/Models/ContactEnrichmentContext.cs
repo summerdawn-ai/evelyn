@@ -2,7 +2,7 @@ using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the full source bundle used to build one contact-enrichment prompt.

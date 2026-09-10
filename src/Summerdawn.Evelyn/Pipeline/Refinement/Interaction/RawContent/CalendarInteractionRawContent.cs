@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the raw calendar event loaded for one calendar interaction.

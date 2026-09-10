@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents an interaction mention suggested by the interaction enrichment agent.

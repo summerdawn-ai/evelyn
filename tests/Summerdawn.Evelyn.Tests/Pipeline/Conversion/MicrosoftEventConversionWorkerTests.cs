@@ -1,9 +1,9 @@
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
+using Summerdawn.Evelyn.Pipeline.Conversion;
 
-namespace Summerdawn.Evelyn.Tests.Conversion;
+namespace Summerdawn.Evelyn.Tests.Pipeline.Conversion;
 
 
 public sealed class MicrosoftEventConversionWorkerTests

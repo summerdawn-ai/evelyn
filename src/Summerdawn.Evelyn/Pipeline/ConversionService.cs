@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Pipeline.Conversion;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
 /// Coordinates conversion from raw imported source data into the derived contact and interaction graph.

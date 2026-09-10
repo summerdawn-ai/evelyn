@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
 /// Represents one split LinkedIn conversation window ready for conversion.

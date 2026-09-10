@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Import;
+using Summerdawn.Evelyn.Pipeline.Import;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 
 /// <summary>

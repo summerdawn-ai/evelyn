@@ -1,9 +1,9 @@
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Orchestration;
-using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Pipeline;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Orchestration;
+namespace Summerdawn.Evelyn.Tests.Pipeline;
 
 public sealed class RefinementServiceTests
 {

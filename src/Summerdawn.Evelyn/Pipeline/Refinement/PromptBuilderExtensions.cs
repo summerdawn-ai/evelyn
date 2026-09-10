@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Appends consistently formatted optional values to prompt text.

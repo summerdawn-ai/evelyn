@@ -1,6 +1,6 @@
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the raw source material loaded for one interaction-enrichment work item.

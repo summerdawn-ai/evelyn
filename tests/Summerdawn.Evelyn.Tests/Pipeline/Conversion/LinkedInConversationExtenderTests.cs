@@ -1,6 +1,6 @@
-using Summerdawn.Evelyn.Conversion;
+using Summerdawn.Evelyn.Pipeline.Conversion;
 
-namespace Summerdawn.Evelyn.Tests.Conversion;
+namespace Summerdawn.Evelyn.Tests.Pipeline.Conversion;
 
 public sealed class LinkedInConversationExtenderTests
 {

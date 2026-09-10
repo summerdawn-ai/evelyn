@@ -2,13 +2,13 @@ using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Assistant;
 
 /// <summary>
-/// Wraps the query agent for scoped query execution.
+/// Provides scoped conversational access to Evelyn's assistant agent.
 /// Uses provider-managed conversation IDs to continue a prior turn when supported.
 /// </summary>
-public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chatClientFactory, IServiceProvider services) : IDisposable
+public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory chatClientFactory, IServiceProvider services) : IDisposable
 {
     // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
@@ -17,14 +17,14 @@ public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chat
     private bool disposed;
 
     /// <summary>
-    /// Sends a natural-language question to the query agent and returns its response.
+    /// Sends a natural-language question to the assistant and returns its response.
     /// Resumes a provider-managed conversation when <paramref name="conversationId"/> is provided.
     /// </summary>
     /// <param name="question">The natural-language question.</param>
     /// <param name="conversationId">An optional provider-managed conversation identifier to resume.
     /// If <see langword="null"/>, Foundry Project providers create a hosted conversation and other providers create a fresh session.</param>
     /// <param name="cancellationToken">Cancels the agent request.</param>
-    public async Task<QueryResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
+    public async Task<AssistantResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
         // The query agent relies on provider-managed server-side conversation state so it can continue
@@ -35,7 +35,7 @@ public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chat
 
         var querySession = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
         var response = await agent.RunAsync(question, querySession.Session, options: null, cancellationToken);
-        return new QueryResult(response.Text ?? string.Empty, querySession.GetConversationId(), response.Usage);
+        return new AssistantResult(response.Text ?? string.Empty, querySession.GetConversationId(), response.Usage);
     }
 
     private async Task<QuerySession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
@@ -53,7 +53,7 @@ public sealed class QueryService(IAIAgentFactory factory, ChatClientFactory chat
 
     private sealed record QuerySession(AgentSession Session, string? ProviderConversationId)
     {
-        public string? GetConversationId() => ProviderConversationId ?? QueryService.GetConversationId(Session);
+        public string? GetConversationId() => ProviderConversationId ?? AssistantService.GetConversationId(Session);
     }
 
     private static string? GetConversationId(AgentSession session) => (session as ChatClientAgentSession)?.ConversationId;

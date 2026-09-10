@@ -4,9 +4,9 @@ using System.Text.Json;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Import;
+using Summerdawn.Evelyn.Pipeline.Import;
 
-namespace Summerdawn.Evelyn.Tests.Import;
+namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
 
 public sealed class MicrosoftImportWorkerTests
 {

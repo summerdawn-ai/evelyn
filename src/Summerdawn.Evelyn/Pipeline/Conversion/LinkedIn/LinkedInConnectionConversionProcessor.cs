@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Conversion;
+namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
 /// Converts raw LinkedIn connections into unresolved standalone identity rows.

@@ -4,7 +4,7 @@ using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Calls the contact-deduplication agent and parses the structured result.

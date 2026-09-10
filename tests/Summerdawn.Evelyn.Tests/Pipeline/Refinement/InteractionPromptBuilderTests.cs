@@ -1,9 +1,9 @@
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Refinement;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
-namespace Summerdawn.Evelyn.Tests.Refinement;
+namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
 
 public sealed class InteractionPromptBuilderTests
 {

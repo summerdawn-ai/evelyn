@@ -4,7 +4,7 @@ using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
 /// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.

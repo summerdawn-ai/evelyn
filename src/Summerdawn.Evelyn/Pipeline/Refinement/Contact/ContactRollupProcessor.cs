@@ -2,7 +2,7 @@ using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Calls the contact-rollup agent and parses the structured patch result.

@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Represents the raw email messages loaded for one email interaction.

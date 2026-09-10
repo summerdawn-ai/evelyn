@@ -6,7 +6,7 @@ using Summerdawn.Evelyn.Database.Derived;
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Builds contact refinement prompts from the available derived contact state and source-backed profile data.

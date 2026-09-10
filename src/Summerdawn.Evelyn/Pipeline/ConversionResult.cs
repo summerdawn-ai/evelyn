@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
 /// Represents the result of a full conversion run.

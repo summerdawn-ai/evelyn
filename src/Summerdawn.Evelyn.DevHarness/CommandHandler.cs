@@ -5,14 +5,15 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Conversion;
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Import;
-using Summerdawn.Evelyn.Orchestration;
+using Summerdawn.Evelyn.Pipeline;
+using Summerdawn.Evelyn.Pipeline.Conversion;
+using Summerdawn.Evelyn.Pipeline.Import;
 
 using static Summerdawn.Evelyn.DevHarness.ConsoleHelper;
 
@@ -463,7 +464,7 @@ internal sealed class CommandHandler(IServiceProvider services)
 
         string question = GetTypedArgument<string>(arguments, 0);
         string? conversationId = GetOptionalStringArgument(arguments, 1);
-        var response = await services.GetRequiredService<QueryService>().AskAsync(question, conversationId, cancellationToken);
+        var response = await services.GetRequiredService<AssistantService>().AskAsync(question, conversationId, cancellationToken);
         Console.WriteLine($"answer: \"{response.Answer}\"");
         Console.WriteLine($"conversation_id: {response.ConversationId}");
         Console.WriteLine($"usage: {JsonSerializer.Serialize(response.Usage, CompactJsonOptions)}");
@@ -597,7 +598,7 @@ internal sealed class CommandHandler(IServiceProvider services)
                 throw new ArgumentOutOfRangeException(nameof(refreshSeconds), "Refresh interval must be greater than zero.");
             }
 
-            var status = await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken);
+            var status = await services.GetRequiredService<StatsService>().GetStatusAsync(cancellationToken);
             string[] lines = FormatStatusLines(status, DateTimeOffset.UtcNow, refreshSeconds).ToArray();
             WriteStatusLines(lines);
 
@@ -609,7 +610,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             while (true)
             {
                 await Task.Delay(TimeSpan.FromSeconds(refreshSeconds.Value), cancellationToken);
-                string[] refreshedLines = FormatStatusLines(await services.GetRequiredService<AdminService>().GetStatusAsync(cancellationToken), DateTimeOffset.UtcNow, refreshSeconds).ToArray();
+                string[] refreshedLines = FormatStatusLines(await services.GetRequiredService<StatsService>().GetStatusAsync(cancellationToken), DateTimeOffset.UtcNow, refreshSeconds).ToArray();
                 RedrawStatusLines(lines, refreshedLines);
                 lines = refreshedLines;
             }

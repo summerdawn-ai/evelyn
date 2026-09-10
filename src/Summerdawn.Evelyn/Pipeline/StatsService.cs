@@ -5,12 +5,12 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Database.Shared;
 
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
-/// Provides read-only administrative statistics over the Evelyn databases.
+/// Provides read-only database totals and pending pipeline-work statistics.
 /// </summary>
-public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, EvelynSharedDbContext sharedDbContext, ILogger<AdminService> logger)
+public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, EvelynSharedDbContext sharedDbContext, ILogger<StatsService> logger)
 {
     private static readonly IReadOnlyList<InteractionType> EnrichableInteractionTypes =
     [
@@ -22,7 +22,7 @@ public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDeriv
     /// <summary>
     /// Gets the current row totals and refinement queue sizes.
     /// </summary>
-    public async Task<AdminStatusResults> GetStatusAsync(CancellationToken cancellationToken = default)
+    public async Task<StatsResult> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Collecting database statistics for raw, derived, and shared databases.");
 
@@ -65,7 +65,7 @@ public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDeriv
                         participation.LastUpdatedUtc > contact.LastRollupUtc)),
             cancellationToken);
 
-        return new AdminStatusResults(
+        return new StatsResult(
             rawTables,
             derivedTables,
             sharedTables,
@@ -91,7 +91,7 @@ public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDeriv
             """,
             cancellationToken);
 
-        // One COUNT(*) query per table is deliberate. This is an infrequent admin call and
+        // One COUNT(*) query per table is deliberate. Statistics are collected infrequently and
         // SQLite makes COUNT(*) on a table cheap, so the N+1 pattern is acceptable here.
         var tableCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in tableNames)

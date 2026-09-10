@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
 /// Specifies how a direct import worker initializes provider pagination state.

@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Orchestration;
+namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
 /// Represents the aggregate result of a refinement run.

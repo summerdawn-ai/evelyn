@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Summerdawn.Evelyn.Refinement;
+namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 internal static class JsonElementExtensions
 {

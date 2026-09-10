@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Import;
+namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
 /// Represents the provider-specific resume details persisted for a direct LinkedIn import run.

@@ -1,10 +1,10 @@
-using Summerdawn.Evelyn.Orchestration;
+using Summerdawn.Evelyn.Pipeline;
 
 namespace Summerdawn.Evelyn.DevHarness;
 
 internal static class ConsoleHelper
 {
-    internal static IReadOnlyList<string> FormatStatusLines(AdminStatusResults results, DateTimeOffset timestamp, int? refreshSeconds)
+    internal static IReadOnlyList<string> FormatStatusLines(StatsResult results, DateTimeOffset timestamp, int? refreshSeconds)
     {
         var lines = new List<string>
         {
@@ -62,7 +62,7 @@ internal static class ConsoleHelper
     private static string FormatDatabaseSection(string label, IReadOnlyDictionary<string, int> values) =>
         values.Count == 0 ? $"{label}:" : $"{(label + ":").PadRight(8)} {FormatEntries(values)}";
 
-    private static string FormatTasksSection(AdminStatusResults results) =>
+    private static string FormatTasksSection(StatsResult results) =>
         $"{("tasks:").PadRight(8)} {string.Join(", ", new[] { ("enrich-interactions", results.InteractionsNeedingEnrichment), ("enrich-contacts", results.ContactsNeedingEnrichment), ("deduplicate-contacts", results.ContactIdentitiesNeedingDeduplication), ("rollup-contacts", results.ContactsNeedingRollup) }.Select(item => $"{item.Item1}={item.Item2}"))}";
 
     private static string FormatEntries(IReadOnlyDictionary<string, int> values) =>
