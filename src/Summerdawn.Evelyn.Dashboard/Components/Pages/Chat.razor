@@ -139,10 +139,15 @@
         <button class="send-button" @onclick="SendMessage" disabled="@(isThinking || !isReady || string.IsNullOrWhiteSpace(inputText))">
             Send
         </button>
+        @if (isThinking)
+        {
+            <button class="stop-button" @onclick="StopMessage" aria-label="Stop response" title="Stop response">■</button>
+        }
         <button class="conversation-button" @onclick="StartNewConversation" disabled="@(isThinking || !isReady || !HasExistingConversation)">
             ＋
         </button>
     </div>
+
 </div>
 
 @code {
@@ -338,13 +343,15 @@
         conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
         hasStreamingAssistantMessage = false;
+        queryCancellation = new CancellationTokenSource();
+        shouldScrollAfterRender = keepScrolledToBottom;
 
         // Render the user's message and the initial progress state before waiting on the network.
         StateHasChanged();
 
         try
         {
-            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync);
+            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync, queryCancellation.Token);
             var targetConversation = GetActiveConversation();
             targetConversation.ConversationId = response.ConversationId;
             if (!hasStreamingAssistantMessage && !string.IsNullOrEmpty(response.Answer))
@@ -360,6 +367,10 @@
 
             await SaveStateAsync();
         }
+        catch (OperationCanceledException) when (queryCancellation?.IsCancellationRequested == true)
+        {
+            await SaveStateAsync();
+        }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
@@ -368,8 +379,15 @@
         finally
         {
             isThinking = false;
+            queryCancellation?.Dispose();
+            queryCancellation = null;
             StateHasChanged();
         }
+    }
+
+    private void StopMessage()
+    {
+        queryCancellation?.Cancel();
     }
 
     private async Task HandleKeyDown(KeyboardEventArgs e)
@@ -412,11 +430,11 @@
     private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
     private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
-        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler)
+        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler, CancellationToken cancellationToken)
     {
         try
         {
-            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler, cancellationToken);
         }
         catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
         {
@@ -432,7 +450,7 @@
             freshConversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
             await SaveStateAsync();
 
-            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler, cancellationToken: cancellationToken);
         }
     }
 
@@ -908,6 +926,10 @@
 
     public async ValueTask DisposeAsync()
     {
+        queryCancellation?.Cancel();
+        queryCancellation?.Dispose();
+        queryCancellation = null;
+
         if (storageModule is not null)
         {
             await storageModule.DisposeAsync();

@@ -600,6 +600,16 @@ html, body {
     font-weight: 600;
 }
 
+.chat-input-area .stop-button {
+    width: 3.25rem;
+    padding: 0;
+    background: #a34425;
+}
+
+.chat-input-area .stop-button:hover:not(:disabled) {
+    background: #88391f;
+}
+
 .conversation-button {
     font-size: 1.7rem;
     line-height: 1;
