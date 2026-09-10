@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -28,25 +30,21 @@ public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDeriv
         var derivedTables = await CountRowsByTableAsync(derivedDbContext, cancellationToken);
         var sharedTables = await CountRowsByTableAsync(sharedDbContext, cancellationToken);
 
-        int interactionsNeedingEnrichment = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
-            derivedDbContext.Interactions,
+        int interactionsNeedingEnrichment = await derivedDbContext.Interactions.CountAsync(
             interaction =>
                 interaction.NeedsEnrichment &&
                 EnrichableInteractionTypes.Contains(interaction.Type),
             cancellationToken);
 
-        int contactsNeedingEnrichment = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
-            derivedDbContext.Contacts,
+        int contactsNeedingEnrichment = await derivedDbContext.Contacts.CountAsync(
             contact => contact.NeedsEnrichment,
             cancellationToken);
 
-        int contactIdentitiesNeedingDeduplication = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
-            derivedDbContext.ContactIdentities,
+        int contactIdentitiesNeedingDeduplication = await derivedDbContext.ContactIdentities.CountAsync(
             identity => identity.ContactId == null,
             cancellationToken);
 
-        int contactsNeedingAttribution = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
-            derivedDbContext.Contacts,
+        int contactsNeedingAttribution = await derivedDbContext.Contacts.CountAsync(
             contact =>
                 contact.LastRollupUtc == null &&
                 contact.Identities.Any(identity =>
@@ -55,8 +53,7 @@ public sealed class AdminService(IEvelynRawRepository rawRepository, EvelynDeriv
                     identity.SourceCreatedUtc != null),
             cancellationToken);
 
-        int contactsNeedingRollup = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(
-            derivedDbContext.Contacts,
+        int contactsNeedingRollup = await derivedDbContext.Contacts.CountAsync(
             contact =>
                 derivedDbContext.Participations.Any(participation =>
                     participation.ContactIdentity.ContactId == contact.Id &&

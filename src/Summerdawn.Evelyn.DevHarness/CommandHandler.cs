@@ -705,7 +705,7 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)Enum.Parse(targetType, value, ignoreCase: true);
         }
 
-        return (T)System.Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
+        return (T)Convert.ChangeType(value, targetType, CultureInfo.InvariantCulture);
     }
 
     private static void EnsureDatabaseDoesNotExist(string path)

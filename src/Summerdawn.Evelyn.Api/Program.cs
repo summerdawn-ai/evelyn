@@ -1,4 +1,5 @@
 using A2A;
+using A2A.AspNetCore;
 
 using Microsoft.Agents.AI.Hosting;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
@@ -207,8 +208,8 @@ var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Query),
     app.Services.GetRequiredService<ChatClientFactory>());
 var a2aAgentCard = new AgentCard();
-A2A.AspNetCore.A2ARouteBuilderExtensions.MapHttpA2A(app, a2aRequestHandler, a2aAgentCard, "/api/a2a");
-A2A.AspNetCore.A2ARouteBuilderExtensions.MapA2A(app, a2aRequestHandler, "/api/a2a/rpc");
+app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
+app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
 // Add the separate external federation A2A endpoints, backed by the restricted federated query agent.
 app.MapGet($"{FederationApiKeyMiddleware.FederationPathPrefix}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
@@ -221,7 +222,7 @@ var federatedQueryRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.FederatedQuery),
     app.Services.GetRequiredService<ChatClientFactory>());
 var federatedQueryAgentCard = new AgentCard();
-A2A.AspNetCore.A2ARouteBuilderExtensions.MapHttpA2A(app, federatedQueryRequestHandler, federatedQueryAgentCard, FederationApiKeyMiddleware.FederationPathPrefix);
-A2A.AspNetCore.A2ARouteBuilderExtensions.MapA2A(app, federatedQueryRequestHandler, $"{FederationApiKeyMiddleware.FederationPathPrefix}/rpc");
+app.MapHttpA2A(federatedQueryRequestHandler, federatedQueryAgentCard, FederationApiKeyMiddleware.FederationPathPrefix);
+app.MapA2A(federatedQueryRequestHandler, $"{FederationApiKeyMiddleware.FederationPathPrefix}/rpc");
 
 await app.RunAsync();
