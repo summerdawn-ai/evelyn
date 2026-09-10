@@ -1,0 +1,151 @@
+@page "/settings/peers/new"
+@page "/settings/peers/{Id}"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject NavigationManager Navigation
+@inject EvelynApiClient ApiClient
+
+<PageTitle>@(IsNew ? "Add Peer" : "Edit Peer") | Evelyn Dashboard</PageTitle>
+
+<main class="settings-page">
+    <header class="settings-header">
+        <a class="back-link" href="/settings/peers" aria-label="Back to peers" title="Back to peers">←</a>
+        <h1>@(IsNew ? "Add Peer" : "Edit Peer")</h1>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading peer…</p>
+    }
+    else
+    {
+        <form class="settings-form" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
+            <label>
+                Name
+                <InputText @bind-Value="peerName" />
+            </label>
+            <label>
+                Peer endpoint
+                <InputText @bind-Value="peerEndpointUrl" placeholder="https://example/api/a2a/federation" />
+            </label>
+            <label>
+                Peer API key
+                <InputText @bind-Value="peerApiKey" />
+            </label>
+            @if (peerValidationError is not null)
+            {
+                <p class="federation-error">@peerValidationError</p>
+                <p class="federation-warning">The peer was not saved. You can save it without validation, but its policy will remain unknown until a later update.</p>
+                <button type="button" class="secondary-button" @onclick="() => SavePeerAsync(skipValidation: true)">Save Without Validation</button>
+            }
+            <div class="settings-form-actions">
+                <a class="secondary-button" href="/settings/peers">Cancel</a>
+                <button type="submit">Save</button>
+            </div>
+        </form>
+    }
+</main>
+
+@code {
+    [Parameter]
+    public string? Id { get; set; }
+
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+    private string? peerValidationError;
+    private string peerName = string.Empty;
+    private string peerEndpointUrl = string.Empty;
+    private string peerApiKey = string.Empty;
+
+    private bool IsNew => string.IsNullOrWhiteSpace(Id) || Id.Equals("new", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsNew && isReady)
+        {
+            await LoadPeerAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        await LoadPeerAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadPeerAsync()
+    {
+        if (IsNew)
+        {
+            return;
+        }
+
+        try
+        {
+            var peer = await ApiClient.GetFederationPeerAsync(Id!);
+            peerName = peer.Name;
+            peerEndpointUrl = peer.EndpointUrl;
+            peerApiKey = peer.ApiKey;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load peer: {exception.Message}";
+        }
+    }
+
+    private async Task SavePeerAsync(bool skipValidation = false)
+    {
+        try
+        {
+            errorMessage = null;
+            peerValidationError = null;
+            if (IsNew)
+            {
+                await ApiClient.CreateFederationPeerAsync(peerName, peerEndpointUrl, peerApiKey, skipValidation);
+            }
+            else
+            {
+                await ApiClient.UpdateFederationPeerAsync(Id!, peerName, peerEndpointUrl, peerApiKey, skipValidation);
+            }
+
+            Navigation.NavigateTo("/settings/peers");
+        }
+        catch (HttpRequestException exception) when (!skipValidation && exception.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            peerValidationError = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private Task HandleSubmitAsync() => SavePeerAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

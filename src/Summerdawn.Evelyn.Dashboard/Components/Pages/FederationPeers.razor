@@ -1,0 +1,122 @@
+@page "/settings/peers"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject EvelynApiClient ApiClient
+
+<PageTitle>Peers | Evelyn Dashboard</PageTitle>
+
+<main class="settings-page">
+    <header class="settings-header settings-header-with-action">
+        <div class="settings-title-group">
+            <a class="back-link" href="/settings" aria-label="Back to settings" title="Back to settings">←</a>
+            <h1>Peers</h1>
+        </div>
+        <a class="icon-action" href="/settings/peers/new" aria-label="Add peer" title="Add peer">＋</a>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading peers…</p>
+    }
+    else if (peers.Count == 0)
+    {
+        <section class="settings-section">
+            <p>No peers are configured.</p>
+            <a class="settings-primary-link" href="/settings/peers/new">Add a peer</a>
+        </section>
+    }
+    else
+    {
+        <section class="settings-section">
+            @foreach (var peer in peers)
+            {
+                <article class="settings-list-row">
+                    <a class="settings-row settings-row-main" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")">
+                        <span class="settings-row-copy">
+                            <strong>@peer.Name</strong>
+                            <small>@peer.EndpointUrl</small>
+                        </span>
+                        <span class="settings-row-chevron" aria-hidden="true">›</span>
+                    </a>
+                    <div class="settings-row-actions">
+                        <a class="icon-action" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")" aria-label="@($"Edit {peer.Name}")" title="Edit">✎</a>
+                        <button class="icon-action danger-icon" @onclick="() => DeletePeerAsync(peer)" aria-label="@($"Delete {peer.Name}")" title="Delete">🗑</button>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private readonly List<EvelynApiClient.FederationPeerSummary> peers = [];
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        await ReloadAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            peers.Clear();
+            peers.AddRange(await ApiClient.ListFederationPeersAsync());
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load peers: {exception.Message}";
+        }
+    }
+
+    private async Task DeletePeerAsync(EvelynApiClient.FederationPeerSummary peer)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Delete the peer “{peer.Name}”?");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            errorMessage = null;
+            await ApiClient.DeleteFederationPeerAsync(peer.Id);
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

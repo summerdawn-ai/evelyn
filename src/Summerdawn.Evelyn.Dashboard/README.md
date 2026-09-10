@@ -6,7 +6,7 @@ Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and ren
 
 The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. Chat history is persisted in the browser so reopening the app restores the existing threads for the current profile.
 
-The **Sharing** link opens API-backed share-grant and peer administration. It lists grants and peers, adds, edits, and deletes each type, explicitly retrieves grant API keys for administrators, and lets administrators review and edit peer API keys while validating peer endpoint/key pairs through the API before saving them.
+The **Settings** gear opens the full-page settings experience. Federation settings contain separate Grants and Peers pages, with dedicated add/edit pages, delete confirmation, API-key display for newly created grants, and peer endpoint/key validation before saving.
 
 ### Project Structure
 
@@ -44,9 +44,11 @@ dotnet run --project src/Summerdawn.Evelyn.Api
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
+### Chat
+
 Open the URL printed to the console. Type a question in the chat input and press **Enter** or **Ctrl+Enter** to send, or **Shift+Enter** to add a new line.
 
-An animated `...` indicates that Evelyn is working. While working, the dashboard may show intermediate messages as well as tool calls - such as checking the database - and expandable reasoning summaries. The final answer appears as a regular message and is rendered as Markdown.
+An animated `...` indicates that Evelyn is working. While working, the dashboard may show intermediate assistant messages, tool calls - such as checking the database - and expandable reasoning summaries. The final answer appears as a regular message and is rendered as Markdown. Use the stop button to cancel an active response.
 
 Use the **＋** button to insert a divider and begin a fresh thread. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question.
 
