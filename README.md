@@ -41,7 +41,9 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
   - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI developer surface
 - `docs` — product and architecture reference documents
-- `tests` — automated tests for the core/database code
+- `tests`
+  - [Summerdawn.Evelyn.Tests](tests/Summerdawn.Evelyn.Tests) — tests for the core library and its feature boundaries
+  - [Summerdawn.Evelyn.Database.Tests](tests/Summerdawn.Evelyn.Database.Tests) — focused tests for database behavior
 
 ## Development
 

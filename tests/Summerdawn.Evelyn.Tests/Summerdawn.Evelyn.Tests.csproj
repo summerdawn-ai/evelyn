@@ -15,12 +15,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Azure.Core" />
+    <Using Include="Microsoft.Data.Sqlite" />
+    <Using Include="Microsoft.EntityFrameworkCore" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Logging.Abstractions" />
+    <Using Include="Microsoft.Extensions.Options" />
+    <Using Include="OpenAI" />
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
-    <ProjectReference Include="..\..\src\Summerdawn.Evelyn.Database\Summerdawn.Evelyn.Database.csproj" />
   </ItemGroup>
 
 </Project>

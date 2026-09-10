@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Database.Derived;
 
-namespace Summerdawn.Evelyn.Tests.Database;
+namespace Summerdawn.Evelyn.Database.Tests;
 
 public sealed class EvelynDbContextAuditTimestampTests
 {
@@ -61,5 +61,4 @@ public sealed class EvelynDbContextAuditTimestampTests
         Assert.Equal(expectedLastRollupUtc, contact.LastRollupUtc);
         Assert.Equal(DateTimeKind.Utc, contact.LastRollupUtc?.Kind);
     }
-
 }

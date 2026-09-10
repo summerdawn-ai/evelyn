@@ -114,6 +114,8 @@ The database project itself does not own user-facing configuration. The host pro
 
 ## Development
 
+Database-specific behavior is covered by the dedicated [Summerdawn.Evelyn.Database.Tests](../../tests/Summerdawn.Evelyn.Database.Tests) project.
+
 ### Raw Tables
 
 1. Add a `.sql` file under `Raw\Sql\`.
