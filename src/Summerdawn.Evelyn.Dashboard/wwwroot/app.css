@@ -57,139 +57,27 @@ html, body {
     flex-direction: column;
 }
 
-.header-link {
-    align-self: center;
+.icon-link {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
     color: #655648;
-    font-size: 0.92rem;
-    font-weight: 600;
+    font-size: 1.45rem;
     text-decoration: none;
+    border-radius: 50%;
 }
 
-.header-link:hover {
+.icon-link:hover {
     color: #20160f;
-    text-decoration: underline;
+    background: rgba(62, 38, 14, 0.08);
 }
 
-.federation-page {
-    max-width: 980px;
-    margin: 0 auto;
-    padding: 1.25rem;
-}
-
-.federation-header,
-.federation-section {
-    margin-bottom: 1.25rem;
-    padding: 1.5rem;
-    background: rgba(255, 250, 244, 0.9);
-    border: 1px solid rgba(62, 38, 14, 0.08);
-    border-radius: 1.25rem;
-    box-shadow: 0 16px 45px rgba(62, 38, 14, 0.08);
-}
-
-.federation-header,
-.federation-section-header,
-.federation-item,
-.form-actions,
-.item-actions {
-    display: flex;
-    gap: 1rem;
-}
-
-.federation-header,
-.federation-section-header,
-.federation-item {
-    align-items: flex-start;
-    justify-content: space-between;
-}
-
-.federation-header h1,
-.federation-section h2,
-.federation-section h3 {
-    margin-top: 0;
-}
-
-.federation-header p,
-.federation-section-header p,
-.federation-item p {
-    color: #655648;
-}
-
-.federation-form {
-    display: grid;
-    gap: 0.75rem;
-    max-width: 44rem;
-    margin: 1rem 0;
-    padding: 1rem;
-    background: #fffdf9;
-    border: 1px solid rgba(62, 38, 14, 0.12);
-    border-radius: 0.75rem;
-}
-
-.federation-form label {
-    display: grid;
-    gap: 0.35rem;
-    font-weight: 600;
-}
-
-.federation-form input,
-.federation-form textarea {
-    width: 100%;
-    padding: 0.65rem;
-    font: inherit;
-    background: #fff;
-    border: 1px solid rgba(62, 38, 14, 0.2);
-    border-radius: 0.5rem;
-}
-
-.federation-list {
-    display: grid;
-    gap: 0.75rem;
-}
-
-.federation-item,
 .api-key-details {
     padding: 1rem;
     background: #fffdf9;
     border: 1px solid rgba(62, 38, 14, 0.12);
     border-radius: 0.75rem;
-}
-
-.federation-item h3,
-.federation-item p {
-    margin: 0 0 0.4rem;
-}
-
-.federation-item p:last-child {
-    margin-bottom: 0;
-}
-
-.federation-item .item-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-}
-
-.federation-form button,
-.api-key-details button,
-.item-actions button {
-    padding: 0.55rem 0.9rem;
-    color: #fff;
-    font: inherit;
-    font-weight: 600;
-    background: #20160f;
-    border: none;
-    border-radius: 0.5rem;
-    cursor: pointer;
-}
-
-.federation-form .secondary-button,
-.api-key-details .secondary-button,
-.item-actions .secondary-button {
-    color: #20160f;
-    background: #ede3d8;
-}
-
-.item-actions .danger-button {
-    background: #a34425;
 }
 
 .api-key-details {
@@ -198,7 +86,7 @@ html, body {
     margin: 1rem 0;
 }
 
-.api-key-details h3 {
+.api-key-details h2 {
     margin-bottom: 0;
 }
 
@@ -220,6 +108,210 @@ html, body {
 .federation-warning {
     margin: 0;
     color: #655648;
+}
+
+.settings-page {
+    max-width: 680px;
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 2rem 1.25rem;
+}
+
+.settings-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+}
+
+.settings-header h1 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+}
+
+.settings-header-with-action {
+    justify-content: space-between;
+}
+
+.settings-title-group {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.back-link {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: #20160f;
+    font-size: 2rem;
+    line-height: 1;
+    text-decoration: none;
+    border-radius: 50%;
+}
+
+.back-link:hover {
+    background: rgba(62, 38, 14, 0.08);
+}
+
+.settings-section {
+    display: grid;
+    gap: 0.2rem;
+}
+
+.settings-section h2 {
+    margin: 0 0 1rem;
+    color: #2e7d4f;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 4.25rem;
+    padding: 0.8rem 0.35rem;
+    color: #20160f;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(62, 38, 14, 0.1);
+}
+
+.settings-row:hover {
+    background: rgba(62, 38, 14, 0.04);
+}
+
+.settings-row-icon {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    color: #655648;
+    font-size: 1.8rem;
+}
+
+.settings-row-copy {
+    display: grid;
+    flex: 1;
+    gap: 0.2rem;
+}
+
+.settings-row-copy strong {
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
+.settings-row-copy small {
+    color: #655648;
+    font-size: 0.85rem;
+}
+
+.settings-row-chevron {
+    color: #7a6a59;
+    font-size: 1.8rem;
+}
+
+.settings-list-row {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(62, 38, 14, 0.1);
+}
+
+.settings-row-main {
+    flex: 1;
+    border-bottom: none;
+}
+
+.settings-row-actions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.icon-action {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: #655648;
+    font-size: 1.35rem;
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.icon-action:hover {
+    color: #20160f;
+    background: rgba(62, 38, 14, 0.08);
+}
+
+.danger-icon {
+    color: #a34425;
+}
+
+.settings-primary-link {
+    width: fit-content;
+    margin-top: 0.75rem;
+    color: #2e7d4f;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.settings-form {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+}
+
+.settings-form label {
+    display: grid;
+    gap: 0.35rem;
+    font-weight: 600;
+}
+
+.settings-form input,
+.settings-form textarea {
+    width: 100%;
+    padding: 0.7rem;
+    color: #20160f;
+    font: inherit;
+    background: #fffdf9;
+    border: 1px solid rgba(62, 38, 14, 0.2);
+    border-radius: 0.5rem;
+}
+
+.settings-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.settings-form-actions button,
+.settings-form-actions a,
+.settings-form > button {
+    padding: 0.6rem 1rem;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    background: #20160f;
+    border: none;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.settings-form-actions .secondary-button,
+.settings-form > .secondary-button {
+    color: #20160f;
+    background: #ede3d8;
+}
+
+.settings-form > .secondary-button {
+    width: fit-content;
 }
 
 .conversation-button {
@@ -247,8 +339,17 @@ html, body {
 
 /* ─── Message list ────────────────────────────────── */
 
+.chat-messages-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+}
+
 .chat-messages {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 1.25rem 1.5rem;
     display: flex;
@@ -499,6 +600,16 @@ html, body {
     font-weight: 600;
 }
 
+.chat-input-area .stop-button {
+    width: 3.25rem;
+    padding: 0;
+    background: #a34425;
+}
+
+.chat-input-area .stop-button:hover:not(:disabled) {
+    background: #88391f;
+}
+
 .conversation-button {
     font-size: 1.7rem;
     line-height: 1;
@@ -508,6 +619,35 @@ html, body {
     padding-left: 0;
     padding-right: 0;
     text-align: center;
+}
+
+.scroll-to-bottom-button {
+    position: absolute;
+    left: 50%;
+    bottom: 0.75rem;
+    z-index: 2;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: #fff;
+    font-size: 1.4rem;
+    line-height: 1;
+    background: rgba(32, 22, 15, 0.58);
+    border: 2px solid rgba(255, 250, 244, 0.72);
+    border-radius: 50%;
+    box-shadow: 0 8px 24px rgba(44, 32, 18, 0.2);
+    cursor: pointer;
+    transform: translateX(-50%);
+    backdrop-filter: blur(6px);
+}
+
+.scroll-to-bottom-button:hover {
+    background: rgba(53, 35, 22, 0.72);
+}
+
+.scroll-to-bottom-button.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
 }
 
 /* ─── API key overlay ─────────────────────────────── */

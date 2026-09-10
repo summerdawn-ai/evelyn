@@ -1,0 +1,122 @@
+@page "/settings/grants"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject EvelynApiClient ApiClient
+
+<PageTitle>Grants | Evelyn Dashboard</PageTitle>
+
+<main class="settings-page">
+    <header class="settings-header settings-header-with-action">
+        <div class="settings-title-group">
+            <a class="back-link" href="/settings" aria-label="Back to settings" title="Back to settings">←</a>
+            <h1>Grants</h1>
+        </div>
+        <a class="icon-action" href="/settings/grants/new" aria-label="Add grant" title="Add grant">＋</a>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading grants…</p>
+    }
+    else if (grants.Count == 0)
+    {
+        <section class="settings-section">
+            <p>No grants are configured.</p>
+            <a class="settings-primary-link" href="/settings/grants/new">Add a grant</a>
+        </section>
+    }
+    else
+    {
+        <section class="settings-section">
+            @foreach (var grant in grants)
+            {
+                <article class="settings-list-row">
+                    <a class="settings-row settings-row-main" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")">
+                        <span class="settings-row-copy">
+                            <strong>@grant.Name</strong>
+                            <small>Federation endpoint: /api/a2a/federation</small>
+                        </span>
+                        <span class="settings-row-chevron" aria-hidden="true">›</span>
+                    </a>
+                    <div class="settings-row-actions">
+                        <a class="icon-action" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")" aria-label="@($"Edit {grant.Name}")" title="Edit">✎</a>
+                        <button class="icon-action danger-icon" @onclick="() => DeleteGrantAsync(grant)" aria-label="@($"Delete {grant.Name}")" title="Delete">🗑</button>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private readonly List<EvelynApiClient.FederationGrantSummary> grants = [];
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        await ReloadAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            grants.Clear();
+            grants.AddRange(await ApiClient.ListFederationGrantsAsync());
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load grants: {exception.Message}";
+        }
+    }
+
+    private async Task DeleteGrantAsync(EvelynApiClient.FederationGrantSummary grant)
+    {
+        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Delete the grant “{grant.Name}”?");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            errorMessage = null;
+            await ApiClient.DeleteFederationGrantAsync(grant.Id);
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

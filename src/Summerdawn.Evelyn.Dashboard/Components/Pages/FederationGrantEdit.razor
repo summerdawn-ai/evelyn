@@ -1,0 +1,142 @@
+@page "/settings/grants/new"
+@page "/settings/grants/{Id}"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject NavigationManager Navigation
+@inject EvelynApiClient ApiClient
+
+<PageTitle>@(IsNew ? "Add Grant" : "Edit Grant") | Evelyn Dashboard</PageTitle>
+
+<main class="settings-page">
+    <header class="settings-header">
+        <a class="back-link" href="/settings/grants" aria-label="Back to grants" title="Back to grants">←</a>
+        <h1>@(IsNew ? "Add Grant" : "Edit Grant")</h1>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading grant…</p>
+    }
+    else
+    {
+        <form class="settings-form" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
+            <label>
+                Name
+                <InputText @bind-Value="grantName" />
+            </label>
+            <label>
+                Policy
+                <InputTextArea @bind-Value="grantPolicyText" rows="5" />
+            </label>
+            <div class="settings-form-actions">
+                <a class="secondary-button" href="/settings/grants">Cancel</a>
+                <button type="submit">Save</button>
+            </div>
+        </form>
+
+        @if (grantDetails is not null)
+        {
+            <section class="api-key-details">
+                <h2>Grant API key</h2>
+                <p>Copy this key now. It is shown here after creation.</p>
+                <code>@grantDetails.ApiKey</code>
+            </section>
+        }
+    }
+</main>
+
+@code {
+    [Parameter]
+    public string? Id { get; set; }
+
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+    private string grantName = string.Empty;
+    private string grantPolicyText = string.Empty;
+    private EvelynApiClient.FederationGrantDetails? grantDetails;
+
+    private bool IsNew => string.IsNullOrWhiteSpace(Id) || Id.Equals("new", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsNew && isReady)
+        {
+            await LoadGrantAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        await LoadGrantAsync();
+        isReady = true;
+        StateHasChanged();
+    }
+
+    private async Task LoadGrantAsync()
+    {
+        if (IsNew)
+        {
+            return;
+        }
+
+        try
+        {
+            grantDetails = await ApiClient.GetFederationGrantAsync(Id!);
+            grantName = grantDetails.Name;
+            grantPolicyText = grantDetails.PolicyText;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load grant: {exception.Message}";
+        }
+    }
+
+    private async Task SaveGrantAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            if (IsNew)
+            {
+                grantDetails = await ApiClient.CreateFederationGrantAsync(grantName, grantPolicyText);
+            }
+            else
+            {
+                await ApiClient.UpdateFederationGrantAsync(Id!, grantName, grantPolicyText);
+                Navigation.NavigateTo("/settings/grants");
+            }
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+    }
+
+    private Task HandleSubmitAsync() => SaveGrantAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

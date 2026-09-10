@@ -1,0 +1,91 @@
+@page "/settings"
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject EvelynApiClient ApiClient
+
+<PageTitle>Settings | Evelyn Dashboard</PageTitle>
+
+<main class="settings-page">
+    <header class="settings-header">
+        <a class="back-link" href="/" aria-label="Back to chat" title="Back to chat">←</a>
+        <h1>Settings</h1>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <p class="federation-error">@errorMessage</p>
+    }
+
+    @if (!isReady)
+    {
+        <p>Loading settings…</p>
+    }
+    else
+    {
+        <section class="settings-section">
+            <h2>Federation</h2>
+            <a class="settings-row" href="/settings/grants">
+                <span class="settings-row-icon" aria-hidden="true">⇄</span>
+                <span class="settings-row-copy">
+                    <strong>Grants</strong>
+                    <small>You are sharing with @grantCount grant@(grantCount == 1 ? string.Empty : "s").</small>
+                </span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </a>
+            <a class="settings-row" href="/settings/peers">
+                <span class="settings-row-icon" aria-hidden="true">◎</span>
+                <span class="settings-row-copy">
+                    <strong>Peers</strong>
+                    <small>You have access to @peerCount peer@(peerCount == 1 ? string.Empty : "s").</small>
+                </span>
+                <span class="settings-row-chevron" aria-hidden="true">›</span>
+            </a>
+        </section>
+    }
+</main>
+
+@code {
+    private IJSObjectReference? storageModule;
+    private bool isReady;
+    private string? errorMessage;
+    private int grantCount;
+    private int peerCount;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+        string? apiKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            ApiClient.SetApiKey(apiKey);
+        }
+
+        try
+        {
+            var loadedGrants = await ApiClient.ListFederationGrantsAsync();
+            var loadedPeers = await ApiClient.ListFederationPeersAsync();
+            grantCount = loadedGrants.Count;
+            peerCount = loadedPeers.Count;
+        }
+        catch (Exception exception)
+        {
+            errorMessage = $"Could not load settings: {exception.Message}";
+        }
+
+        isReady = true;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.DisposeAsync();
+        }
+    }
+}

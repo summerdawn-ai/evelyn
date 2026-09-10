@@ -1,5 +1,6 @@
 @page "/"
 @using System.Net
+@using System.Text
 @using System.Text.Json
 @using Markdig
 @implements IAsyncDisposable
@@ -43,17 +44,18 @@
             <h1>Evelyn</h1>
             <p class="subtitle">Ask a question about your contacts or interactions.</p>
         </div>
-        <a class="header-link" href="/sharing">Sharing</a>
+        <a class="icon-link" href="/settings" aria-label="Settings" title="Settings">⚙</a>
     </header>
 
-    <div class="chat-messages">
-        @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
-        {
+    <div class="chat-messages-shell">
+        <div class="chat-messages" @ref="messagesElement" @onscroll="HandleMessagesScroll">
+            @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
+            {
             if (conversationIndex > 0)
             {
-                <div class="conversation-divider">
-                    <span>New conversation</span>
-                </div>
+                    <div class="conversation-divider">
+                        <span>New conversation</span>
+                    </div>
             }
 
             var conversation = conversations[conversationIndex];
@@ -67,18 +69,20 @@
                 }
                 else if (activity.Kind == ReasoningActivityKind)
                 {
-                    TrySplitReasoning(activity.Text, out string? reasoningTitle, out string reasoningBody);
-                    <details class="agent-activity reasoning-activity">
-                        <summary>
-                            <span>@(reasoningTitle ?? "Thinking")</span>
-                        </summary>
-                        @if (!string.IsNullOrWhiteSpace(reasoningBody))
-                        {
-                            <div class="reasoning-content">
-                                @((MarkupString)RenderMarkdown(reasoningBody))
-                            </div>
-                        }
-                    </details>
+                    foreach (ReasoningSection section in SplitReasoningSections(activity.Text))
+                    {
+                        <details class="agent-activity reasoning-activity" @ontoggle="HandleMessagesScroll">
+                            <summary>
+                                <span>@(section.Title ?? "Thinking")</span>
+                            </summary>
+                            @if (!string.IsNullOrWhiteSpace(section.Body))
+                            {
+                                <div class="reasoning-content">
+                                    @((MarkupString)RenderMarkdown(section.Body))
+                                </div>
+                            }
+                        </details>
+                    }
                 }
                 else
                 {
@@ -118,6 +122,13 @@
                 <p>Your conversation history will appear here after the dashboard loads.</p>
             </div>
         }
+        </div>
+
+        <button @ref="scrollToBottomButton"
+                class="scroll-to-bottom-button is-hidden"
+                @onclick="ScrollToBottomAsync"
+                aria-label="Scroll to latest"
+                title="Scroll to latest">↓</button>
     </div>
 
     <div class="chat-input-area">
@@ -131,10 +142,19 @@
         <button class="send-button" @onclick="SendMessage" disabled="@(isThinking || !isReady || string.IsNullOrWhiteSpace(inputText))">
             Send
         </button>
-        <button class="conversation-button" @onclick="StartNewConversation" disabled="@(isThinking || !isReady || !HasExistingConversation)">
-            ＋
+        @if (isThinking)
+        {
+            <button class="stop-button" @onclick="StopMessage" aria-label="Stop response" title="Stop response">■</button>
+        }
+        <button class="conversation-button"
+                @onclick="StartNewConversation"
+                disabled="@(isThinking || !isReady || !HasExistingConversation)"
+                aria-label="New conversation"
+                title="New conversation">
+            <span aria-hidden="true">✎</span>
         </button>
     </div>
+
 </div>
 
 @code {
@@ -163,6 +183,8 @@
         public bool IsComplete { get; set; }
 
     }
+
+    private sealed record ReasoningSection(string? Title, string Body);
 
     private sealed class ConversationState
     {
@@ -199,33 +221,89 @@
     private string apiKeyInput = string.Empty;
     private bool apiKeyVisible;
     private string? apiKeyStatus;
+    private ElementReference messagesElement;
+    private CancellationTokenSource? queryCancellation;
+    private bool keepScrolledToBottom = true;
+    private bool showScrollToBottom;
+    private bool shouldScrollAfterRender;
+    private ElementReference scrollToBottomButton;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (firstRender)
         {
-            return;
-        }
+            storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+            await LoadStateAsync();
 
-        storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
-        await LoadStateAsync();
+            // Restore any previously saved API key from session storage.
+            string? storedKey = await storageModule.InvokeAsync<string?>("loadApiKey");
+            if (!string.IsNullOrWhiteSpace(storedKey))
+                ApiClient.SetApiKey(storedKey);
 
-        // Restore any previously saved API key from session storage.
-        string? storedKey = await storageModule.InvokeAsync<string?>("loadApiKey");
-        if (!string.IsNullOrWhiteSpace(storedKey))
-            ApiClient.SetApiKey(storedKey);
+            // Verify access; if denied, show the API key entry prompt.
+            bool canAccess = await ApiClient.CheckAsync();
+            if (!canAccess)
+            {
+                showApiKeyPrompt = true;
+                StateHasChanged();
+                return;
+            }
 
-        // Verify access; if denied, show the API key entry prompt.
-        bool canAccess = await ApiClient.CheckAsync();
-        if (!canAccess)
-        {
-            showApiKeyPrompt = true;
+            isReady = true;
+            shouldScrollAfterRender = true;
             StateHasChanged();
             return;
         }
 
-        isReady = true;
-        StateHasChanged();
+        if (storageModule is not null && shouldScrollAfterRender && keepScrolledToBottom)
+        {
+            shouldScrollAfterRender = false;
+            await storageModule.InvokeVoidAsync("scrollToBottom", messagesElement);
+            showScrollToBottom = false;
+            await SetScrollButtonVisibilityAsync(false);
+        }
+    }
+
+    private async Task HandleMessagesScroll()
+    {
+        if (storageModule is null)
+        {
+            return;
+        }
+
+        bool isAtBottom = await storageModule.InvokeAsync<bool>("isAtBottom", messagesElement);
+        bool shouldShowButton = !isAtBottom;
+        if (!isAtBottom)
+        {
+            shouldScrollAfterRender = false;
+            await storageModule.InvokeVoidAsync("cancelPendingScroll", messagesElement);
+        }
+
+        if (keepScrolledToBottom != isAtBottom || showScrollToBottom != shouldShowButton)
+        {
+            keepScrolledToBottom = isAtBottom;
+            showScrollToBottom = shouldShowButton;
+            await SetScrollButtonVisibilityAsync(shouldShowButton);
+        }
+    }
+
+    private async Task ScrollToBottomAsync()
+    {
+        keepScrolledToBottom = true;
+        showScrollToBottom = false;
+        await SetScrollButtonVisibilityAsync(false);
+        if (storageModule is not null)
+        {
+            await storageModule.InvokeVoidAsync("scrollToBottom", messagesElement, "smooth");
+        }
+    }
+
+    private async Task SetScrollButtonVisibilityAsync(bool isVisible)
+    {
+        if (storageModule is not null)
+        {
+            await storageModule.InvokeVoidAsync("setScrollButtonVisibility", scrollToBottomButton, isVisible);
+        }
     }
 
     private async Task HandleApiKeyKeyDown(KeyboardEventArgs e)
@@ -247,6 +325,7 @@
             await Task.Delay(800);
             showApiKeyPrompt = false;
             isReady = true;
+            shouldScrollAfterRender = true;
         }
         else
         {
@@ -273,13 +352,15 @@
         conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
         hasStreamingAssistantMessage = false;
+        queryCancellation = new CancellationTokenSource();
+        shouldScrollAfterRender = keepScrolledToBottom;
 
         // Render the user's message and the initial progress state before waiting on the network.
         StateHasChanged();
 
         try
         {
-            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync);
+            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync, queryCancellation.Token);
             var targetConversation = GetActiveConversation();
             targetConversation.ConversationId = response.ConversationId;
             if (!hasStreamingAssistantMessage && !string.IsNullOrEmpty(response.Answer))
@@ -295,6 +376,10 @@
 
             await SaveStateAsync();
         }
+        catch (OperationCanceledException) when (queryCancellation?.IsCancellationRequested == true)
+        {
+            await SaveStateAsync();
+        }
         catch (Exception ex)
         {
             errorMessage = ex.Message;
@@ -303,8 +388,15 @@
         finally
         {
             isThinking = false;
+            queryCancellation?.Dispose();
+            queryCancellation = null;
             StateHasChanged();
         }
+    }
+
+    private void StopMessage()
+    {
+        queryCancellation?.Cancel();
     }
 
     private async Task HandleKeyDown(KeyboardEventArgs e)
@@ -322,9 +414,15 @@
             return;
         }
 
-        conversations.Add(new ConversationState());
-        activeConversationIndex = conversations.Count - 1;
+        conversations.Clear();
+        activeConversationIndex = 0;
+        EnsureDefaultConversation();
+        inputText = string.Empty;
         errorMessage = null;
+        keepScrolledToBottom = true;
+        showScrollToBottom = false;
+        shouldScrollAfterRender = true;
+        await SetScrollButtonVisibilityAsync(false);
         await SaveStateAsync();
         StateHasChanged();
     }
@@ -347,11 +445,11 @@
     private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
     private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
-        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler)
+        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler, CancellationToken cancellationToken)
     {
         try
         {
-            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler, cancellationToken);
         }
         catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
         {
@@ -367,7 +465,7 @@
             freshConversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
             await SaveStateAsync();
 
-            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler);
+            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler, cancellationToken: cancellationToken);
         }
     }
 
@@ -402,15 +500,18 @@
                 UpdateToolActivityResult(conversation, streamEvent);
                 break;
             case "REASONING_START":
+                break;
             case "REASONING_MESSAGE_START":
-                GetReasoningActivity(conversation, streamEvent.MessageId);
+                StartReasoningActivity(conversation, streamEvent.MessageId);
                 break;
             case "REASONING_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendReasoningText(conversation, streamEvent.MessageId, streamEvent.Delta);
                 break;
-            case "REASONING_END":
             case "REASONING_MESSAGE_END":
                 MarkReasoningActivityComplete(conversation, streamEvent.MessageId);
+                break;
+            case "REASONING_END":
+                MarkOpenReasoningActivitiesComplete(conversation);
                 break;
             case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendAssistantText(conversation, streamEvent.MessageId, streamEvent.Delta);
@@ -418,6 +519,7 @@
                 break;
         }
 
+        shouldScrollAfterRender = keepScrolledToBottom;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -450,13 +552,14 @@
         activity.Text += delta;
     }
 
-    private static ChatActivity GetReasoningActivity(ConversationState conversation, string? messageId)
+    private static ChatActivity StartReasoningActivity(ConversationState conversation, string? messageId)
     {
         if (!string.IsNullOrWhiteSpace(messageId))
         {
             ChatActivity? existing = conversation.Messages.LastOrDefault(activity =>
                 activity.Kind == ReasoningActivityKind
-                && activity.MessageId == messageId);
+                && activity.MessageId == messageId
+                && !activity.IsComplete);
             if (existing is not null)
             {
                 return existing;
@@ -472,34 +575,60 @@
         return activity;
     }
 
+    private static ChatActivity GetCurrentReasoningActivity(ConversationState conversation, string? messageId)
+    {
+        ChatActivity? existing = string.IsNullOrWhiteSpace(messageId)
+            ? conversation.Messages.LastOrDefault(activity => activity.Kind == ReasoningActivityKind && !activity.IsComplete)
+            : conversation.Messages.LastOrDefault(activity =>
+                activity.Kind == ReasoningActivityKind
+                && activity.MessageId == messageId
+                && !activity.IsComplete);
+
+        return existing ?? StartReasoningActivity(conversation, messageId);
+    }
+
     private static void AppendReasoningText(ConversationState conversation, string? messageId, string delta)
     {
-        ChatActivity activity = GetReasoningActivity(conversation, messageId);
+        ChatActivity activity = GetCurrentReasoningActivity(conversation, messageId);
         activity.Text += delta;
     }
 
-    private static bool TrySplitReasoning(string text, out string? title, out string body)
+    private static IReadOnlyList<ReasoningSection> SplitReasoningSections(string text)
     {
-        title = null;
-        body = text;
+        var sections = new List<ReasoningSection>();
+        string? title = null;
+        var body = new StringBuilder();
 
-        string[] lines = text.Split(['\r', '\n']);
-        int firstContentLine = Array.FindIndex(lines, line => !string.IsNullOrWhiteSpace(line));
-        if (firstContentLine < 0)
+        foreach (string line in text.Split(['\r', '\n']))
         {
-            return false;
+            string? lineTitle = ExtractReasoningTitle(line.Trim());
+            if (lineTitle is not null)
+            {
+                AddReasoningSection(sections, title, body);
+                title = lineTitle;
+                body.Clear();
+                continue;
+            }
+
+            if (body.Length > 0)
+            {
+                body.Append('\n');
+            }
+
+            body.Append(line);
         }
 
-        string candidate = lines[firstContentLine].Trim();
-        string? extractedTitle = ExtractReasoningTitle(candidate);
-        if (string.IsNullOrWhiteSpace(extractedTitle))
-        {
-            return false;
-        }
+        AddReasoningSection(sections, title, body);
+        return sections;
+    }
 
-        title = extractedTitle;
-        body = string.Join('\n', lines[(firstContentLine + 1)..]).TrimStart();
-        return true;
+    private static void AddReasoningSection(List<ReasoningSection> sections, string? title, StringBuilder body)
+    {
+        string bodyText = body.ToString().Trim();
+        if (title is not null || bodyText.Length > 0)
+        {
+            sections.Add(new ReasoningSection(title, bodyText));
+        }
     }
 
     private static string? ExtractReasoningTitle(string line)
@@ -524,8 +653,20 @@
 
     private static void MarkReasoningActivityComplete(ConversationState conversation, string? messageId)
     {
-        ChatActivity? activity = FindActivity(conversation, ReasoningActivityKind, messageId);
+        ChatActivity? activity = string.IsNullOrWhiteSpace(messageId)
+            ? conversation.Messages.LastOrDefault(candidate =>
+                candidate.Kind == ReasoningActivityKind && !candidate.IsComplete)
+            : FindActivity(conversation, ReasoningActivityKind, messageId);
         if (activity is not null)
+        {
+            activity.IsComplete = true;
+        }
+    }
+
+    private static void MarkOpenReasoningActivitiesComplete(ConversationState conversation)
+    {
+        foreach (ChatActivity activity in conversation.Messages.Where(activity =>
+            activity.Kind == ReasoningActivityKind && !activity.IsComplete))
         {
             activity.IsComplete = true;
         }
@@ -696,7 +837,7 @@
 
         return (operationElement.ValueKind == JsonValueKind.String ? operationElement.GetString() : null) switch
         {
-            "listed" => "Share grants listed",
+            "listed" => "Share grants retrieved",
             "created" => "Share grant created",
             "updated" => "Share grant updated",
             "deleted" => "Share grant deleted",
@@ -843,6 +984,10 @@
 
     public async ValueTask DisposeAsync()
     {
+        queryCancellation?.Cancel();
+        queryCancellation?.Dispose();
+        queryCancellation = null;
+
         if (storageModule is not null)
         {
             await storageModule.DisposeAsync();
