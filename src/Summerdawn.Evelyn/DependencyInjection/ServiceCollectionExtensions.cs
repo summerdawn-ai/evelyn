@@ -34,7 +34,7 @@ namespace Summerdawn.Evelyn.DependencyInjection;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the import, conversion, refinement, and query services.
+    /// Binds Evelyn configuration, registers the database and client infrastructure, and wires the pipeline, assistant, and federation services.
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
@@ -67,7 +67,7 @@ public static class ServiceCollectionExtensions
             agentOptions.Providers = options.Agents.Providers;
         });
 
-        // --- Resolve the three local database files from the configured data directory. ---
+        // --- Resolve the local database files from the configured data directory. ---
         string dataDirectory = options.DataDirectory;
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");

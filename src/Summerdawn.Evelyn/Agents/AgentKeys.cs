@@ -6,14 +6,14 @@ namespace Summerdawn.Evelyn.Agents;
 public static class AgentKeys
 {
     /// <summary>
-    /// Identifies the query agent that answers natural-language questions about the Evelyn database.
+    /// Identifies the assistant agent that answers questions and manages the user's relationship intelligence.
     /// </summary>
-    public const string Query = "query";
+    public const string Assistant = "assistant";
 
     /// <summary>
-    /// Identifies the federated query agent that answers external callers within their approved federation grant.
+    /// Identifies the federation agent that answers external callers within their approved federation grant policy.
     /// </summary>
-    public const string FederatedQuery = "federated-query";
+    public const string Federation = "federation";
 
     /// <summary>
     /// Identifies the conversation-enrichment agent that summarizes clean conversations and extracts reusable topics.

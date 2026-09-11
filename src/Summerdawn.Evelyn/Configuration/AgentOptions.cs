@@ -1,3 +1,5 @@
+using Summerdawn.Evelyn.Agents;
+
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
@@ -8,7 +10,7 @@ public class AgentOptions
     /// <summary>
     /// Gets or sets the runtime provider/model selection for each configured agent type.
     /// </summary>
-    public IDictionary<string, AgentTypeConfig> Types { get; set; } = new Dictionary<string, AgentTypeConfig>(StringComparer.OrdinalIgnoreCase);
+    public IDictionary<AgentType, AgentTypeConfig> Types { get; set; } = new Dictionary<AgentType, AgentTypeConfig>();
 
     /// <summary>
     /// Gets or sets the named provider endpoint configurations.

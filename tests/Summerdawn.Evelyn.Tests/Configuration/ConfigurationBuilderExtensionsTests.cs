@@ -12,7 +12,7 @@ public sealed class ConfigurationBuilderExtensionsTests
 
         configuration.AddJsonResource<AIAgentFactory>("agents.json");
 
-        Assert.Equal("query", configuration["Agents:0:Key"]);
+        Assert.Equal("assistant", configuration["Agents:0:Key"]);
     }
 
     [Fact]

@@ -99,23 +99,21 @@ public sealed class ServiceCollectionExtensionsTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Agents:Providers:query-provider:Type"] = nameof(AgentProviderType.Chat),
-                    ["Evelyn:Agents:Providers:query-provider:BaseUrl"] = "https://query-provider.example",
-                    ["Evelyn:Agents:Providers:query-provider:ApiKey"] = "test-key-1",
-                    ["Evelyn:Agents:Providers:query-provider:MaxConcurrentSessions"] = "2",
-                    ["Evelyn:Agents:Providers:refinement-provider:Type"] = nameof(AgentProviderType.Responses),
-                    ["Evelyn:Agents:Providers:refinement-provider:BaseUrl"] = "https://refinement-provider.example",
-                    ["Evelyn:Agents:Providers:refinement-provider:ApiKey"] = "test-key-2",
+                    ["Evelyn:Agents:Providers:interactive-provider:Type"] = nameof(AgentProviderType.Chat),
+                    ["Evelyn:Agents:Providers:interactive-provider:BaseUrl"] = "https://interactive-provider.example",
+                    ["Evelyn:Agents:Providers:interactive-provider:ApiKey"] = "test-key-1",
+                    ["Evelyn:Agents:Providers:interactive-provider:MaxConcurrentSessions"] = "2",
+                    ["Evelyn:Agents:Providers:pipeline-provider:Type"] = nameof(AgentProviderType.Responses),
+                    ["Evelyn:Agents:Providers:pipeline-provider:BaseUrl"] = "https://pipeline-provider.example",
+                    ["Evelyn:Agents:Providers:pipeline-provider:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
                     ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Credential:CredentialType"] = nameof(DefaultAzureCredential),
                     ["Evelyn:Agents:Providers:foundry-project-provider:MaxConcurrentSessions"] = "3",
-                    ["Evelyn:Agents:Types:Query:Provider"] = "query-provider",
-                    ["Evelyn:Agents:Types:Query:Model"] = "gpt-4.1",
-                    ["Evelyn:Agents:Types:Refinement:Provider"] = "refinement-provider",
-                    ["Evelyn:Agents:Types:Refinement:Model"] = "gpt-5-mini",
-                    ["Evelyn:Agents:Types:Project:Provider"] = "foundry-project-provider",
-                    ["Evelyn:Agents:Types:Project:Model"] = "gpt-5.4",
+                    ["Evelyn:Agents:Types:Interactive:Provider"] = "interactive-provider",
+                    ["Evelyn:Agents:Types:Interactive:Model"] = "gpt-4.1",
+                    ["Evelyn:Agents:Types:Pipeline:Provider"] = "pipeline-provider",
+                    ["Evelyn:Agents:Types:Pipeline:Model"] = "gpt-5-mini",
                 })
             .Build();
 
@@ -127,16 +125,16 @@ public sealed class ServiceCollectionExtensionsTests
 
         var chatClientFactory = provider.GetRequiredService<ChatClientFactory>();
 
-        Assert.Contains("query-provider", chatClientFactory.ProviderKeys);
-        Assert.Contains("refinement-provider", chatClientFactory.ProviderKeys);
+        Assert.Contains("interactive-provider", chatClientFactory.ProviderKeys);
+        Assert.Contains("pipeline-provider", chatClientFactory.ProviderKeys);
         Assert.Contains("foundry-project-provider", chatClientFactory.ProviderKeys);
-        Assert.Contains("Query", chatClientFactory.AgentTypeKeys);
-        Assert.NotNull(chatClientFactory.GetOpenAIClient("query-provider"));
-        Assert.NotNull(chatClientFactory.GetOpenAIClient("refinement-provider"));
+        Assert.Contains(AgentType.Interactive, chatClientFactory.AgentTypeKeys);
+        Assert.Contains(AgentType.Pipeline, chatClientFactory.AgentTypeKeys);
+        Assert.NotNull(chatClientFactory.GetOpenAIClient("interactive-provider"));
+        Assert.NotNull(chatClientFactory.GetOpenAIClient("pipeline-provider"));
         Assert.NotNull(chatClientFactory.GetOpenAIClient("foundry-project-provider"));
-        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Query"));
-        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Refinement"));
-        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient("Project"));
+        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Interactive));
+        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Pipeline));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 

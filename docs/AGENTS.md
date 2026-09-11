@@ -6,9 +6,11 @@ Agent definitions (key, type, static system prompt, runtime system messages, too
 
 ## Agent Types
 
-Evelyn has two agent types: **Refinement** and **Query**. Refinement agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. Query agents are conversational and tool-using, maintaining session history to answer natural-language questions about the relationship graph. The `query` agent serves the owner and can use federation tools; the separate `federated-query` agent serves inbound peer requests with a restricted toolset.
+Evelyn has two agent types: **Pipeline** and **Interactive**. Pipeline agents are stateless, single-turn workers — each processes one unit of data (an interaction, contact, or event) and returns a structured JSON result. Interactive agents are conversational and tool-using, maintaining session history while serving a person or another agent. The `assistant` agent serves the owner and can use federation tools; the separate `federation` agent serves inbound peer requests with a restricted toolset.
 
-Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details. GPT-5 Mini is recommended for both Refinement and Query agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive querying.
+Model selection is not part of the agent definition in `agents.json`. Each `Type` is routed to a provider and model through `Evelyn:Agents:Types` in appsettings — see the [Configuration](../src/Summerdawn.Evelyn/README.md#configuration) section of the core project README for details.
+
+GPT 5.6 Luna is recommended for both Pipeline and Interactive agents; it offers a good balance of instruction-following quality and throughput for both high-volume batch enrichment and interactive use.
 
 ## Tools
 
@@ -26,14 +28,14 @@ Executes a SQLite SELECT query (or CTE) against the derived database. All agents
 
 ### `ask_another_agent`
 
-Asks another person's Evelyn agent a question over A2A. Only the internal query agent is given this tool.
+Asks another person's Evelyn agent a question over A2A. Only the assistant agent is given this tool.
 
 **Input:** `agentName` — the friendly name of an available external peer; `question` — the natural-language question to forward; `conversationId` — an optional conversation identifier returned by an earlier call to the same peer.
 
 **Output:** a JSON object with `agent`, `answer`, and `conversationId`.
 
 **Notes:**
-- The query agent receives configured peer names and policy descriptions in a fresh runtime system message for every invocation, so it does not need a discovery tool call and peer changes take effect without an API restart. The peers are loaded from `FederationPeer` in `app.db`.
+- The assistant agent receives configured peer names and policy descriptions in a fresh runtime system message for every invocation, so it does not need a discovery tool call and peer changes take effect without an API restart. The peers are loaded from `FederationPeer` in `app.db`.
 - The responsibility for constructing the call to the other external peer is with the tool handler, not the agent, so the agent never sees the endpoint URL or credentials.
 
 ### `list_federation_peers`
@@ -76,12 +78,12 @@ Deletes an inbound sharing grant.
 
 **Output:** a JSON object containing the `deleted` operation and a safe grant summary. The user-facing response confirms deletion without repeating the grant ID or API key.
 
-Peer creation, update, and deletion remain setup operations exposed through the Sharing dashboard, federation API, or dev harness; the internal query agent can list peers but cannot mutate them.
+Peer creation, update, and deletion remain setup operations exposed through the Sharing dashboard, federation API, or dev harness; the assistant agent can list peers but cannot mutate them.
 
 ## Privacy Filter
 
 **Key:** `privacy-filter`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/privacy-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/privacy-filter-system-prompt.md)
 
 Determines whether an interaction touches clearly sensitive personal territory — medical, legal, financial, family conflict — that should be hidden from the relationship graph entirely. Runs before any importance check. When uncertain, the agent defaults to not private.
@@ -104,7 +106,7 @@ Determines whether an interaction touches clearly sensitive personal territory �
 ## Conversation Importance Filter
 
 **Key:** `conversation-importance-filter`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/conversation-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-importance-filter-system-prompt.md)
 
 Filters out automated noise — order confirmations, newsletters, system alerts, subscription emails — while keeping all real human communication. Applied to email conversations and LinkedIn conversations. When uncertain, the agent defaults to important.
@@ -129,7 +131,7 @@ Filters out automated noise — order confirmations, newsletters, system alerts,
 ## Event Importance Filter
 
 **Key:** `event-importance-filter`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/event-importance-filter-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-importance-filter-system-prompt.md)
 
 Removes personal tasks, reminders, and solo blockers while keeping social and professional occasions — including named events that might identify when the user first met someone. When uncertain, the agent defaults to important.
@@ -152,7 +154,7 @@ Removes personal tasks, reminders, and solo blockers while keeping social and pr
 ## Conversation Enrichment
 
 **Key:** `conversation-enrichment`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/conversation-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/conversation-enrichment-system-prompt.md)
 
 Produces a recognizable, privacy-safe summary and a list of reusable topic tags for email and LinkedIn conversations. It does not introduce additional suggested participants.
@@ -197,7 +199,7 @@ Message selection is bounded to preserve opening and closing context without sen
 ## Event Enrichment
 
 **Key:** `event-enrichment`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/event-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/event-enrichment-system-prompt.md)
 
 Produces a recognizable, privacy-safe summary; a list of reusable topic tags; and a list of additional suggested mentions — real people mentioned in the content who are not already listed as participants or attendees.
@@ -230,7 +232,7 @@ The `suggested_mentions` are persisted as suggested `Participation` rows backed 
 ## Contact Enrichment
 
 **Key:** `contact-enrichment`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/contact-enrichment-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-enrichment-system-prompt.md)
 
 Produces the desired objective contact state from the current derived contact, Microsoft contact identity, LinkedIn profile identity, optional raw source material, and cached public profile data. It can update canonical contact fields, write an objective summary, produce structured contact-enrichment-owned attributes, and produce profile-excerpt notes. It must not invent facts, employers, or history that are not clearly supported by the input.
@@ -269,7 +271,7 @@ Public LinkedIn profiles are not stored in `raw.db`. They are read from `shared.
 ## Contact Attribution
 
 **Key:** `contact-attribution`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/contact-attribution-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-attribution-system-prompt.md)  
 **Tools:** `execute_sql`
 
@@ -310,7 +312,7 @@ The batch orchestration submits only contacts with a visible calendar-event cand
 ## Contact Rollup
 
 **Key:** `contact-rollup`  
-**Type:** `Refinement`  
+**Type:** `Pipeline`
 **System prompt:** [`Prompts/contact-rollup-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/contact-rollup-system-prompt.md)
 
 Applies interaction-derived patch updates to one contact. Unlike contact enrichment, this agent returns only minimal changes to relationship-history fields and add-only contact attributes/notes owned by `ContactRollup`. This agent is designed to be lightweight and incremental: it sees the current state, reviews new evidence, and returns only the deltas needed to keep the relationship story fresh without constant churn.
@@ -340,11 +342,11 @@ Scheduling note: contact rollup should run after contact enrichment and after an
 }
 ```
 
-## Query
+## Assistant Agent
 
-**Key:** `query`  
-**Type:** `Query`  
-**System prompt:** [`Prompts/query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/query-system-prompt.md)  
+**Key:** `assistant`<br>
+**Type:** `Interactive`
+**System prompt:** [`Prompts/assistant-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/assistant-system-prompt.md)
 **Tools:** `execute_sql`, `ask_another_agent`
 
 Answers natural-language questions about the user's interaction history and contact network by issuing SQLite SELECT queries against `derived.db` and formatting results as readable prose, tables, or bullet lists. Maintains conversation history within a session so follow-up questions work naturally. Query-visible interaction reads should use `InteractionForQuery`, and contact-level joins should use `ParticipationForQuery`.
@@ -355,14 +357,14 @@ Answers natural-language questions about the user's interaction history and cont
 
 > You have had 14 interactions with Ada, most recently in March 2025. The main topics across those interactions were product roadmap, hiring, and technical discussion.
 
-## Federated Query
+## Federation Agent
 
-**Key:** `federated-query`
-**Type:** `Query`  
-**System prompt:** [`Prompts/federated-query-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/federated-query-system-prompt.md)
+**Key:** `federation`
+**Type:** `Interactive`
+**System prompt:** [`Prompts/federation-system-prompt.md`](../src/Summerdawn.Evelyn/Agents/Prompts/federation-system-prompt.md)
 **Tools:** `execute_sql`
 
-Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the query agent, so external callers can never reach the internal toolset. The federated query agent uses the same single-query, read-only `execute_sql` tool as other query agents, and receives the caller's approved grant policy in a fresh runtime system message for every invocation. Its static system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
+Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the assistant agent, so external callers can never reach the internal toolset. The federation agent uses the same single-query, read-only `execute_sql` tool as the assistant agent and receives the caller's approved grant policy in a fresh runtime system message for every invocation. Its static system prompt is hardened against prompt injection, and it explains refusals with the owner-approved policy text instead of database errors.
 
 **Input:** a natural-language question from the external caller.
 

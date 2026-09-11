@@ -56,6 +56,6 @@ Federation lets one person's Evelyn ask another person's Evelyn a question over 
 
 ## Out-of-Scope Use Cases
 
-Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Microsoft, LinkedIn, or similar systems at query time.
+Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Microsoft, LinkedIn, or similar systems while the assistant agent handles a request.
 
 Calendar and contact write-back would be done by another agent such as Claw, as described in the Claw use cases above.

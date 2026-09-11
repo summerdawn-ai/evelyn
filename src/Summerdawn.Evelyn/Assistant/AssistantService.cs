@@ -13,11 +13,11 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
     // Agent creation is deferred until AskAsync is first called. Factory construction resolves provider
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
     // that cost at injection time would be wasteful if the service is resolved but never queried.
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.Query, services));
+    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.Assistant, services));
     private bool disposed;
 
     /// <summary>
-    /// Sends a natural-language question to the assistant and returns its response.
+    /// Sends a natural-language question to the assistant agent and returns its response.
     /// Resumes a provider-managed conversation when <paramref name="conversationId"/> is provided.
     /// </summary>
     /// <param name="question">The natural-language question.</param>
@@ -27,20 +27,20 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
     public async Task<AssistantResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
-        // The query agent relies on provider-managed server-side conversation state so it can continue
+        // The assistant agent relies on provider-managed server-side conversation state so it can continue
         // a prior turn without the caller tracking message history. That capability lives on
         // ChatClientAgent.CreateSessionAsync(conversationId); a plain AIAgent does not have it.
         var chatClientAgent = agent.GetService<ChatClientAgent>()
-            ?? throw new InvalidOperationException("The query agent must be created by a chat-client provider.");
+            ?? throw new InvalidOperationException("The assistant agent must be created by a chat-client provider.");
 
-        var querySession = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
-        var response = await agent.RunAsync(question, querySession.Session, options: null, cancellationToken);
-        return new AssistantResult(response.Text ?? string.Empty, querySession.GetConversationId(), response.Usage);
+        var assistantSession = await CreateSessionAsync(chatClientAgent, conversationId, cancellationToken);
+        var response = await agent.RunAsync(question, assistantSession.Session, options: null, cancellationToken);
+        return new AssistantResult(response.Text ?? string.Empty, assistantSession.GetConversationId(), response.Usage);
     }
 
-    private async Task<QuerySession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
+    private async Task<AssistantSession> CreateSessionAsync(ChatClientAgent chatClientAgent, string? conversationId, CancellationToken cancellationToken)
     {
-        conversationId ??= await chatClientFactory.TryCreateConversationIdAsync(AgentKeys.Query, cancellationToken);
+        conversationId ??= await chatClientFactory.TryCreateConversationIdAsync(AgentType.Interactive, cancellationToken);
         var session = !string.IsNullOrWhiteSpace(conversationId)
             ? await chatClientAgent.CreateSessionAsync(conversationId, cancellationToken)
             : await chatClientAgent.CreateSessionAsync(cancellationToken);
@@ -48,10 +48,10 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
         string? providerConversationId = conversationId?.StartsWith("conv_", StringComparison.Ordinal) is true
             ? conversationId
             : null;
-        return new QuerySession(session, providerConversationId);
+        return new AssistantSession(session, providerConversationId);
     }
 
-    private sealed record QuerySession(AgentSession Session, string? ProviderConversationId)
+    private sealed record AssistantSession(AgentSession Session, string? ProviderConversationId)
     {
         public string? GetConversationId() => ProviderConversationId ?? AssistantService.GetConversationId(Session);
     }

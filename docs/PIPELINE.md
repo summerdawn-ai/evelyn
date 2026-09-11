@@ -11,7 +11,7 @@ Sensitive source material stays local. The pipeline uses four local SQLite files
 - `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
 - `app.db` — application state for peer-to-peer federation, including inbound sharing grants and configured remote Evelyn peers
 
-The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and query reads the resulting graph. Execution is organized around orchestrators that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay. Application data is independent of the graph and lives in `app.db`.
+The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and the interactive agents read the resulting graph. Execution is organized around services that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay. Application data is independent of the graph and lives in `app.db`.
 
 ## Architecture
 
@@ -24,7 +24,7 @@ This matters because imports overlap, source records change, and not every rerun
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
 - **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
-- **Query:** During this stage, the resulting graph is read from `derived.db` and pipeline state is not mutated. Query is agentic.
+- **Interactive:** Outside the data-processing pipeline, interactive agents read the resulting graph from `derived.db` without mutating pipeline state.
 
 ## Import Stage
 
@@ -157,7 +157,7 @@ Calendar event conversion acts on one raw event at a time and owns the determini
 - **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
 - **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
 
-Conversion intentionally does **not** decide whether a calendar event is relevant, private, or query-worthy. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
+Conversion intentionally does **not** decide whether a calendar event is relevant, private, or assistant-visible. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
 ## Refinement Stage
 
@@ -244,6 +244,6 @@ Incremental reruns matter here. The worker should be able to see the current int
 - **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, added rollup-owned `ContactAttribute` rows, added rollup-owned `ContactNote` rows, and updated `Contact.LastRollupUtc`
 - **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence, including when there are no visible interactions, so unchanged snapshots are no longer eligible
 
-## Query Stage
+## Interactive Stage
 
-During this stage, the resulting graph is read from `derived.db`. Query consumes the graph and is not part of the mutation pipeline.
+The assistant and federation agent read the resulting graph from `derived.db` and are not part of the mutation pipeline.

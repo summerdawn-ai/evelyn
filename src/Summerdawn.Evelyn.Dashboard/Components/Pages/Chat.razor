@@ -444,7 +444,7 @@
 
     private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
-    private async Task<EvelynApiClient.QueryResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
+    private async Task<EvelynApiClient.AssistantResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
         Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler, CancellationToken cancellationToken)
     {
         try

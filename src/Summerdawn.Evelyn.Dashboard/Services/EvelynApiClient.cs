@@ -41,9 +41,9 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     /// <summary>
     /// Sends a natural-language question to the API and returns the agent response.
     /// </summary>
-    public async Task<QueryResponse> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
+    public async Task<AssistantResponse> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
-        using var response = await httpClient.PostAsJsonAsync("api/query", new QueryRequest(question, conversationId), cancellationToken);
+        using var response = await httpClient.PostAsJsonAsync("api/assistant", new AssistantRequest(question, conversationId), cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -55,9 +55,9 @@ public sealed class EvelynApiClient(HttpClient httpClient)
                 response.StatusCode);
         }
 
-        var payload = await response.Content.ReadFromJsonAsync<QueryResponse>(cancellationToken);
+        var payload = await response.Content.ReadFromJsonAsync<AssistantResponse>(cancellationToken);
         return payload
-            ?? throw new InvalidOperationException("The API response did not contain a query result.");
+            ?? throw new InvalidOperationException("The API response did not contain an assistant response.");
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     /// <summary>
     /// Sends a natural-language question to the AG-UI agent and reports protocol events as they arrive.
     /// </summary>
-    public async Task<QueryResponse> AskAgentStreamingAsync(string question, string? conversationId = null,
+    public async Task<AssistantResponse> AskAgentStreamingAsync(string question, string? conversationId = null,
         Func<AgentStreamEvent, Task>? eventHandler = null, CancellationToken cancellationToken = default)
     {
         var requestPayload = new AgentRequest(
@@ -250,7 +250,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         }
 
         return runFinished
-            ? new QueryResponse(answer.ToString(), responseThreadId)
+            ? new AssistantResponse(answer.ToString(), responseThreadId)
             : throw new InvalidOperationException("The AG-UI stream closed before the run finished.");
     }
 
@@ -296,14 +296,14 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     }
 
     /// <summary>
-    /// Represents the dashboard-facing query response payload.
+    /// Represents the dashboard-facing assistant response payload.
     /// </summary>
     /// <param name="Answer">The agent's answer text.</param>
     /// <param name="ConversationId">The provider-managed conversation identifier, when available.</param>
-    public sealed record QueryResponse(string Answer, string? ConversationId);
+    public sealed record AssistantResponse(string Answer, string? ConversationId);
 
     /// <summary>
-    /// Represents one safe AG-UI event received while a query is running.
+    /// Represents one safe AG-UI event received while the assistant agent is running.
     /// </summary>
     public sealed record AgentStreamEvent(
         string Type,
@@ -317,7 +317,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         string? Code,
         string? Message);
 
-    private sealed record QueryRequest(string Question, string? ConversationId);
+    private sealed record AssistantRequest(string Question, string? ConversationId);
 
     private sealed record AgentRequest(string? ThreadId, string RunId, IReadOnlyList<AgentUserMessage> Messages);
 
