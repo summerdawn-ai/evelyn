@@ -1,12 +1,12 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through natural-language query. Sensitive source data stays on the machine.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through a natural-language assistant agent. Sensitive source data stays on the machine.
 
 ## Overview
 
 ### Features
 
-- **Natural-language query** — ask questions about contacts and interactions in plain English; the query agent translates them to SQL against the derived graph
+- **Natural-language assistant** — ask about contacts and interactions in plain English; the assistant agent uses purpose-built tools against Evelyn's local data
 - **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **Local-first architecture** — sensitive source data stays on the machine
@@ -70,10 +70,10 @@ The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
 ```
 
-Example: Run a query:
+Example: Ask the assistant agent:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- query --arguments "Who did I email last week?"
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- assistant --arguments "Who did I email last week?"
 ```
 
 See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.

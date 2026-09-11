@@ -39,10 +39,9 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
 - `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
-- Some agents can continue conversations through provider-managed server-side sessions on supported providers such as Microsoft Foundry.
-- Prompts are embedded markdown resources under `Agents\Prompts`
-- The query agent's `execute_sql` tool runs against `EvelynDerivedDbContext` through the shared read-only SQL helper, and query-facing reads should go through `InteractionForQuery` / `ParticipationForQuery`
-- The federated query agent gets only `execute_sql`; its approved federation grant is added to its system prompt, so external callers never reach internal-only tools
+- `Prompts` contains agent prompts as embedded markdown resources
+- `Tools` contains agent tool definitions and handlers
+- `Middleware` contains middleware to add context-dependent system messages to specific agent instances
 
 ### Clients
 
@@ -134,11 +133,11 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
     // Agent type routing and provider endpoint configuration
     "Agents": {
       "Types": {
-        "Refinement": {
+        "Pipeline": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini"
         },
-        "Query": {
+        "Interactive": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini",
           "ReasoningEffort": "Medium",
@@ -217,7 +216,7 @@ The settings in the `Refinement` section control the bounded-concurrency behavio
 
 #### Agents: Types
 
-The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Refinement` (used by all refinement workers) and `Query` (used by all query agents). Each entry key is a type string:
+The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Pipeline` for bounded data-processing agents and `Interactive` for the conversational assistant agent and federation agent. Each entry key is an `AgentType` enum name:
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|

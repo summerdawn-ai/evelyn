@@ -27,7 +27,7 @@ public class AgentTypeConfig
     /// </summary>
     /// <remarks>
     /// This is an internal deployment setting, not a user-facing option, and is relevant only to
-    /// the Query agent. When omitted, reasoning output remains disabled.
+    /// interactive agents. When omitted, reasoning output remains disabled.
     /// </remarks>
     public ReasoningOutput? ReasoningOutput { get; set; }
 }

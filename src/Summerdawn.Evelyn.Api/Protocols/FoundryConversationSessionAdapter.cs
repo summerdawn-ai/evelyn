@@ -23,7 +23,7 @@ internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
         CancellationToken cancellationToken = default)
     {
         var chatClientAgent = agent.GetService<ChatClientAgent>()
-            ?? throw new InvalidOperationException("The hosted query agent must be created by a chat-client provider.");
+            ?? throw new InvalidOperationException("The hosted assistant agent must be created by a chat-client provider.");
 
         // Foundry validates the supplied provider ID when it runs the session. Do not silently
         // replace an unrecognized hosted-protocol ID with an unbound session.

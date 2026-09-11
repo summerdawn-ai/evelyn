@@ -1,80 +1,80 @@
 {
   "Agents": [
     {
-      "Key": "query",
-      "Type": "Query",
-      "Description": "Personal relationship-intelligence assistant for the derived database",
-      "SystemPromptFile": "Prompts/query-system-prompt.md",
+      "Key": "assistant",
+      "Type": "Interactive",
+      "Description": "Answers questions and manages the user's relationship intelligence",
+      "SystemPromptFile": "Prompts/assistant-system-prompt.md",
       "SystemMessages": [ "federation_peers" ],
       "Tools": [ "execute_sql", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ]
     },
     {
-      "Key": "federated-query",
-      "Type": "Query",
-      "Description": "Sharing query assistant that answers external callers within their approved sharing grant of the derived database",
-      "SystemPromptFile": "Prompts/federated-query-system-prompt.md",
+      "Key": "federation",
+      "Type": "Interactive",
+      "Description": "Answers external callers within their approved federation grant policy",
+      "SystemPromptFile": "Prompts/federation-system-prompt.md",
       "SystemMessages": [ "federation_grant" ],
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "conversation-enrichment",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
       "SystemPromptFile": "Prompts/conversation-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-enrichment",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
       "SystemPromptFile": "Prompts/event-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "privacy-filter",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Classifies interactions as private or not",
       "SystemPromptFile": "Prompts/privacy-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "conversation-importance-filter",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Classifies email and message threads as important or not",
       "SystemPromptFile": "Prompts/conversation-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "event-importance-filter",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Classifies calendar events as important or not",
       "SystemPromptFile": "Prompts/event-importance-filter-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-enrichment",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "SystemPromptFile": "Prompts/contact-enrichment-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-deduplication",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
       "SystemPromptFile": "Prompts/contact-deduplication-system-prompt.md",
       "Tools": [ "execute_sql" ]
     },
     {
       "Key": "contact-rollup",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Applies interaction-derived contact history patches, relationship classification, and rollup notes/attributes",
       "SystemPromptFile": "Prompts/contact-rollup-system-prompt.md",
       "Tools": []
     },
     {
       "Key": "contact-attribution",
-      "Type": "Refinement",
+      "Type": "Pipeline",
       "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
       "SystemPromptFile": "Prompts/contact-attribution-system-prompt.md",
       "Tools": [ "execute_sql" ]

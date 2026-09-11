@@ -1,10 +1,10 @@
 # Summerdawn.Evelyn.Api
 
-Minimal ASP.NET Core host that exposes the Evelyn query agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
+Minimal ASP.NET Core host that exposes the Evelyn assistant agent and federation agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
 
 ## Overview
 
-The API loads configuration, registers Evelyn services, and exposes the existing JSON query endpoint plus standard AG-UI and A2A protocol adapters over the same named query agent. JSON query requests carry a natural-language question plus an optional `conversationId`; responses carry the agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
+The API loads configuration, registers Evelyn services, and exposes the JSON assistant endpoint plus standard AG-UI and A2A protocol adapters over the same named assistant agent. JSON assistant requests carry a natural-language question plus an optional `conversationId`; responses carry the assistant agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
 
 ### Key Technologies
 
@@ -12,11 +12,11 @@ The API loads configuration, registers Evelyn services, and exposes the existing
 - **ASP.NET Core** — web host and endpoint mapping
 - **AG-UI** — standard protocol adapter for remote agent clients
 - **A2A** — standard agent-to-agent protocol adapter
-- **Summerdawn.Evelyn** — all query and service logic
+- **Summerdawn.Evelyn** — all assistant, federation, pipeline, and service logic
 
 ## Architecture
 
-This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's query agent through REST, AG-UI, and A2A. `Program.cs` keeps the route registrations visible at the composition root, while the protocol adapters own transport-specific request, response, and streaming handling.
+This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's assistant agent through REST, AG-UI, and A2A. `Program.cs` keeps the route registrations visible at the composition root, while the protocol adapters own transport-specific request, response, and streaming handling.
 
 ### Sessions
 
@@ -30,7 +30,7 @@ Because a conversation ID represents existing conversation state, clients should
 
 ### Agent Protocols
 
-The API supports two agent protocols for the same named query agent:
+The API supports two agent protocols for the same named assistant agent:
 
 - **AG-UI** is intended for interactive applications. It streams agent updates over Server-Sent Events (SSE).
 - **A2A** is intended for agent-to-agent and general remote-agent integration. It supports request/response and streaming task interactions.
@@ -70,12 +70,12 @@ The API listens on `http://localhost:5000` by default (configurable in `Properti
 
 ### REST
 
-#### Query
+#### Assistant
 
 The REST endpoint accepts a natural-language question and an optional provider-managed conversation ID. Use the same `conversationId` for a follow-up question.
 
 ```http
-POST /api/query
+POST /api/assistant
 Content-Type: application/json
 
 { "question": "Who have I emailed most in the last month?", "conversationId": null }

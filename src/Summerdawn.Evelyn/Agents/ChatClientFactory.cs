@@ -14,7 +14,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// </summary>
 public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposable
 {
-    private readonly IDictionary<string, AgentTypeConfig> agentTypes = options.Value.Types;
+    private readonly IDictionary<AgentType, AgentTypeConfig> agentTypes = options.Value.Types;
     private readonly IReadOnlyDictionary<string, NamedAgentProvider> providers = BuildProviders(options.Value.Providers);
 
     /// <summary>
@@ -25,7 +25,7 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     /// <summary>
     /// Gets the configured agent type keys.
     /// </summary>
-    public IReadOnlyCollection<string> AgentTypeKeys => agentTypes.Keys.ToArray();
+    public IReadOnlyCollection<AgentType> AgentTypeKeys => agentTypes.Keys.ToArray();
 
     /// <summary>
     /// Gets the OpenAI-compatible client for the named provider.
@@ -39,8 +39,8 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     /// <summary>
     /// Creates the chat client configured for the specified agent type.
     /// </summary>
-    /// <param name="agentType">The agent type key from <c>agents.json</c>.</param>
-    public IChatClient CreateChatClient(string agentType)
+    /// <param name="agentType">The agent type from <c>agents.json</c>.</param>
+    public IChatClient CreateChatClient(AgentType agentType)
     {
         var typeConfig = GetAgentType(agentType);
         return GetProvider(typeConfig.Provider).CreateChatClient(typeConfig.Model);
@@ -52,7 +52,7 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     /// <param name="agentType">The agent type key from <c>agents.json</c>.</param>
     /// <param name="cancellationToken">Cancels the conversation creation request.</param>
     /// <returns>A provider conversation ID, or <see langword="null"/> when the provider does not support hosted conversations.</returns>
-    public Task<string?> TryCreateConversationIdAsync(string agentType, CancellationToken cancellationToken = default)
+    public Task<string?> TryCreateConversationIdAsync(AgentType agentType, CancellationToken cancellationToken = default)
     {
         var typeConfig = GetAgentType(agentType);
         return GetProvider(typeConfig.Provider).TryCreateConversationIdAsync(cancellationToken);
@@ -70,7 +70,7 @@ public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposa
     /// <summary>
     /// Looks up the configured agent type and validates the provider and model fields.
     /// </summary>
-    public AgentTypeConfig GetAgentType(string agentType)
+    public AgentTypeConfig GetAgentType(AgentType agentType)
     {
         if (!agentTypes.TryGetValue(agentType, out var typeConfig))
         {

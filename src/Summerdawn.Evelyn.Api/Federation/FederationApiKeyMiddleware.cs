@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Api.Federation;
 /// Authenticates federation callers by API key and puts the resolved federation grant identity into the request context.
 /// </summary>
 /// <remarks>
-/// Authentication happens here, at the HTTP layer, so the federated query agent never has to interpret credentials.
+/// Authentication happens here, at the HTTP layer, so the federation agent never has to interpret credentials.
 /// Downstream, <see cref="HttpFederationContext"/> exposes the resolved grant to federation tools.
 /// </remarks>
 public sealed class FederationApiKeyMiddleware(RequestDelegate next, IFederationGrantProvider federationGrantProvider, ILogger<FederationApiKeyMiddleware> logger)

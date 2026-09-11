@@ -8,7 +8,7 @@ using Summerdawn.Evelyn.Federation;
 namespace Summerdawn.Evelyn.Agents.Tools;
 
 /// <summary>
-/// Defines safe federation-administration tools for the personal query agent.
+/// Defines safe federation-administration tools for the assistant agent.
 /// </summary>
 internal static class FederationToolHandler
 {

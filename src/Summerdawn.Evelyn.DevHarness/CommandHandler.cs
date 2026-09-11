@@ -454,11 +454,11 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Sends a query to the Evelyn agent and prints the response.
+    /// Sends a message to the Evelyn assistant agent and prints the response.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task QueryAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task AssistantAsync(string[] arguments, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 

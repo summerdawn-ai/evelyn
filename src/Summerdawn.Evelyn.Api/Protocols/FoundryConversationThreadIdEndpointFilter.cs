@@ -20,7 +20,7 @@ internal sealed class FoundryConversationThreadIdEndpointFilter(ChatClientFactor
 
         if (string.IsNullOrWhiteSpace(input.ThreadId))
         {
-            string? conversationId = await chatClientFactory.TryCreateConversationIdAsync(AgentKeys.Query, context.HttpContext.RequestAborted);
+            string? conversationId = await chatClientFactory.TryCreateConversationIdAsync(AgentType.Interactive, context.HttpContext.RequestAborted);
             if (!string.IsNullOrWhiteSpace(conversationId))
             {
                 input.ThreadId = conversationId;

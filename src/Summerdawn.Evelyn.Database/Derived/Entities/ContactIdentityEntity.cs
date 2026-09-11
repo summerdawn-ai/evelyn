@@ -13,7 +13,7 @@ namespace Summerdawn.Evelyn.Database.Derived;
 ///
 /// <para>
 /// An identity whose <see cref="ContactId"/> is <see langword="null"/> has not yet been resolved
-/// to a contact. Such identities are excluded from query and rollup results until they are assigned.
+/// to a contact. Such identities are excluded from assistant and rollup results until they are assigned.
 /// Contact deduplication works by assigning or reassigning <see cref="ContactId"/> on the identity;
 /// all participations follow automatically without any row migration.
 /// </para>

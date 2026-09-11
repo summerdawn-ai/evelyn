@@ -69,7 +69,7 @@ internal sealed class FoundryConversationA2ARequestHandler(IA2ARequestHandler in
             return request;
         }
 
-        string? conversationId = await chatClientFactory.TryCreateConversationIdAsync(AgentKeys.Query, cancellationToken);
+        string? conversationId = await chatClientFactory.TryCreateConversationIdAsync(AgentType.Interactive, cancellationToken);
         if (string.IsNullOrWhiteSpace(conversationId))
         {
             throw new BadHttpRequestException("A2A requires a Foundry Project provider that supports conversations.");

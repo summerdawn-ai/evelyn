@@ -76,11 +76,11 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `rollup-contact` | `<contact-id>` | Roll up one contact |
 | `attribute-contact` | `<contact-id>` | Single-item validation hook for the attribution worker to inspect inferred first-meeting links without running full batch rollup |
 
-### Query and Agents
+### Assistant and Agents
 
 | Command | Arguments | Description |
 |---|---|---|
-| `query` | `"<natural-language question>" [conversationId]` | Run a natural-language question against the derived graph and print a readable answer plus any returned `conversationId` |
+| `assistant` | `"<natural-language message>" [conversationId]` | Send a message to the assistant agent and print its answer plus any returned `conversationId` |
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 | `load-linkedin-profile` | `"<profile-url>"` | Fetch a LinkedIn profile through the cache-backed client and print JSON; returns a cached row when present and only calls the live connector when the Apify connector is configured |
 

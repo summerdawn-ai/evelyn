@@ -28,23 +28,23 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddEvelynServices(builder.Configuration);
 
-// Federation requests are authenticated at the HTTP layer, and the federated query agent reads the resolved
+// Federation requests are authenticated at the HTTP layer, and the federation agent reads the resolved
 // identity from the request context instead of from prompt text.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFederationContext, HttpFederationContext>();
 
 // Register agent builder and sessions adapter for AG-UI and A2A.
-var queryAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Query, static (services, key) =>
+var assistantAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Assistant, static (services, key) =>
     services.GetRequiredService<IAIAgentFactory>().CreateAsync(key, services).GetAwaiter().GetResult());
-queryAgentBuilder.WithSessionStore(
+assistantAgentBuilder.WithSessionStore(
     static (_, _) => new FoundryConversationSessionAdapter(),
     ServiceLifetime.Singleton,
     withIsolation: false);
 
-// Register the restricted federated query agent used by external callers on the separate federation endpoint.
-var federatedQueryAgentBuilder = builder.Services.AddAIAgent(AgentKeys.FederatedQuery, static (services, key) =>
+// Register the restricted federation agent used by external callers on the separate federation endpoint.
+var federationAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Federation, static (services, key) =>
     services.GetRequiredService<IAIAgentFactory>().CreateAsync(key, services).GetAwaiter().GetResult());
-federatedQueryAgentBuilder.WithSessionStore(
+federationAgentBuilder.WithSessionStore(
     static (_, _) => new FoundryConversationSessionAdapter(),
     ServiceLifetime.Singleton,
     withIsolation: false);
@@ -52,9 +52,9 @@ federatedQueryAgentBuilder.WithSessionStore(
 // Add AG-UI server.
 builder.Services.AddAGUIServer();
 
-// Add A2A servers for the internal agent and the restricted federated query agent.
-queryAgentBuilder.AddA2AServer();
-federatedQueryAgentBuilder.AddA2AServer();
+// Add A2A servers for the assistant agent and the restricted federation agent.
+assistantAgentBuilder.AddA2AServer();
+federationAgentBuilder.AddA2AServer();
 
 builder.Logging.AddConsole(options =>
 {
@@ -183,7 +183,7 @@ federationAdministration.MapPut("/peers/{id}", async (string id, UpdateFederatio
 federationAdministration.MapDelete("/peers/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
     await federationService.DeletePeerAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
-app.MapPost("/api/query", async (QueryRequest request, AssistantService assistantService, CancellationToken cancellationToken) =>
+app.MapPost("/api/assistant", async (AssistantRequest request, AssistantService assistantService, CancellationToken cancellationToken) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
     {
@@ -194,35 +194,35 @@ app.MapPost("/api/query", async (QueryRequest request, AssistantService assistan
     }
 
     var result = await assistantService.AskAsync(request.Question, request.ConversationId, cancellationToken);
-    return Results.Ok(new QueryResponse(result.Answer, result.ConversationId, result.Usage));
+    return Results.Ok(new AssistantResponse(result.Answer, result.ConversationId, result.Usage));
 });
 
 // Add AG-UI endpoint.
 // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
 var aguiEndpoints = app.MapGroup("");
 aguiEndpoints.AddEndpointFilter<FoundryConversationThreadIdEndpointFilter>();
-aguiEndpoints.MapAGUIServer(AgentKeys.Query, "/api/agent");
+aguiEndpoints.MapAGUIServer(AgentKeys.Assistant, "/api/agent");
 
 // Add A2A endpoints. The decorator injects the provider-owned conversation ID before the native server resolves a session.
 var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
-    app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Query),
+    app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Assistant),
     app.Services.GetRequiredService<ChatClientFactory>());
 var a2aAgentCard = new AgentCard();
 app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
 app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
-// Add the separate external federation A2A endpoints, backed by the restricted federated query agent.
+// Add the separate external federation A2A endpoints, backed by the restricted federation agent.
 app.MapGet($"{FederationApiKeyMiddleware.FederationPathPrefix}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
 {
     var grant = await federationGrantProvider.GetCurrentGrantAsync(cancellationToken);
     return grant is null ? Results.Unauthorized() : Results.Ok(new FederationPolicyResponse(grant.Name, grant.PolicyText));
 });
 
-var federatedQueryRequestHandler = new FoundryConversationA2ARequestHandler(
-    app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.FederatedQuery),
+var federationRequestHandler = new FoundryConversationA2ARequestHandler(
+    app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation),
     app.Services.GetRequiredService<ChatClientFactory>());
-var federatedQueryAgentCard = new AgentCard();
-app.MapHttpA2A(federatedQueryRequestHandler, federatedQueryAgentCard, FederationApiKeyMiddleware.FederationPathPrefix);
-app.MapA2A(federatedQueryRequestHandler, $"{FederationApiKeyMiddleware.FederationPathPrefix}/rpc");
+var federationAgentCard = new AgentCard();
+app.MapHttpA2A(federationRequestHandler, federationAgentCard, FederationApiKeyMiddleware.FederationPathPrefix);
+app.MapA2A(federationRequestHandler, $"{FederationApiKeyMiddleware.FederationPathPrefix}/rpc");
 
 await app.RunAsync();

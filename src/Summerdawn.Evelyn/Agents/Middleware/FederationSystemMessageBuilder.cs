@@ -9,10 +9,10 @@ using Summerdawn.Evelyn.Federation;
 namespace Summerdawn.Evelyn.Agents.Middleware;
 
 /// <summary>
-/// Builds current federation context messages for agent invocations.
+/// Builds current federation context messages for peer agent invocations.
 /// </summary>
 /// <remarks>
-/// Only peer names and policy descriptions are exposed to the internal query agent. Endpoints and
+/// Only peer names and policy descriptions are exposed to the assistant agent. Endpoints and
 /// API keys remain in the application database and are resolved by <see cref="AskAnotherAgentToolHandler"/>.
 /// </remarks>
 internal static class FederationSystemMessageBuilder
@@ -50,7 +50,7 @@ internal static class FederationSystemMessageBuilder
     }
 
     /// <summary>
-    /// Formats the configured federation peers as a system message for the query agent.
+    /// Formats the configured federation peers as a system message.
     /// </summary>
     internal static string BuildPeersText(IReadOnlyList<FederationPeerPromptEntry> peers)
     {
