@@ -34,7 +34,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
     internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["execute_sql"] = ExecuteSqlToolHandler.Create,
+            ["execute_sql"] = QueryDatabaseToolHandler.Create,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
             ["list_federation_peers"] = FederationToolHandler.CreateListPeers,
             ["list_federation_grants"] = FederationToolHandler.CreateListGrants,

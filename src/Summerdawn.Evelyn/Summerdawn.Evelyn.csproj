@@ -35,7 +35,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Agents\agents.json" />
-    <EmbeddedResource Include="Agents\Prompts\**" />
+    <EmbeddedResource Include="Agents\Instructions\**" />
   </ItemGroup>
 
 </Project>

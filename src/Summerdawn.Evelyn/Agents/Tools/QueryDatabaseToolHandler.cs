@@ -12,7 +12,7 @@ namespace Summerdawn.Evelyn.Agents.Tools;
 /// <summary>
 /// Defines the database query tool and anonymizes its activity for client-visible updates.
 /// </summary>
-internal static class ExecuteSqlToolHandler
+internal static class QueryDatabaseToolHandler
 {
     private static readonly JsonSerializerOptions RowSerializerOptions = new(JsonSerializerDefaults.Web)
     {
@@ -25,7 +25,7 @@ internal static class ExecuteSqlToolHandler
     internal static AIFunction Create(IServiceProvider services)
     {
         var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynDerivedDbContext>>();
-        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(ExecuteSqlToolHandler)) ?? NullLogger.Instance;
+        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(QueryDatabaseToolHandler)) ?? NullLogger.Instance;
 
         async Task<string> ExecuteSql(string query, CancellationToken cancellationToken)
         {
