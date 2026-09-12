@@ -6,7 +6,6 @@ using Azure.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 
 using Polly;
@@ -114,8 +113,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
-        // --- Register federation. Hosts that authenticate federation callers replace IFederationContext with their own implementation. ---
-        services.TryAddSingleton<IFederationContext, UnauthenticatedFederationContext>();
+        // --- Register federation. Hosts supply IFederationContextAccessor when they support federation requests. ---
         services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
         services.AddScoped<FederationService>();
         services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);

@@ -17,6 +17,7 @@ Summerdawn.Evelyn/
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
 ├── Helpers/               # Shared contact/identity helpers and heuristics
+├── Security/              # Request-scoped federation authentication contracts
 └── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
     ├── Import/            # Raw-data acquisition workers and models
     ├── Conversion/        # Deterministic raw -> derived workers and processors
@@ -104,7 +105,7 @@ Owns the owner-facing conversational entry point independently of the agent fram
 
 Owns peer-to-peer federation between independently hosted Evelyn instances.
 
-- `IFederationContext` exposes the federation grant identity that the host authenticated for the current request; the API implements it over the HTTP request principal, and other hosts fall back to `UnauthenticatedFederationContext`
+- `IFederationContextAccessor` exposes a nullable `FederationContext` containing the federation grant identity authenticated for the current request; the API implements it with `HttpFederationContextAccessor`, and hosts that support federation requests register their own accessor
 - `IFederationGrantProvider` / `FederationGrantProvider` load the approved `FederationGrant` (friendly name and policy text) from `app.db`
 - `FederationService` manages grants and peers, generates grant API keys, and validates a peer's authenticated `/api/a2a/federation/policy` response before storing its policy
 

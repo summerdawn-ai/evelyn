@@ -1,5 +1,6 @@
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Federation;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
 
@@ -14,7 +15,7 @@ public sealed class FederationGrantProviderTests
     };
 
     private static FederationGrantProvider CreateProvider(AppDatabaseFixture fixture, string? federationGrantId) =>
-        new(fixture.CreateDbContextFactory(), new StubFederationContext(federationGrantId), NullLogger<FederationGrantProvider>.Instance);
+        new(fixture.CreateDbContextFactory(), new StubFederationContextAccessor(federationGrantId), NullLogger<FederationGrantProvider>.Instance);
 
     [Fact]
     public async Task GetCurrentGrantAsync_WithAuthenticatedFederationGrant_ReturnsApprovedGrant()
@@ -30,14 +31,22 @@ public sealed class FederationGrantProviderTests
         Assert.Equal("Charlie may read my contacts, but not my interactions.", federationGrant.PolicyText);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("unknown-federation-grant")]
-    public async Task GetCurrentGrantAsync_WithoutMatchingFederationGrant_ReturnsNull(string? federationGrantId)
+    [Fact]
+    public async Task GetCurrentGrantAsync_WithoutAuthenticatedFederationContext_ReturnsNull()
     {
         await using var fixture = await AppDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateGrant());
-        var provider = CreateProvider(fixture, federationGrantId);
+        var provider = CreateProvider(fixture, federationGrantId: null);
+
+        Assert.Null(await provider.GetCurrentGrantAsync());
+    }
+
+    [Fact]
+    public async Task GetCurrentGrantAsync_WithoutMatchingFederationGrant_ReturnsNull()
+    {
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(CreateGrant());
+        var provider = CreateProvider(fixture, "unknown-federation-grant");
 
         Assert.Null(await provider.GetCurrentGrantAsync());
     }
@@ -56,8 +65,8 @@ public sealed class FederationGrantProviderTests
         Assert.Equal(expectGrant, federationGrant is not null);
     }
 
-    private sealed class StubFederationContext(string? federationGrantId) : IFederationContext
+    private sealed class StubFederationContextAccessor(string? federationGrantId) : IFederationContextAccessor
     {
-        public string? FederationGrantId => federationGrantId;
+        public FederationContext? FederationContext => federationGrantId is null ? null : new FederationContext(federationGrantId);
     }
 }

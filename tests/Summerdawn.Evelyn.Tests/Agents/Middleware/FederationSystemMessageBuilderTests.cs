@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Summerdawn.Evelyn.Agents.Middleware;
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Federation;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Tests.Agents.Middleware;
 
@@ -17,7 +18,7 @@ public sealed class FederationSystemMessageBuilderTests
         await fixture.SeedAsync(
             new FederationGrantEntity { Id = "grant-contacts", Name = "Contacts caller", ApiKey = "contacts-key", PolicyText = "Contacts only" },
             new FederationGrantEntity { Id = "grant-interactions", Name = "Interactions caller", ApiKey = "interactions-key", PolicyText = "Interactions only" });
-        var grantProvider = new FederationGrantProvider(fixture.CreateDbContextFactory(), new StubFederationContext(grantId), NullLogger<FederationGrantProvider>.Instance);
+        var grantProvider = new FederationGrantProvider(fixture.CreateDbContextFactory(), new StubFederationContextAccessor(grantId), NullLogger<FederationGrantProvider>.Instance);
         using var services = new ServiceCollection()
             .AddSingleton(fixture.CreateDbContextFactory())
             .AddSingleton<IFederationGrantProvider>(grantProvider)
@@ -30,8 +31,8 @@ public sealed class FederationSystemMessageBuilderTests
         Assert.Contains(policyText, message.Text);
     }
 
-    private sealed class StubFederationContext(string federationGrantId) : IFederationContext
+    private sealed class StubFederationContextAccessor(string federationGrantId) : IFederationContextAccessor
     {
-        public string? FederationGrantId => federationGrantId;
+        public FederationContext FederationContext => new(federationGrantId);
     }
 }

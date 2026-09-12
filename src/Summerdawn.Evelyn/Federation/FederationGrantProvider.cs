@@ -1,22 +1,22 @@
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database.App;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Federation;
 
 /// <summary>
 /// Loads approved federation grants from the application database.
 /// </summary>
-public sealed class FederationGrantProvider(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IFederationContext federationContext,
+public sealed class FederationGrantProvider(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IFederationContextAccessor? federationContextAccessor,
     ILogger<FederationGrantProvider> logger) : IFederationGrantProvider
 {
     /// <inheritdoc />
     public async Task<FederationGrant?> GetCurrentGrantAsync(CancellationToken cancellationToken = default)
     {
-        string? federationGrantId = federationContext.FederationGrantId;
+        string? federationGrantId = federationContextAccessor?.FederationContext?.FederationGrantId;
         if (string.IsNullOrWhiteSpace(federationGrantId))
         {
-            logger.LogWarning("A federation grant was requested without an authenticated federation grant identity.");
             return null;
         }
 

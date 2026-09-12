@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using Summerdawn.Evelyn.Api.Security;
 using Summerdawn.Evelyn.Federation;
 
 namespace Summerdawn.Evelyn.Api.Federation;
@@ -9,7 +10,7 @@ namespace Summerdawn.Evelyn.Api.Federation;
 /// </summary>
 /// <remarks>
 /// Authentication happens here, at the HTTP layer, so the federation agent never has to interpret credentials.
-/// Downstream, <see cref="HttpFederationContext"/> exposes the resolved grant to federation tools.
+/// Downstream, <see cref="HttpFederationContextAccessor"/> exposes the resolved grant to federation tools.
 /// </remarks>
 public sealed class FederationApiKeyMiddleware(RequestDelegate next, IFederationGrantProvider federationGrantProvider, ILogger<FederationApiKeyMiddleware> logger)
 {

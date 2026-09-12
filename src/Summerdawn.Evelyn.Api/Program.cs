@@ -7,10 +7,12 @@ using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
 using Summerdawn.Evelyn.Api.Federation;
+using Summerdawn.Evelyn.Api.Security;
 using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Federation;
+using Summerdawn.Evelyn.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,7 +33,7 @@ builder.Services.AddEvelynServices(builder.Configuration);
 // Federation requests are authenticated at the HTTP layer, and the federation agent reads the resolved
 // identity from the request context instead of from prompt text.
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<IFederationContext, HttpFederationContext>();
+builder.Services.AddSingleton<IFederationContextAccessor, HttpFederationContextAccessor>();
 
 // Register agent builder and sessions adapter for AG-UI and A2A.
 var assistantAgentBuilder = builder.Services.AddAIAgent(AgentKeys.Assistant, static (services, key) =>
