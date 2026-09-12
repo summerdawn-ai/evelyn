@@ -15,7 +15,9 @@ internal static class ToolActivityAnonymizationMiddleware
     private static readonly IReadOnlyDictionary<string, Func<AIContent, AIContent>> Anonymizers =
         new Dictionary<string, Func<AIContent, AIContent>>(StringComparer.OrdinalIgnoreCase)
         {
-            ["execute_sql"] = ExecuteSqlToolHandler.Anonymize,
+            ["query_database"] = QueryDatabaseToolHandler.Anonymize,
+            ["query_database_pipeline"] = QueryDatabaseToolHandler.Anonymize,
+            ["query_database_federation"] = QueryDatabaseToolHandler.Anonymize,
         };
 
     /// <summary>

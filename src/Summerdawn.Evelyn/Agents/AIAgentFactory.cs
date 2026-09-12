@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 
 using Microsoft.Agents.AI;
@@ -11,7 +10,7 @@ namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Creates configured <see cref="AIAgent"/> instances.
-/// Agent definitions (key, type, description, system prompt, tools) are loaded from the
+/// Agent definitions (key, type, description, instructions, tools) are loaded from the
 /// embedded <c>agents.json</c> resource. Runtime provider/model selection comes from
 /// <c>Evelyn:Agents:Types</c>. Tool implementations are registered in code and composed per
 /// agent via the JSON config, allowing multiple agents to share the same tools.
@@ -22,9 +21,6 @@ namespace Summerdawn.Evelyn.Agents;
 /// </remarks>
 public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAgentFactory
 {
-    private static readonly Assembly ThisAssembly = typeof(AIAgentFactory).Assembly;
-    private const string AgentsResourceNamespace = "Summerdawn.Evelyn.Agents";
-
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>
@@ -34,7 +30,9 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
     internal static readonly Dictionary<string, Func<IServiceProvider, AIFunction>> Tools =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["execute_sql"] = ExecuteSqlToolHandler.Create,
+            ["query_database"] = QueryDatabaseToolHandler.CreateAssistant,
+            ["query_database_pipeline"] = QueryDatabaseToolHandler.CreatePipeline,
+            ["query_database_federation"] = QueryDatabaseToolHandler.CreateFederation,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
             ["list_federation_peers"] = FederationToolHandler.CreateListPeers,
             ["list_federation_grants"] = FederationToolHandler.CreateListGrants,
@@ -64,8 +62,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             throw new KeyNotFoundException($"No agent defined for key '{key}'. Check agents.json.");
         }
 
-        // Resolve the (singleton) system prompt for the agent based on its configuration.
-        string systemPrompt = ResolveSystemPrompt(config);
+        // Resolve the (singleton) instructions for the agent based on its configuration.
+        string instructions = ResolveInstructions(config);
 
         // Resolve the system-message builders configured for this agent.
         var systemMessageBuilders = config.SystemMessages
@@ -90,7 +88,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
                 Description = config.Description,
                 ChatOptions = new ChatOptions
                 {
-                    Instructions = systemPrompt,
+                    Instructions = instructions,
                     Tools = tools,
                     AllowMultipleToolCalls = true,
                     Reasoning = new ReasoningOptions
@@ -117,35 +115,24 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         return Task.FromResult(agent);
     }
 
-    private static string ResolveSystemPrompt(AgentConfig config)
+    private static string ResolveInstructions(AgentConfig config)
     {
-        if (config.SystemPrompt is { Length: > 0 })
+        if (config.Instructions is { Length: > 0 })
         {
-            return config.SystemPrompt;
+            return config.Instructions;
         }
 
-        if (config.SystemPromptFile is { Length: > 0 })
+        if (config.InstructionsFile is { Length: > 0 })
         {
-            string resourceName = $"{AgentsResourceNamespace}.{config.SystemPromptFile.Replace('/', '.').Replace('\\', '.')}";
-            return LoadEmbeddedResource(resourceName);
+            return AgentResourceLoader.Load(config.InstructionsFile);
         }
 
-        throw new InvalidOperationException($"Agent '{config.Key}' must specify either 'SystemPrompt' or 'SystemPromptFile' in agents.json.");
-    }
-
-    private static string LoadEmbeddedResource(string resourceName)
-    {
-        using var stream = ThisAssembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException(
-                $"Embedded resource '{resourceName}' not found. " +
-                $"Available resources: {string.Join(", ", ThisAssembly.GetManifestResourceNames())}");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        throw new InvalidOperationException($"Agent '{config.Key}' must specify either 'Instructions' or 'InstructionsFile' in agents.json.");
     }
 
     private static IReadOnlyDictionary<string, AgentConfig> LoadAgentConfigs()
     {
-        string json = LoadEmbeddedResource($"{AgentsResourceNamespace}.agents.json");
+        string json = AgentResourceLoader.Load("agents.json");
         var file = JsonSerializer.Deserialize<AgentsFileConfig>(json, JsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize agents.json.");
         return file.Agents.ToDictionary(a => a.Key, StringComparer.OrdinalIgnoreCase);

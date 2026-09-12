@@ -697,7 +697,7 @@
 
     private static string GetToolLabel(string? toolCallName, string? content)
     {
-        if (toolCallName is "execute_sql" or "database_query")
+        if (IsQueryDatabaseTool(toolCallName))
         {
             return "Checking the database...";
         }
@@ -767,7 +767,7 @@
         ChatActivity? activity = FindActivity(conversation, ToolActivityKind, streamEvent.ToolCallId);
         if (activity is not null)
         {
-            activity.ToolResult = activity.ToolCallName is "execute_sql" or "database_query"
+            activity.ToolResult = IsQueryDatabaseTool(activity.ToolCallName)
                 ? "Got database results"
                 : activity.ToolCallName is "ask_another_agent"
                     ? GetExternalToolResultLabel(activity, streamEvent.Content)
@@ -777,6 +777,10 @@
             activity.IsComplete = true;
         }
     }
+
+    private static bool IsQueryDatabaseTool(string? toolCallName) => toolCallName is "query_database"
+        or "query_database_pipeline"
+        or "query_database_federation";
 
     private static bool IsFederationTool(string? toolCallName) => toolCallName is "list_federation_peers"
         or "list_federation_grants"

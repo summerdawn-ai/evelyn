@@ -27,8 +27,8 @@ internal static class FederationToolHandler
             return SerializePeers("listed", peers);
         }
 
-        return AIFunctionFactory.Create(ListFederationPeers, name: "list_federation_peers",
-            description: "List configured sharing peers with their names, endpoints, and current policies. Never include peer API keys, IDs, or other tool payload.");
+        string description = AgentResourceLoader.Load("Tools/Descriptions/list-federation-peers-description.md");
+        return AIFunctionFactory.Create(ListFederationPeers, name: "list_federation_peers", description: description);
     }
 
     /// <summary>
@@ -46,8 +46,8 @@ internal static class FederationToolHandler
             return Serialize("listed", grants);
         }
 
-        return AIFunctionFactory.Create(ListFederationGrants, name: "list_federation_grants",
-            description: "List share grants in a complete Markdown table with exactly the 'Name' and 'Policy' columns. Put only the full, unquoted policy text in the 'Policy' column. Do not repeat grant IDs, API keys, or other tool payload.");
+        string description = AgentResourceLoader.Load("Tools/Descriptions/list-federation-grants-description.md");
+        return AIFunctionFactory.Create(ListFederationGrants, name: "list_federation_grants", description: description);
     }
 
     /// <summary>
@@ -65,8 +65,8 @@ internal static class FederationToolHandler
             return Serialize("created", [ToSummary(grant)]);
         }
 
-        return AIFunctionFactory.Create(CreateFederationGrant, name: "create_federation_grant",
-            description: "Create a share grant from a caller name and a policy in the exact form 'Access to <scope>.' Preserve the requested resource and all meaningful restrictions; rephrase 'Give Nathan access to my business contacts' as 'Access to business contacts.' After the tool completes, show the complete grant in a Markdown table with exactly the 'Name' and 'Policy' columns, putting only the full, unquoted policy text in the 'Policy' column. Do not repeat the grant ID, API key, or other tool payload.");
+        string description = AgentResourceLoader.Load("Tools/Descriptions/create-federation-grant-description.md");
+        return AIFunctionFactory.Create(CreateFederationGrant, name: "create_federation_grant", description: description);
     }
 
     /// <summary>
@@ -85,8 +85,8 @@ internal static class FederationToolHandler
             return Serialize("updated", [ToSummary(grant)]);
         }
 
-        return AIFunctionFactory.Create(UpdateFederationGrant, name: "update_federation_grant",
-            description: "Update a share grant's caller name and policy by id. The policy must use the exact form 'Access to <scope>.' and preserve the requested resource and all meaningful restrictions. After the tool completes, show the complete grant in a Markdown table with exactly the 'Name' and 'Policy' columns, putting only the full, unquoted policy text in the 'Policy' column. Do not repeat the grant ID, API key, or other tool payload.");
+        string description = AgentResourceLoader.Load("Tools/Descriptions/update-federation-grant-description.md");
+        return AIFunctionFactory.Create(UpdateFederationGrant, name: "update_federation_grant", description: description);
     }
 
     /// <summary>
@@ -106,20 +106,26 @@ internal static class FederationToolHandler
             return Serialize("deleted", [ToSummary(grant)]);
         }
 
-        return AIFunctionFactory.Create(DeleteFederationGrant, name: "delete_federation_grant",
-            description: "Delete a share grant by id. After the tool completes, confirm only that the grant was deleted and do not repeat the grant ID, API key, or other tool payload.");
+        string description = AgentResourceLoader.Load("Tools/Descriptions/delete-federation-grant-description.md");
+        return AIFunctionFactory.Create(DeleteFederationGrant, name: "delete_federation_grant", description: description);
     }
 
     private static string Serialize(string operation, IReadOnlyList<FederationGrantSummary> grants) =>
         JsonSerializer.Serialize(new FederationGrantToolResult(operation, grants), JsonSerializerOptions.Web);
 
     private static string SerializePeers(string operation, IReadOnlyList<FederationPeerSummary> peers) =>
-        JsonSerializer.Serialize(new FederationPeerToolResult(operation, peers), JsonSerializerOptions.Web);
+        JsonSerializer.Serialize(
+            new FederationPeerToolResult(
+                operation,
+                peers.Select(peer => new FederationPeerToolSummary(peer.Name, peer.PolicyText)).ToArray()),
+            JsonSerializerOptions.Web);
 
     private static FederationGrantSummary ToSummary(FederationGrantDetails grant) =>
         new(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc);
 
     private sealed record FederationGrantToolResult(string Operation, IReadOnlyList<FederationGrantSummary> Grants);
 
-    private sealed record FederationPeerToolResult(string Operation, IReadOnlyList<FederationPeerSummary> Peers);
+    private sealed record FederationPeerToolResult(string Operation, IReadOnlyList<FederationPeerToolSummary> Peers);
+
+    private sealed record FederationPeerToolSummary(string Name, string? PolicyText);
 }

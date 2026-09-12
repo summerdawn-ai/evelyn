@@ -145,12 +145,6 @@ public sealed class ContactPromptBuilder
         builder.AppendLine("Candidate calendar events");
         AppendAttributionCandidateEvents(builder, context.CandidateEvents);
 
-        builder.AppendLine();
-        builder.AppendLine("Guidance");
-        builder.AppendLine("- Prefer broad, public, or semi-public events when the title or context suggests many likely attendees.");
-        builder.AppendLine("- Be skeptical of narrow 1:1 meetings, coaching calls, operational reminders, or clearly unrelated events.");
-        builder.AppendLine("- Use execute_sql only when you need more evidence than this prompt provides.");
-
         return builder.ToString().TrimEnd();
     }
 

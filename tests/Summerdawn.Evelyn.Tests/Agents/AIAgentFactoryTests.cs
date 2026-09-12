@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Agents.Middleware;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
 
-public sealed class AIAgentFactoryAgentConfigTests
+public sealed class AIAgentFactoryTests
 {
     [Fact]
     public void FederationPeersPrompt_ListsConfiguredPeersWithoutCredentials()
