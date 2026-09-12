@@ -3,12 +3,11 @@ using A2A.AspNetCore;
 
 using Microsoft.Agents.AI.Hosting;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
+using Microsoft.AspNetCore.Authorization;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
-using Summerdawn.Evelyn.Api.Federation;
 using Summerdawn.Evelyn.Api.Security;
-using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Federation;
@@ -29,6 +28,37 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddEvelynServices(builder.Configuration);
+builder.Services.AddControllers();
+
+string? userApiKey = builder.Configuration["ApiKey"];
+
+// Register API-key authentication for the configured default and federation callers.
+builder.Services.AddAuthentication()
+    .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
+        EvelynAuthenticationSchemes.ApiKey,
+        options => options.ApiKey = userApiKey)
+    .AddScheme<ApiKeyAuthenticationOptions, FederationApiKeyAuthenticationHandler>(EvelynAuthenticationSchemes.FederationApiKey, _ => { });
+
+// Register the default policy only when a user API key is configured, so an unconfigured API permits anonymous access.
+var defaultPolicyBuilder = new AuthorizationPolicyBuilder();
+if (!string.IsNullOrWhiteSpace(userApiKey))
+{
+    defaultPolicyBuilder
+        .AddAuthenticationSchemes(EvelynAuthenticationSchemes.ApiKey)
+        .RequireAuthenticatedUser();
+}
+
+// Register the federation policy with its database-backed API-key scheme.
+var federationPolicyBuilder = new AuthorizationPolicyBuilder(EvelynAuthenticationSchemes.FederationApiKey)
+    .RequireAuthenticatedUser();
+
+var authorizationBuilder = builder.Services.AddAuthorizationBuilder();
+if (!string.IsNullOrWhiteSpace(userApiKey))
+{
+    authorizationBuilder.AddPolicy(EvelynAuthorizationPolicies.Default, defaultPolicyBuilder.Build());
+}
+
+authorizationBuilder.AddPolicy(EvelynAuthorizationPolicies.Federation, federationPolicyBuilder.Build());
 
 // Federation requests are authenticated at the HTTP layer, and the federation agent reads the resolved
 // identity from the request context instead of from prompt text.
@@ -66,140 +96,11 @@ builder.Logging.AddConsole(options =>
 var app = builder.Build();
 
 app.UseCors();
-
-// External federation callers authenticate with their own federation API key against the application database.
-app.UseWhen(
-    static context => context.Request.Path.StartsWithSegments(FederationApiKeyMiddleware.FederationPathPrefix),
-    static branch => branch.UseMiddleware<FederationApiKeyMiddleware>());
-
-// If an API key is configured, require it on all other requests via the X-Api-Key header.
-string? apiKey = app.Configuration["ApiKey"];
-if (!string.IsNullOrWhiteSpace(apiKey))
-{
-    app.Use(async (context, next) =>
-    {
-        if (context.Request.Path.StartsWithSegments(FederationApiKeyMiddleware.FederationPathPrefix))
-        {
-            await next(context);
-            return;
-        }
-
-        if (!context.Request.Headers.TryGetValue("X-Api-Key", out var key) || key != apiKey)
-        {
-            context.Response.StatusCode = 403;
-            return;
-        }
-
-        await next(context);
-    });
-}
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/check", () => Results.Ok());
-
-var federationAdministration = app.MapGroup("/api/federation");
-federationAdministration.MapGet("/grants", async (FederationService federationService, CancellationToken cancellationToken) =>
-    Results.Ok((await federationService.ListGrantsAsync(cancellationToken))
-        .Select(grant => new { grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc })));
-federationAdministration.MapPost("/grants", async (CreateFederationGrantRequest request, FederationService federationService, CancellationToken cancellationToken) =>
-{
-    try
-    {
-        var grant = await federationService.CreateGrantAsync(request, cancellationToken);
-        return Results.Created($"/api/federation/grants/{grant.Id}", grant);
-    }
-    catch (InvalidOperationException exception)
-    {
-        return Results.Conflict(exception.Message);
-    }
-    catch (ArgumentException exception)
-    {
-        return Results.BadRequest(exception.Message);
-    }
-});
-federationAdministration.MapGet("/grants/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
-{
-    var grant = await federationService.GetGrantAsync(id, cancellationToken);
-    return grant is null ? Results.NotFound() : Results.Ok(grant);
-});
-federationAdministration.MapPut("/grants/{id}", async (string id, UpdateFederationGrantRequest request, FederationService federationService,
-    CancellationToken cancellationToken) =>
-{
-    try
-    {
-        var grant = await federationService.UpdateGrantAsync(id, request, cancellationToken);
-        return grant is null
-            ? Results.NotFound()
-            : Results.Ok(new { grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc });
-    }
-    catch (InvalidOperationException exception)
-    {
-        return Results.Conflict(exception.Message);
-    }
-    catch (ArgumentException exception)
-    {
-        return Results.BadRequest(exception.Message);
-    }
-});
-federationAdministration.MapDelete("/grants/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
-    await federationService.DeleteGrantAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
-
-federationAdministration.MapGet("/peers", async (FederationService federationService, CancellationToken cancellationToken) =>
-    Results.Ok((await federationService.ListPeersAsync(cancellationToken))
-        .Select(peer => new { peer.Id, peer.Name, peer.EndpointUrl, peer.PolicyText, peer.CreatedUtc, peer.LastUpdatedUtc })));
-federationAdministration.MapGet("/peers/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
-{
-    var peer = await federationService.GetPeerAsync(id, cancellationToken);
-    return peer is null ? Results.NotFound() : Results.Ok(peer);
-});
-federationAdministration.MapPost("/peers", async (CreateFederationPeerRequest request, FederationService federationService, CancellationToken cancellationToken) =>
-{
-    try
-    {
-        var peer = await federationService.CreatePeerAsync(request, cancellationToken);
-        return Results.Created($"/api/federation/peers/{peer.Id}", peer);
-    }
-    catch (InvalidOperationException exception)
-    {
-        return Results.Conflict(exception.Message);
-    }
-    catch (ArgumentException exception)
-    {
-        return Results.BadRequest(exception.Message);
-    }
-});
-federationAdministration.MapPut("/peers/{id}", async (string id, UpdateFederationPeerRequest request, FederationService federationService,
-    CancellationToken cancellationToken) =>
-{
-    try
-    {
-        var peer = await federationService.UpdatePeerAsync(id, request, cancellationToken);
-        return peer is null ? Results.NotFound() : Results.Ok(peer);
-    }
-    catch (InvalidOperationException exception)
-    {
-        return Results.Conflict(exception.Message);
-    }
-    catch (ArgumentException exception)
-    {
-        return Results.BadRequest(exception.Message);
-    }
-});
-federationAdministration.MapDelete("/peers/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
-    await federationService.DeletePeerAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
-
-app.MapPost("/api/assistant", async (AssistantRequest request, AssistantService assistantService, CancellationToken cancellationToken) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Question))
-    {
-        return Results.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["question"] = ["Question is required."],
-        });
-    }
-
-    var result = await assistantService.AskAsync(request.Question, request.ConversationId, cancellationToken);
-    return Results.Ok(new AssistantResponse(result.Answer, result.ConversationId, result.Usage));
-});
+var controllerEndpoints = app.MapControllers();
 
 // Add AG-UI endpoint.
 // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
@@ -212,21 +113,31 @@ var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Assistant),
     app.Services.GetRequiredService<ChatClientFactory>());
 var a2aAgentCard = new AgentCard();
-app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
-app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
+var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
+var a2aRpcEndpoint = app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
+
+// Keep the default API auth-less until a user key is configured; only then apply the default policy.
+if (!string.IsNullOrWhiteSpace(userApiKey))
+{
+    controllerEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    aguiEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    a2aHttpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    a2aRpcEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+}
 
 // Add the separate external federation A2A endpoints, backed by the restricted federation agent.
-app.MapGet($"{FederationApiKeyMiddleware.FederationPathPrefix}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
-{
-    var grant = await federationGrantProvider.GetCurrentGrantAsync(cancellationToken);
-    return grant is null ? Results.Unauthorized() : Results.Ok(new FederationPolicyResponse(grant.Name, grant.PolicyText));
-});
-
+const string federationA2APath = "/api/a2a/federation";
 var federationRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation),
     app.Services.GetRequiredService<ChatClientFactory>());
 var federationAgentCard = new AgentCard();
-app.MapHttpA2A(federationRequestHandler, federationAgentCard, FederationApiKeyMiddleware.FederationPathPrefix);
-app.MapA2A(federationRequestHandler, $"{FederationApiKeyMiddleware.FederationPathPrefix}/rpc");
+app.MapHttpA2A(federationRequestHandler, federationAgentCard, federationA2APath).RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+app.MapA2A(federationRequestHandler, $"{federationA2APath}/rpc").RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+
+app.MapGet($"{federationA2APath}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
+{
+    var grant = await federationGrantProvider.GetCurrentGrantAsync(cancellationToken);
+    return grant is null ? Results.Unauthorized() : Results.Ok(new FederationPolicyResponse(grant.Name, grant.PolicyText));
+}).RequireAuthorization(EvelynAuthorizationPolicies.Federation);
 
 await app.RunAsync();

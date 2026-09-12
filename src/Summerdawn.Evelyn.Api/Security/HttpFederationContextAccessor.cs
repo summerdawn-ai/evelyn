@@ -1,6 +1,5 @@
 using System.Security.Claims;
 
-using Summerdawn.Evelyn.Api.Federation;
 using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Api.Security;
@@ -15,7 +14,8 @@ public sealed class HttpFederationContextAccessor(IHttpContextAccessor httpConte
     {
         get
         {
-            string? federationGrantId = httpContextAccessor.HttpContext?.User.FindFirstValue(FederationApiKeyMiddleware.FederationGrantIdClaimType);
+            // FederationApiKeyAuthenticationHandler places the validated grant ID in the principal; do not trust a request-supplied ID.
+            string? federationGrantId = httpContextAccessor.HttpContext?.User.FindFirstValue(FederationAuthenticationDefaults.FederationGrantIdClaimType);
             return string.IsNullOrWhiteSpace(federationGrantId) ? null : new FederationContext(federationGrantId);
         }
     }

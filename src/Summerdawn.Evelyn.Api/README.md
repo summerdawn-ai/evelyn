@@ -1,22 +1,47 @@
 # Summerdawn.Evelyn.Api
 
-Minimal ASP.NET Core host that exposes the Evelyn assistant agent and federation agent over HTTP. All business logic lives in `Summerdawn.Evelyn`; this project is a thin composition root and endpoint mapping.
+ASP.NET Core host that exposes Evelyn's functionality over web interfaces.
 
 ## Overview
 
-The API loads configuration, registers Evelyn services, and exposes the JSON assistant endpoint plus standard AG-UI and A2A protocol adapters over the same named assistant agent. JSON assistant requests carry a natural-language question plus an optional `conversationId`; responses carry the assistant agent's answer plus any returned `conversationId` when the selected provider supports conversational state.
+The API loads configuration, registers Evelyn services, and exposes three complementary surfaces:
+
+- **REST** provides deterministic, structured resource access for the dashboard and external clients.
+- **A2A** provides high-level agent-to-agent delegation.
+- **AG-UI** provides rich, interactive agent streaming for user interfaces.
+
+### Project Structure
+
+```text
+Summerdawn.Evelyn.Api/
+├── Controllers/   # REST resource controllers
+├── Models/        # API DTOs and model mapping
+├── Protocols/     # A2A and AG-UI request/session adapters
+├── Security/      # API-key handlers, policies, and federation context access
+└── Program.cs     # Host composition, service registration, and endpoint mapping
+```
 
 ### Key Technologies
 
 - **.NET 10** — target framework
 - **ASP.NET Core** — web host and endpoint mapping
+- **Riok.Mapperly** — compile-time API and service-model mapping
 - **AG-UI** — standard protocol adapter for remote agent clients
 - **A2A** — standard agent-to-agent protocol adapter
 - **Summerdawn.Evelyn** — all assistant, federation, pipeline, and service logic
 
 ## Architecture
 
-This is an ASP.NET Core minimal API that uses fluent host configuration and endpoint mapping to expose Evelyn's assistant agent through REST, AG-UI, and A2A. `Program.cs` keeps the route registrations visible at the composition root, while the protocol adapters own transport-specific request, response, and streaming handling.
+`Program.cs` is the composition root for service registration, authentication, CORS, and protocol endpoint mapping. Controllers own ordinary REST resources, while AG-UI and A2A use their protocol adapters.
+
+### Authentication
+
+When configured, the user API key is supplied in the `X-Api-Key` header:
+
+- REST controllers, `/check`, normal A2A, and AG-UI use the configured user API key.
+- Federation A2A uses a separate database-backed federation key. A validated key becomes the `FederationGrantId` request claim, which the core federation context accessor exposes to downstream code.
+
+If no user API key is configured, the REST, normal A2A, and AG-UI surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized when the relevant authentication policy is enabled. Configure the user API key as root-level `ApiKey` through the normal ASP.NET Core configuration providers.
 
 ### Sessions
 
@@ -70,22 +95,7 @@ The API listens on `http://localhost:5000` by default (configurable in `Properti
 
 ### REST
 
-#### Assistant
-
-The REST endpoint accepts a natural-language question and an optional provider-managed conversation ID. Use the same `conversationId` for a follow-up question.
-
-```http
-POST /api/assistant
-Content-Type: application/json
-
-{ "question": "Who have I emailed most in the last month?", "conversationId": null }
-```
-
-Response:
-
-```json
-{ "answer": "...", "conversationId": "conv_..." }
-```
+REST is the interface for non-agent interactions, such as managing settings and application configuration.
 
 #### Federation
 
@@ -182,7 +192,7 @@ The JSON-RPC response places the A2A result in its `result` member and returns t
 
 ### A2A Federation
 
-Federated callers use the same A2A request and response formats described above through `/api/a2a/federation`. They authenticate with an API key in the `X-Api-Key` header. Access is granted only when the key matches an approved federation grant, and the grant's policy limits the caller's access.
+Federated callers use the same A2A request and response formats described above through `/api/a2a/federation`. They authenticate with an API key in the `X-Api-Key` header. Access is granted only when the key matches an approved federation grant, and the grant's policy limits the caller's access. Missing or invalid federation keys return HTTP 401 Unauthorized.
 
 ```http
 POST /api/a2a/federation/message:send
@@ -198,11 +208,6 @@ The JSON-RPC binding is `/api/a2a/federation/rpc`.
 ## Configuration
 
 Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
-
-## Development
-
-- Keep `Program.cs` as a pure composition root: endpoint mapping, configuration loading, service registration, and CORS policy only.
-- Add business logic and new services to `Summerdawn.Evelyn`, not here.
 
 ## References
 
