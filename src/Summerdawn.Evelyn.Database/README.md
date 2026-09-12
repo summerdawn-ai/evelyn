@@ -108,9 +108,9 @@ Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `
 
 `SqliteManifestRepository` provides the same manifest-driven behavior for the raw SQLite repository.
 
-## Configuration
+## Usage
 
-The database project itself does not own user-facing configuration. The host projects supply database paths and connection setup through their own options, and this library resolves the embedded SQL manifests from the project namespace.
+Host projects reference this library for EF Core contexts, SQLite repositories, embedded schema manifests, and database record or entity types.
 
 ## Development
 

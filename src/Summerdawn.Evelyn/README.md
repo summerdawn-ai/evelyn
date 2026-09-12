@@ -119,6 +119,10 @@ Owns shared contact/identity helpers and heuristics used across import, conversi
 - `InteractionHelper` — shared interaction construction and matching utilities
 - `UserIdentityHelper` / `IUserIdentityHelper` — self-identity filtering driven by `Evelyn:User` configuration
 
+## Usage
+
+Host projects reference this library for Evelyn's assistant, federation, pipeline, client, and configuration services. Register the shared services through `AddEvelynServices` from an application composition root.
+
 ## Configuration
 
 Evelyn's configuration maps to the `EvelynOptions` class and is structured as follows:
@@ -149,14 +153,17 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123Xyz789Def456Ghi012Jkl345Mno",
+          "ApiKey": "ghp_Abc123",
           "MaxConcurrentSessions": 12
         },
         "my-foundry-project": {
           "Type": "FoundryProject",
           "BaseUrl": "https://myfoundryaccount.services.ai.azure.com/api/projects/default",
           "Credential": {
-            "CredentialType": "DefaultAzureCredential"
+            "CredentialType": "ClientSecretCredential",
+            "TenantId": "mytenant.com",
+            "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+            "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
           },
           "MaxConcurrentSessions": 12
         }
@@ -174,19 +181,19 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "UserId": "alice@contoso.com",
         "Credential": {
           "CredentialType": "ClientSecretCredential",
-          "TenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+          "TenantId": "contoso.com",
           "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-          "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
+          "ClientSecret": "123~456"
         }
       },
       "LinkedIn": {
         "UserId": "alice@contoso.com",
-        "AccessToken": "AQVxAbcDefGhiJklMnoPqrStuVwxYz12"
+        "AccessToken": "ABC123"
       },
       "Apify": {
         "BaseUrl": "https://api.apify.com/v2/acts",
         "LinkedInProfileActor": "harvestapi~linkedin-profile-scraper",
-        "ApiKey": "apify_api_Abc123DefGhi456JklMno789Pqr"
+        "ApiKey": "apify_api_123"
       }
     }
   }

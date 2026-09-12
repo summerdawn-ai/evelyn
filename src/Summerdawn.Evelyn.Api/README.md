@@ -207,7 +207,7 @@ The JSON-RPC binding is `/api/a2a/federation/rpc`.
 
 ## Configuration
 
-Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [repository README](../../README.md) for the configuration reference.
+Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [Core project README](../Summerdawn.Evelyn/README.md#configuration) for the configuration reference.
 
 ## References
 

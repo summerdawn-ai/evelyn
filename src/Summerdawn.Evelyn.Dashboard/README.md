@@ -25,16 +25,6 @@ Summerdawn.Evelyn.Dashboard/
 - **AG-UI over SSE** — incremental agent events and answer text
 - **Markdig** — markdown rendering for agent responses
 
-## Configuration
-
-| Key | Default | Description |
-|---|---|---|
-| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
-
-By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
-
-For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.
-
 ## Usage
 
 Start the API first, then the Dashboard:
@@ -58,7 +48,12 @@ The Dashboard saves the active conversation in your browser. Closing the browser
 
 Conversation history is lost when you clear the browser's saved site data. Opening the dashboard from a different browser, browser account, or device starts with a separate conversation.
 
-## Development
+## Configuration
 
-- `EvelynApiClient` in `Services/` is the only coupling point to the API. All API communication goes through it.
-- The Dashboard is purely client-side; do not add server-side logic here.
+| Key | Default | Description |
+|---|---|---|
+| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
+
+By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
+
+For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.
