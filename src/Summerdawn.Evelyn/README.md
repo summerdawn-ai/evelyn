@@ -10,7 +10,7 @@ The core library separates the durable data pipeline from Evelyn's assistant and
 
 ```text
 Summerdawn.Evelyn/
-├── Agents/                # Agent Framework integration, embedded definitions, prompts, middleware, and tool handlers
+├── Agents/                # Agent Framework integration, embedded definitions, instructions, middleware, and tool handlers
 ├── Assistant/             # Owner-facing conversational service and result model
 ├── Clients/               # Shared client contracts plus physical Microsoft, LinkedIn, and Apify folders
 ├── Configuration/         # EvelynOptions and related option types
@@ -39,8 +39,8 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
 - `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
-- `Prompts` contains agent prompts as embedded markdown resources
-- `Tools` contains agent tool definitions and handlers
+- `Instructions` contains agent instructions as embedded markdown resources
+- `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
 - `Middleware` contains middleware to add context-dependent system messages to specific agent instances
 
 ### Clients

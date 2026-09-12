@@ -4,80 +4,80 @@
       "Key": "assistant",
       "Type": "Interactive",
       "Description": "Answers questions and manages the user's relationship intelligence",
-      "SystemPromptFile": "Instructions/assistant-instructions.md",
+      "InstructionsFile": "Instructions/assistant-instructions.md",
       "SystemMessages": [ "federation_peers" ],
-      "Tools": [ "execute_sql", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ]
+      "Tools": [ "query_database", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ]
     },
     {
       "Key": "federation",
       "Type": "Interactive",
       "Description": "Answers external callers within their approved federation grant policy",
-      "SystemPromptFile": "Instructions/federation-instructions.md",
+      "InstructionsFile": "Instructions/federation-instructions.md",
       "SystemMessages": [ "federation_grant" ],
-      "Tools": [ "execute_sql" ]
+      "Tools": [ "query_database_federation" ]
     },
     {
       "Key": "conversation-enrichment",
       "Type": "Pipeline",
       "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
-      "SystemPromptFile": "Instructions/conversation-enrichment-instructions.md",
+      "InstructionsFile": "Instructions/conversation-enrichment-instructions.md",
       "Tools": []
     },
     {
       "Key": "event-enrichment",
       "Type": "Pipeline",
       "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
-      "SystemPromptFile": "Instructions/event-enrichment-instructions.md",
+      "InstructionsFile": "Instructions/event-enrichment-instructions.md",
       "Tools": []
     },
     {
       "Key": "privacy-filter",
       "Type": "Pipeline",
       "Description": "Classifies interactions as private or not",
-      "SystemPromptFile": "Instructions/privacy-filter-instructions.md",
+      "InstructionsFile": "Instructions/privacy-filter-instructions.md",
       "Tools": []
     },
     {
       "Key": "conversation-importance-filter",
       "Type": "Pipeline",
       "Description": "Classifies email and message threads as important or not",
-      "SystemPromptFile": "Instructions/conversation-importance-filter-instructions.md",
+      "InstructionsFile": "Instructions/conversation-importance-filter-instructions.md",
       "Tools": []
     },
     {
       "Key": "event-importance-filter",
       "Type": "Pipeline",
       "Description": "Classifies calendar events as important or not",
-      "SystemPromptFile": "Instructions/event-importance-filter-instructions.md",
+      "InstructionsFile": "Instructions/event-importance-filter-instructions.md",
       "Tools": []
     },
     {
       "Key": "contact-enrichment",
       "Type": "Pipeline",
       "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
-      "SystemPromptFile": "Instructions/contact-enrichment-instructions.md",
+      "InstructionsFile": "Instructions/contact-enrichment-instructions.md",
       "Tools": []
     },
     {
       "Key": "contact-deduplication",
       "Type": "Pipeline",
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
-      "SystemPromptFile": "Instructions/contact-deduplication-instructions.md",
-      "Tools": [ "execute_sql" ]
+      "InstructionsFile": "Instructions/contact-deduplication-instructions.md",
+      "Tools": [ "query_database_pipeline" ]
     },
     {
       "Key": "contact-rollup",
       "Type": "Pipeline",
       "Description": "Applies interaction-derived contact history patches, relationship classification, and rollup notes/attributes",
-      "SystemPromptFile": "Instructions/contact-rollup-instructions.md",
+      "InstructionsFile": "Instructions/contact-rollup-instructions.md",
       "Tools": []
     },
     {
       "Key": "contact-attribution",
       "Type": "Pipeline",
       "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
-      "SystemPromptFile": "Instructions/contact-attribution-instructions.md",
-      "Tools": [ "execute_sql" ]
+      "InstructionsFile": "Instructions/contact-attribution-instructions.md",
+      "Tools": [ "query_database_pipeline" ]
     }
   ]
 }
