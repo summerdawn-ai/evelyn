@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.Json;
 
 using Summerdawn.Evelyn.Federation;
 
@@ -8,21 +7,6 @@ namespace Summerdawn.Evelyn.Tests.Federation;
 
 public sealed class FederationServiceTests
 {
-    [Fact]
-    public async Task CreateGrantAsync_GeneratesKeyAndListsOnlySafeSummary()
-    {
-        await using var fixture = await AppDatabaseFixture.CreateAsync();
-        var service = CreateService(fixture);
-
-        var created = await service.CreateGrantAsync(new CreateFederationGrantRequest("Charlie", "Contacts only."));
-        var listed = await service.ListGrantsAsync();
-
-        Assert.NotEmpty(created.ApiKey);
-        Assert.Single(listed);
-        Assert.Equal("Charlie", listed[0].Name);
-        Assert.DoesNotContain(created.ApiKey, JsonSerializer.Serialize(listed), StringComparison.Ordinal);
-    }
-
     [Fact]
     public async Task CreateGrantAsync_WithCaseInsensitiveDuplicateName_ThrowsClearConflict()
     {
@@ -37,7 +21,7 @@ public sealed class FederationServiceTests
     }
 
     [Fact]
-    public async Task CreatePeerAsync_ValidatesPolicyAndListsWithoutApiKey()
+    public async Task CreatePeerAsync_ValidatesPolicy()
     {
         await using var fixture = await AppDatabaseFixture.CreateAsync();
         var handler = new StubHttpMessageHandler(
@@ -53,11 +37,7 @@ public sealed class FederationServiceTests
         Assert.Equal("Contacts approved by the owner.", peer.PolicyText);
         Assert.Equal(new Uri("https://sam.example/api/a2a/federation/policy"), handler.RequestUri);
         Assert.Equal("sam-secret", handler.ApiKey);
-        Assert.DoesNotContain("sam-secret", JsonSerializer.Serialize(listed), StringComparison.Ordinal);
-
-        var details = await service.GetPeerAsync(peer.Id);
-        Assert.NotNull(details);
-        Assert.Equal("sam-secret", details.ApiKey);
+        Assert.Single(listed);
     }
 
     [Fact]

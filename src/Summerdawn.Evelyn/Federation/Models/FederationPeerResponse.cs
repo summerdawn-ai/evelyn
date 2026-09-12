@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Federation;
 
 /// <summary>
-/// Represents an administrator view of a federation peer.
+/// Represents a federation peer returned by the federation service.
 /// </summary>
 /// <param name="Id">The identifier of the peer.</param>
 /// <param name="Name">The friendly name used to address the peer.</param>
@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Federation;
 /// <param name="PolicyText">The policy retrieved from the peer.</param>
 /// <param name="CreatedUtc">The UTC time when the peer was created.</param>
 /// <param name="LastUpdatedUtc">The UTC time when the peer was last updated.</param>
-public sealed record FederationPeerDetails(
+public sealed record FederationPeerResponse(
     string Id,
     string Name,
     string EndpointUrl,

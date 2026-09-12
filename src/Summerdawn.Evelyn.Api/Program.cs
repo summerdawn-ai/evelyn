@@ -98,7 +98,8 @@ app.MapGet("/check", () => Results.Ok());
 
 var federationAdministration = app.MapGroup("/api/federation");
 federationAdministration.MapGet("/grants", async (FederationService federationService, CancellationToken cancellationToken) =>
-    Results.Ok(await federationService.ListGrantsAsync(cancellationToken)));
+    Results.Ok((await federationService.ListGrantsAsync(cancellationToken))
+        .Select(grant => new { grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc })));
 federationAdministration.MapPost("/grants", async (CreateFederationGrantRequest request, FederationService federationService, CancellationToken cancellationToken) =>
 {
     try
@@ -128,7 +129,7 @@ federationAdministration.MapPut("/grants/{id}", async (string id, UpdateFederati
         var grant = await federationService.UpdateGrantAsync(id, request, cancellationToken);
         return grant is null
             ? Results.NotFound()
-            : Results.Ok(new FederationGrantSummary(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc));
+            : Results.Ok(new { grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc });
     }
     catch (InvalidOperationException exception)
     {
@@ -143,7 +144,8 @@ federationAdministration.MapDelete("/grants/{id}", async (string id, FederationS
     await federationService.DeleteGrantAsync(id, cancellationToken) ? Results.NoContent() : Results.NotFound());
 
 federationAdministration.MapGet("/peers", async (FederationService federationService, CancellationToken cancellationToken) =>
-    Results.Ok(await federationService.ListPeersAsync(cancellationToken)));
+    Results.Ok((await federationService.ListPeersAsync(cancellationToken))
+        .Select(peer => new { peer.Id, peer.Name, peer.EndpointUrl, peer.PolicyText, peer.CreatedUtc, peer.LastUpdatedUtc })));
 federationAdministration.MapGet("/peers/{id}", async (string id, FederationService federationService, CancellationToken cancellationToken) =>
 {
     var peer = await federationService.GetPeerAsync(id, cancellationToken);

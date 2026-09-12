@@ -18,16 +18,16 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     public const string PeerValidationHttpClientName = "evelyn-federation-peer-validation";
 
     /// <summary>
-    /// Lists federation grants without exposing their API keys.
+    /// Lists federation grants.
     /// </summary>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The configured grants ordered by name.</returns>
-    public async Task<IReadOnlyList<FederationGrantSummary>> ListGrantsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FederationGrantResponse>> ListGrantsAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await dbContext.FederationGrants.AsNoTracking()
             .OrderBy(grant => grant.Name)
-            .Select(grant => new FederationGrantSummary(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc))
+            .Select(grant => new FederationGrantResponse(grant.Id, grant.Name, grant.PolicyText, grant.ApiKey, grant.CreatedUtc, grant.LastUpdatedUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -37,7 +37,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="request">The grant name and policy to save.</param>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The created grant, including its administrator API key.</returns>
-    public async Task<FederationGrantDetails> CreateGrantAsync(CreateFederationGrantRequest request, CancellationToken cancellationToken = default)
+    public async Task<FederationGrantResponse> CreateGrantAsync(CreateFederationGrantRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
         string policyText = RequireText(request.PolicyText, nameof(request.PolicyText));
@@ -54,7 +54,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         dbContext.FederationGrants.Add(grant);
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Created federation grant {FederationGrantName}.", grant.Name);
-        return ToDetails(grant);
+        return ToResponse(grant);
     }
 
     /// <summary>
@@ -63,11 +63,11 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="id">The grant identifier.</param>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The grant, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
-    public async Task<FederationGrantDetails?> GetGrantAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<FederationGrantResponse?> GetGrantAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var grant = await dbContext.FederationGrants.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-        return grant is null ? null : ToDetails(grant);
+        return grant is null ? null : ToResponse(grant);
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="request">The updated grant name and policy.</param>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The updated grant, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
-    public async Task<FederationGrantDetails?> UpdateGrantAsync(string id, UpdateFederationGrantRequest request, CancellationToken cancellationToken = default)
+    public async Task<FederationGrantResponse?> UpdateGrantAsync(string id, UpdateFederationGrantRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
         string policyText = RequireText(request.PolicyText, nameof(request.PolicyText));
@@ -93,7 +93,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         grant.PolicyText = policyText;
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Updated federation grant {FederationGrantName}.", grant.Name);
-        return ToDetails(grant);
+        return ToResponse(grant);
     }
 
     /// <summary>
@@ -118,16 +118,16 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     }
 
     /// <summary>
-    /// Lists federation peers without exposing their API keys.
+    /// Lists federation peers.
     /// </summary>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The configured peers ordered by name.</returns>
-    public async Task<IReadOnlyList<FederationPeerSummary>> ListPeersAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<FederationPeerResponse>> ListPeersAsync(CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await dbContext.FederationPeers.AsNoTracking()
             .OrderBy(peer => peer.Name)
-            .Select(peer => new FederationPeerSummary(peer.Id, peer.Name, peer.EndpointUrl, peer.PolicyText, peer.CreatedUtc, peer.LastUpdatedUtc))
+            .Select(peer => new FederationPeerResponse(peer.Id, peer.Name, peer.EndpointUrl, peer.ApiKey, peer.PolicyText, peer.CreatedUtc, peer.LastUpdatedUtc))
             .ToListAsync(cancellationToken);
     }
 
@@ -137,11 +137,11 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="id">The peer identifier.</param>
     /// <param name="cancellationToken">The token used to cancel the database operation.</param>
     /// <returns>The peer details, including its API key, or <see langword="null" /> when it does not exist.</returns>
-    public async Task<FederationPeerDetails?> GetPeerAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<FederationPeerResponse?> GetPeerAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var peer = await dbContext.FederationPeers.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-        return peer is null ? null : ToDetails(peer);
+        return peer is null ? null : ToResponse(peer);
     }
 
     /// <summary>
@@ -150,7 +150,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="request">The peer name, endpoint, API key, and validation behavior to save.</param>
     /// <param name="cancellationToken">The token used to cancel the database and HTTP operations.</param>
     /// <returns>The created peer, including its administrator API key and validated policy when available.</returns>
-    public async Task<FederationPeerDetails> CreatePeerAsync(CreateFederationPeerRequest request, CancellationToken cancellationToken = default)
+    public async Task<FederationPeerResponse> CreatePeerAsync(CreateFederationPeerRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
         string apiKey = RequireText(request.ApiKey, nameof(request.ApiKey));
@@ -170,7 +170,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         dbContext.FederationPeers.Add(peer);
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Created federation peer {FederationPeerName}.", peer.Name);
-        return ToDetails(peer);
+        return ToResponse(peer);
     }
 
     /// <summary>
@@ -180,7 +180,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     /// <param name="request">The updated peer name, endpoint, API key, and validation behavior.</param>
     /// <param name="cancellationToken">The token used to cancel the database and HTTP operations.</param>
     /// <returns>The updated peer, including its administrator API key, or <see langword="null" /> when it does not exist.</returns>
-    public async Task<FederationPeerDetails?> UpdatePeerAsync(string id, UpdateFederationPeerRequest request, CancellationToken cancellationToken = default)
+    public async Task<FederationPeerResponse?> UpdatePeerAsync(string id, UpdateFederationPeerRequest request, CancellationToken cancellationToken = default)
     {
         string name = RequireText(request.Name, nameof(request.Name));
         string apiKey = RequireText(request.ApiKey, nameof(request.ApiKey));
@@ -200,7 +200,7 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
         peer.PolicyText = policyText;
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Updated federation peer {FederationPeerName}.", peer.Name);
-        return ToDetails(peer);
+        return ToResponse(peer);
     }
 
     /// <summary>
@@ -290,9 +290,9 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
 
     private static string CreateApiKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
-    private static FederationGrantDetails ToDetails(FederationGrantEntity grant) =>
+    private static FederationGrantResponse ToResponse(FederationGrantEntity grant) =>
         new(grant.Id, grant.Name, grant.PolicyText, grant.ApiKey, grant.CreatedUtc, grant.LastUpdatedUtc);
 
-    private static FederationPeerDetails ToDetails(FederationPeerEntity peer) =>
+    private static FederationPeerResponse ToResponse(FederationPeerEntity peer) =>
         new(peer.Id, peer.Name, peer.EndpointUrl, peer.ApiKey, peer.PolicyText, peer.CreatedUtc, peer.LastUpdatedUtc);
 }

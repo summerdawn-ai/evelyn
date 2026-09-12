@@ -90,7 +90,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Lists federation grants without API keys.
+    /// Lists federation grants.
     /// </summary>
     public async Task ListFederationGrantsAsync(string[] arguments, CancellationToken cancellationToken)
     {
@@ -110,7 +110,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Gets a federation grant including its API key.
+    /// Gets a federation grant.
     /// </summary>
     public async Task GetFederationGrantAsync(string[] arguments, CancellationToken cancellationToken)
     {
@@ -127,7 +127,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         var request = new UpdateFederationGrantRequest(GetTypedArgument<string>(arguments, 1), GetTypedArgument<string>(arguments, 2));
         var grant = await services.GetRequiredService<FederationService>().UpdateGrantAsync(GetTypedArgument<string>(arguments, 0), request, cancellationToken)
             ?? throw new ArgumentException("No federation grant exists with the supplied id.", nameof(arguments));
-        WriteJson(new FederationGrantSummary(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc));
+        WriteJson(grant);
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Lists federation peers without API keys.
+    /// Lists federation peers.
     /// </summary>
     public async Task ListFederationPeersAsync(string[] arguments, CancellationToken cancellationToken)
     {
