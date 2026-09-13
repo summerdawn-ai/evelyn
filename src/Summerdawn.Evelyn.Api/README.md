@@ -4,11 +4,12 @@ ASP.NET Core host that exposes Evelyn's functionality over web interfaces.
 
 ## Overview
 
-The API loads configuration, registers Evelyn services, and exposes three complementary surfaces:
+The API loads configuration, registers Evelyn services, and exposes four complementary surfaces:
 
 - **REST** provides deterministic, structured resource access for the dashboard and external clients.
+- **AG-UI** provides rich, interactive agent streaming for the dashboard and other user interfaces.
 - **A2A** provides high-level agent-to-agent delegation.
-- **AG-UI** provides rich, interactive agent streaming for user interfaces.
+- **MCP** provides access from consumer agent clients that support remote MCP servers.
 
 ### Project Structure
 
@@ -16,7 +17,7 @@ The API loads configuration, registers Evelyn services, and exposes three comple
 Summerdawn.Evelyn.Api/
 ├── Controllers/   # REST resource controllers
 ├── Models/        # API DTOs and model mapping
-├── Protocols/     # A2A and AG-UI request/session adapters
+├── Protocols/     # AG-UI, A2A, and MCP support
 ├── Security/      # API-key handlers, policies, and federation context access
 └── Program.cs     # Host composition, service registration, and endpoint mapping
 ```
@@ -28,20 +29,31 @@ Summerdawn.Evelyn.Api/
 - **Riok.Mapperly** — compile-time API and service-model mapping
 - **AG-UI** — standard protocol adapter for remote agent clients
 - **A2A** — standard agent-to-agent protocol adapter
+- **MCP** — standard tool adapter for consumer agent clients
 - **Summerdawn.Evelyn** — all assistant, federation, pipeline, and service logic
 
 ## Architecture
 
-`Program.cs` is the composition root for service registration, authentication, CORS, and protocol endpoint mapping. Controllers own ordinary REST resources, while AG-UI and A2A use their protocol adapters.
+`Program.cs` is the composition root for service registration, authentication, CORS, and protocol endpoint mapping. Controllers own ordinary REST resources, while AG-UI, A2A, and MCP use their protocol adapters.
+
+### Agent Protocols
+
+The API supports three agent protocols for the same assistant agent:
+
+- **AG-UI** is intended for the dashboard and other interactive applications. It streams agent updates over Server-Sent Events (SSE).
+- **A2A** is intended for agent-to-agent and general remote-agent integration. It supports request/response and streaming task interactions.
+- **MCP** is intended for consumer agent clients that can call remote tools but cannot connect to an A2A agent. It exposes one natural-language assistant tool over stateless Streamable HTTP.
+
+A2A and MCP do not expose tool calls or responses, preambles, or thinking traces. If, in the future, we add agent tools whose responses are rendered visually by the dashboard, they should not be added to the assistant agent used for A2A and MCP. Instead, they could be added to MCP as separate MCP Apps tools, using the same UI rendering component as the dashboard.
 
 ### Authentication
 
 When configured, the user API key is supplied in the `X-Api-Key` header:
 
-- REST controllers, `/check`, normal A2A, and AG-UI use the configured user API key.
+- REST controllers, `/check`, AG-UI, normal A2A, and MCP use the configured user API key.
 - Federation A2A uses a separate database-backed federation key. A validated key becomes the `FederationGrantId` request claim, which the core federation context accessor exposes to downstream code.
 
-If no user API key is configured, the REST, normal A2A, and AG-UI surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized when the relevant authentication policy is enabled. Configure the user API key as root-level `ApiKey` through the normal ASP.NET Core configuration providers.
+If no user API key is configured, the REST, AG-UI, normal A2A, and MCP surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized when the relevant authentication policy is enabled. Configure the user API key as root-level `ApiKey` through the normal ASP.NET Core configuration providers.
 
 ### Sessions
 
@@ -53,14 +65,7 @@ Foundry retains the conversation's prior turns, while the agent's instructions, 
 
 Because a conversation ID represents existing conversation state, clients should treat it as sensitive. A future multi-user API must associate conversations with their users before accepting an ID to continue or read a conversation. It may also need persistent storage for each user's conversation list and history.
 
-### Agent Protocols
-
-The API supports two agent protocols for the same named assistant agent:
-
-- **AG-UI** is intended for interactive applications. It streams agent updates over Server-Sent Events (SSE).
-- **A2A** is intended for agent-to-agent and general remote-agent integration. It supports request/response and streaming task interactions.
-
-Both of these protocols are designed around stable provider conversations. As a result, they only work properly with a provider that supports persistent conversations.
+#### AG-UI and A2A
 
 For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`.
 
@@ -91,7 +96,7 @@ sequenceDiagram
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
 
-The API listens on `http://localhost:5000` by default (configurable in `Properties/launchSettings.json`).
+The API listens on `http://localhost:5001` by default (configurable in `Properties/launchSettings.json`).
 
 ### REST
 
@@ -205,6 +210,49 @@ The JSON-RPC binding is `/api/a2a/federation/rpc`.
 
 `GET /api/a2a/federation/policy` uses the same federation-key middleware and returns the authenticated grant's name and current policy. It is used by peer administration to validate supplied peer credentials before a peer is saved.
 
+### MCP
+
+MCP exposes `/api/mcp` as a stateless Streamable HTTP server. Consumer agent clients can use its `ask_agent` tool to send a natural-language question to Evelyn:
+
+```http
+POST /api/mcp
+Accept: application/json, text/event-stream
+Content-Type: application/json
+MCP-Protocol-Version: 2025-06-18
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "ask_agent",
+    "arguments": {
+      "question": "How many contacts are in my database?"
+    }
+  }
+}
+```
+
+Example response:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"answer\":\"You have 4 contacts in your database.\",\"conversationId\":\"conv_...\"}"
+      }
+    ],
+    "isError": false
+  }
+}
+```
+
+For a follow-up question, the client supplies the returned conversation ID as the tool's optional `conversationId` argument. The MCP client is responsible for retaining that ID.
+
 ## Configuration
 
 Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [Core project README](../Summerdawn.Evelyn/README.md#configuration) for the configuration reference.
@@ -213,3 +261,4 @@ Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evely
 
 - Agent2Agent (A2A) Protocol Specification: https://a2a-protocol.org/latest/specification/
 - Agent-User Interaction (AG-UI) Protocol Documentation: https://docs.ag-ui.com/concepts/architecture
+- Model Context Protocol Documentation: https://modelcontextprotocol.io/

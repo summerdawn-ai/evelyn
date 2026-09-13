@@ -78,3 +78,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-09-12 | API | Mapping | Use `Mapperly` to map between API DTOs and core service models because it generates mappings at compile time, avoids runtime mapping overhead, and is suitable for AOT compilation. |
 | 2026-09-13 | API | A2A | Use relative paths for A2A agent-card interface URLs even though production guidance says they should be absolute, because Evelyn may run behind a reverse proxy. |
 | 2026-09-13 | API | Rate Limiting | Apply rate limiting on federation A2A endpoints with per-grant quotas to control agent cost from authorized callers. This is separate from authentication brute-force protection and is not intended to defend against API-key guessing. |
+| 2026-09-13 | API | MCP | Reintroduce the MCP protocol with minimal tooling for clients that do not support A2A. |

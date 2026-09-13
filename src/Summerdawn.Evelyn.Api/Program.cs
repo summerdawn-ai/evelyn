@@ -125,6 +125,11 @@ builder.Services.AddAGUIServer();
 assistantAgentBuilder.AddA2AServer();
 federationAgentBuilder.AddA2AServer();
 
+// Add an MCP server exposing the assistant agent as a single natural-language tool.
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithTools([McpToolFactory.CreateAskAgent()]);
+
 builder.Logging.AddConsole(options =>
 {
     options.LogToStandardErrorThreshold = LogLevel.Trace;
@@ -162,6 +167,9 @@ var a2aAgentCard = A2AAgentCardFactory.Create(
 var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
 var a2aRpcEndpoint = app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
+// Add the stateless MCP endpoint for consumer agent clients.
+var mcpEndpoint = app.MapMcp("/api/mcp");
+
 // Keep the default API auth-less until a user key is configured; only then apply the default policy.
 if (!string.IsNullOrWhiteSpace(userApiKey))
 {
@@ -169,6 +177,7 @@ if (!string.IsNullOrWhiteSpace(userApiKey))
     aguiEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aHttpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aRpcEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    mcpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
 }
 
 // Add the separate external federation A2A endpoints, backed by the restricted federation agent.
