@@ -72,11 +72,15 @@ dotnet run --project src/Summerdawn.Evelyn.DevHarness -- assistant --arguments "
 
 See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
 
+For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
+
 ### Running the API
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
+
+For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
 
 ### Running the Dashboard
 
