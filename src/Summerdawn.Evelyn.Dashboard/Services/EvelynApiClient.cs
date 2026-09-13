@@ -39,28 +39,6 @@ public sealed class EvelynApiClient(HttpClient httpClient)
     }
 
     /// <summary>
-    /// Sends a natural-language question to the API and returns the agent response.
-    /// </summary>
-    public async Task<AssistantResponse> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
-    {
-        using var response = await httpClient.PostAsJsonAsync("api/assistant", new AssistantRequest(question, conversationId), cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            string error = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException(string.IsNullOrWhiteSpace(error)
-                    ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})."
-                    : error.Trim(),
-                inner: null,
-                response.StatusCode);
-        }
-
-        var payload = await response.Content.ReadFromJsonAsync<AssistantResponse>(cancellationToken);
-        return payload
-            ?? throw new InvalidOperationException("The API response did not contain an assistant response.");
-    }
-
-    /// <summary>
     /// Lists federation grants without their API keys.
     /// </summary>
     public async Task<IReadOnlyList<FederationGrantSummary>> ListFederationGrantsAsync(CancellationToken cancellationToken = default) =>
@@ -316,8 +294,6 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         [property: JsonConverter(typeof(StringOrJsonElementConverter))] string? Content,
         string? Code,
         string? Message);
-
-    private sealed record AssistantRequest(string Question, string? ConversationId);
 
     private sealed record AgentRequest(string? ThreadId, string RunId, IReadOnlyList<AgentUserMessage> Messages);
 

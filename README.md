@@ -52,17 +52,11 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - .NET 10 SDK
 - API keys for configured chat or Responses providers, or an Azure CLI/managed-identity login for a configured Foundry Project provider
 
-### Build
+### Building from Source
 
 ```bash
 dotnet build src/
 ```
-
-## Configuration
-
-The full configuration contract lives in [`src/Summerdawn.Evelyn/README.md`](src/Summerdawn.Evelyn/README.md#configuration).
-
-## Running
 
 ### Running the Dev Harness
 

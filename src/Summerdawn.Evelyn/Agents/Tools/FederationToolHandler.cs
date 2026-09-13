@@ -62,7 +62,7 @@ internal static class FederationToolHandler
             await using var scope = scopeFactory.CreateAsyncScope();
             var federationService = scope.ServiceProvider.GetRequiredService<FederationService>();
             var grant = await federationService.CreateGrantAsync(new CreateFederationGrantRequest(name, policyText), cancellationToken);
-            return Serialize("created", [ToSummary(grant)]);
+            return Serialize("created", [grant]);
         }
 
         string description = AgentResourceLoader.Load("Tools/Descriptions/create-federation-grant-description.md");
@@ -82,7 +82,7 @@ internal static class FederationToolHandler
             var federationService = scope.ServiceProvider.GetRequiredService<FederationService>();
             var grant = await federationService.UpdateGrantAsync(id, new UpdateFederationGrantRequest(name, policyText), cancellationToken)
                 ?? throw new ArgumentException($"No federation grant with id '{id}' exists.", nameof(id));
-            return Serialize("updated", [ToSummary(grant)]);
+            return Serialize("updated", [grant]);
         }
 
         string description = AgentResourceLoader.Load("Tools/Descriptions/update-federation-grant-description.md");
@@ -103,29 +103,31 @@ internal static class FederationToolHandler
             var grant = await federationService.GetGrantAsync(id, cancellationToken)
                 ?? throw new ArgumentException($"No federation grant with id '{id}' exists.", nameof(id));
             await federationService.DeleteGrantAsync(id, cancellationToken);
-            return Serialize("deleted", [ToSummary(grant)]);
+            return Serialize("deleted", [grant]);
         }
 
         string description = AgentResourceLoader.Load("Tools/Descriptions/delete-federation-grant-description.md");
         return AIFunctionFactory.Create(DeleteFederationGrant, name: "delete_federation_grant", description: description);
     }
 
-    private static string Serialize(string operation, IReadOnlyList<FederationGrantSummary> grants) =>
-        JsonSerializer.Serialize(new FederationGrantToolResult(operation, grants), JsonSerializerOptions.Web);
+    private static string Serialize(string operation, IReadOnlyList<FederationGrantResponse> grants) =>
+        JsonSerializer.Serialize(new FederationGrantToolResult(operation, grants.Select(ToToolResponse).ToArray()), JsonSerializerOptions.Web);
 
-    private static string SerializePeers(string operation, IReadOnlyList<FederationPeerSummary> peers) =>
+    private static string SerializePeers(string operation, IReadOnlyList<FederationPeerResponse> peers) =>
         JsonSerializer.Serialize(
             new FederationPeerToolResult(
                 operation,
                 peers.Select(peer => new FederationPeerToolSummary(peer.Name, peer.PolicyText)).ToArray()),
             JsonSerializerOptions.Web);
 
-    private static FederationGrantSummary ToSummary(FederationGrantDetails grant) =>
+    private static FederationGrantToolResponse ToToolResponse(FederationGrantResponse grant) =>
         new(grant.Id, grant.Name, grant.PolicyText, grant.CreatedUtc, grant.LastUpdatedUtc);
 
-    private sealed record FederationGrantToolResult(string Operation, IReadOnlyList<FederationGrantSummary> Grants);
+    private sealed record FederationGrantToolResult(string Operation, IReadOnlyList<FederationGrantToolResponse> Grants);
 
     private sealed record FederationPeerToolResult(string Operation, IReadOnlyList<FederationPeerToolSummary> Peers);
+
+    private sealed record FederationGrantToolResponse(string Id, string Name, string PolicyText, DateTime CreatedUtc, DateTime LastUpdatedUtc);
 
     private sealed record FederationPeerToolSummary(string Name, string? PolicyText);
 }
