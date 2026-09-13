@@ -128,7 +128,7 @@ The client should retain the returned `threadId` and send it with the next turn.
 
 ### A2A
 
-A2A exposes the same question through two transport bindings. Both use the A2A message model and can continue a conversation with `contextId`.
+A2A exposes the assistant agent through two transport bindings. Both use the A2A message model and can continue a conversation with `contextId`.
 
 #### HTTP+JSON
 

@@ -76,3 +76,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-09-12 | API | MCP | Do not add MCP without a concrete use case because REST covers low-level structured access and A2A covers high-level delegation. |
 | 2026-09-12 | API | Authentication | Use named ASP.NET Core authentication schemes and authorization policies - configurable API key for REST, normal A2A, and AG-UI, and database-backed federation API keys for the restricted federation A2A surface. |
 | 2026-09-12 | API | Mapping | Use `Mapperly` to map between API DTOs and core service models because it generates mappings at compile time, avoids runtime mapping overhead, and is suitable for AOT compilation. |
+| 2026-09-13 | API | A2A | Use relative paths for A2A agent-card interface URLs even though production guidance says they should be absolute, because Evelyn may run behind a reverse proxy. |

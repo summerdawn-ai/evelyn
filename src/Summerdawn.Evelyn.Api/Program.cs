@@ -112,7 +112,13 @@ aguiEndpoints.MapAGUIServer(AgentKeys.Assistant, "/api/agent");
 var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Assistant),
     app.Services.GetRequiredService<ChatClientFactory>());
-var a2aAgentCard = new AgentCard();
+var a2aAgentCard = A2AAgentCardFactory.Create(
+    "Evelyn",
+    "Evelyn's general-purpose assistant for questions over configured data and tools.",
+    "/api/a2a",
+    "/api/a2a/rpc",
+    EvelynAuthenticationSchemes.ApiKey,
+    !string.IsNullOrWhiteSpace(userApiKey));
 var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
 var a2aRpcEndpoint = app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
@@ -130,9 +136,17 @@ const string federationA2APath = "/api/a2a/federation";
 var federationRequestHandler = new FoundryConversationA2ARequestHandler(
     app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation),
     app.Services.GetRequiredService<ChatClientFactory>());
-var federationAgentCard = new AgentCard();
-app.MapHttpA2A(federationRequestHandler, federationAgentCard, federationA2APath).RequireAuthorization(EvelynAuthorizationPolicies.Federation);
-app.MapA2A(federationRequestHandler, $"{federationA2APath}/rpc").RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+var federationAgentCard = A2AAgentCardFactory.Create(
+    "Evelyn Federation",
+    "Evelyn's restricted federation assistant for approved external callers.",
+    federationA2APath,
+    $"{federationA2APath}/rpc",
+    EvelynAuthenticationSchemes.FederationApiKey,
+    requiresAuthentication: true);
+app.MapHttpA2A(federationRequestHandler, federationAgentCard, federationA2APath)
+    .RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+app.MapA2A(federationRequestHandler, $"{federationA2APath}/rpc")
+    .RequireAuthorization(EvelynAuthorizationPolicies.Federation);
 
 app.MapGet($"{federationA2APath}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
 {
