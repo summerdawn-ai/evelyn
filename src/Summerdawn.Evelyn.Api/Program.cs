@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+
 using A2A;
 using A2A.AspNetCore;
 
@@ -7,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
+using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
@@ -17,6 +21,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 0);
 
+// Register core Evelyn services.
+builder.Services.AddEvelynServices(builder.Configuration);
+
+// Register REST API controllers.
+builder.Services.AddControllers();
+
+// Register CORS.
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -27,19 +38,47 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddEvelynServices(builder.Configuration);
-builder.Services.AddControllers();
-
+// Register API-key authentication, with separate policies for user vs. federation callers.
 string? userApiKey = builder.Configuration["ApiKey"];
-
-// Register API-key authentication for the configured default and federation callers.
 builder.Services.AddAuthentication()
     .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
         EvelynAuthenticationSchemes.ApiKey,
         options => options.ApiKey = userApiKey)
     .AddScheme<ApiKeyAuthenticationOptions, FederationApiKeyAuthenticationHandler>(EvelynAuthenticationSchemes.FederationApiKey, _ => { });
 
-// Register the default policy only when a user API key is configured, so an unconfigured API permits anonymous access.
+// Register a rate limiter for federation callers with per-grant quotas to control agent cost.
+const string federationRateLimitPolicy = "FederationRateLimit";
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(federationRateLimitPolicy, context =>
+    {
+        string partitionKey = context.User.FindFirstValue(FederationAuthenticationDefaults.FederationGrantIdClaimType)!;
+
+        return RateLimitPartition.Get(
+            partitionKey,
+            _ => RateLimiter.CreateChained(
+                new SlidingWindowRateLimiter(new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 60,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }),
+                new SlidingWindowRateLimiter(new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = 100,
+                    Window = TimeSpan.FromHours(1),
+                    SegmentsPerWindow = 60,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                })));
+    });
+});
+
+// Register authorization policies for user and federation callers, but
+// permit anonymous user access if no user API key is configured.
 var defaultPolicyBuilder = new AuthorizationPolicyBuilder();
 if (!string.IsNullOrWhiteSpace(userApiKey))
 {
@@ -48,7 +87,6 @@ if (!string.IsNullOrWhiteSpace(userApiKey))
         .RequireAuthenticatedUser();
 }
 
-// Register the federation policy with its database-backed API-key scheme.
 var federationPolicyBuilder = new AuthorizationPolicyBuilder(EvelynAuthenticationSchemes.FederationApiKey)
     .RequireAuthenticatedUser();
 
@@ -60,8 +98,7 @@ if (!string.IsNullOrWhiteSpace(userApiKey))
 
 authorizationBuilder.AddPolicy(EvelynAuthorizationPolicies.Federation, federationPolicyBuilder.Build());
 
-// Federation requests are authenticated at the HTTP layer, and the federation agent reads the resolved
-// identity from the request context instead of from prompt text.
+// Register federation context accessor from HTTP context.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IFederationContextAccessor, HttpFederationContextAccessor>();
 
@@ -96,8 +133,11 @@ builder.Logging.AddConsole(options =>
 var app = builder.Build();
 
 app.UseCors();
+
+// Enable authentication, authorization, and rate limiting.
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/check", () => Results.Ok());
 var controllerEndpoints = app.MapControllers();
@@ -144,9 +184,11 @@ var federationAgentCard = A2AAgentCardFactory.Create(
     EvelynAuthenticationSchemes.FederationApiKey,
     requiresAuthentication: true);
 app.MapHttpA2A(federationRequestHandler, federationAgentCard, federationA2APath)
-    .RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+    .RequireAuthorization(EvelynAuthorizationPolicies.Federation)
+    .RequireRateLimiting(federationRateLimitPolicy);
 app.MapA2A(federationRequestHandler, $"{federationA2APath}/rpc")
-    .RequireAuthorization(EvelynAuthorizationPolicies.Federation);
+    .RequireAuthorization(EvelynAuthorizationPolicies.Federation)
+    .RequireRateLimiting(federationRateLimitPolicy);
 
 app.MapGet($"{federationA2APath}/policy", async (IFederationGrantProvider federationGrantProvider, CancellationToken cancellationToken) =>
 {

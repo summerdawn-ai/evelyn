@@ -192,7 +192,7 @@ The JSON-RPC response places the A2A result in its `result` member and returns t
 
 ### A2A Federation
 
-Federated callers use the same A2A request and response formats described above through `/api/a2a/federation`. They authenticate with an API key in the `X-Api-Key` header. Access is granted only when the key matches an approved federation grant, and the grant's policy limits the caller's access. Missing or invalid federation keys return HTTP 401 Unauthorized.
+Federated callers use the same A2A request and response formats described above through `/api/a2a/federation`. They authenticate with an API key in the `X-Api-Key` header. Access is granted only when the key matches an approved federation grant, while missing or invalid federation keys return HTTP 401 Unauthorized. The caller's data access is limited by the grant's policy, and rate-limited with a per-grant quota.
 
 ```http
 POST /api/a2a/federation/message:send
