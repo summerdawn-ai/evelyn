@@ -24,7 +24,7 @@ public static class ConfigurationBuilderExtensions
     {
         if (!noDefaultSettings)
         {
-            configurationBuilder.AddJsonResource<TMarker>("appsettings.json", position: 0);
+            configurationBuilder.AddJsonResource<TMarker>("appsettings.Default.json", position: 0);
         }
 
         if (!noApplicationDataSettings)
