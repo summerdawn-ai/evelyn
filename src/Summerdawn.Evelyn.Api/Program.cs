@@ -152,8 +152,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/check", () => Results.Ok());
+// Add REST endpoints.
 var controllerEndpoints = app.MapControllers();
+
+// Add authenticated check endpoint so the dashboard can verify connectivity.
+var checkEndpoint = app.MapGet("/check", () => Results.Ok());
 
 // Add AG-UI endpoint.
 // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
@@ -182,6 +185,7 @@ var mcpEndpoint = app.MapMcp("/api/mcp");
 if (userAuthenticationEnabled)
 {
     controllerEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    checkEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     aguiEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aHttpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aRpcEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
