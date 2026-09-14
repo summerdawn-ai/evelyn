@@ -2,8 +2,15 @@ using Summerdawn.Evelyn.Pipeline;
 
 namespace Summerdawn.Evelyn.DevHarness;
 
+/// <summary>
+/// Formats and writes DevHarness status and key-value output.
+/// </summary>
 internal static class ConsoleHelper
 {
+    /// <summary>
+    /// Formats database, task, and timestamp status lines for console output.
+    /// </summary>
+    /// <returns>The formatted status lines.</returns>
     internal static IReadOnlyList<string> FormatStatusLines(StatsResult results, DateTimeOffset timestamp, int? refreshSeconds)
     {
         var lines = new List<string>
@@ -23,10 +30,19 @@ internal static class ConsoleHelper
         return lines;
     }
 
+    /// <summary>
+    /// Writes one key-value pair to standard output.
+    /// </summary>
     internal static void WriteKeyValue(string key, object? value) => Console.WriteLine($"{key}={value}");
 
+    /// <summary>
+    /// Writes statistics using their keys without a prefix.
+    /// </summary>
     internal static void WriteStats(IReadOnlyDictionary<string, int> stats) => WriteStats(stats, string.Empty);
 
+    /// <summary>
+    /// Writes statistics using an optional key prefix.
+    /// </summary>
     internal static void WriteStats(IReadOnlyDictionary<string, int> stats, string prefix)
     {
         foreach (var (key, value) in stats.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
@@ -35,6 +51,9 @@ internal static class ConsoleHelper
         }
     }
 
+    /// <summary>
+    /// Writes each supplied status line to standard output.
+    /// </summary>
     internal static void WriteStatusLines(IEnumerable<string> lines)
     {
         foreach (string line in lines)
@@ -43,6 +62,9 @@ internal static class ConsoleHelper
         }
     }
 
+    /// <summary>
+    /// Redraws status lines in place when output is an interactive console.
+    /// </summary>
     internal static void RedrawStatusLines(IReadOnlyList<string> previousLines, IReadOnlyList<string> currentLines)
     {
         if (Console.IsOutputRedirected || previousLines.Count != currentLines.Count)
