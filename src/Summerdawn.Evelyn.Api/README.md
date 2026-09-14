@@ -48,12 +48,12 @@ A2A and MCP do not expose tool calls or responses, preambles, or thinking traces
 
 ### Authentication
 
-When configured, the user API key is supplied in the `X-Api-Key` header:
+Authentication expects an API key in the `X-Api-Key` header:
 
 - REST controllers, `/check`, AG-UI, normal A2A, and MCP use the configured user API key.
 - Federation A2A uses a separate database-backed federation key. A validated key becomes the `FederationGrantId` request claim, which the core federation context accessor exposes to downstream code.
 
-If no user API key is configured, the REST, AG-UI, normal A2A, and MCP surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized when the relevant authentication policy is enabled. Configure the user API key as root-level `ApiKey` through the normal ASP.NET Core configuration providers.
+If authentication is set to `None`, the REST, AG-UI, normal A2A, and MCP surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized.
 
 ### Sessions
 
@@ -255,10 +255,21 @@ For a follow-up question, the client supplies the returned conversation ID as th
 
 ## Configuration
 
-Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`. See the [Core project README](../Summerdawn.Evelyn/README.md#configuration) for the configuration reference.
+The API loads settings through the normal ASP.NET Core configuration providers. Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, and environment variables can override them.
 
-## References
+General Evelyn settings live under the Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration). API-specific settings are documented below.
 
-- Agent2Agent (A2A) Protocol Specification: https://a2a-protocol.org/latest/specification/
-- Agent-User Interaction (AG-UI) Protocol Documentation: https://docs.ag-ui.com/concepts/architecture
-- Model Context Protocol Documentation: https://modelcontextprotocol.io/
+### Configuration Reference
+
+#### Authentication
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Mode|`AuthenticationMode`|Normal API authentication mode. Use `None` for anonymous access or `ApiKey` to require the configured API key|`"ApiKey"`|
+|ApiKey|`string` (required when `Mode` is `ApiKey`)|API key expected in the `X-Api-Key` header. Ignored when `Mode` is `None`|`"api-key-value"`|
+
+## Resources
+
+- [Agent2Agent (A2A) Protocol Specification](https://a2a-protocol.org/latest/specification/)
+- [Agent-User Interaction (AG-UI) Protocol Documentation](https://docs.ag-ui.com/concepts/architecture)
+- [Model Context Protocol Documentation](https://modelcontextprotocol.io/)
