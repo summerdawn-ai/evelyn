@@ -37,6 +37,12 @@ internal static class ServiceProviderFactory
                 ?? Path.Combine(builder.Configuration["Evelyn:DataDirectory"] ?? EvelynOptions.DefaultDataDirectory, "Logs");
             string defaultLogFilePath = $"evelyn-{DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture).Replace(':', '-')}.log";
 
+            // Make sure log directory exists if file logging is enabled.
+            if (!string.Equals(builder.Configuration["Logging:File:LogLevel:Default"], nameof(LogLevel.None), StringComparison.OrdinalIgnoreCase))
+            {
+                Directory.CreateDirectory(outputDirectory);
+            }
+
             builder.Logging.AddFile(options =>
             {
                 options.RootPath = outputDirectory;
