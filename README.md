@@ -50,7 +50,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 ### Prerequisites
 
 - .NET 10 SDK
-- API keys for configured chat or Responses providers, or an Azure CLI/managed-identity login for a configured Foundry Project provider
+- API keys for configured chat or Responses providers, or an Azure credential for a configured Foundry Project provider
 
 ### Building from Source
 
