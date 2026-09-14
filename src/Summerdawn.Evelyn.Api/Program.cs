@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api;
+using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
 using Summerdawn.Evelyn.Configuration;
@@ -20,6 +21,13 @@ using Summerdawn.Evelyn.Security;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: 0);
+
+// Load authentication settings from configuration.
+var authenticationOptions = builder.Configuration.GetSection("Authentication").Get<AuthenticationOptions>() ?? new AuthenticationOptions();
+if (authenticationOptions.Mode == AuthenticationMode.ApiKey && string.IsNullOrWhiteSpace(authenticationOptions.ApiKey))
+{
+    throw new InvalidOperationException("Authentication:ApiKey must be configured when Authentication:Mode is ApiKey.");
+}
 
 // Register core Evelyn services.
 builder.Services.AddEvelynServices(builder.Configuration);
@@ -39,11 +47,10 @@ builder.Services.AddCors(options =>
 });
 
 // Register API-key authentication, with separate policies for user vs. federation callers.
-string? userApiKey = builder.Configuration["ApiKey"];
 builder.Services.AddAuthentication()
     .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
         EvelynAuthenticationSchemes.ApiKey,
-        options => options.ApiKey = userApiKey)
+        options => options.ApiKey = authenticationOptions.ApiKey)
     .AddScheme<ApiKeyAuthenticationOptions, FederationApiKeyAuthenticationHandler>(EvelynAuthenticationSchemes.FederationApiKey, _ => { });
 
 // Register a rate limiter for federation callers with per-grant quotas to control agent cost.
@@ -78,9 +85,10 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // Register authorization policies for user and federation callers, but
-// permit anonymous user access if no user API key is configured.
+// permit anonymous user access when normal API authentication is disabled.
+bool userAuthenticationEnabled = authenticationOptions.Mode == AuthenticationMode.ApiKey;
 var defaultPolicyBuilder = new AuthorizationPolicyBuilder();
-if (!string.IsNullOrWhiteSpace(userApiKey))
+if (userAuthenticationEnabled)
 {
     defaultPolicyBuilder
         .AddAuthenticationSchemes(EvelynAuthenticationSchemes.ApiKey)
@@ -91,7 +99,7 @@ var federationPolicyBuilder = new AuthorizationPolicyBuilder(EvelynAuthenticatio
     .RequireAuthenticatedUser();
 
 var authorizationBuilder = builder.Services.AddAuthorizationBuilder();
-if (!string.IsNullOrWhiteSpace(userApiKey))
+if (userAuthenticationEnabled)
 {
     authorizationBuilder.AddPolicy(EvelynAuthorizationPolicies.Default, defaultPolicyBuilder.Build());
 }
@@ -144,8 +152,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapGet("/check", () => Results.Ok());
+// Add REST endpoints.
 var controllerEndpoints = app.MapControllers();
+
+// Add authenticated check endpoint so the dashboard can verify connectivity.
+var checkEndpoint = app.MapGet("/check", () => Results.Ok());
 
 // Add AG-UI endpoint.
 // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
@@ -163,17 +174,18 @@ var a2aAgentCard = A2AAgentCardFactory.Create(
     "/api/a2a",
     "/api/a2a/rpc",
     EvelynAuthenticationSchemes.ApiKey,
-    !string.IsNullOrWhiteSpace(userApiKey));
+    userAuthenticationEnabled);
 var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
 var a2aRpcEndpoint = app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
 // Add the stateless MCP endpoint for consumer agent clients.
 var mcpEndpoint = app.MapMcp("/api/mcp");
 
-// Keep the default API auth-less until a user key is configured; only then apply the default policy.
-if (!string.IsNullOrWhiteSpace(userApiKey))
+// Keep the default API auth-less when normal API authentication is disabled.
+if (userAuthenticationEnabled)
 {
     controllerEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+    checkEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     aguiEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aHttpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
     a2aRpcEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
