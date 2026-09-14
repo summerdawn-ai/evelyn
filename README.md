@@ -76,16 +76,20 @@ For a manual run against the checked-in sample databases, see [`tests/Summerdawn
 
 ### Running the API
 
+Run the API through the [Server CLI](src/Summerdawn.Evelyn.Server/README.md#usage):
+
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Api
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve api
 ```
 
 For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
 
 ### Running the Dashboard
 
+Run the Dashboard through the [Server CLI](src/Summerdawn.Evelyn.Server/README.md#usage):
+
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Dashboard
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
 ```
 
 Start the API first, then the dashboard.
