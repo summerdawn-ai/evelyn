@@ -9,7 +9,7 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 ### Key Technologies
 
 - **.NET 10** — target framework
-- **System.CommandLine** — command-line parsing and invocation
+- **DotMake.CommandLine** — attribute-based command-line parsing and invocation
 
 ## Usage
 
