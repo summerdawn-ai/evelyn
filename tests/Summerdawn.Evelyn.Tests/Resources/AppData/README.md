@@ -4,11 +4,10 @@ This directory contains a minimal synthetic Evelyn database set for manual explo
 
 The checked-in database set contains:
 
-- `derived.db` with four contacts and four interactions;
-- `shared.db` with two cached public profiles;
-- `app.db` with two federation grants and two peers.
-
-There is intentionally no `raw.db` - import and pipeline scenarios that require the raw database are outside the scope of this test data.
+- `raw.db` with synthetic raw LinkedIn and Microsoft data awaiting conversion;
+- `derived.db` with synthetic contacts and interactions;
+- `shared.db` with synthetic cached public profiles;
+- `app.db` with federation grants and peers.
 
 The scripts in `Scripts` contain the synthetic rows used to populate the databases.
 
@@ -30,16 +29,17 @@ Replace the example paths and values with the real absolute paths and Foundry cr
 
 ## Usage
 
-To start the API:
+To use this test data with the Server or DevHarness CLI, pass the settings file with `--settings`:
 
 ```powershell
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json
+$settings = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json"
 ```
 
-To run the dev harness:
+For example, start the API or run a DevHarness command:
 
 ```powershell
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- <command> --settings C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings $settings
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- <command> --settings $settings
 ```
 
 The normal API authentication rules still apply. If the effective configuration contains an `ApiKey`, clients must send it in the `X-Api-Key` header; otherwise the user-facing endpoints allow anonymous access.

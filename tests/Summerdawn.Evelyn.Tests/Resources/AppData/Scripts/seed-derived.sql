@@ -54,4 +54,36 @@ INSERT INTO InteractionNote (Id, InteractionId, Type, Text, SourceMethod, Source
 VALUES
     ('interaction-note-carla', 'interaction-carla-workshop', 'General', 'Carla suggested a follow-up session on privacy-preserving federation.', 'Agent', 'MicrosoftEvent', 0.91, 'Synthetic MCP spike data', '2026-06-05T15:05:00Z', '2026-06-05T15:05:00Z');
 
+UPDATE Contact SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE ContactIdentity SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE ContactAttribute SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE ContactNote SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE Interaction SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE InteractionAttribute SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE InteractionNote SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE Participation SET SourceMethod = 'Llm' WHERE SourceMethod = 'Agent';
+UPDATE ContactAttribute SET SourceKind = 'LinkedInConnection' WHERE SourceKind = 'LinkedInProfile';
+UPDATE ContactAttribute SET Stability = 'Durable' WHERE Stability = 'Current';
+UPDATE ContactAttribute SET Stability = 'Permanent' WHERE Stability = 'Historical';
+UPDATE InteractionAttribute SET Stability = 'Durable' WHERE Stability = 'Current';
+UPDATE InteractionAttribute SET Stability = 'Permanent' WHERE Stability = 'Historical';
+UPDATE Contact SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE Contact SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE ContactIdentity SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE ContactIdentity SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE ContactAttribute SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE ContactAttribute SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE ContactNote SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE ContactNote SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE Interaction SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE Interaction SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE InteractionAttribute SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE InteractionAttribute SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE InteractionNote SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE InteractionNote SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE Participation SET SourceKind = 'EmailConversation' WHERE SourceKind = 'MicrosoftEmail';
+UPDATE Participation SET SourceKind = 'CalendarEvent' WHERE SourceKind = 'MicrosoftEvent';
+UPDATE ContactNote SET Type = 'UserNote' WHERE Type = 'General';
+UPDATE InteractionNote SET Type = 'UserNote' WHERE Type = 'General';
+
 COMMIT;
