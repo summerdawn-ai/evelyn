@@ -20,8 +20,11 @@ public static class ConfigurationBuilderExtensions
     /// <param name="settingsFileNames">The settings file paths to load.</param>
     /// <param name="verboseSettings">Whether to load embedded verbose logging settings last.</param>
     /// <returns>The same configuration builder so additional sources can be chained.</returns>
-    public static IConfigurationBuilder AddEvelynSettings<TMarker>(this IConfigurationBuilder configurationBuilder, bool noDefaultSettings, bool noApplicationDataSettings, IEnumerable<string> settingsFileNames, bool verboseSettings)
+    public static IConfigurationBuilder AddEvelynSettings<TMarker>(this IConfigurationBuilder configurationBuilder, bool noDefaultSettings, bool noApplicationDataSettings, string[] settingsFileNames, bool verboseSettings)
     {
+        // Always skip application-data settings if explicit settings files are specified.
+        noApplicationDataSettings = noApplicationDataSettings || settingsFileNames.Length > 0;
+
         if (!noDefaultSettings)
         {
             configurationBuilder.AddJsonResource<TMarker>("appsettings.Default.json", position: 0);
@@ -29,18 +32,17 @@ public static class ConfigurationBuilderExtensions
 
         if (!noApplicationDataSettings)
         {
-            // Host builders already add environment variables; keep application data below that source.
-            int environmentVariablesPosition = configurationBuilder.Sources
-            .ToList()
-            .FindIndex(source => source.GetType().Name == "EnvironmentVariablesConfigurationSource");
-            if (environmentVariablesPosition < 0)
-            {
-                environmentVariablesPosition = configurationBuilder.Sources.Count;
-            }
-            configurationBuilder.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, position: environmentVariablesPosition);
+            // Host builders already add environment variables; keep settings files below that source.
+            int? environmentVariablesPosition = configurationBuilder.GetEnvironmentVariablesPosition();
+            configurationBuilder.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, environmentVariablesPosition);
         }
 
-        configurationBuilder.AddJsonFiles(settingsFileNames);
+        if (settingsFileNames.Length > 0)
+        {
+            // Host builders already add environment variables; keep settings files below that source.
+            int? environmentVariablesPosition = configurationBuilder.GetEnvironmentVariablesPosition();
+            configurationBuilder.AddJsonFiles(settingsFileNames, environmentVariablesPosition);
+        }
 
         if (verboseSettings)
         {
@@ -128,15 +130,37 @@ public static class ConfigurationBuilderExtensions
     /// </summary>
     /// <param name="configurationBuilder">The configuration builder to update.</param>
     /// <param name="paths">The JSON file paths.</param>
+    /// <param name="position">The optional insertion index for the first file.</param>
     /// <returns>The same configuration builder so additional sources can be chained.</returns>
-    public static IConfigurationBuilder AddJsonFiles(this IConfigurationBuilder configurationBuilder, IEnumerable<string> paths)
+    public static IConfigurationBuilder AddJsonFiles(this IConfigurationBuilder configurationBuilder, IEnumerable<string> paths, int? position = null)
     {
+        int? currentPosition = position;
+
         foreach (string path in paths)
         {
-            configurationBuilder.AddJsonFile(path, optional: false);
+            configurationBuilder.AddJsonFile(path, optional: false, currentPosition);
+
+            if (currentPosition.HasValue)
+            {
+                currentPosition++;
+            }
         }
 
         return configurationBuilder;
+    }
+
+    /// <summary>
+    /// Gets the position of the environment variables configuration source.
+    /// </summary>
+    /// <param name="configurationBuilder">The configuration builder to inspect.</param>
+    /// <returns>The source position, or <see langword="null"/> when no matching source exists.</returns>
+    private static int? GetEnvironmentVariablesPosition(this IConfigurationBuilder configurationBuilder)
+    {
+        int position = configurationBuilder.Sources
+            .ToList()
+            .FindIndex(source => source.GetType().Name == "EnvironmentVariablesConfigurationSource");
+
+        return position < 0 ? null : position;
     }
 
     private sealed class NeverClosingMemoryStream : MemoryStream
