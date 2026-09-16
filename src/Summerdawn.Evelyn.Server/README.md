@@ -46,9 +46,9 @@ The server uses [.NET Configuration providers](https://learn.microsoft.com/en-us
 
 1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
 2. **Content-directory settings files** - Settings files provided by the host, when present
-3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present
-4. **Environment variables** - System or process environment variables
-5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
+3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied
+4. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
+5. **Environment variables** - System or process environment variables
 6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
 
 ### File Logging

@@ -15,13 +15,12 @@ internal static class WebApplicationFactory
     /// </summary>
     /// <param name="features">The web surfaces to register and map.</param>
     /// <param name="port">The port reserved for this Server host.</param>
-    /// <param name="settingsFileNames">Explicit settings files applied in argument order.</param>
+    /// <param name="settings">Explicit settings files applied in argument order.</param>
     /// <param name="noDefaultSettings">Whether to skip embedded defaults.</param>
-    /// <param name="verboseSettings">Whether to apply verbose logging settings.</param>
+    /// <param name="verbose">Whether to apply verbose logging settings.</param>
     /// <param name="apiBaseUrl">The API base URL for dashboard-only hosting.</param>
     /// <returns>The configured web application.</returns>
-    internal static WebApplication Build(ServerFeatures features, int port, string[] settingsFileNames, bool noDefaultSettings, bool verboseSettings,
-        string? apiBaseUrl)
+    internal static WebApplication Build(ServerFeatures features, int port, string[] settings, bool noDefaultSettings, bool verbose, string? apiBaseUrl)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls($"http://localhost:{port}");
@@ -32,7 +31,7 @@ internal static class WebApplicationFactory
         // ASP.NET project template.
         builder.WebHost.UseStaticWebAssets();
 
-        builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settingsFileNames, verboseSettings);
+        builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
 
         builder.Logging.AddEvelynLogging(builder.Configuration);
 
