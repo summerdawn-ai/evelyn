@@ -32,7 +32,7 @@ It is easiest to run the the API and the Dashboard through the [Server CLI](../S
 ```bash
 
 # Run both
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve all
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve
 
 # Run only the dashboard
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/

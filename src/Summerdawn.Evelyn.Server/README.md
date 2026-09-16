@@ -16,7 +16,7 @@ A command-line interface that hosts Evaelyn API and dashboard, runs the pipeline
 Run the API and dashboard on one host:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve all
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve
 ```
 
 Run only one surface:
@@ -29,10 +29,10 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http:
 The Server starts at port `5002` and selects the next available port when no `--port` is supplied. An explicit port fails if it is already in use:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve all --port 1234
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve --port 1234
 ```
 
-`serve all` serves the dashboard and API from the same origin, so the dashboard uses relative API URLs and remains compatible with reverse proxies and Cloudflared tunnels. `serve dashboard` requires `--api` because its API is hosted by a separate process.
+`serve` serves the dashboard and API from the same origin, so the dashboard uses relative API URLs and remains compatible with reverse proxies and Cloudflared tunnels. `serve dashboard` requires `--api` because its API is hosted by a separate process.
 
 Supply an explicit configuration file with `--settings <path>`. The Server reports the selected listening URL and the discovered API endpoints after startup.
 

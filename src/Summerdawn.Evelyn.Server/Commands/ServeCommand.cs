@@ -3,20 +3,20 @@ using DotMake.CommandLine;
 namespace Summerdawn.Evelyn.Server;
 
 /// <summary>
-/// Groups the long-running Evelyn host commands.
+/// Serves the Evelyn API and/or dashboard.
 /// </summary>
-[CliCommand(Name = "serve", Description = "Serve one or more long-running Evelyn services.")]
-internal sealed class ServeCommand
+[CliCommand(Name = "serve", Description = "Serve the Evelyn API and/or dashboard.")]
+internal sealed class ServeCommand() : ServeCommandBase(ServerFeatures.All)
 {
     /// <summary>
-    /// Shows serve command help.
+    /// Runs the Evelyn API and dashboard together.
     /// </summary>
-    public void Run(CliContext context) => context.ShowHelp();
+    public Task RunAsync(CliContext context) => RunAsync(context, null);
 
     /// <summary>
     /// Runs the Evelyn API.
     /// </summary>
-    [CliCommand(Name = "api", Description = "Run the REST, AG-UI, A2A, and MCP API host.")]
+    [CliCommand(Name = "api", Description = "Serve only the API.")]
     internal sealed class ApiCommand() : ServeCommandBase(ServerFeatures.Api)
     {
         public Task RunAsync(CliContext context) => RunAsync(context, null);
@@ -25,7 +25,7 @@ internal sealed class ServeCommand
     /// <summary>
     /// Runs the Evelyn dashboard.
     /// </summary>
-    [CliCommand(Name = "dashboard", Description = "Run the dashboard static web host.")]
+    [CliCommand(Name = "dashboard", Description = "Serve only the dashboard.")]
     internal sealed class DashboardCommand() : ServeCommandBase(ServerFeatures.Dashboard)
     {
         [CliOption(Name = "api", Description = "Base URL of the API when the dashboard runs separately.", Required = true)]
@@ -34,12 +34,4 @@ internal sealed class ServeCommand
         public Task RunAsync(CliContext context) => RunAsync(context, ApiBaseUrl);
     }
 
-    /// <summary>
-    /// Runs the Evelyn API and dashboard together.
-    /// </summary>
-    [CliCommand(Name = "all", Description = "Run the API and dashboard on one web host.")]
-    internal sealed class AllCommand() : ServeCommandBase(ServerFeatures.All)
-    {
-        public Task RunAsync(CliContext context) => RunAsync(context, null);
-    }
 }
