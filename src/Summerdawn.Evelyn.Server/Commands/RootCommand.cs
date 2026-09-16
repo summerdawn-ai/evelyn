@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Server;
 [CliCommand(
     Description = "Run and operate Evelyn.",
     ShortFormAutoGenerate = CliNameAutoGenerate.None,
-    Children = new[] { typeof(ServeCommand) })]
+    Children = new[] { typeof(InitCommand), typeof(ServeCommand) })]
 internal sealed class RootCommand
 {
     /// <summary>

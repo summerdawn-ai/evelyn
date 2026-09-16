@@ -13,6 +13,24 @@ A command-line interface that hosts Evelyn API and dashboard, runs the pipeline,
 
 ## Usage
 
+Initialize the default local data directory, including missing databases and a minimal settings file:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- init
+```
+
+To initialize a specific directory, pass `--directory`. Existing databases and `appsettings.json` are left unchanged:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- init --directory C:\EvelynData
+```
+
+When initialization uses `--directory`, supply `--settings C:\EvelynData\appsettings.json` to subsequent commands, for example:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve --settings C:\EvelynData\appsettings.json
+```
+
 Run the API and dashboard on one host:
 
 ```bash
