@@ -27,12 +27,24 @@ Summerdawn.Evelyn.Dashboard/
 
 ## Usage
 
-Start the API first, then the Dashboard:
+It is easiest to run the API and the Dashboard through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Api
+
+# Run both
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve
+
+# Run only the dashboard
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
+```
+
+To run the Dashboard directly instead:
+
+```bash
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
+
+When running directly, start the API first, then the Dashboard.
 
 ### Chat
 

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>evelyn</AssemblyName>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Summerdawn.Evelyn.Server</PackageId>
+    <Description>Command-line host for operating Evelyn and serving its API and dashboard.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>evelyn</ToolCommandName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotMake.CommandLine" Version="3.7.0" />
+    <PackageReference Include="Karambolo.Extensions.Logging.File" Version="4.1.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn.Api\Summerdawn.Evelyn.Api.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn.Dashboard\Summerdawn.Evelyn.Dashboard.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embed appsettings.*.json as resources so they ship inside the executable -->
+    <Content Remove="appsettings.Default.json" />
+    <Content Remove="appsettings.Verbose.json" />
+    <EmbeddedResource Include="appsettings.Default.json" />
+    <EmbeddedResource Include="appsettings.Verbose.json" />
+    <Content Update="appsettings.*.json" CopyToOutputDirectory="Never" Pack="false" CopyToPublishDirectory="Never" />
+    <None Include="README.md" Pack="true" PackagePath="/" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

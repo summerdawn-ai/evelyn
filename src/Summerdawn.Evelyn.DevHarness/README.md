@@ -108,7 +108,11 @@ Federation commands manage application-database grants and peers. Grant create a
 
 ## Configuration
 
-The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
+Evelyn settings live under the `Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration).
+
+### Configuration Precedence
+
+The harness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
 
 1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
 2. **Content-directory settings files** - Settings files provided by the host, when present
@@ -119,11 +123,4 @@ The DevHarness uses [.NET Configuration providers](https://learn.microsoft.com/e
 
 ### File Logging
 
-File logging is disabled by default. To enable it without adding a command-line switch, set `Logging:File:LogLevel:Default` to `Information`, `Warning`, or another desired level in the application-data settings file, an explicit `--settings` file, or an environment variable. The harness creates the configured output directory when file logging is enabled, and each run that emits an enabled log entry gets a timestamped file such as `evelyn-2026-08-09T15-13-19.8860000+02-00.log` in the `Logs` subdirectory of Evelyn's configured data directory. The default data directory is `%LOCALAPPDATA%\Summerdawn.ai\Evelyn`, but `Evelyn:DataDirectory` can point elsewhere. Set `Logging:File:OutputDirectory` to override the logs directory. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom.log" } ] }`. This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.
-
-## Development
-
-- Keep `Program.cs` limited to command registration, configuration loading, and service setup.
-- Keep `CommandHandler` as a thin adapter from raw argument positions to typed core service calls.
-- Put import/download orchestration, run creation/resume logic, and HTTP client wiring in `Summerdawn.Evelyn`, not in the harness.
-- Prefer extending core services over growing command-specific logic in the dev harness.
+File logging is disabled by default. To enable it, set `Logging:File:LogLevel:Default` to `Information`, `Warning`, or another desired level. The configured output directory is created automatically if file logging is enabled, and each run that emits an enabled log entry gets a timestamped file such as `evelyn-2026-08-09T15-13-19.8860000+02-00.log` in the `Logs` subdirectory of Evelyn's configured data directory. The default data directory is `%LOCALAPPDATA%\Summerdawn.ai\Evelyn`, but `Evelyn:DataDirectory` can point elsewhere. Set `Logging:File:OutputDirectory` to override the logs directory. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom.log" } ] }`. This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.

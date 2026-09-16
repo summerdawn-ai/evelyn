@@ -33,7 +33,7 @@ Replace the example paths and values with the real absolute paths and Foundry cr
 To start the API:
 
 ```powershell
-dotnet run --project src/Summerdawn.Evelyn.Api --environment RunWorkingDirectory=C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json
 ```
 
 To run the dev harness:

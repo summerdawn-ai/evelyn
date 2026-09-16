@@ -92,11 +92,19 @@ sequenceDiagram
 
 ## Usage
 
+It is easiest to run the API through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve api
+```
+
+To run the API directly instead:
+
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Api
 ```
 
-The API listens on `http://localhost:5001` by default (configurable in `Properties/launchSettings.json`).
+When run directly, the API listens on `http://localhost:5001` by default (configurable in `Properties/launchSettings.json`).
 
 ### REST
 
@@ -257,7 +265,7 @@ For a follow-up question, the client supplies the returned conversation ID as th
 
 The API loads settings through the normal ASP.NET Core configuration providers. Local settings are loaded automatically from `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, and environment variables can override them.
 
-General Evelyn settings live under the Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration). API-specific settings are documented below.
+General Evelyn settings live under the `Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration). API-specific settings are documented below.
 
 ### Configuration Reference
 
