@@ -21,7 +21,8 @@ public static class Program
         catch (Exception ex)
         {
             using var loggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
-            loggerFactory.CreateLogger("Evelyn").LogError(ex, "Evelyn command failed.");
+            var logger = loggerFactory.CreateLogger(typeof(Program).FullName!);
+            logger.LogError(ex, "Evelyn command failed.");
             return 1;
         }
     }

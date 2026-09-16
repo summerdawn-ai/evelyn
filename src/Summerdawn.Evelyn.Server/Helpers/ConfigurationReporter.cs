@@ -19,7 +19,10 @@ internal static class ConfigurationReporter
             ?? throw new InvalidOperationException("The Server host did not expose a listening URL after startup.");
         var mappings = app.GetEvelynApiMappings();
 
-        var logger = app.Logger;
+        var logger = app.Services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(ConfigurationReporter).FullName!);
+
         logger.LogInformation("Evelyn is listening on {BaseUrl}.", baseUrl);
 
         if (features.HasFlag(ServerFeatures.Dashboard))
@@ -50,10 +53,13 @@ internal static class ConfigurationReporter
             ? configuredMode
             : AuthenticationMode.None;
 
-        app.Logger.LogInformation("Evelyn API authentication mode is {AuthenticationMode}.", authenticationMode);
+        var logger = app.Services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(ConfigurationReporter).FullName!);
+        logger.LogInformation("Evelyn API authentication mode is {AuthenticationMode}.", authenticationMode);
         if (authenticationMode == AuthenticationMode.None)
         {
-            app.Logger.LogWarning("Evelyn API authentication is disabled; the API accepts anonymous normal-surface requests.");
+            logger.LogWarning("Evelyn API authentication is disabled; the API accepts anonymous normal-surface requests.");
         }
     }
 }
