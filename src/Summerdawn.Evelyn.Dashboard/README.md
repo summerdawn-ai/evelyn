@@ -27,7 +27,7 @@ Summerdawn.Evelyn.Dashboard/
 
 ## Usage
 
-It is easiest to run the the API and the Dashboard through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
+It is easiest to run the API and the Dashboard through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
 
 ```bash
 

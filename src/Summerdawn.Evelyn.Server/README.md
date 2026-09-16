@@ -4,7 +4,7 @@ User-facing command-line host for running and operating Evelyn.
 
 ## Overview
 
-A command-line interface that hosts Evaelyn API and dashboard, runs the pipeline, and provides setup and management functionality.
+A command-line interface that hosts Evelyn API and dashboard, runs the pipeline, and provides setup and management functionality.
 
 ### Key Technologies
 
