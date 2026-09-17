@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build-server:
+    name: Build ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: win-arm64
+            os: windows-latest
+          - rid: linux-x64
+            os: ubuntu-latest
+          - rid: linux-arm64
+            os: ubuntu-24.04-arm # not ubuntu-latest, that is x64 only!
+          - rid: osx-x64
+            os: macos-latest
+          - rid: osx-arm64
+            os: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Restore the target RID explicitly.
+      - name: Restore Native dependencies for ${{ matrix.rid }}
+        run: dotnet restore src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -r ${{ matrix.rid }}
+
+      - name: Build Server for ${{ matrix.rid }}
+        run: dotnet publish src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -c Release -r ${{ matrix.rid }} --self-contained --no-restore -p:PublishSingleFile=true -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:NoWarn=IDE0005 -o ./publish/${{ matrix.rid }}
+
+      - name: Package Server for ${{ matrix.rid }} (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cd ./publish/${{ matrix.rid }}
+          Compress-Archive -Path * -DestinationPath ../../evelyn-server-${{ matrix.rid }}.zip -CompressionLevel Optimal
+
+      - name: Package Server for ${{ matrix.rid }} (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cd ./publish/${{ matrix.rid }}
+          zip -r ../../evelyn-server-${{ matrix.rid }}.zip .
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-binaries-${{ matrix.rid }}
+          path: evelyn-server-${{ matrix.rid }}.zip
+          retention-days: 1

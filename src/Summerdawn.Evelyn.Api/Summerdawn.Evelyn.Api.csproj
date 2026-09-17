@@ -20,4 +20,9 @@
     <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(LibraryReference)' == 'true'">
+    <!-- Skip appsettings.*.json when included in another project -->
+    <Content Update="appsettings*.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

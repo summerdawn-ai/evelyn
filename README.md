@@ -93,3 +93,9 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http:
 ```
 
 Start the API first, then the dashboard.
+
+## Packaging and Publishing
+
+The [release workflow](.github/workflows/release.yml) builds self-contained, single-file Server binaries for Windows, Linux, and macOS and uploads them as workflow artifacts. Each binary embeds the published Blazor WebAssembly dashboard and preserves its fingerprinted assets, so browsers load changed dashboard files after upgrades.
+
+Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work, while the embedded Blazor WebAssembly payload limits the practical size reduction.

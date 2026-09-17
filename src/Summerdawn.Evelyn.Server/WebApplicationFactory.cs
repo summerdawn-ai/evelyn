@@ -22,14 +22,20 @@ internal static class WebApplicationFactory
     /// <returns>The configured web application.</returns>
     internal static WebApplication Build(ServerFeatures features, int port, string[] settings, bool noDefaultSettings, bool verbose, string? apiBaseUrl)
     {
-        var builder = WebApplication.CreateBuilder();
+        // Static content is deployed beside the executable or extracted beside bundled assemblies, never in the caller's working directory.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+        });
         builder.WebHost.UseUrls($"http://localhost:{port}");
 
+#if !EVELYN_SINGLE_FILE
         // The dashboard is a referenced WebAssembly project. Its static assets
         // are described by the Server's generated static-web-assets manifest,
         // which must be enabled when this host is created outside the normal
         // ASP.NET project template.
         builder.WebHost.UseStaticWebAssets();
+#endif
 
         builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
 
@@ -55,7 +61,9 @@ internal static class WebApplicationFactory
             // Provide the API base URL before static-asset endpoints can short-circuit the request.
             app.UseDynamicAppSettings(apiBaseUrl);
 
+#if !EVELYN_SINGLE_FILE
             app.MapStaticAssets().ShortCircuit();
+#endif
             app.MapFallbackToFile("index.html");
         }
 
