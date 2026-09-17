@@ -25,8 +25,8 @@ internal static class LoggingBuilderExtensions
             ?? Path.Combine(configuration["Evelyn:DataDirectory"] ?? EvelynOptions.DefaultDataDirectory, "Logs");
         string defaultLogFilePath = $"evelyn-{DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture).Replace(':', '-')}.log";
 
-if (Enum.TryParse<LogLevel>(configuration["Logging:File:LogLevel:Default"], ignoreCase: true, out var fileLogLevel)
-    && fileLogLevel != LogLevel.None)
+        if (Enum.TryParse<LogLevel>(configuration["Logging:File:LogLevel:Default"], ignoreCase: true, out var fileLogLevel)
+            && fileLogLevel != LogLevel.None)
         {
             Directory.CreateDirectory(outputDirectory);
             logging.AddFile(options =>
