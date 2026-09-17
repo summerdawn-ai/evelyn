@@ -24,10 +24,6 @@ jobs:
             os: ubuntu-latest
           - rid: linux-arm64
             os: ubuntu-24.04-arm # not ubuntu-latest, that is x64 only!
-          - rid: osx-x64
-            os: macos-latest
-          - rid: osx-arm64
-            os: macos-latest
 
     steps:
       - name: Checkout code
@@ -39,11 +35,14 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       # Restore the target RID explicitly.
-      - name: Restore Native dependencies for ${{ matrix.rid }}
-        run: dotnet restore src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -r ${{ matrix.rid }}
+      - name: Restore Native Single-File dependencies for ${{ matrix.rid }}
+        run: dotnet restore src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -r ${{ matrix.rid }} -p:PublishSingleFile=true
+
+      - name: Restore Dashboard dependencies
+        run: dotnet restore src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj
 
       - name: Build Server for ${{ matrix.rid }}
-        run: dotnet publish src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -c Release -r ${{ matrix.rid }} --self-contained --no-restore -p:PublishSingleFile=true -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:NoWarn=IDE0005 -o ./publish/${{ matrix.rid }}
+        run: dotnet publish src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -c Release -r ${{ matrix.rid }} --self-contained --no-restore -m:1 -p:PublishSingleFile=true -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:NoWarn=IDE0005 -o ./publish/${{ matrix.rid }}
 
       - name: Package Server for ${{ matrix.rid }} (Windows)
         if: runner.os == 'Windows'
