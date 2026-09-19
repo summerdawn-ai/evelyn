@@ -667,7 +667,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     private static InteractionEnrichmentWorker CreateInteractionWorker(IServiceProvider services, IContactManager contactManager) =>
         ActivatorUtilities.CreateInstance<InteractionEnrichmentWorker>(services, contactManager);
 
-    #region Stats helpers
+    #region Stats Helpers
 
     /// <summary>
     /// Increments an integer counter in the per-run statistics map.

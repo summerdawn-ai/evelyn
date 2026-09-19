@@ -93,7 +93,7 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddEvelynServices_RegistersNamedAgentProvidersFromProvidersSection()
+    public void AddEvelynServices_RegistersConfiguredAgentProviderRegistry()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -125,16 +125,8 @@ public sealed class ServiceCollectionExtensionsTests
 
         var chatClientFactory = provider.GetRequiredService<ChatClientFactory>();
 
-        Assert.Contains("interactive-provider", chatClientFactory.ProviderKeys);
-        Assert.Contains("pipeline-provider", chatClientFactory.ProviderKeys);
-        Assert.Contains("foundry-project-provider", chatClientFactory.ProviderKeys);
-        Assert.Contains(AgentType.Interactive, chatClientFactory.AgentTypeKeys);
-        Assert.Contains(AgentType.Pipeline, chatClientFactory.AgentTypeKeys);
-        Assert.NotNull(chatClientFactory.GetOpenAIClient("interactive-provider"));
-        Assert.NotNull(chatClientFactory.GetOpenAIClient("pipeline-provider"));
-        Assert.NotNull(chatClientFactory.GetOpenAIClient("foundry-project-provider"));
-        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Interactive));
-        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Pipeline));
+        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Interactive, "gpt-4.1"));
+        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Pipeline, "gpt-5-mini"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 

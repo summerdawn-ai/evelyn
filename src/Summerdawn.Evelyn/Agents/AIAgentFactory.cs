@@ -5,6 +5,7 @@ using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents.Middleware;
 using Summerdawn.Evelyn.Agents.Tools;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Agents;
 
@@ -19,7 +20,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// Configured prompt additions are loaded immediately before an agent run and passed as system
 /// messages. This keeps application and request data current without rebuilding long-lived agents.
 /// </remarks>
-public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAgentFactory
+public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions<AgentOptions> agentOptions) : IAIAgentFactory
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -75,8 +76,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
             .Select(toolKey => Tools[toolKey](scopedServices))
             .ToArray();
 
-        var chatClient = chatClientFactory.CreateChatClient(config.Type);
-        var typeConfig = chatClientFactory.GetAgentType(config.Type);
+        var typeConfig = agentOptions.Value.Types[config.Type];
+        var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
         // The framework sends handled tool exceptions back to the model so it can retry,
         // but logs each failed attempt at Error.
@@ -136,5 +137,10 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory) : IAIAge
         var file = JsonSerializer.Deserialize<AgentsFileConfig>(json, JsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize agents.json.");
         return file.Agents.ToDictionary(a => a.Key, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private sealed record AgentsFileConfig
+    {
+        public required AgentConfig[] Agents { get; init; }
     }
 }
