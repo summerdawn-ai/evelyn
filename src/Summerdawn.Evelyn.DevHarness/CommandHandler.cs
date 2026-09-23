@@ -5,7 +5,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database;
@@ -26,10 +25,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-    };
-    private static readonly JsonSerializerOptions CompactJsonOptions = new(JsonOptions)
-    {
-        WriteIndented = false,
     };
 
     /// <summary>
@@ -450,23 +445,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         {
             Console.WriteLine($"{key}={value}");
         }
-    }
-
-    /// <summary>
-    /// Sends a message to the Evelyn assistant agent and prints the response.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task AssistantAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        string question = GetTypedArgument<string>(arguments, 0);
-        string? conversationId = GetOptionalStringArgument(arguments, 1);
-        var response = await services.GetRequiredService<AssistantService>().AskAsync(question, conversationId, cancellationToken);
-        Console.WriteLine($"answer: \"{response.Answer}\"");
-        Console.WriteLine($"conversation_id: {response.ConversationId}");
-        Console.WriteLine($"usage: {JsonSerializer.Serialize(response.Usage, CompactJsonOptions)}");
     }
 
     /// <summary>

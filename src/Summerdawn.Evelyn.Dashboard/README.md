@@ -62,10 +62,12 @@ Conversation history is lost when you clear the browser's saved site data. Openi
 
 ## Configuration
 
+These are browser-application settings, not Evelyn host settings. Blazor WebAssembly loads them from the static `wwwroot/appsettings.json` files in the browser. They are not read from Evelyn's local application-data settings or from host environment variables. When the Server CLI hosts the dashboard, it supplies the browser settings dynamically for that invocation.
+
 | Key | Default | Description |
 |---|---|---|
 | `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
 
-By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in `appsettings.json` to point at a separate API instance.
+By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in the dashboard's browser `appsettings.json` to point at a separate API instance.
 
 For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.

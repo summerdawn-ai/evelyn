@@ -12,7 +12,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         string? username = UsernameFromProfileUrl(profileUrl);
         if (string.IsNullOrWhiteSpace(username))
@@ -38,7 +38,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
     /// Returns a tombstone result (non-null with null Profile) for a definitive 404 from the API.
     /// Returns null only when the JSON cannot be parsed at all (treats as transient failure).
     /// </summary>
-    private static LinkedInProfileClientResult? TryMapResult(string profileUrl, string responseJson)
+    private static LinkedInProfileResult? TryMapResult(string profileUrl, string responseJson)
     {
         try
         {
@@ -52,7 +52,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
             // Treat this as a definitive tombstone so callers can cache the negative result.
             if (response.Status == 404 || response.Data is null)
             {
-                return new LinkedInProfileClientResult(null, responseJson, SourceKind);
+                return new LinkedInProfileResult(null, responseJson, SourceKind);
             }
 
             var data = response.Data;
@@ -76,7 +76,7 @@ public sealed class LinkdApiLinkedInProfileClient(HttpClient httpClient, string 
                 data.Industry?.Name?.Trim(),
                 positions);
 
-            return new LinkedInProfileClientResult(profile, responseJson, SourceKind);
+            return new LinkedInProfileResult(profile, responseJson, SourceKind);
         }
         catch (JsonException)
         {

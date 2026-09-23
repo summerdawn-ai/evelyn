@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +5,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.App;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
@@ -19,11 +19,6 @@ namespace Summerdawn.Evelyn.Agents.Tools;
 /// </remarks>
 internal static class AskAnotherAgentToolHandler
 {
-    /// <summary>
-    /// Identifies the named <see cref="HttpClient"/> used for outbound peer A2A calls.
-    /// </summary>
-    internal const string PeerHttpClientName = "evelyn-peer-a2a";
-
     private static readonly JsonSerializerOptions ResponseSerializerOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>
@@ -32,7 +27,7 @@ internal static class AskAnotherAgentToolHandler
     internal static AIFunction Create(IServiceProvider services)
     {
         var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynAppDbContext>>();
-        var httpClientFactory = services.GetRequiredService<IHttpClientFactory>();
+        var a2aClient = services.GetRequiredService<A2AClient>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(AskAnotherAgentToolHandler)) ?? NullLogger.Instance;
 
         async Task<string> AskAnotherAgent(string agentName, string question, string? conversationId = null, CancellationToken cancellationToken = default)
@@ -55,31 +50,7 @@ internal static class AskAnotherAgentToolHandler
 
             logger.LogInformation("Asking external agent {PeerName} at {PeerEndpoint} one question.", match.Name, match.EndpointUrl);
 
-            var httpClient = httpClientFactory.CreateClient(PeerHttpClientName);
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"{match.EndpointUrl.TrimEnd('/')}/message:send")
-            {
-                Content = JsonContent.Create(new
-                {
-                    message = new
-                    {
-                        messageId = Guid.NewGuid().ToString("N"),
-                        role = "ROLE_USER",
-                        contextId = conversationId,
-                        parts = new[] { new { kind = "text", text = question } },
-                    },
-                }),
-            };
-            request.Headers.Add("X-Api-Key", match.ApiKey);
-
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            string body = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                logger.LogWarning("External agent {PeerName} returned status {StatusCode}.", match.Name, (int)response.StatusCode);
-                throw new InvalidOperationException($"The agent of '{match.Name}' rejected the request with status {(int)response.StatusCode}.");
-            }
-
-            var peerResponse = ExtractResponse(body);
+            var peerResponse = await a2aClient.AskAsync(match.EndpointUrl, match.ApiKey, question, conversationId, cancellationToken);
             return JsonSerializer.Serialize(new { agent = match.Name, answer = peerResponse.Answer, peerResponse.ConversationId }, ResponseSerializerOptions);
         }
 
@@ -87,37 +58,4 @@ internal static class AskAnotherAgentToolHandler
         return AIFunctionFactory.Create(AskAnotherAgent, name: "ask_another_agent", description: description);
     }
 
-    /// <summary>
-    /// Extracts the response text and conversation identifier from an A2A message response.
-    /// </summary>
-    private static PeerResponse ExtractResponse(string responseBody)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(responseBody);
-            if (document.RootElement.TryGetProperty("message", out var message) &&
-                message.TryGetProperty("parts", out var parts) &&
-                parts.ValueKind == JsonValueKind.Array)
-            {
-                string text = string.Join(
-                    Environment.NewLine,
-                    parts.EnumerateArray()
-                        .Where(part => part.TryGetProperty("text", out _))
-                        .Select(part => part.GetProperty("text").GetString()));
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    string? conversationId = message.TryGetProperty("contextId", out var contextId) ? contextId.GetString() : null;
-                    return new(text, conversationId);
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // A non-JSON body is still useful to the model as raw text.
-        }
-
-        return new(responseBody, null);
-    }
-
-    private sealed record PeerResponse(string Answer, string? ConversationId);
 }

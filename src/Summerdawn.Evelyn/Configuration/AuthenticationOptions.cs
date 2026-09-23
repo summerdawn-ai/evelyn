@@ -1,12 +1,12 @@
-namespace Summerdawn.Evelyn.Api.Configuration;
+namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents authentication settings for the API host.
+/// Represents authentication settings for an HTTP endpoint.
 /// </summary>
 public sealed class AuthenticationOptions
 {
     /// <summary>
-    /// Gets or sets the authentication mode for the normal API surfaces.
+    /// Gets or sets the authentication mode.
     /// </summary>
     public AuthenticationMode Mode { get; set; }
 

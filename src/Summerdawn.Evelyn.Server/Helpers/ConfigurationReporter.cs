@@ -1,5 +1,5 @@
-using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.DependencyInjection;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Server;
 

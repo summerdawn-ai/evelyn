@@ -1,8 +1,8 @@
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 
 using Microsoft.EntityFrameworkCore;
 
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.App;
 
 namespace Summerdawn.Evelyn.Federation;
@@ -10,13 +10,8 @@ namespace Summerdawn.Evelyn.Federation;
 /// <summary>
 /// Manages federation grants and validates federation peers against their remote policy endpoint.
 /// </summary>
-public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IHttpClientFactory httpClientFactory, ILogger<FederationService> logger)
+public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbContextFactory, A2AClient a2aClient, ILogger<FederationService> logger)
 {
-    /// <summary>
-    /// Identifies the named client used to validate peer federation policies.
-    /// </summary>
-    public const string PeerValidationHttpClientName = "evelyn-federation-peer-validation";
-
     /// <summary>
     /// Lists federation grants.
     /// </summary>
@@ -145,6 +140,21 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
     }
 
     /// <summary>
+    /// Gets one federation peer by its case-insensitive friendly name.
+    /// </summary>
+    /// <param name="name">The peer name.</param>
+    /// <param name="cancellationToken">The token used to cancel the database operation.</param>
+    /// <returns>The peer details, including its API key, or <see langword="null" /> when it does not exist.</returns>
+    public async Task<FederationPeerResponse?> GetPeerByNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        string normalizedName = RequireText(name, nameof(name));
+        await using var dbContext = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var peer = await dbContext.FederationPeers.AsNoTracking()
+            .SingleOrDefaultAsync(item => EF.Functions.Collate(item.Name, "NOCASE") == normalizedName, cancellationToken);
+        return peer is null ? null : ToResponse(peer);
+    }
+
+    /// <summary>
     /// Creates a federation peer after validating its endpoint and API key unless validation is skipped.
     /// </summary>
     /// <param name="request">The peer name, endpoint, API key, and validation behavior to save.</param>
@@ -226,18 +236,17 @@ public sealed class FederationService(IDbContextFactory<EvelynAppDbContext> dbCo
 
     private async Task<string> ValidatePeerAsync(string peerName, string endpointUrl, string apiKey, CancellationToken cancellationToken)
     {
-        var httpClient = httpClientFactory.CreateClient(PeerValidationHttpClientName);
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{endpointUrl}/policy");
-        request.Headers.Add("X-Api-Key", apiKey);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        FederationPolicyResponse policy;
+        try
         {
-            logger.LogWarning("Could not validate federation peer {FederationPeerName} because its policy endpoint returned status {StatusCode}.", peerName,
-                (int)response.StatusCode);
-            throw new ArgumentException($"The federation peer '{peerName}' rejected its policy validation request with status {(int)response.StatusCode}.");
+            policy = await a2aClient.GetPolicyAsync(endpointUrl, apiKey, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Could not validate federation peer {FederationPeerName} because its policy endpoint request failed.", peerName);
+            throw new ArgumentException($"The federation peer '{peerName}' rejected its policy validation request.", exception);
         }
 
-        var policy = await response.Content.ReadFromJsonAsync<FederationPolicyResponse>(cancellationToken);
         if (policy is null || string.IsNullOrWhiteSpace(policy.Name) || string.IsNullOrWhiteSpace(policy.PolicyText))
         {
             logger.LogWarning("Could not validate federation peer {FederationPeerName} because its policy endpoint returned no usable policy.", peerName);

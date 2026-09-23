@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 
+using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Federation;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
@@ -18,6 +20,54 @@ public sealed class FederationServiceTests
             () => service.CreateGrantAsync(new CreateFederationGrantRequest("charlie", "Interactions only.")));
 
         Assert.Contains("grant named 'charlie' already exists", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetPeerByNameAsync_WithDifferentCase_ReturnsPeer()
+    {
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
+        var service = CreateService(
+            fixture,
+            new StubHttpMessageHandler(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = CreateJsonContent("""{"name":"This Evelyn","policyText":"Contacts only."}"""),
+                },
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = CreateJsonContent("""{"name":"This Evelyn","policyText":"Contacts only."}"""),
+                }));
+        var created = await service.CreatePeerAsync(
+            new CreateFederationPeerRequest("Nathan", "https://nathan.example/api/a2a/federation", "peer-key"));
+
+        var peer = await service.GetPeerByNameAsync("nAtHaN");
+
+        Assert.NotNull(peer);
+        Assert.Equal(created.Id, peer.Id);
+        Assert.Equal("Nathan", peer.Name);
+    }
+
+    [Fact]
+    public async Task CreatePeerAsync_WithCaseInsensitiveDuplicateName_ThrowsClearConflict()
+    {
+        await using var fixture = await AppDatabaseFixture.CreateAsync();
+        var service = CreateService(
+            fixture,
+            new StubHttpMessageHandler(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = CreateJsonContent("""{"name":"This Evelyn","policyText":"Contacts only."}"""),
+                },
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = CreateJsonContent("""{"name":"This Evelyn","policyText":"Contacts only."}"""),
+                }));
+        await service.CreatePeerAsync(new CreateFederationPeerRequest("Sam", "https://sam.example/api/a2a/federation", "first-key"));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CreatePeerAsync(new CreateFederationPeerRequest("sam", "https://sam.example/api/a2a/federation", "second-key")));
+
+        Assert.Contains("peer named 'sam' already exists", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -95,18 +145,12 @@ public sealed class FederationServiceTests
     }
 
     private static FederationService CreateService(AppDatabaseFixture fixture, HttpMessageHandler? handler = null) =>
-        new(fixture.CreateDbContextFactory(), new StubHttpClientFactory(new HttpClient(handler ?? new StubHttpMessageHandler())
-        {
-            BaseAddress = new Uri("https://localhost"),
-        }), NullLogger<FederationService>.Instance);
+        new(fixture.CreateDbContextFactory(),
+            new A2AClient(new HttpClient(handler ?? new StubHttpMessageHandler()), Options.Create(new RemoteOptions())),
+            NullLogger<FederationService>.Instance);
 
     private static StringContent CreateJsonContent(string content) =>
         new(content, MediaTypeHeaderValue.Parse("application/json"));
-
-    private sealed class StubHttpClientFactory(HttpClient httpClient) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => httpClient;
-    }
 
     private sealed class StubHttpMessageHandler(params HttpResponseMessage[] responses) : HttpMessageHandler
     {

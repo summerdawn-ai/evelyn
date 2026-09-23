@@ -5,9 +5,9 @@ using Microsoft.Agents.AI.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Api.DependencyInjection;

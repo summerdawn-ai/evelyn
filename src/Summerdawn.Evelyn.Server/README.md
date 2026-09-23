@@ -13,6 +13,8 @@ A command-line interface that hosts Evelyn API and dashboard, runs the pipeline,
 
 ## Usage
 
+### Init
+
 Initialize the default local data directory, including missing databases and a minimal settings file:
 
 ```bash
@@ -30,6 +32,39 @@ When initialization uses `--directory`, supply `--settings C:\EvelynData\appsett
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve --settings C:\EvelynData\appsettings.json
 ```
+
+### Config
+
+Manage the external settings file with non-interactive commands. Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- config provider add OpenRouter --type chat --base-url https://openrouter.ai/api/v1 --api-key <secret>
+dotnet run --project src/Summerdawn.Evelyn.Server -- config connector add microsoft --user-id mailbox@example.com --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>
+dotnet run --project src/Summerdawn.Evelyn.Server -- config connector update linkedin --access-token <secret>
+dotnet run --project src/Summerdawn.Evelyn.Server -- config user update --email-addresses me@example.com %@example.com --names "Example User"
+```
+
+Provider, agent, and connector resources support `list`, `show`, `add`, `update`, and `remove` as applicable. Agent roles also support `add` and `remove` so a no-default-settings deployment can define its own roles. `show` and `list` redact API keys, access tokens, and all credential values.
+
+### Health
+
+Verify all configured providers and connectors without importing or changing data:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- health
+```
+
+Verify one configured integration:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- health provider Foundry
+dotnet run --project src/Summerdawn.Evelyn.Server -- health connector microsoft
+dotnet run --project src/Summerdawn.Evelyn.Server -- health agent pipeline
+```
+
+Missing optional connectors are reported as not configured during aggregate health checks. A named health check fails when its target is absent, incomplete, or cannot authenticate.
+
+### Serve
 
 Run the API and dashboard on one host:
 
@@ -54,36 +89,35 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve --port 1234
 
 Supply an explicit configuration file with `--settings <path>`. The Server reports the selected listening URL and the discovered API endpoints after startup.
 
-### Health
+### Ask
 
-Verify all configured providers and connectors without importing or changing data:
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- health
-```
-
-Verify one configured integration:
+Ask the local assistant, or continue a conversation using the ID in the logged response:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- health provider Foundry
-dotnet run --project src/Summerdawn.Evelyn.Server -- health connector microsoft
-dotnet run --project src/Summerdawn.Evelyn.Server -- health agent pipeline
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who did I meet last week?"
 ```
 
-Missing optional connectors are reported as not configured during aggregate health checks. A named health check fails when its target is absent, incomplete, or cannot authenticate.
-
-### Config
-
-Manage the external settings file with non-interactive commands. Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
+For follow-ups, use the conversation id from a previous response:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- config provider add OpenRouter --type chat --base-url https://openrouter.ai/api/v1 --api-key <secret>
-dotnet run --project src/Summerdawn.Evelyn.Server -- config connector add microsoft --user-id mailbox@example.com --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>
-dotnet run --project src/Summerdawn.Evelyn.Server -- config connector update linkedin --access-token <secret>
-dotnet run --project src/Summerdawn.Evelyn.Server -- config user update --email-addresses me@example.com %@example.com --names "Example User"
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "What else happened then?" --conversation-id "conv_..."
 ```
 
-Provider, agent, and connector resources support `list`, `show`, `add`, `update`, and `remove` as applicable. Agent roles also support `add` and `remove` so a no-default-settings deployment can define its own roles. `show` and `list` redact API keys, access tokens, and all credential values.
+To ask a designated remote Evelyn instance, set the remote A2A endpoint and authentication in the same session:
+
+```bash
+export Evelyn__Remote__Endpoint="https://evelyn.example/api/a2a"
+export Evelyn__Remote__Authentication__Mode=ApiKey
+export Evelyn__Remote__Authentication__ApiKey="<remote-api-key>"
+
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who knows Sam?" --remote
+```
+
+To ask an already configured federation peer, refer to it by name. The peer must be configured locally and accessible at its federation A2A endpoint:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who works in AI?" --peer Nathan
+```
 
 ## Configuration
 
