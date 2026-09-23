@@ -7,12 +7,21 @@ namespace Summerdawn.Evelyn.Server;
 /// </summary>
 internal abstract class ServerCommandBase
 {
-    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Additional settings files, applied in argument order.")]
+    /// <summary>
+    /// Gets or sets settings file paths, applied in argument order instead of the local application-data settings file.
+    /// </summary>
+    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Settings files, applied in argument order. Defaults to the local application-data appsettings.json.")]
     public string[] Settings { get; set; } = [];
 
+    /// <summary>
+    /// Gets or sets whether embedded default settings are skipped.
+    /// </summary>
     [CliOption(Description = "Skip loading the embedded default settings.")]
     public bool NoDefaultSettings { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether verbose logging is enabled.
+    /// </summary>
     [CliOption(Description = "Enable verbose logging.")]
     public bool Verbose { get; set; }
 }

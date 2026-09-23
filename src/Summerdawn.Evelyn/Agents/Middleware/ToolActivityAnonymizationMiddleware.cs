@@ -5,7 +5,7 @@ using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents.Tools;
 
-namespace Summerdawn.Evelyn.Agents;
+namespace Summerdawn.Evelyn.Agents.Middleware;
 
 /// <summary>
 /// Applies tool-specific anonymizers to agent updates before they reach client-facing protocols.

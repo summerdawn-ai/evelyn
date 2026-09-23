@@ -44,6 +44,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - `tests`
   - [Summerdawn.Evelyn.Tests](tests/Summerdawn.Evelyn.Tests) — tests for the core library and its feature boundaries
   - [Summerdawn.Evelyn.Database.Tests](tests/Summerdawn.Evelyn.Database.Tests) — focused tests for database behavior
+  - [Summerdawn.Evelyn.Server.Tests](tests/Summerdawn.Evelyn.Server.Tests) — tests for the Server CLI and its command handlers
 
 ## Development
 

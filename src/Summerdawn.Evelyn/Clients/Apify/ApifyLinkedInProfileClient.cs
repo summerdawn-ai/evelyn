@@ -17,6 +17,8 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
+    internal HttpClient HttpClient => httpClient;
+
     /// <inheritdoc />
     public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {

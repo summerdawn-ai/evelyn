@@ -9,7 +9,6 @@ using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database;
-using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Conversion;
@@ -43,7 +42,7 @@ internal sealed class CommandHandler(IServiceProvider services)
         string path = GetOptionalTypedArgument<string>(arguments, 0)
             ?? GetConfiguredDatabasePath("raw.db");
         EnsureDatabaseDoesNotExist(path);
-        await ManifestSqlRunner.CreateAsync(path, typeof(SqliteEvelynRawRepository).Namespace!, cancellationToken);
+        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Raw", cancellationToken);
         Console.WriteLine($"Raw database created at: {path}");
     }
 

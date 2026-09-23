@@ -1,0 +1,596 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Summerdawn.Evelyn.Server.Commands;
+
+/// <summary>
+/// Handles persisted configuration commands.
+/// </summary>
+internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
+{
+    #region Provider
+
+    /// <summary>
+    /// Lists persisted providers.
+    /// </summary>
+    internal Task ListProvidersAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Providers"], cancellationToken);
+
+    /// <summary>
+    /// Shows one persisted provider.
+    /// </summary>
+    internal Task ShowProviderAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Providers", name], cancellationToken);
+
+    /// <summary>
+    /// Adds one persisted provider.
+    /// </summary>
+    internal Task AddProviderAsync(string path, string name, string type, string baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions,
+        CancellationToken cancellationToken) => MutateAsync(path, root =>
+        {
+            var providers = Object(root, "Evelyn", "Agents", "Providers");
+            if (providers.ContainsKey(name))
+            {
+                throw new InvalidOperationException($"Provider '{name}' already exists.");
+            }
+
+            providers[name] = Provider(type, baseUrl, apiKey, credential, maxConcurrentSessions);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Updates one persisted provider.
+    /// </summary>
+    internal Task UpdateProviderAsync(string path, string name, string? type, string? baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions,
+        CancellationToken cancellationToken) => MutateAsync(path, root =>
+        {
+            var providers = Object(root, "Evelyn", "Agents", "Providers");
+            var provider = RequiredObject(providers, name, "provider");
+            RequireUpdate(type, baseUrl, apiKey, credential, maxConcurrentSessions);
+            if (type is not null)
+            {
+                provider["Type"] = ProviderType(type);
+            }
+
+            if (baseUrl is not null)
+            {
+                provider["BaseUrl"] = baseUrl;
+            }
+
+            if (apiKey is not null)
+            {
+                provider["ApiKey"] = apiKey;
+            }
+
+            if (credential is { Length: > 0 })
+            {
+                provider["Credential"] = Credential(credential);
+            }
+
+            if (maxConcurrentSessions.HasValue)
+            {
+                provider["MaxConcurrentSessions"] = maxConcurrentSessions.Value;
+            }
+
+            ValidateProvider(provider);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Removes one persisted provider.
+    /// </summary>
+    internal Task RemoveProviderAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        if (!Object(root, "Evelyn", "Agents", "Providers").Remove(name))
+        {
+            throw new InvalidOperationException($"Provider '{name}' does not exist.");
+        }
+    }, cancellationToken);
+
+    #endregion
+
+    #region Agent
+
+    /// <summary>
+    /// Lists persisted agents.
+    /// </summary>
+    internal Task ListAgentsAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Types"], cancellationToken);
+
+    /// <summary>
+    /// Shows one persisted agent.
+    /// </summary>
+    internal Task ShowAgentAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Types", name], cancellationToken);
+
+    /// <summary>
+    /// Adds one persisted agent.
+    /// </summary>
+    internal Task AddAgentAsync(string path, string type, string provider, string model, string? reasoningEffort, string? reasoningOutput, CancellationToken cancellationToken) =>
+        MutateAsync(path, root =>
+        {
+            var agents = Object(root, "Evelyn", "Agents", "Types");
+            if (agents.ContainsKey(type))
+            {
+                throw new InvalidOperationException($"Agent '{type}' already exists.");
+            }
+
+            agents[type] = Agent(provider, model, reasoningEffort, reasoningOutput);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Updates one persisted agent.
+    /// </summary>
+    internal Task UpdateAgentAsync(string path, string type, string? provider, string? model, string? reasoningEffort, string? reasoningOutput, CancellationToken cancellationToken) =>
+        MutateAsync(path, root =>
+        {
+            var agent = RequiredObject(Object(root, "Evelyn", "Agents", "Types"), type, "agent");
+            RequireUpdate(provider, model, reasoningEffort, reasoningOutput);
+            if (provider is not null)
+            {
+                agent["Provider"] = provider;
+            }
+
+            if (model is not null)
+            {
+                agent["Model"] = model;
+            }
+
+            if (reasoningEffort is not null)
+            {
+                agent["ReasoningEffort"] = reasoningEffort;
+            }
+
+            if (reasoningOutput is not null)
+            {
+                agent["ReasoningOutput"] = reasoningOutput;
+            }
+        }, cancellationToken);
+
+    /// <summary>
+    /// Removes one persisted agent.
+    /// </summary>
+    internal Task RemoveAgentAsync(string path, string type, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        if (!Object(root, "Evelyn", "Agents", "Types").Remove(type))
+        {
+            throw new InvalidOperationException($"Agent '{type}' does not exist.");
+        }
+    }, cancellationToken);
+
+    #endregion
+
+    #region User
+
+    /// <summary>
+    /// Updates persisted user identity values.
+    /// </summary>
+    internal Task UpdateUserAsync(string path, string[]? emailAddresses, string[]? names, string[]? profileUrls, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        RequireUpdate(emailAddresses, names, profileUrls);
+        var user = Object(root, "Evelyn", "User");
+        if (emailAddresses is not null)
+        {
+            user["EmailAddresses"] = Array(emailAddresses);
+        }
+
+        if (names is not null)
+        {
+            user["Names"] = Array(names);
+        }
+
+        if (profileUrls is not null)
+        {
+            user["ProfileUrls"] = Array(profileUrls);
+        }
+    }, cancellationToken);
+
+    #endregion
+
+    #region Connector
+
+    /// <summary>
+    /// Lists persisted connectors.
+    /// </summary>
+    internal Task ListConnectorsAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Connectors"], cancellationToken);
+
+    /// <summary>
+    /// Shows one persisted connector.
+    /// </summary>
+    internal Task ShowConnectorAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Connectors", ConnectorName(name)], cancellationToken);
+
+    /// <summary>
+    /// Adds the Microsoft connector.
+    /// </summary>
+    internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, CancellationToken cancellationToken)
+    {
+        return AddConnectorAsync(path, "Microsoft", Connector(("UserId", userId), ("Credential", Credential(credential))), cancellationToken);
+    }
+
+    /// <summary>
+    /// Updates the Microsoft connector.
+    /// </summary>
+    internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[]? credential, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "Microsoft",
+        [("UserId", userId), ("Credential", credential is { Length: > 0 } ? Credential(credential) : null)], cancellationToken);
+
+    /// <summary>
+    /// Adds the LinkedIn connector.
+    /// </summary>
+    internal Task AddLinkedInConnectorAsync(string path, string userId, string accessToken, CancellationToken cancellationToken)
+    {
+        return AddConnectorAsync(path, "LinkedIn", Connector(("UserId", userId), ("AccessToken", accessToken)), cancellationToken);
+    }
+
+    /// <summary>
+    /// Updates the LinkedIn connector.
+    /// </summary>
+    internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "LinkedIn",
+        [("UserId", userId), ("AccessToken", accessToken)], cancellationToken);
+
+    /// <summary>
+    /// Adds the Apify connector.
+    /// </summary>
+    internal Task AddApifyConnectorAsync(string path, string apiKey, string? baseUrl, string? linkedInProfileActor, CancellationToken cancellationToken)
+    {
+        return AddConnectorAsync(path, "Apify", Connector(("ApiKey", apiKey), ("BaseUrl", baseUrl), ("LinkedInProfileActor", linkedInProfileActor)), cancellationToken);
+    }
+
+    /// <summary>
+    /// Updates the Apify connector.
+    /// </summary>
+    internal Task UpdateApifyConnectorAsync(string path, string? apiKey, string? baseUrl, string? linkedInProfileActor, CancellationToken cancellationToken) =>
+        UpdateConnectorAsync(path, "Apify", [("ApiKey", apiKey), ("BaseUrl", baseUrl), ("LinkedInProfileActor", linkedInProfileActor)], cancellationToken);
+
+    /// <summary>
+    /// Removes one persisted connector.
+    /// </summary>
+    internal Task RemoveConnectorAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        string connectorName = ConnectorName(name);
+        if (!Object(root, "Evelyn", "Connectors").Remove(connectorName))
+        {
+            throw new InvalidOperationException($"Connector '{connectorName}' does not exist.");
+        }
+    }, cancellationToken);
+
+    #endregion
+
+    #region Helpers
+
+    /// <summary>
+    /// Adds one named connector object.
+    /// </summary>
+    private async Task AddConnectorAsync(string path, string name, JsonObject connector, CancellationToken cancellationToken) => await MutateAsync(path, root =>
+    {
+        var connectors = Object(root, "Evelyn", "Connectors");
+        if (connectors.ContainsKey(name))
+        {
+            throw new InvalidOperationException($"Connector '{name}' already exists.");
+        }
+
+        connectors[name] = connector;
+    }, cancellationToken);
+
+    /// <summary>
+    /// Updates supplied properties on one named connector object.
+    /// </summary>
+    private async Task UpdateConnectorAsync(string path, string name, (string Name, JsonNode? Value)[] values, CancellationToken cancellationToken)
+    {
+        await MutateAsync(path, root =>
+        {
+            var connector = RequiredObject(Object(root, "Evelyn", "Connectors"), name, "connector");
+            if (!values.Any(value => value.Value is not null))
+            {
+                throw new ArgumentException("Specify at least one value to update.");
+            }
+
+            foreach (var (propertyName, value) in values.Where(value => value.Value is not null))
+            {
+                connector[propertyName] = value;
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Loads, changes, and saves a settings document.
+    /// </summary>
+    private async Task MutateAsync(string path, Action<JsonObject> mutate, CancellationToken cancellationToken)
+    {
+        var root = await LoadAsync(path, cancellationToken);
+        mutate(root);
+        await SaveAsync(path, root, cancellationToken);
+        logger.LogInformation("Updated Evelyn configuration in {SettingsPath}.", path);
+    }
+
+    /// <summary>
+    /// Logs a redacted settings section.
+    /// </summary>
+    private async Task LogSectionAsync(string path, string[] sections, CancellationToken cancellationToken)
+    {
+        var root = await LoadAsync(path, cancellationToken);
+        JsonNode? node = root;
+        foreach (string section in sections)
+        {
+            node = node?[section];
+        }
+
+        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, RedactSecrets(node).ToJsonString(JsonOptions));
+    }
+
+    /// <summary>
+    /// Loads a settings document from disk.
+    /// </summary>
+    private static async Task<JsonObject> LoadAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(path))
+        {
+            return [];
+        }
+
+        await using var stream = File.OpenRead(path);
+        return (await JsonNode.ParseAsync(stream, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken) as JsonObject)
+            ?? throw new InvalidOperationException($"Settings file '{path}' must contain a JSON object.");
+    }
+
+    /// <summary>
+    /// Saves a settings document through a temporary sibling file.
+    /// </summary>
+    private static async Task SaveAsync(string path, JsonObject root, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+        string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporaryPath, root.ToJsonString(JsonOptions), cancellationToken);
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Configures serialized settings document formatting.
+    /// </summary>
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    /// <summary>
+    /// Gets or creates an object at a settings path.
+    /// </summary>
+    private static JsonObject Object(JsonObject root, params string[] path)
+    {
+        var current = root;
+        foreach (string part in path)
+        {
+            current = current[part] as JsonObject ?? (current[part] = new JsonObject()).AsObject();
+        }
+
+        return current;
+    }
+
+    /// <summary>
+    /// Gets a required named object.
+    /// </summary>
+    private static JsonObject RequiredObject(JsonObject root, string name, string kind) =>
+        root[name] as JsonObject ?? throw new InvalidOperationException($"{kind[..1].ToUpperInvariant()}{kind[1..]} '{name}' does not exist.");
+
+    /// <summary>
+    /// Creates a JSON array from string values.
+    /// </summary>
+    private static JsonArray Array(IEnumerable<string> values)
+    {
+        JsonArray result = [];
+        foreach (string value in values)
+        {
+            result.Add(value);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Creates a connector object from supplied properties.
+    /// </summary>
+    private static JsonObject Connector(params (string Name, object? Value)[] values)
+    {
+        JsonObject result = [];
+        foreach (var (name, value) in values.Where(value => value.Value is not null))
+        {
+            result[name] = JsonSerializer.SerializeToNode(value);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Normalizes a connector command name to its settings key.
+    /// </summary>
+    private static string ConnectorName(string name)
+    {
+        if (name.Equals("microsoft", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Microsoft";
+        }
+
+        if (name.Equals("linkedin", StringComparison.OrdinalIgnoreCase))
+        {
+            return "LinkedIn";
+        }
+
+        if (name.Equals("apify", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Apify";
+        }
+
+        throw new ArgumentException($"Unsupported connector '{name}'.");
+    }
+
+    /// <summary>
+    /// Normalizes a provider command type to its settings value.
+    /// </summary>
+    private static string ProviderType(string type)
+    {
+        if (type.Equals("chat", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Chat";
+        }
+
+        if (type.Equals("responses", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Responses";
+        }
+
+        if (type.Equals("foundry-project", StringComparison.OrdinalIgnoreCase))
+        {
+            return "FoundryProject";
+        }
+
+        throw new ArgumentException($"Unsupported provider type '{type}'.");
+    }
+
+    /// <summary>
+    /// Creates a credential object from key-value settings.
+    /// </summary>
+    private static JsonObject Credential(string[] values)
+    {
+        if (values.Length == 0)
+        {
+            throw new ArgumentException("Specify at least one --credential value.");
+        }
+
+        var credential = new JsonObject();
+        foreach (string value in values)
+        {
+            int index = value.IndexOf(':');
+            if (index <= 0 || index == value.Length - 1)
+            {
+                throw new ArgumentException($"Credential '{value}' must use key:value format.");
+            }
+
+            credential[value[..index]] = value[(index + 1)..];
+        }
+
+        return credential;
+    }
+
+    /// <summary>
+    /// Creates a provider object from supplied properties.
+    /// </summary>
+    private static JsonObject Provider(string type, string baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions)
+    {
+        var provider = new JsonObject { ["Type"] = ProviderType(type), ["BaseUrl"] = baseUrl };
+        if (apiKey is not null)
+        {
+            provider["ApiKey"] = apiKey;
+        }
+
+        if (credential is { Length: > 0 })
+        {
+            provider["Credential"] = Credential(credential);
+        }
+
+        if (maxConcurrentSessions.HasValue)
+        {
+            provider["MaxConcurrentSessions"] = maxConcurrentSessions.Value;
+        }
+
+        ValidateProvider(provider);
+        return provider;
+    }
+
+    /// <summary>
+    /// Creates an agent object from supplied properties.
+    /// </summary>
+    private static JsonObject Agent(string provider, string model, string? reasoningEffort, string? reasoningOutput)
+    {
+        var agent = new JsonObject { ["Provider"] = provider, ["Model"] = model };
+        if (reasoningEffort is not null)
+        {
+            agent["ReasoningEffort"] = reasoningEffort;
+        }
+
+        if (reasoningOutput is not null)
+        {
+            agent["ReasoningOutput"] = reasoningOutput;
+        }
+
+        return agent;
+    }
+
+    /// <summary>
+    /// Validates required provider properties for its type.
+    /// </summary>
+    private static void ValidateProvider(JsonObject provider)
+    {
+        string? type = provider["Type"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(provider["BaseUrl"]?.GetValue<string>()))
+        {
+            throw new ArgumentException("Provider type and base URL are required.");
+        }
+
+        if (type is "Chat" or "Responses")
+        {
+            if (string.IsNullOrWhiteSpace(provider["ApiKey"]?.GetValue<string>()))
+            {
+                throw new ArgumentException($"Provider type '{type}' requires an API key.");
+            }
+        }
+        else if (type == "FoundryProject")
+        {
+            if (provider["Credential"] is not JsonObject)
+            {
+                throw new ArgumentException("Provider type 'FoundryProject' requires --credential values.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Requires at least one supplied update value.
+    /// </summary>
+    private static void RequireUpdate(params object?[] values)
+    {
+        if (!values.Any(value => value is not null))
+        {
+            throw new ArgumentException("Specify at least one value to update.");
+        }
+    }
+
+    /// <summary>
+    /// Creates a copy of a JSON value with secret values redacted.
+    /// </summary>
+    internal static JsonNode RedactSecrets(JsonNode? node)
+    {
+        var clone = node?.DeepClone() ?? new JsonObject();
+
+        RedactNode(clone);
+
+        return clone;
+    }
+
+    private static void RedactNode(JsonNode value)
+    {
+        if (value is JsonObject obj)
+        {
+            foreach (var (key, child) in obj.ToArray())
+            {
+                if (key.Equals("ApiKey", StringComparison.OrdinalIgnoreCase)
+                    || key.Equals("AccessToken", StringComparison.OrdinalIgnoreCase)
+                    || key.Equals("Credential", StringComparison.OrdinalIgnoreCase))
+                {
+                    obj[key] = "***";
+                }
+                else if (child is not null)
+                {
+                    RedactNode(child);
+                }
+            }
+        }
+        else if (value is JsonArray array)
+        {
+            foreach (var item in array.Where(item => item is not null))
+            {
+                RedactNode(item!);
+            }
+        }
+    }
+
+    #endregion
+}

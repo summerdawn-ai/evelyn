@@ -1,0 +1,116 @@
+using DotMake.CommandLine;
+
+namespace Summerdawn.Evelyn.Server.Commands;
+
+/// <summary>
+/// Manages configured agent roles.
+/// </summary>
+[CliCommand(Name = "agent", Description = "Manage configured agent roles.", Children = [typeof(ListCommand), typeof(ShowCommand), typeof(AddCommand), typeof(UpdateCommand), typeof(RemoveCommand)])]
+internal sealed class ConfigAgentCommand
+{
+    public void Run(CliContext context) => context.ShowHelp();
+
+    [CliCommand(Name = "list", Description = "List configured agent roles.")]
+    internal sealed class ListCommand : ConfigCommandBase
+    {
+        public Task RunAsync(CliContext context) => RunAsync(context, static (handler, path, cancellationToken) => handler.ListAgentsAsync(path, cancellationToken));
+    }
+
+    [CliCommand(Name = "show", Description = "Show one configured agent role.")]
+    internal sealed class ShowCommand : ConfigCommandBase
+    {
+        /// <summary>
+        /// Gets or sets the agent role to show.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Agent role: Pipeline or Interactive.")]
+        public string AgentType { get; set; } = string.Empty;
+
+        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowAgentAsync(path, AgentType, cancellationToken));
+    }
+
+    [CliCommand(Name = "add", Description = "Add one configured agent role.")]
+    internal sealed class AddCommand : ConfigCommandBase
+    {
+        /// <summary>
+        /// Gets or sets the agent role to add.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Agent role: Pipeline or Interactive.")]
+        public string AgentType { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the configured provider name for this role.
+        /// </summary>
+        [CliOption(Required = true, Description = "Name of the configured provider to use for this agent role.")]
+        public string Provider { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the model name for this role.
+        /// </summary>
+        [CliOption(Required = true, Description = "Model or deployment name to use for this agent role.")]
+        public string Model { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the model reasoning effort hint.
+        /// </summary>
+        [CliOption(Required = false, Description = "Reasoning effort hint passed to the model, for example Low or Medium.")]
+        public string? ReasoningEffort { get; set; }
+
+        /// <summary>
+        /// Gets or sets the reasoning output level.
+        /// </summary>
+        [CliOption(Required = false, Description = "Reasoning output level returned by the provider, for example Summary.")]
+        public string? ReasoningOutput { get; set; }
+
+        public Task RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.AddAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ReasoningOutput, cancellationToken));
+    }
+
+    [CliCommand(Name = "update", Description = "Update one configured agent role.")]
+    internal sealed class UpdateCommand : ConfigCommandBase
+    {
+        /// <summary>
+        /// Gets or sets the agent role to update.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Agent role: Pipeline or Interactive.")]
+        public string AgentType { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Gets or sets the replacement provider name.
+        /// </summary>
+        [CliOption(Required = false, Description = "New name of the configured provider for this agent role.")]
+        public string? Provider { get; set; }
+
+        /// <summary>
+        /// Gets or sets the replacement model name.
+        /// </summary>
+        [CliOption(Required = false, Description = "New model or deployment name for this agent role.")]
+        public string? Model { get; set; }
+
+        /// <summary>
+        /// Gets or sets the replacement reasoning effort hint.
+        /// </summary>
+        [CliOption(Required = false, Description = "New reasoning effort hint passed to the model, for example Low or Medium.")]
+        public string? ReasoningEffort { get; set; }
+
+        /// <summary>
+        /// Gets or sets the replacement reasoning output level.
+        /// </summary>
+        [CliOption(Required = false, Description = "New reasoning output level returned by the provider, for example Summary.")]
+        public string? ReasoningOutput { get; set; }
+
+        public Task RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.UpdateAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ReasoningOutput, cancellationToken));
+    }
+
+    [CliCommand(Name = "remove", Description = "Remove one configured agent role.")]
+    internal sealed class RemoveCommand : ConfigCommandBase
+    {
+        /// <summary>
+        /// Gets or sets the agent role to remove.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Agent role: Pipeline or Interactive.")]
+        public string AgentType { get; set; } = string.Empty;
+
+        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveAgentAsync(path, AgentType, cancellationToken));
+    }
+}
