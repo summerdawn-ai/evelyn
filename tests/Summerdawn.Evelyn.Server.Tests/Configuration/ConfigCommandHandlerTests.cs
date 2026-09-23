@@ -1,0 +1,249 @@
+using System.Text.Json.Nodes;
+
+using Summerdawn.Evelyn.Server.Commands;
+
+namespace Summerdawn.Evelyn.Server.Tests.Configuration;
+
+public sealed class ConfigCommandHandlerTests
+{
+    [Fact]
+    public async Task AddProviderAsync_ChatProvider_WritesConfiguredProvider()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", "chat", "https://openrouter.example/v1", "secret", null, 3, CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "Providers": {
+                    "OpenRouter": {
+                      "Type": "Chat",
+                      "BaseUrl": "https://openrouter.example/v1",
+                      "ApiKey": "secret",
+                      "MaxConcurrentSessions": 3
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateProviderAsync_FoundryProvider_ReplacesOnlySuppliedCredential()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "Providers": {
+                    "Foundry": {
+                      "Type": "FoundryProject",
+                      "BaseUrl": "https://foundry.example",
+                      "Credential": {
+                        "CredentialType": "ClientSecretCredential",
+                        "TenantId": "old"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType:AzureCliCredential", "TenantId:new"], null,
+            CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "Providers": {
+                    "Foundry": {
+                      "Type": "FoundryProject",
+                      "BaseUrl": "https://foundry.example",
+                      "Credential": {
+                        "CredentialType": "AzureCliCredential",
+                        "TenantId": "new"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task AddMicrosoftConnectorAsync_WritesUserAndUntypedCredential()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com",
+            ["CredentialType:ClientSecretCredential", "TenantId:tenant", "ClientId:client", "ClientSecret:secret"], CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Connectors": {
+                  "Microsoft": {
+                    "UserId": "mailbox@example.com",
+                    "Credential": {
+                      "CredentialType": "ClientSecretCredential",
+                      "TenantId": "tenant",
+                      "ClientId": "client",
+                      "ClientSecret": "secret"
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateUserAsync_ReplacesOnlySuppliedArray()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Evelyn": {
+                "User": {
+                  "EmailAddresses": ["old@example.com"],
+                  "Names": ["Old"],
+                  "ProfileUrls": ["https://old.example"]
+                }
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateUserAsync(fixture.Path, ["new@example.com", "%@example.com"], null, null, CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "User": {
+                  "EmailAddresses": ["new@example.com", "%@example.com"],
+                  "Names": ["Old"],
+                  "ProfileUrls": ["https://old.example"]
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task AddProviderAsync_ExistingProvider_ThrowsWithoutChangingSettings()
+    {
+        const string json =
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "Providers": {
+                    "Default": {
+                      "Type": "Chat",
+                      "BaseUrl": "https://example",
+                      "ApiKey": "existing"
+                    }
+                  }
+                }
+              }
+            }
+            """;
+        await using var fixture = await SettingsFixture.CreateAsync(json);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Handler.AddProviderAsync(fixture.Path, "Default", "chat", "https://other", "new", null, null,
+            CancellationToken.None));
+
+        Assert.Equal(Compact(json), Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public void RedactSecrets_RemovesAllCredentialDetails()
+    {
+        var source = JsonNode.Parse(
+            """
+            {
+              "ApiKey": "api-key",
+              "AccessToken": "access-token",
+              "Credential": {
+                "TenantId": "tenant",
+                "ClientSecret": "secret"
+              }
+            }
+            """);
+
+        AssertJsonEqual(
+            """
+            {
+              "ApiKey": "***",
+              "AccessToken": "***",
+              "Credential": "***"
+            }
+            """,
+            Compact(ConfigCommandHandler.RedactSecrets(source)));
+    }
+
+    [Theory]
+    [InlineData("apiKey")]
+    [InlineData("accesstoken")]
+    [InlineData("credential")]
+    public void RedactSecrets_SecretPropertiesWithAlternateCasing_RedactsValue(string propertyName)
+    {
+        var source = new JsonObject
+        {
+            [propertyName] = "secret",
+        };
+
+        var redacted = ConfigCommandHandler.RedactSecrets(source).AsObject();
+
+        Assert.Equal("***", redacted[propertyName]?.GetValue<string>());
+    }
+
+    private static string Compact(string json) => Compact(JsonNode.Parse(json));
+    private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
+    private static void AssertJsonEqual(string expected, string actual) => Assert.Equal(Compact(expected), Compact(actual));
+
+    private sealed class SettingsFixture : IAsyncDisposable
+    {
+        private SettingsFixture(string directory, string path)
+        {
+            Directory = directory;
+            Path = path;
+            Handler = new ConfigCommandHandler(NullLogger<ConfigCommandHandler>.Instance);
+        }
+
+        internal string Directory { get; }
+        internal string Path { get; }
+        internal ConfigCommandHandler Handler { get; }
+
+        internal static async Task<SettingsFixture> CreateAsync(string json)
+        {
+            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"evelyn-config-tests-{Guid.NewGuid():N}");
+            System.IO.Directory.CreateDirectory(directory);
+            string path = System.IO.Path.Combine(directory, "appsettings.json");
+            await File.WriteAllTextAsync(path, json, CancellationToken.None);
+            return new SettingsFixture(directory, path);
+        }
+
+        internal Task<string> ReadAsync() => File.ReadAllTextAsync(Path, CancellationToken.None);
+
+        public ValueTask DisposeAsync()
+        {
+            System.IO.Directory.Delete(Directory, recursive: true);
+            return ValueTask.CompletedTask;
+        }
+    }
+}

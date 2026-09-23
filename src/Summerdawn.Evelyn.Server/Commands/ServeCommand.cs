@@ -1,23 +1,32 @@
 using DotMake.CommandLine;
 
+using Summerdawn.Evelyn.Server.Commands;
+
 namespace Summerdawn.Evelyn.Server;
 
 /// <summary>
 /// Serves the Evelyn API and/or dashboard.
 /// </summary>
 [CliCommand(Name = "serve", Description = "Serve the Evelyn API and/or dashboard.")]
-internal sealed class ServeCommand() : ServeCommandBase(ServerFeatures.All)
+internal sealed class ServeCommand : ServerCommandBase
 {
+    /// <summary>
+    /// Gets or sets the HTTP listening port.
+    /// </summary>
+    [CliOption(Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+    public int? Port { get; set; }
+
     /// <summary>
     /// Runs the Evelyn API and dashboard together.
     /// </summary>
-    public Task RunAsync(CliContext context) => RunAsync(context, null);
+    public Task RunAsync(CliContext context) =>
+        ServeCommandHandler.ServeAsync(ServerFeatures.All, Port, Settings, NoDefaultSettings, Verbose, null, context.CancellationToken);
 
     /// <summary>
     /// Runs the Evelyn API.
     /// </summary>
     [CliCommand(Name = "api", Description = "Serve only the API.")]
-    internal sealed class ApiCommand() : ServeCommandBase(ServerFeatures.Api)
+    internal sealed class ApiCommand() : CommandBase(ServerFeatures.Api)
     {
         public Task RunAsync(CliContext context) => RunAsync(context, null);
     }
@@ -26,12 +35,32 @@ internal sealed class ServeCommand() : ServeCommandBase(ServerFeatures.All)
     /// Runs the Evelyn dashboard.
     /// </summary>
     [CliCommand(Name = "dashboard", Description = "Serve only the dashboard.")]
-    internal sealed class DashboardCommand() : ServeCommandBase(ServerFeatures.Dashboard)
+    internal sealed class DashboardCommand() : CommandBase(ServerFeatures.Dashboard)
     {
+        /// <summary>
+        /// Gets or sets the separately hosted API base URL.
+        /// </summary>
         [CliOption(Name = "api", Description = "Base URL of the API when the dashboard runs separately.", Required = true)]
         public string ApiBaseUrl { get; set; } = null!;
 
         public Task RunAsync(CliContext context) => RunAsync(context, ApiBaseUrl);
     }
 
+    /// <summary>
+    /// Provides port configuration and execution for Server serve commands.
+    /// </summary>
+    internal abstract class CommandBase(ServerFeatures features) : ServerCommandBase
+    {
+        /// <summary>
+        /// Gets or sets the HTTP listening port.
+        /// </summary>
+        [CliOption(Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+        public int? Port { get; set; }
+
+        /// <summary>
+        /// Builds and runs the selected web surfaces until cancellation.
+        /// </summary>
+        protected Task RunAsync(CliContext context, string? apiBaseUrl) =>
+            ServeCommandHandler.ServeAsync(features, Port, Settings, NoDefaultSettings, Verbose, apiBaseUrl, context.CancellationToken);
+    }
 }

@@ -38,6 +38,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Summerdawn.Evelyn.Server.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
     <ProjectReference Include="..\Summerdawn.Evelyn.Api\Summerdawn.Evelyn.Api.csproj"
                       AdditionalProperties="LibraryReference=true" />

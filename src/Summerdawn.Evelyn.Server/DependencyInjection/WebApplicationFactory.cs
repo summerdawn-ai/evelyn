@@ -1,9 +1,8 @@
 using Summerdawn.Evelyn.Api.DependencyInjection;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
-using Summerdawn.Evelyn.Server.DependencyInjection;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.DependencyInjection;
 
 /// <summary>
 /// Builds one web application containing only the features selected by a Server command.

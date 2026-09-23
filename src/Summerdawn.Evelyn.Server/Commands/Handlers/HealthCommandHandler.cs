@@ -1,0 +1,171 @@
+using Microsoft.Extensions.Options;
+
+using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Health;
+
+namespace Summerdawn.Evelyn.Server.Commands;
+
+/// <summary>
+/// Handles live health checks for configured Evelyn integrations.
+/// </summary>
+internal sealed class HealthCommandHandler(IServiceProvider services, IConfiguration configuration, ILogger<HealthCommandHandler> logger)
+{
+    /// <summary>
+    /// Checks every configured provider and connector.
+    /// </summary>
+    internal async Task CheckAllAsync(CancellationToken cancellationToken)
+    {
+        var failures = new List<string>();
+
+        foreach (var provider in configuration.GetSection("Evelyn:Agents:Providers").GetChildren())
+        {
+            await CheckAsync($"provider {provider.Key}", () => CheckProviderAsync(provider.Key, cancellationToken), failures, cancellationToken);
+        }
+
+        await CheckConfiguredConnectorAsync("Microsoft", cancellationToken, failures);
+        await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken, failures);
+        await CheckConfiguredConnectorAsync("Apify", cancellationToken, failures);
+
+        if (failures.Count > 0)
+        {
+            throw new InvalidOperationException($"Health checks failed for {string.Join(", ", failures)}.");
+        }
+    }
+
+    /// <summary>
+    /// Checks one named provider through every configured agent that uses it.
+    /// </summary>
+    internal async Task CheckProviderAsync(string providerName, CancellationToken cancellationToken)
+    {
+        if (!configuration.GetSection($"Evelyn:Agents:Providers:{providerName}").Exists())
+        {
+            throw new InvalidOperationException($"The provider '{providerName}' is not configured.");
+        }
+
+        var factory = services.GetRequiredService<ChatClientFactory>();
+        var agentOptions = configuration.GetSection("Evelyn:Agents").Get<AgentOptions>()
+            ?? throw new InvalidOperationException("Agent configuration is missing.");
+        var agentTypes = agentOptions.Types
+            .Where(pair => string.Equals(pair.Value.Provider, providerName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (agentTypes.Length == 0)
+        {
+            throw new InvalidOperationException($"Provider '{providerName}' is not assigned to an agent, so its health cannot be checked.");
+        }
+
+        foreach (var agentType in agentTypes)
+        {
+            await factory.CreateChatClient(agentType.Key, agentType.Value.Model).CheckHealthAsync(cancellationToken);
+        }
+
+        logger.LogInformation("Provider {ProviderName} is healthy.", providerName);
+    }
+
+    /// <summary>
+    /// Checks one configured agent.
+    /// </summary>
+    internal async Task CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken)
+    {
+        var agentOptions = configuration.GetSection("Evelyn:Agents").Get<AgentOptions>()
+            ?? throw new InvalidOperationException("Agent configuration is missing.");
+        if (!agentOptions.Types.TryGetValue(agentType, out var typeConfig))
+        {
+            throw new ArgumentException($"No agent type defined for key '{agentType}'.", nameof(agentType));
+        }
+
+        var factory = services.GetRequiredService<ChatClientFactory>();
+        await factory.CreateChatClient(agentType, typeConfig.Model).CheckHealthAsync(cancellationToken);
+        logger.LogInformation("Agent {AgentType} is healthy.", agentType);
+    }
+
+    /// <summary>
+    /// Checks one connector identified by its command-line name.
+    /// </summary>
+    internal Task CheckConnectorAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
+    {
+        "microsoft" => CheckMicrosoftAsync(cancellationToken),
+        "linkedin" => CheckLinkedInAsync(cancellationToken),
+        "apify" => CheckApifyAsync(cancellationToken),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+    };
+
+    /// <summary>
+    /// Checks a connector when it is configured.
+    /// </summary>
+    private async Task CheckConfiguredConnectorAsync(string connectorName, CancellationToken cancellationToken, ICollection<string> failures)
+    {
+        if (!configuration.GetSection($"Evelyn:Connectors:{connectorName}").Exists())
+        {
+            logger.LogInformation("Connector {ConnectorName} is not configured.", connectorName);
+            return;
+        }
+
+        await CheckAsync($"connector {connectorName}", () => CheckConnectorAsync(connectorName, cancellationToken), failures, cancellationToken);
+    }
+
+    /// <summary>
+    /// Checks the Microsoft connector.
+    /// </summary>
+    private async Task CheckMicrosoftAsync(CancellationToken cancellationToken)
+    {
+        var options = services.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
+        if (string.IsNullOrWhiteSpace(options.UserId))
+        {
+            throw new InvalidOperationException("The Microsoft connector is missing its user ID.");
+        }
+
+        await services.GetRequiredService<MicrosoftGraphPageClient>().CheckHealthAsync(options.UserId, cancellationToken);
+        logger.LogInformation("Connector Microsoft is healthy.");
+    }
+
+    /// <summary>
+    /// Checks the LinkedIn connector.
+    /// </summary>
+    private async Task CheckLinkedInAsync(CancellationToken cancellationToken)
+    {
+        var options = services.GetRequiredService<IOptions<LinkedInConnectorOptions>>().Value;
+        if (string.IsNullOrWhiteSpace(options.AccessToken))
+        {
+            throw new InvalidOperationException("The LinkedIn connector is missing its access token.");
+        }
+
+        await services.GetRequiredService<LinkedInDmaPageClient>().CheckHealthAsync(cancellationToken);
+        logger.LogInformation("Connector LinkedIn is healthy.");
+    }
+
+    /// <summary>
+    /// Checks the Apify connector.
+    /// </summary>
+    private async Task CheckApifyAsync(CancellationToken cancellationToken)
+    {
+        if (!configuration.GetSection("Evelyn:Connectors:Apify:ApiKey").Exists())
+        {
+            throw new InvalidOperationException("The Apify connector is missing its API key.");
+        }
+
+        await services.GetRequiredService<ApifyLinkedInProfileClient>().CheckHealthAsync(cancellationToken);
+        logger.LogInformation("Connector Apify is healthy.");
+    }
+
+    /// <summary>
+    /// Records a health-check failure while allowing remaining checks to run.
+    /// </summary>
+    private async Task CheckAsync(string name, Func<Task> check, ICollection<string> failures, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await check();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Health check for {HealthCheckName} failed.", name);
+            failures.Add(name);
+        }
+    }
+}
