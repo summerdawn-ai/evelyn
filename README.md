@@ -40,6 +40,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
   - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI developer surface
+  - [Summerdawn.Evelyn.Server](src/Summerdawn.Evelyn.Server/README.md) — user-facing CLI for hosting, setup, pipeline operations, and assistant questions
 - `docs` — product and architecture reference documents
 - `tests`
   - [Summerdawn.Evelyn.Tests](tests/Summerdawn.Evelyn.Tests) — tests for the core library and its feature boundaries
@@ -65,15 +66,19 @@ dotnet build src/
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
 ```
 
-Example: Ask the assistant agent:
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- assistant --arguments "Who did I email last week?"
-```
-
-See [`src/Summerdawn.Evelyn.DevHarness/README.md`](src/Summerdawn.Evelyn.DevHarness/README.md) for the current command surface.
+See the [DevHarness README](src/Summerdawn.Evelyn.DevHarness/README.md) for development commands.
 
 For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
+
+### Asking Evelyn
+
+To ask the assistant agent, use the Server CLI:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who did I email last week?"
+```
+
+See the [Server README](src/Summerdawn.Evelyn.Server/README.md#ask) for local, remote, and peer questions and conversation follow-ups.
 
 ### Running the API
 

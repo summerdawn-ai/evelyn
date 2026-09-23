@@ -89,6 +89,36 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve --port 1234
 
 Supply an explicit configuration file with `--settings <path>`. The Server reports the selected listening URL and the discovered API endpoints after startup.
 
+### Ask
+
+Ask the local assistant, or continue a conversation using the ID in the logged response:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who did I meet last week?"
+```
+
+For follow-ups, use the conversation id from a previous response:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "What else happened then?" --conversation-id "conv_..."
+```
+
+To ask a designated remote Evelyn instance, set the remote A2A endpoint and authentication in the same session:
+
+```bash
+export Evelyn__Remote__Endpoint="https://evelyn.example/api/a2a"
+export Evelyn__Remote__Authentication__Mode=ApiKey
+export Evelyn__Remote__Authentication__ApiKey="<remote-api-key>"
+
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who knows Sam?" --remote
+```
+
+To ask an already configured federation peer, refer to it by name. The peer must be configured locally and accessible at its federation A2A endpoint:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who works in AI?" --peer Nathan
+```
+
 ## Configuration
 
 Evelyn settings live under the `Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration).

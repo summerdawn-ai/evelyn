@@ -1,3 +1,4 @@
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Server.Commands;
@@ -13,14 +14,41 @@ internal static class ServiceProviderFactory
     /// Builds one configured service provider for a command invocation.
     /// </summary>
     internal static ServiceProvider Build(string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings = false)
+        => Build(Features.Evelyn, settings, noDefaultSettings, verbose, noApplicationDataSettings);
+
+    /// <summary>
+    /// Builds a service provider for a configured remote A2A request without local Evelyn services.
+    /// </summary>
+    internal static ServiceProvider BuildForRemote(string[] settings, bool noDefaultSettings, bool verbose)
+        => Build(Features.A2A, settings, noDefaultSettings, verbose, noApplicationDataSettings: false);
+
+    private static ServiceProvider Build(Features features, string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddEvelynSettings<RootCommand>(noDefaultSettings, noApplicationDataSettings, settings, verbose);
         builder.Logging.AddEvelynLogging(builder.Configuration);
-        builder.Services.AddEvelynServices(builder.Configuration);
+        if (features.HasFlag(Features.Evelyn))
+        {
+            builder.Services.AddEvelynServices(builder.Configuration);
+        }
+
+        if (features.HasFlag(Features.A2A))
+        {
+            builder.Services.Configure<RemoteOptions>(builder.Configuration.GetSection("Evelyn:Remote"));
+            builder.Services.AddHttpClient<A2AClient>();
+        }
+
+        builder.Services.AddTransient<AskCommandHandler>();
         builder.Services.AddTransient<InitCommandHandler>();
         builder.Services.AddTransient<ConfigCommandHandler>();
         builder.Services.AddTransient<HealthCommandHandler>();
         return builder.Services.BuildServiceProvider();
+    }
+
+    [Flags]
+    private enum Features
+    {
+        Evelyn = 1,
+        A2A = 2,
     }
 }

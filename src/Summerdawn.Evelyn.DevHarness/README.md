@@ -76,13 +76,14 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 | `rollup-contact` | `<contact-id>` | Roll up one contact |
 | `attribute-contact` | `<contact-id>` | Single-item validation hook for the attribution worker to inspect inferred first-meeting links without running full batch rollup |
 
-### Assistant and Agents
+### Agent and Client Probes
 
 | Command | Arguments | Description |
 |---|---|---|
-| `assistant` | `"<natural-language message>" [conversationId]` | Send a message to the assistant agent and print its answer plus any returned `conversationId` |
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 | `load-linkedin-profile` | `"<profile-url>"` | Fetch a LinkedIn profile through the cache-backed client and print JSON; returns a cached row when present and only calls the live connector when the Apify connector is configured |
+
+For assistant questions and conversation follow-ups, use the [Server CLI ask command](../Summerdawn.Evelyn.Server/README.md#ask).
 
 ### Admin
 

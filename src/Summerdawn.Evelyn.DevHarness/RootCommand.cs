@@ -206,12 +206,6 @@ internal sealed class RootCommand
     internal sealed class LoadLinkedInProfileCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Sends a message to the assistant.
-    /// </summary>
-    [CliCommand(Name = "assistant", Description = "Send a message to the Evelyn assistant agent and print the response. Args: <question> [conversationId].")]
-    internal sealed class AssistantCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.AssistantAsync(arguments, cancellationToken));
-
-    /// <summary>
     /// Runs a configured agent.
     /// </summary>
     [CliCommand(Name = "run-agent", Description = "Run any configured agent by key against a prompt and print the response. Args: <agent-key> <prompt...>.")]
