@@ -20,7 +20,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
     internal HttpClient HttpClient => httpClient;
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "run-sync-get-dataset-items")
         {
@@ -32,7 +32,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            return new LinkedInProfileClientResult(null, responseJson, SourceKind);
+            return new LinkedInProfileResult(null, responseJson, SourceKind);
         }
 
         if (!response.IsSuccessStatusCode)
@@ -59,7 +59,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
     /// Returns a tombstone result when the actor confirms the profile does not exist.
     /// Returns <see langword="null"/> only when the response cannot be parsed or should be treated as transient.
     /// </summary>
-    private static LinkedInProfileClientResult? TryMapResult(string profileUrl, string responseJson)
+    private static LinkedInProfileResult? TryMapResult(string profileUrl, string responseJson)
     {
         try
         {
@@ -71,14 +71,14 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
 
             if (response.Length == 0)
             {
-                return new LinkedInProfileClientResult(null, responseJson, SourceKind);
+                return new LinkedInProfileResult(null, responseJson, SourceKind);
             }
 
             var profileDto = response[0];
             if (profileDto.Status is >= 400)
             {
                 return profileDto.Status == 404
-                    ? new LinkedInProfileClientResult(null, responseJson, SourceKind)
+                    ? new LinkedInProfileResult(null, responseJson, SourceKind)
                     : null;
             }
 
@@ -105,7 +105,7 @@ public sealed class ApifyLinkedInProfileClient(HttpClient httpClient, ILogger<Ap
                 ResolveIndustry(profileDto),
                 positions);
 
-            return new LinkedInProfileClientResult(profile, responseJson, SourceKind);
+            return new LinkedInProfileResult(profile, responseJson, SourceKind);
         }
         catch (JsonException)
         {

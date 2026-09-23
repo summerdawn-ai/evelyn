@@ -18,7 +18,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// </para>
 /// <list type="bullet">
 /// <item>Cache hit → return the stored result immediately (may have a <see langword="null"/>
-/// <see cref="LinkedInProfileClientResult.Profile"/> for tombstoned 404s).</item>
+/// <see cref="LinkedInProfileResult.Profile"/> for tombstoned 404s).</item>
 /// <item>Cache miss + inner returns <see langword="null"/> → transient failure; return
 /// <see langword="null"/> without writing to the cache.</item>
 /// <item>Cache miss + inner returns a result with a non-<see langword="null"/> profile → store the result,
@@ -36,7 +36,7 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
     private readonly SemaphoreSlim cacheGate = new(1, 1);
 
     /// <inheritdoc />
-    public async Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
+    public async Task<LinkedInProfileResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default)
     {
         await cacheGate.WaitAsync(cancellationToken);
         try
@@ -46,7 +46,7 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
                 .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
             if (cached is not null)
             {
-                return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
+                return new LinkedInProfileResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
             }
         }
         finally
@@ -79,7 +79,7 @@ public sealed class CachingLinkedInProfileClient(EvelynSharedDbContext sharedDbC
                 .SingleOrDefaultAsync(profile => profile.LinkedInProfileUrl == profileUrl, cancellationToken);
             if (cached is not null)
             {
-                return new LinkedInProfileClientResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
+                return new LinkedInProfileResult(DeserializeProfile(cached.ProfileJson), cached.RawResponseJson, cached.SourceKind);
             }
 
             var cachedEntity = await sharedDbContext.LinkedInProfiles

@@ -46,13 +46,15 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 
 ### Clients
 
-Owns external and cache-backed client abstractions. All clients are registered behind interfaces so pipeline stages stay transport-agnostic.
+Owns external and cache-backed clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
 
 - `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
+- `A2AClient` sends questions to configured remote Evelyn A2A endpoints
 
-Microsoft, LinkedIn, and Apify implementation files are grouped in provider folders while remaining in the shared `Summerdawn.Evelyn.Clients` namespace.
+Client types are grouped in physical folders, but remain in the `Summerdawn.Evelyn.Clients` namespace.
+
 
 ### Pipeline
 
@@ -61,6 +63,7 @@ Owns the durable data-processing entry points, result models, pipeline statistic
 - `ImportService` dispatches direct provider imports
 - `ConversionService` rebuilds the derived graph by orchestrating conversion workers
 - `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
+- `PipelineRunner` runs scoped import, conversion, and refinement cycles for the Server CLI
 - `StatsService` reports per-table database totals and pending pipeline work for the development harness
 
 #### Import
@@ -195,6 +198,14 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "LinkedInProfileActor": "harvestapi~linkedin-profile-scraper",
         "ApiKey": "apify_api_123"
       }
+    },
+    // The designated remote Evelyn used by `evelyn ask --remote`
+    "Remote": {
+      "Endpoint": "https://evelyn.example/api/a2a",
+      "Authentication": {
+        "Mode": "ApiKey",
+        "ApiKey": "remote-api-key"
+      }
     }
   }
 }
@@ -288,3 +299,13 @@ The settings in the `Connectors:Apify` section configure the Apify actor used fo
 |BaseUrl|`string` (optional)|Apify actor API base URL. Defaults to `"https://api.apify.com/v2/acts"`|`"https://api.apify.com/v2/acts"`|
 |LinkedInProfileActor|`string` (optional)|Apify actor name for LinkedIn profile scraping. Defaults to `"harvestapi~linkedin-profile-scraper"`|`"harvestapi~linkedin-profile-scraper"`|
 |ApiKey|`string` (required)|Apify API key|`"apify_api_Abc123DefGhi456JklMno789Pqr"`|
+
+#### Remote
+
+The `Remote` section defines the designated remote Evelyn used when a client such as the Server CLI explicitly selects remote execution. Merely configuring this section does not redirect local operations.
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Endpoint|`string` (required for remote use)|Exact HTTP or HTTPS A2A endpoint, without `/message:send`|`"https://evelyn.example/api/a2a"`|
+|Authentication:Mode|`AuthenticationMode`|HTTP endpoint authentication mode: `None` or `ApiKey`|`"ApiKey"`|
+|Authentication:ApiKey|`string` (required when `Mode` is `ApiKey`)|API key sent in the `X-Api-Key` request header|`"remote-api-key"`|

@@ -169,9 +169,9 @@ public sealed class ContactEnrichmentWorkerTests
             SourceEvidence = "seed",
         };
 
-    private sealed class FakeLinkedInProfileClient(LinkedInProfileClientResult? result) : ILinkedInProfileClient
+    private sealed class FakeLinkedInProfileClient(LinkedInProfileResult? result) : ILinkedInProfileClient
     {
-        public Task<LinkedInProfileClientResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default) => Task.FromResult(result);
+        public Task<LinkedInProfileResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default) => Task.FromResult(result);
     }
 
     private sealed class FakeContactEnrichmentProcessor(ContactEnrichmentResult result) : IContactEnrichmentProcessor

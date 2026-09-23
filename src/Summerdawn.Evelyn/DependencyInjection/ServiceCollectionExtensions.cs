@@ -11,7 +11,6 @@ using Microsoft.Extensions.Http.Resilience;
 using Polly;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -37,8 +36,8 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">The service collection to add services to.</param>
     /// <param name="configuration">The configuration section containing Evelyn settings.</param>
-    /// <returns>An <see cref="EvelynServicesBuilder"/> that can apply additional Evelyn-specific registration.</returns>
-    public static EvelynServicesBuilder AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
+    /// <returns>The same service collection so additional services can be chained.</returns>
+    public static IServiceCollection AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
@@ -94,9 +93,9 @@ public static class ServiceCollectionExtensions
             .UseSqlite(BuildSqliteConnectionString(appDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
+        // Register the live Apify client only when credentials are present; the cache wrapper is always available.
         if (!string.IsNullOrWhiteSpace(apifyApiKey))
         {
-            // Register the live Apify client only when credentials are present; the cache wrapper is always available.
             services.AddHttpClient<ApifyLinkedInProfileClient>(client =>
                 {
                     client.BaseAddress = new Uri($"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/", UriKind.Absolute);
@@ -116,8 +115,7 @@ public static class ServiceCollectionExtensions
         // --- Register federation. Hosts supply IFederationContextAccessor when they support federation requests. ---
         services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
         services.AddScoped<FederationService>();
-        services.AddHttpClient(AskAnotherAgentToolHandler.PeerHttpClientName);
-        services.AddHttpClient(FederationService.PeerValidationHttpClientName);
+        services.AddHttpClient<A2AClient>();
 
         // --- Register import clients, auth, and retry policies. ---
         services.AddSingleton<TokenCredential>(_ => options.Connectors.Microsoft.Credential.CreateCredential());
@@ -171,6 +169,7 @@ public static class ServiceCollectionExtensions
 
         // --- Register the assistant and pipeline services. ---
         services.AddScoped<AssistantService>();
+        services.AddSingleton<PipelineRunner>();
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddSingleton<IInteractionFilter, InteractionFilter>();
         services.AddScoped<IContactManager, ContactManager>();
@@ -206,10 +205,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<StatsService>();
         services.AddScoped<RefinementService>();
 
-        return new EvelynServicesBuilder(services);
+        return services;
     }
 
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
-
 }

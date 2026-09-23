@@ -36,4 +36,9 @@ public class EvelynOptions
     /// Gets or sets the refinement configuration.
     /// </summary>
     public RefinementServiceOptions Refinement { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the configured remote Evelyn A2A destination.
+    /// </summary>
+    public RemoteOptions Remote { get; set; } = new();
 }
