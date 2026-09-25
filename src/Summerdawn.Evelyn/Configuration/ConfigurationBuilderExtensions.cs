@@ -12,7 +12,7 @@ public static class ConfigurationBuilderExtensions
     /// Adds Evelyn settings from embedded defaults, application data, and specified settings files.
     /// </summary>
     /// <typeparam name="TMarker">
-    /// The marker type that identifies the assembly containing the embedded settings resources.
+    /// The marker type that identifies the assembly and namespace of the embedded settings resources.
     /// </typeparam>
     /// <param name="configurationBuilder">The configuration builder to update.</param>
     /// <param name="noDefaultSettings">Whether to skip loading embedded default settings.</param>

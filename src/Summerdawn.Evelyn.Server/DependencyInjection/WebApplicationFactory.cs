@@ -36,7 +36,7 @@ internal static class WebApplicationFactory
         builder.WebHost.UseStaticWebAssets();
 #endif
 
-        builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
+        builder.Configuration.AddEvelynSettings<Program.AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
 
         builder.Logging.AddEvelynLogging(builder.Configuration);
 
@@ -85,6 +85,4 @@ internal static class WebApplicationFactory
 
         return app;
     }
-
-    private sealed class AssemblyMarker;
 }

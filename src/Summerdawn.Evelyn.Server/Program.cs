@@ -1,5 +1,7 @@
 using DotMake.CommandLine;
 
+using Summerdawn.Evelyn.Server.Commands;
+
 namespace Summerdawn.Evelyn.Server;
 
 /// <summary>
@@ -26,4 +28,6 @@ public static class Program
             return 1;
         }
     }
+
+    internal sealed class AssemblyMarker;
 }

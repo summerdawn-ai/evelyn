@@ -22,7 +22,7 @@ internal static class ServiceProviderFactory
     internal static ServiceProvider Build(string[] settings, bool noDefaultSettings, bool verbose, bool disableLogging)
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Configuration.AddEvelynSettings<AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
+        builder.Configuration.AddEvelynSettings<Program.AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
 
         if (disableLogging)
         {
@@ -54,6 +54,4 @@ internal static class ServiceProviderFactory
         builder.Services.AddTransient<CommandHandler>();
         return builder.Services.BuildServiceProvider();
     }
-
-    private sealed class AssemblyMarker;
 }
