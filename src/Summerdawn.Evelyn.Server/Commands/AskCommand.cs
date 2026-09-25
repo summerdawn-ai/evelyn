@@ -1,9 +1,8 @@
 using DotMake.CommandLine;
 
-using Summerdawn.Evelyn.Server.Commands;
 using Summerdawn.Evelyn.Server.DependencyInjection;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Asks the local assistant, the configured remote Evelyn, or a named federation peer.

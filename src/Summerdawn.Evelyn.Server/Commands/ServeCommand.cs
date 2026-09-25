@@ -1,8 +1,6 @@
 using DotMake.CommandLine;
 
-using Summerdawn.Evelyn.Server.Commands;
-
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Serves the Evelyn API and/or dashboard.

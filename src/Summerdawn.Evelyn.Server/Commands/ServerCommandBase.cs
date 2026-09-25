@@ -1,6 +1,6 @@
 using DotMake.CommandLine;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Provides configuration options shared by Server commands.
