@@ -80,7 +80,7 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and `ConversionService` runs the conversion workers over the configured raw and derived databases.
+During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and is run individually for each source and resource type.
 
 Conversion owns deterministic fields, source-backed identities, deterministic participations, and imported notes. The workers below each operate on one source-shaped work item and preserve refinement-owned output when they update an existing derived row.
 

@@ -19,7 +19,7 @@ If you want to run the harness in isolation, create a separate settings file in 
 
 ```bash
 # no arguments
-evelyn-dev convert
+evelyn-dev convert-microsoft --arguments email
 
 # arguments plus settings and verbose
 evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json" --verbose
@@ -56,7 +56,6 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 
 | Command | Arguments | Description |
 |---|---|---|
-| `convert` | — | Run the full deterministic conversion pipeline |
 | `convert-microsoft` | `<contacts\|email\|calendar>` | Run conversion for one Microsoft resource |
 | `convert-linkedin` | `<connections\|inbox>` | Run conversion for one LinkedIn resource |
 

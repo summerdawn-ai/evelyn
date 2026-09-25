@@ -10,7 +10,6 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Pipeline;
-using Summerdawn.Evelyn.Pipeline.Conversion;
 using Summerdawn.Evelyn.Pipeline.Import;
 
 using static Summerdawn.Evelyn.DevHarness.ConsoleHelper;
@@ -188,64 +187,15 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs conversion from the raw database into the derived database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task ConvertAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var result = await services.GetRequiredService<ConversionService>().ConvertAsync(cancellationToken);
-
-        WriteKeyValue("contacts_total", result.ContactCount);
-        WriteKeyValue("contact_identities_total", result.ContactIdentityCount);
-        WriteKeyValue("interactions_total", result.InteractionCount);
-        WriteStats(result.Stats);
-    }
-
-    /// <summary>
     /// Runs one Microsoft conversion resource.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        switch (GetTypedArgument<MicrosoftImportResource>(arguments, 0))
-        {
-            case MicrosoftImportResource.Contacts:
-                {
-                    var result = await services.GetRequiredService<MicrosoftContactConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_contacts_total", result.SourceContactCount);
-                    WriteKeyValue("contacts_created", result.CreatedContactCount);
-                    WriteKeyValue("contacts_updated", result.UpdatedContactCount);
-                    WriteKeyValue("contacts_skipped", result.SkippedContactCount);
-                    WriteKeyValue("source_notes_total", result.SourceNoteCount);
-                    return;
-                }
-
-            case MicrosoftImportResource.Email:
-                {
-                    var result = await services.GetRequiredService<MicrosoftEmailConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                    WriteKeyValue("conversations_total", result.ConversationCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
-                }
-
-            case MicrosoftImportResource.Calendar:
-                {
-                    var result = await services.GetRequiredService<MicrosoftEventConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_events_total", result.SourceEventCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
-                }
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported Microsoft conversion resource.");
-        }
+        var resource = GetTypedArgument<MicrosoftImportResource>(arguments, 0);
+        var result = await services.GetRequiredService<ConversionService>().ConvertMicrosoftAsync(resource, cancellationToken);
+        WriteConversionResult(result);
     }
 
     /// <summary>
@@ -255,32 +205,9 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        switch (GetTypedArgument<LinkedInImportResource>(arguments, 0))
-        {
-            case LinkedInImportResource.Connections:
-                {
-                    var result = await services.GetRequiredService<LinkedInConnectionConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_connections_total", result.SourceConnectionCount);
-                    WriteKeyValue("identities_created", result.CreatedIdentityCount);
-                    WriteKeyValue("identities_updated", result.UpdatedIdentityCount);
-                    WriteKeyValue("identities_skipped", result.SkippedIdentityCount);
-                    return;
-                }
-
-            case LinkedInImportResource.Inbox:
-                {
-                    var result = await services.GetRequiredService<LinkedInConversationConversionWorker>().RunAsync(cancellationToken);
-                    WriteKeyValue("source_messages_total", result.SourceMessageCount);
-                    WriteKeyValue("conversations_total", result.ConversationCount);
-                    WriteKeyValue("interactions_created", result.CreatedInteractionCount);
-                    WriteKeyValue("interactions_updated", result.UpdatedInteractionCount);
-                    WriteKeyValue("interactions_skipped", result.SkippedInteractionCount);
-                    return;
-                }
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(arguments), "Unsupported LinkedIn conversion resource.");
-        }
+        var resource = GetTypedArgument<LinkedInImportResource>(arguments, 0);
+        var result = await services.GetRequiredService<ConversionService>().ConvertLinkedInAsync(resource, cancellationToken);
+        WriteConversionResult(result);
     }
 
     /// <summary>
@@ -616,6 +543,14 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     private static void WriteJson<T>(T value) => Console.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
+
+    private static void WriteConversionResult(ConversionResult result)
+    {
+        WriteKeyValue("source_count", result.SourceCount);
+        WriteKeyValue("created_count", result.CreatedCount);
+        WriteKeyValue("updated_count", result.UpdatedCount);
+        WriteKeyValue("skipped_count", result.SkippedCount);
+    }
 
     private static T? GetOptionalTypedArgument<T>(string[] arguments, int index)
     {

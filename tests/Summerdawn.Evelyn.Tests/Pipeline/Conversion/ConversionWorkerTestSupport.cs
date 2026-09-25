@@ -37,6 +37,8 @@ internal static class ConversionWorkerTestSupport
 
     internal sealed class FakeRawRepository : IEvelynRawRepository
     {
+        public List<string> LoadedResources { get; } = [];
+
         public IReadOnlyList<MicrosoftContactRecord> Contacts { get; init; } = [];
 
         public IReadOnlyList<LinkedInConnectionRecord> LinkedInConnections { get; init; } = [];
@@ -53,15 +55,15 @@ internal static class ConversionWorkerTestSupport
 
         public Task MigrateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Contacts);
+        public Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default) => Load("Microsoft contacts", Contacts);
 
-        public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default) => Task.FromResult(LinkedInConnections);
+        public Task<IReadOnlyList<LinkedInConnectionRecord>> LoadLinkedInConnectionsAsync(CancellationToken cancellationToken = default) => Load("LinkedIn connections", LinkedInConnections);
 
-        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(EmailMessages);
+        public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default) => Load("Microsoft email", EmailMessages);
 
-        public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default) => Task.FromResult(LinkedInMessages);
+        public Task<IReadOnlyList<LinkedInMessageRecord>> LoadLinkedInMessagesAsync(CancellationToken cancellationToken = default) => Load("LinkedIn inbox", LinkedInMessages);
 
-        public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => Task.FromResult(CalendarEvents);
+        public Task<IReadOnlyList<MicrosoftEventRecord>> LoadCalendarEventsAsync(CancellationToken cancellationToken = default) => Load("Microsoft calendar", CalendarEvents);
 
         public Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<MicrosoftEmailRecord>>(EmailMessages.Where(message => string.Equals(message.ConversationId, conversationId, StringComparison.OrdinalIgnoreCase)).ToArray());
@@ -80,6 +82,12 @@ internal static class ConversionWorkerTestSupport
             Task.FromResult(LinkedInConnections.FirstOrDefault(connection => string.Equals(connection.ProfileUrl, profileUrl, StringComparison.OrdinalIgnoreCase)));
 
         public Task<IReadOnlyDictionary<string, int>> CountRowsByTableAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
+
+        private Task<IReadOnlyList<T>> Load<T>(string resource, IReadOnlyList<T> rows)
+        {
+            LoadedResources.Add(resource);
+            return Task.FromResult(rows);
+        }
     }
 
 }
