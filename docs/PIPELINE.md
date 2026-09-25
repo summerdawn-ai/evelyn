@@ -23,7 +23,7 @@ This matters because imports overlap, source records change, and not every rerun
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
-- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup. Interaction enrichment, contact enrichment, contact deduplication, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
+- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
 - **Interactive:** Outside the data-processing pipeline, interactive agents read the resulting graph from `derived.db` without mutating pipeline state.
 
 ## Import Stage
@@ -90,11 +90,11 @@ Initial load and incremental update use the same workers but different orchestra
 
 When conversion updates an existing row, it rewrites the deterministic source-backed shape: canonical contact fields, source-owned identities, imported notes, deterministic participations, deterministic event notes or attributes, titles, descriptions, timestamps, provenance fields, `SourceReference`, `SourceVersion`, and the relevant `NeedsEnrichment` marker. What it does not do is overwrite the later-stage LLM output that belongs to refinement. Contact updates leave relationship state and rollup text alone, including `Summary`, `History`, `Relationship`, `RelationshipStrength`, and `LastRollupUtc`. Interaction updates leave refinement-owned `Summary` and filtering decisions alone, including `IsConfidential` and `IsIrrelevant`, while only refreshing the deterministic fields around them. LinkedIn-connection updates likewise do not claim ownership of `ContactIdentity.ContactId`; attaching identities to contacts remains a deduplication responsibility rather than a conversion responsibility.
 
-### Contact Conversion
+### Microsoft Contact Conversion
 
 Contact conversion acts on one raw Microsoft contact at a time and owns the source-backed contact aggregate created from that row.
 
-- **Worker:** `ContactConversionWorker`
+- **Worker:** `MicrosoftContactConversionWorker`
 - **Scope:** one raw Microsoft contact row
 - **Criteria / Eligibility:** every raw Microsoft contact row is considered during a conversion run
 - **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
@@ -102,6 +102,36 @@ Contact conversion acts on one raw Microsoft contact at a time and owns the sour
 - **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
 - **Output:** canonical contact fields, Microsoft-owned identities, imported Microsoft note rows, and any future Microsoft-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
+
+### Microsoft Email Conversation Conversion
+
+Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Microsoft-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
+
+Interaction conversion uses `ContactManager` to reuse an existing participant identity when one already matches the current source evidence, or to create a new interaction-scoped participant identity when the person has not been seen before.
+
+- **Worker:** `MicrosoftEmailConversionWorker`
+- **Scope:** one split email conversation window
+- **Criteria / Eligibility:** every split email conversation window is considered during a conversion run
+- **Input:** the worker's raw email-message batch from `IEvelynRawRepository`, after `EmailConversationSplitter` groups it into inactivity-bounded windows
+- **Loaded Context:** existing email-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants
+- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
+- **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
+- **Post-Condition:** refinement-owned summaries and filtering flags stay intact, previously stored deterministic participations are kept unless the worker can replace them with a current match, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
+
+### Microsoft Event Conversion
+
+Event conversion acts on one raw calendar event at a time and owns the deterministic event interaction built from that source row. It should run after contact conversion so organizer and attendee resolution can reuse the identities already present in the derived graph.
+
+- **Worker:** `MicrosoftEventConversionWorker`
+- **Scope:** one raw calendar event row
+- **Criteria / Eligibility:** every raw calendar event row is considered during a conversion run
+- **Input:** the worker's raw calendar-event batch from `IEvelynRawRepository`
+- **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
+- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
+- **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
+
+Conversion intentionally does **not** decide whether a calendar event is relevant, private, or assistant-visible. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
 ### LinkedIn Connection Conversion
 
@@ -116,21 +146,6 @@ LinkedIn connection conversion acts on one raw LinkedIn connection at a time and
 - **Output:** the standalone LinkedIn identity row itself
 - **Post-Condition:** later deduplication still owns `ContactIdentity.ContactId`; conversion does not reassign identities to contacts here
 
-### Email Conversation Conversion
-
-Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Microsoft-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
-
-Interaction conversion uses `ContactManager` to reuse an existing participant identity when one already matches the current source evidence, or to create a new interaction-scoped participant identity when the person has not been seen before.
-
-- **Worker:** `EmailConversationConversionWorker`
-- **Scope:** one split email conversation window
-- **Criteria / Eligibility:** every split email conversation window is considered during a conversion run
-- **Input:** the worker's raw email-message batch from `IEvelynRawRepository`, after `EmailConversationSplitter` groups it into inactivity-bounded windows
-- **Loaded Context:** existing email-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants
-- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
-- **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
-- **Post-Condition:** refinement-owned summaries and filtering flags stay intact, previously stored deterministic participations are kept unless the worker can replace them with a current match, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
-
 ### LinkedIn Conversation Conversion
 
 LinkedIn conversation conversion follows the same incremental window policy as email conversation conversion, but uses LinkedIn inbox messages and profile-url-based participant resolution.
@@ -143,21 +158,6 @@ LinkedIn conversation conversion follows the same incremental window policy as e
 - **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
 - **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
 - **Post-Condition:** refinement-owned summaries and filtering flags stay intact, existing deterministic participations are only expanded or refreshed when conversion has current evidence, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
-
-### Calendar Event Conversion
-
-Calendar event conversion acts on one raw event at a time and owns the deterministic event interaction built from that source row. It should run after contact conversion so organizer and attendee resolution can reuse the identities already present in the derived graph.
-
-- **Worker:** `CalendarEventConversionWorker`
-- **Scope:** one raw calendar event row
-- **Criteria / Eligibility:** every raw calendar event row is considered during a conversion run
-- **Input:** the worker's raw calendar-event batch from `IEvelynRawRepository`
-- **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
-- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
-- **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
-- **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
-
-Conversion intentionally does **not** decide whether a calendar event is relevant, private, or assistant-visible. Even zero-participant events are kept so refinement can inspect richer context before filtering them out. That avoids dropping broad events such as public meetups or conferences too early, before attribution or rollup has a chance to use them.
 
 ## Refinement Stage
 
@@ -176,23 +176,6 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 - **Output:** updated `Interaction.Summary`, generated interaction topic attributes, added participations, and any newly created or resolved interaction identities needed for those participations
 - **Post-Condition:** the interaction ends in `Filtered` when it is filtered for privacy or irrelevance; otherwise it ends in `Enriched`
 
-### Contact Enrichment
-
-Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
-
-Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
-
-`Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
-
-- **Worker:** `ContactEnrichmentWorker`
-- **Scope:** one derived contact with source-backed profile material
-- **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
-- **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
-- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the derived contact plus cached profile data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
-- **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
-- **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
-
 ### Contact Deduplication
 
 Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are queued alphabetically by display name and processed in parallel up to `Refinement:MaxConcurrentWorkers`; the agent-provider session gate remains the global concurrency authority. Concurrent workers can rarely promote two unresolved identities for the same person before either promotion is visible. That duplicate-promotion race is accepted to avoid serializing independent long-running agent calls.
@@ -207,6 +190,25 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Work:** ask the deduplication processor whether to attach, promote, skip, or delete, with the processor discovering possible target contacts by querying the database; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, leave the identity unresolved for later evidence, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
 - **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
 - **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
+
+### Contact Enrichment
+
+Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
+
+Contact enrichment should run after contact deduplication. Deduplication can attach an unresolved identity to an existing contact or promote it to a new contact, setting `Contact.NeedsEnrichment = 1` for the resulting canonical contact. Running enrichment afterward lets the next contact-enrichment stage process contacts that deduplication has just made eligible.
+
+Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
+
+`Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
+
+- **Worker:** `ContactEnrichmentWorker`
+- **Scope:** one derived contact with source-backed profile material
+- **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
+- **Input:** `contactId`
+- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
+- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the derived contact plus cached profile data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
+- **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
+- **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 
 ### Contact Attribution
 
