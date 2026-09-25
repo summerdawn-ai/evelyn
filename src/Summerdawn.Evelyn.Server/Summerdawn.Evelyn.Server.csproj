@@ -13,13 +13,19 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
+  <!-- Settings for building -->
+  <PropertyGroup>
+    <!-- Don't build in parallel because we have multiple different references to the same project  -->
+    <BuildInParallel>false</BuildInParallel>
+  </PropertyGroup>
+
   <!-- Settings for trimmed/AOT deployment -->
   <PropertyGroup>
     <!-- Disable trimming and AOT for now because EF Core doesn't like it  -->
     <IsAotCompatible>false</IsAotCompatible>
   </PropertyGroup>
 
-  <!-- Properties for publishing -->
+  <!-- Settings for publishing -->
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <!-- The dashboard must be extracted because ASP.NET Core static-file middleware requires physical files -->
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
