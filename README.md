@@ -60,45 +60,29 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 dotnet build src/
 ```
 
+### Running the Server
+
+The Server CLI is the main entry point for most commands, including setup, configuration, health checks, pipeline operations, asking Evelyn, and hosting the API and Dashboard:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server
+```
+
+See the [Server README](src/Summerdawn.Evelyn.Server/README.md) for more information.
+
+For a manual run against the checked-in sample databases, see [tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
+
 ### Running the Dev Harness
+
+The Dev Harness is for internal development commands:
 
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.DevHarness
 ```
 
-See the [DevHarness README](src/Summerdawn.Evelyn.DevHarness/README.md) for development commands.
+See the [DevHarness README](src/Summerdawn.Evelyn.DevHarness/README.md) for more information.
 
-For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
-
-### Asking Evelyn
-
-To ask the assistant agent, use the Server CLI:
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who did I email last week?"
-```
-
-See the [Server README](src/Summerdawn.Evelyn.Server/README.md#ask) for local, remote, and peer questions and conversation follow-ups.
-
-### Running the API
-
-Run the API through the [Server CLI](src/Summerdawn.Evelyn.Server/README.md#usage):
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve api
-```
-
-For a manual run against the checked-in sample databases, see [`tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md`](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
-
-### Running the Dashboard
-
-Run the Dashboard through the [Server CLI](src/Summerdawn.Evelyn.Server/README.md#usage):
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
-```
-
-Start the API first, then the dashboard.
+For a manual run against the checked-in sample databases, see [tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
 
 ## Packaging and Publishing
 

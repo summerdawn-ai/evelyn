@@ -16,12 +16,13 @@ Summerdawn.Evelyn/
 ├── Configuration/         # EvelynOptions and related option types
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
+├── Health/                # Connector and provider health-check extensions
 ├── Helpers/               # Shared contact/identity helpers and heuristics
-├── Security/              # Request-scoped federation authentication contracts
-└── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
-    ├── Import/            # Raw-data acquisition workers and models
-    ├── Conversion/        # Deterministic raw -> derived workers and processors
-    └── Refinement/        # Interaction and contact workers, processors, builders, and models
+├── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
+│   ├── Import/            # Raw-data acquisition workers and models
+│   ├── Conversion/        # Deterministic raw -> derived workers and processors
+│   └── Refinement/        # Interaction and contact workers, processors, builders, and models
+└── Security/              # Request-scoped federation authentication contracts
 ```
 
 ### Key Technologies
