@@ -63,7 +63,6 @@ Owns the durable data-processing entry points, result models, pipeline statistic
 - `ImportService` dispatches direct provider imports
 - `ConversionService` rebuilds the derived graph by orchestrating conversion workers
 - `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
-- `PipelineRunner` runs scoped import, conversion, and refinement cycles for the Server CLI
 - `StatsService` reports per-table database totals and pending pipeline work for the development harness
 
 #### Import

@@ -169,7 +169,6 @@ public static class ServiceCollectionExtensions
 
         // --- Register the assistant and pipeline services. ---
         services.AddScoped<AssistantService>();
-        services.AddSingleton<PipelineRunner>();
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddSingleton<IInteractionFilter, InteractionFilter>();
         services.AddScoped<IContactManager, ContactManager>();
