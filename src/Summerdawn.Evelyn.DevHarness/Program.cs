@@ -24,4 +24,6 @@ public static class Program
             return 1;
         }
     }
+
+    internal sealed class AssemblyMarker;
 }

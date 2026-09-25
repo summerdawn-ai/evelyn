@@ -25,7 +25,7 @@ internal static class ServiceProviderFactory
     private static ServiceProvider Build(Features features, string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings)
     {
         var builder = Host.CreateApplicationBuilder();
-        builder.Configuration.AddEvelynSettings<RootCommand>(noDefaultSettings, noApplicationDataSettings, settings, verbose);
+        builder.Configuration.AddEvelynSettings<Program.AssemblyMarker>(noDefaultSettings, noApplicationDataSettings, settings, verbose);
         builder.Logging.AddEvelynLogging(builder.Configuration);
         if (features.HasFlag(Features.Evelyn))
         {
