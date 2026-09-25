@@ -15,9 +15,14 @@ The broad data flow is: source exports land in `raw.db`, conversion builds worki
 
 ## Architecture
 
-The pipeline separates orchestration, work execution, and agent reasoning. Orchestrators decide what should run. Workers act on one unit of data and write one coherent result. Agents are only used inside workers when semantic interpretation is needed.
+The pipeline separates scheduling, stage coordination, work execution, and transformation:
 
-This matters because imports overlap, source records change, and not every rerun should force the whole system through the same path again. The runtime should still have a readable sequence, but execution should be driven by worker eligibility rather than by one shared global stage. In practice, that means rows need enough source-basis information to tell whether they still reflect the current upstream material, with `SourceReference` acting as the stable pointer back to raw context while version or basis fields decide whether conversion, refinement, or refresh should run again.
+- **Orchestrator:** selects configured sources and ordered stage operations; it can repeat the selected cycle but does not process individual work items.
+- **Services:** expose stage-level operations, dispatch to workers, and coordinate eligible work. A service may run independent workers concurrently within its stage.
+- **Workers:** own stage-specific work and persistence. Import workers handle resource runs, conversion workers handle resource batches, and refinement workers handle eligible items.
+- **Processors:** transform source data or make decisions for a worker; they do not schedule batches or own stage ordering. Agent-assisted reasoning belongs here when semantic judgment is needed.
+
+Source versions, enrichment flags, and completion timestamps determine which work items need attention on a subsequent pass, so repeating a cycle does not require reprocessing every item.
 
 ## Stages
 
@@ -25,6 +30,14 @@ This matters because imports overlap, source records change, and not every rerun
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
 - **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
 - **Interactive:** Outside the data-processing pipeline, interactive agents read the resulting graph from `derived.db` without mutating pipeline state.
+
+### Orchestration
+
+A selected cycle runs serially: all selected imports finish first, then all corresponding conversions, then refinement in dependency order if included. Import-only execution stops after conversion; refinement-only execution runs just the refinement passes. This order ensures conversion sees completed imports and refinement sees the converted graph.
+
+Stages and workers are designed to be able to run concurrently, but the orchestrator runs stage operations one at a time for readable logs and predictable dependencies. Parallelizing them offers little benefit: refinement services already process independent work items concurrently, and their agent calls share a limited provider resource. Refinement and individual source imports can still run in separate processes against the same database files when needed.
+
+An interval repeats the complete selected cycle after it finishes. An incomplete import stops that cycle before conversion; individual refinement worker errors are reported by their services without preventing later refinement passes.
 
 ## Import Stage
 

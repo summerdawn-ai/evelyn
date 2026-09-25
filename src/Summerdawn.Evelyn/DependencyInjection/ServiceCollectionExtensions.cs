@@ -59,6 +59,13 @@ public static class ServiceCollectionExtensions
             microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
             microsoftOptions.Credential = options.Connectors.Microsoft.Credential;
         });
+        services.Configure<PipelineOrchestratorOptions>(pipelineOptions =>
+        {
+            pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.UserId)
+                && !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.Credential.CredentialType);
+            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.UserId)
+                && !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.AccessToken);
+        });
         services.Configure<AgentOptions>(agentOptions =>
         {
             agentOptions.Types = options.Agents.Types;
@@ -203,6 +210,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactDeduplicationWorker>();
         services.AddScoped<StatsService>();
         services.AddScoped<RefinementService>();
+        services.AddSingleton<PipelineOrchestrator>();
 
         return services;
     }
