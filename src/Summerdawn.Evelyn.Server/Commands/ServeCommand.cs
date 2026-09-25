@@ -40,7 +40,7 @@ internal sealed class ServeCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the separately hosted API base URL.
         /// </summary>
-        [CliOption(Name = "api", Description = "Base URL of the API when the dashboard runs separately.", Required = true)]
+        [CliOption(Description = "Base URL of the API when the dashboard runs separately.", Required = true, Name = "api")]
         public string ApiBaseUrl { get; set; } = null!;
 
         public Task RunAsync(CliContext context) => RunAsync(context, ApiBaseUrl);

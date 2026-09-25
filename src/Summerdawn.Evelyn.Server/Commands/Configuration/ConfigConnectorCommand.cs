@@ -23,7 +23,7 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to show.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Description = "Connector name: Microsoft, LinkedIn, or Apify.", Required = true)]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowConnectorAsync(path, ConnectorName, cancellationToken));
@@ -40,13 +40,13 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Microsoft user identifier.
             /// </summary>
-            [CliOption(Required = true, Description = "Microsoft user ID or mailbox address to connect.")]
+            [CliOption(Description = "Microsoft user ID or mailbox address to connect.", Required = true)]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = true, AllowMultipleArgumentsPerToken = true, Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.")]
+            [CliOption(Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", Required = true, AllowMultipleArgumentsPerToken = true)]
             public string[] Credential { get; set; } = [];
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.AddMicrosoftConnectorAsync(path, UserId, Credential, cancellationToken));
@@ -58,13 +58,13 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the LinkedIn user identifier.
             /// </summary>
-            [CliOption(Required = true, Description = "LinkedIn user ID to connect.")]
+            [CliOption(Description = "LinkedIn user ID to connect.", Required = true)]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the LinkedIn access token.
             /// </summary>
-            [CliOption(Required = true, Description = "LinkedIn access token used to authenticate requests.")]
+            [CliOption(Description = "LinkedIn access token used to authenticate requests.", Required = true)]
             public string AccessToken { get; set; } = string.Empty;
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.AddLinkedInConnectorAsync(path, UserId, AccessToken, cancellationToken));
@@ -76,19 +76,19 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Apify API key.
             /// </summary>
-            [CliOption(Required = true, Description = "Apify API key used to authenticate requests.")]
+            [CliOption(Description = "Apify API key used to authenticate requests.", Required = true)]
             public string ApiKey { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the Apify API base URL.
             /// </summary>
-            [CliOption(Required = false, Description = "Apify API base URL; omit to use the configured default.")]
+            [CliOption(Description = "Apify API base URL; omit to use the configured default.")]
             public string? BaseUrl { get; set; }
 
             /// <summary>
             /// Gets or sets the Apify LinkedIn profile actor identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "Apify actor identifier to use for LinkedIn profile lookups.")]
+            [CliOption(Description = "Apify actor identifier to use for LinkedIn profile lookups.")]
             public string? LinkedInProfileActor { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.AddApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
@@ -106,13 +106,13 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement Microsoft user identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "New Microsoft user ID or mailbox address to connect.")]
+            [CliOption(Description = "New Microsoft user ID or mailbox address to connect.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets replacement Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = false, AllowMultipleArgumentsPerToken = true, Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.")]
+            [CliOption(Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
             public string[]? Credential { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.UpdateMicrosoftConnectorAsync(path, UserId, Credential, cancellationToken));
@@ -124,13 +124,13 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement LinkedIn user identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "New LinkedIn user ID to connect.")]
+            [CliOption(Description = "New LinkedIn user ID to connect.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement LinkedIn access token.
             /// </summary>
-            [CliOption(Required = false, Description = "New LinkedIn access token used to authenticate requests.")]
+            [CliOption(Description = "New LinkedIn access token used to authenticate requests.")]
             public string? AccessToken { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.UpdateLinkedInConnectorAsync(path, UserId, AccessToken, cancellationToken));
@@ -142,19 +142,19 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement Apify API key.
             /// </summary>
-            [CliOption(Required = false, Description = "New Apify API key used to authenticate requests.")]
+            [CliOption(Description = "New Apify API key used to authenticate requests.")]
             public string? ApiKey { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement Apify API base URL.
             /// </summary>
-            [CliOption(Required = false, Description = "New Apify API base URL.")]
+            [CliOption(Description = "New Apify API base URL.")]
             public string? BaseUrl { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement Apify LinkedIn profile actor identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "New Apify actor identifier for LinkedIn profile lookups.")]
+            [CliOption(Description = "New Apify actor identifier for LinkedIn profile lookups.")]
             public string? LinkedInProfileActor { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.UpdateApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
@@ -167,7 +167,7 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to remove.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Description = "Connector name: Microsoft, LinkedIn, or Apify.", Required = true)]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveConnectorAsync(path, ConnectorName, cancellationToken));
