@@ -47,7 +47,7 @@ Import commands stream connector pages directly into `raw.db` and track run stat
 | `import-microsoft-incremental` | `<contacts\|email\|calendar> [from-timestamp-utc]` | Incremental Microsoft import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; calendar falls back to a 30-day overlap window |
 | `import-microsoft-resume` | `<contacts\|email\|calendar> [resume-run-id]` | Resume the latest `Running` or `Faulted` Microsoft run, or the run identified by `resume-run-id` |
 | `import-linkedin` | `<connections\|inbox>` | Full LinkedIn import: stream all pages for the resource into `raw.db` |
-| `import-linkedin-incremental` | `<inbox> [from-timestamp-utc]` | Incremental LinkedIn inbox import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; connections are not supported for incremental mode |
+| `import-linkedin-incremental` | `<connections\|inbox> [from-timestamp-utc]` | Incremental LinkedIn import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; download every page and filter records locally |
 | `import-linkedin-resume` | `<connections\|inbox> [resume-run-id]` | Resume the latest `Running` or `Faulted` LinkedIn run, or the run identified by `resume-run-id` |
 
 ### Conversion

@@ -48,7 +48,7 @@ During this stage, source data is fetched from Microsoft Graph and LinkedIn and 
 Every import worker supports three initialization modes:
 
 - **Full** — starts from the beginning of the provider resource. For Microsoft calendar, defaults to a 20-year window ending today UTC.
-- **Incremental** — derives a baseline from the last completed run and only fetches data that changed since then. Microsoft contacts and email filter directly on `lastModifiedDateTime`; Microsoft calendar uses a 30-day overlap window because `calendarView` does not support last-modified filtering; LinkedIn inbox scans pages in reverse-chronological order to locate the right starting cursor.
+- **Incremental** — derives a baseline from the last completed run and only fetches data that changed since then. Microsoft contacts and email filter directly on `lastModifiedDateTime`; Microsoft calendar uses a 30-day overlap window because `calendarView` does not support last-modified filtering; LinkedIn downloads every page and filters individual records locally due to DMA API limitations.
 - **Resume** — restores an existing `Running` or `Faulted` run and continues page fetching from the last persisted cursor.
 
 ### Run State
@@ -78,18 +78,18 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 
 - **End-of-data is signaled by an error response** (HTTP 404 or HTTP 400 with `no data found`), not by a missing next-link. `LinkedInDmaPageClient` normalizes these into a terminal page result.
 - **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
-- **No server-side filtering.** LinkedIn connections and inbox have no time-filter or cursor-filter API. Full and incremental imports for connections always start from page zero; there is no API-level incremental for connections, but that is fine because raw upserts are idempotent and any gap resolves itself on the next full run.
-- **Incremental inbox.** Because inbox pages are sorted in reverse-chronological order (most recent messages first), an incremental inbox run locates the first page whose earliest message timestamp is on or after the baseline by scanning forward from page zero. This probe phase makes additional API calls, but there is no server-side alternative.
-- **Resume behavior.** Resuming an inbox run from a mid-run cursor continues from that page through the remaining older pages without skipping any messages. A belated resume may re-import one page worth of already-seen messages at the seam, but it cannot skip any; raw upserts make the overlap harmless. Any very recent messages that arrived after the run started will be picked up on the next full or incremental run.
+- **No server-side timestamp filtering or ordering guarantee.** The API does not accept a date filter, and page order cannot safely identify a time boundary. Full and incremental runs therefore download every page from the first cursor and filter individual records locally when a baseline is available.
+- **Incremental filtering.** Inbox messages are retained when their parsed UTC `DATE` is on or after the baseline. Connections expose only a `Connected On` date, so incremental imports include the entire baseline date as an overlap; idempotent raw upserts absorb same-day repeats. Connections are small enough that scanning all pages is preferable to relying on an undocumented order.
+- **Resume behavior.** A resumed run continues from its last committed page cursor and restores its persisted incremental baseline, applying the same record-level filter to every remaining page. Raw upserts make any re-imported rows harmless.
 
 - **Worker:** `LinkedInImportWorker`
 - **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)
-- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental inbox
+- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental filtering
 - **Client:** `LinkedInDmaPageClient` — streams offset-cursor-paged DMA responses with normalized end-of-data handling; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — same contract as the Microsoft worker
-- **Work:** initialize or restore a `Run` row; for incremental inbox, probe pages forward to find the correct start offset; then for each page, parse the JSON, begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint, and commit; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
+- **Work:** initialize or restore a `Run` row; for each non-empty page, parse the JSON, filter individual snapshots against the persisted baseline when incremental, begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
 - **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
-- **Post-Condition:** same as Microsoft; any gaps or partial pages left by a faulted or resumed run are resolved on the next full or incremental import
+- **Post-Condition:** same as Microsoft; a later full or incremental import traverses every page, so gaps or partial pages left by a faulted or resumed run can be recovered
 
 ## Conversion Stage
 

@@ -87,7 +87,7 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- import
 dotnet run --project src/Summerdawn.Evelyn.Server -- import --connector Microsoft
 ```
 
-`import` repeats immediately, then every 15 minutes by default. Supply `--interval PT30M` to change the cadence; `--once` runs only one cycle and cannot be combined with `--interval`. Import workers use their existing incremental behavior and fall back to a full initial import when no completed baseline exists. LinkedIn connections are always imported in full.
+`import` repeats immediately, then every 15 minutes by default. Supply `--interval PT30M` to change the cadence; `--once` runs only one cycle and cannot be combined with `--interval`. Import workers use their existing incremental behavior and fall back to a full initial import when no completed baseline exists. LinkedIn incremental runs download all pages and filter records locally.
 
 Run one ordered refinement pass, or repeat it at an interval:
 

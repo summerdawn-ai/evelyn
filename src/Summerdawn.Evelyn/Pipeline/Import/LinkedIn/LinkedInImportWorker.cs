@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.Pipeline.Import;
 
@@ -34,14 +34,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     {
         logger.LogDebug("Starting direct LinkedIn {Mode} import worker for {Resource}.", mode, resource);
 
-        if (mode == ImportMode.Incremental && resource == LinkedInImportResource.Connections)
-        {
-            throw new ArgumentException("Incremental LinkedIn imports are only supported for inbox.", nameof(resource));
-        }
-
         string runType = BuildRunType(resource);
         string resourceName = GetManifestName(resource);
-        var (runId, details) = await InitializeRunAsync(resource, runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
+        var (runId, details) = await InitializeRunAsync(runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
 
         // Resume work page-by-page so the persisted run state can be advanced after every successful page import.
         try
@@ -53,11 +48,24 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                     int currentStart = details.NextStart ?? page.NextStart ?? 0;
                     int pageNumber = details.LastCompletedPageNumber + 1;
                     logger.LogDebug("Downloading LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start}.", mode, resource, pageNumber, currentStart);
+                    int importedItemCount = 0;
 
                     if (page.ItemCount > 0)
                     {
-                        // Parse the provider details once so the same JSON document feeds the raw import and the persisted checkpoint.
                         using var document = JsonDocument.Parse(page.Json);
+                        int unfilterableItemCount = 0;
+                        using var filteredDocument = details.FromTimestampUtc.HasValue
+                            ? FilterPageByTimestamp(document.RootElement, resource, details.FromTimestampUtc.Value, out unfilterableItemCount)
+                            : null;
+                        var importRoot = filteredDocument?.RootElement ?? document.RootElement;
+
+                        if (unfilterableItemCount > 0)
+                        {
+                            logger.LogWarning(
+                                "Kept {ItemCount} LinkedIn {Resource} item(s) without a usable source date during incremental filtering for run {RunId}.",
+                                unfilterableItemCount, resource, runId);
+                        }
+
                         await rawRepository.BeginTransactionAsync(cancellationToken);
                         var checkpointDetails = details with
                         {
@@ -68,7 +76,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                         try
                         {
                             // Commit the raw import and the next cursor together so resume always starts from durable data.
-                            await rawRepository.ImportLinkedInPageAsync(CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
+                            importedItemCount = await rawRepository.ImportLinkedInPageAsync(CreateRunReference(runId), resourceName, importRoot, cancellationToken);
                             await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                                 Serialize(checkpointDetails), null, cancellationToken);
                             await rawRepository.CommitTransactionAsync(cancellationToken);
@@ -102,8 +110,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                         details = checkpointDetails;
                     }
 
-                    logger.LogInformation("Imported LinkedIn page {PageNumber} with {ItemCount} item(s); next start {NextStart}.",
-                        pageNumber, page.ItemCount, details.NextStart?.ToString() ?? "complete");
+                    logger.LogInformation(
+                        "Processed LinkedIn {Resource} page {PageNumber} with {DownloadedItemCount} downloaded item(s) and {ImportedItemCount} imported item(s); next start {NextStart}.",
+                        resource, pageNumber, page.ItemCount, importedItemCount, details.NextStart?.ToString() ?? "complete");
                 }
             }
         }
@@ -133,8 +142,8 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Restores or creates the provider-specific details record that backs one direct LinkedIn run.
     /// </summary>
-    private async Task<(Guid RunId, LinkedInImportDetails Details)> InitializeRunAsync(LinkedInImportResource resource, string runType,
-        ImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, CancellationToken cancellationToken)
+    private async Task<(Guid RunId, LinkedInImportDetails Details)> InitializeRunAsync(string runType, ImportMode mode,
+        Guid? resumeRunId, DateTime? fromTimestampUtc, CancellationToken cancellationToken)
     {
         if (mode == ImportMode.Resume)
         {
@@ -154,10 +163,10 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             return (existingRun.Id, details);
         }
 
-        // Fresh runs either derive an incremental inbox cursor or start from the first page.
+        // Fresh incremental runs retain their baseline while every LinkedIn resource starts at the first page.
         var newDetails = mode == ImportMode.Incremental
-            ? await CreateIncrementalDetailsAsync(resource, runType, fromTimestampUtc, cancellationToken)
-            : CreateFullDetails(resource);
+            ? await CreateIncrementalDetailsAsync(runType, fromTimestampUtc, cancellationToken)
+            : CreateFullDetails();
 
         var createdRun = await rawRepository.CreateRunAsync(runType, Serialize(newDetails), cancellationToken);
         return (createdRun.Id, newDetails);
@@ -166,16 +175,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Builds the details record for an incremental LinkedIn run.
     /// </summary>
-    private async Task<LinkedInImportDetails> CreateIncrementalDetailsAsync(LinkedInImportResource resource, string runType,
-        DateTime? fromTimestampUtc, CancellationToken cancellationToken)
+    private async Task<LinkedInImportDetails> CreateIncrementalDetailsAsync(string runType, DateTime? fromTimestampUtc,
+        CancellationToken cancellationToken)
     {
-        var details = CreateFullDetails(resource);
-
-        if (resource != LinkedInImportResource.Inbox)
-        {
-            return details;
-        }
-
         DateTime? baselineUtc = fromTimestampUtc.HasValue
             ? DateTime.NormalizeToUtc(fromTimestampUtc.Value)
             : null;
@@ -189,96 +191,103 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             }
         }
 
-        if (!baselineUtc.HasValue)
-        {
-            return details;
-        }
-
-        // LinkedIn inbox does not expose server-side time filtering, so incremental runs scan forward to the first page that is safely on or after the baseline.
-        details.NextStart = await ResolveInboxStartOffsetAsync(resource, baselineUtc.Value, cancellationToken);
-        details.LastCompletedPageNumber = 0;
-        return details;
+        return CreateFullDetails() with { FromTimestampUtc = baselineUtc };
     }
 
     /// <summary>
-    /// Resolves the first LinkedIn inbox page cursor that is safe for an incremental import baseline.
+    /// Filters a downloaded page by its record timestamps without relying on provider page order.
     /// </summary>
-    private async Task<int> ResolveInboxStartOffsetAsync(LinkedInImportResource resource, DateTime baselineUtc, CancellationToken cancellationToken)
+    private static JsonDocument FilterPageByTimestamp(JsonElement pageRoot, LinkedInImportResource resource, DateTime baselineUtc,
+        out int unfilterableItemCount)
     {
-        // Incremental inbox runs probe forward until the source window is safely on or after the requested baseline.
-        int start = 0;
-
-        while (true)
+        if (JsonNode.Parse(pageRoot.GetRawText()) is not JsonObject page || page["elements"] is not JsonArray elements)
         {
-            logger.LogDebug("Scanning LinkedIn inbox page start {Start} while resolving incremental baseline {BaselineUtc}.", start, baselineUtc);
-            await foreach (var page in pageClient.GetPagesAsync(resource, resumeFrom: start, cancellationToken))
+            throw new JsonException("LinkedIn page responses must contain an elements array.");
+        }
+
+        unfilterableItemCount = 0;
+        foreach (var elementNode in elements)
+        {
+            if (elementNode is not JsonObject element)
             {
-                // Stop once LinkedIn reports no more data because there is nothing newer to skip over.
-                if (page.ItemCount == 0 || page.IsDone)
-                {
-                    return start;
-                }
-
-                // Use the earliest message timestamp on the page so we only skip pages that are wholly older than the baseline.
-                using var document = JsonDocument.Parse(page.Json);
-                if (TryFindEarliestDate(document.RootElement, out var earliest) && earliest.HasValue && earliest.Value >= baselineUtc)
-                {
-                    return start;
-                }
-
-                // Bail out if the next cursor would not advance, which protects against malformed paging metadata.
-                if (!page.NextStart.HasValue || page.NextStart.Value <= start)
-                {
-                    return start;
-                }
-
-                logger.LogDebug("Advancing LinkedIn inbox incremental scan from start {Start} to {NextStart}.", start, page.NextStart.Value);
-                start = page.NextStart.Value;
+                throw new JsonException("LinkedIn page elements must be JSON objects.");
             }
-        }
-    }
 
-    /// <summary>
-    /// Finds the earliest message timestamp present on one LinkedIn inbox page.
-    /// </summary>
-    private static bool TryFindEarliestDate(JsonElement root, out DateTime? earliestUtc)
-    {
-        earliestUtc = null;
-        if (!root.TryGetProperty("elements", out var elements))
-        {
-            return false;
-        }
-
-        // LinkedIn inbox pages contain one or more snapshot groups, each with message dictionaries that include the DATE field.
-        foreach (var element in elements.EnumerateArray())
-        {
-            if (!element.TryGetProperty("snapshotData", out var snapshotData))
+            if (!element.TryGetPropertyValue("snapshotData", out var snapshotNode))
             {
                 continue;
             }
 
-            foreach (var message in snapshotData.EnumerateArray())
+            if (snapshotNode is not JsonArray snapshots)
             {
-                // Normalize the provider date string before comparison because LinkedIn emits a non-ISO UTC suffix.
-                string? raw = message.Str("DATE");
-                string? parsed = ParseLinkedInMessageDate(raw);
-                if (parsed is null)
+                throw new JsonException("LinkedIn snapshotData values must be arrays.");
+            }
+
+            for (int index = snapshots.Count - 1; index >= 0; index--)
+            {
+                if (snapshots[index] is not JsonObject snapshot)
                 {
+                    throw new JsonException("LinkedIn snapshot records must be JSON objects.");
+                }
+
+                if (ShouldImportSnapshot(snapshot, resource, baselineUtc, out bool hasUsableTimestamp))
+                {
+                    if (!hasUsableTimestamp)
+                    {
+                        unfilterableItemCount++;
+                    }
+
                     continue;
                 }
 
-                var value = DateTime.ParseAsUtc(parsed);
-                earliestUtc = !earliestUtc.HasValue || value < earliestUtc.Value ? value : earliestUtc;
+                snapshots.RemoveAt(index);
             }
         }
 
-        return earliestUtc.HasValue;
+        return JsonDocument.Parse(page.ToJsonString());
+    }
+
+    /// <summary>
+    /// Determines whether one snapshot meets an incremental baseline, retaining snapshots whose dates cannot be compared safely.
+    /// </summary>
+    private static bool ShouldImportSnapshot(JsonObject snapshot, LinkedInImportResource resource, DateTime baselineUtc,
+        out bool hasUsableTimestamp)
+    {
+        hasUsableTimestamp = false;
+        string dateProperty = resource == LinkedInImportResource.Inbox ? "DATE" : "Connected On";
+        if (snapshot[dateProperty] is not JsonValue value || !value.TryGetValue<string>(out string? rawDate) ||
+            string.IsNullOrWhiteSpace(rawDate))
+        {
+            return true;
+        }
+
+        if (resource == LinkedInImportResource.Connections)
+        {
+            if (DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
+            {
+                hasUsableTimestamp = true;
+                // LinkedIn supplies a day but no time, so include the whole baseline day.
+                return connectedOn >= DateOnly.FromDateTime(baselineUtc);
+            }
+
+            return true;
+        }
+
+        string? normalizedDate = ParseLinkedInMessageDate(rawDate);
+        if (normalizedDate is not null && DateTime.TryParse(normalizedDate, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var sentAtUtc))
+        {
+            hasUsableTimestamp = true;
+            return sentAtUtc >= baselineUtc;
+        }
+
+        return true;
     }
 
     /// <summary>
     /// Builds the details record for a full LinkedIn run.
     /// </summary>
-    private LinkedInImportDetails CreateFullDetails(LinkedInImportResource resource)
+    private LinkedInImportDetails CreateFullDetails()
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
 
