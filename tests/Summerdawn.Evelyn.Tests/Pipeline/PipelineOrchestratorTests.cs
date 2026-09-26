@@ -66,7 +66,7 @@ public sealed class PipelineOrchestratorTests
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
         using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
         using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
-        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: true, linkedInConfigured: true);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: microsoft, linkedInConfigured: !microsoft);
         var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
         microsoftHandler.ReleaseFirstRequest();
         linkedInHandler.ReleaseFirstRequest();
@@ -164,7 +164,7 @@ public sealed class PipelineOrchestratorTests
             ["Evelyn:Connectors:Microsoft:UserId"] = microsoftConfigured ? "test-user@example.com" : null,
             ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = microsoftConfigured ? "ClientSecretCredential" : null,
             ["Evelyn:Connectors:LinkedIn:UserId"] = linkedInConfigured ? "test-linkedin-user" : null,
-            ["Evelyn:Connectors:LinkedIn:AccessToken"] = "test-linkedin-token",
+            ["Evelyn:Connectors:LinkedIn:AccessToken"] = linkedInConfigured ? "test-linkedin-token" : null,
         };
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
@@ -172,8 +172,12 @@ public sealed class PipelineOrchestratorTests
         services.AddEvelynServices(configuration);
 
         // Replace external authentication and network handlers so requests stay within the test.
-        services.RemoveAll<TokenCredential>();
-        services.AddSingleton<TokenCredential>(new TestTokenCredential());
+        if (microsoftConfigured)
+        {
+            services.RemoveAll<TokenCredential>();
+            services.AddSingleton<TokenCredential>(new TestTokenCredential());
+        }
+
         services.AddHttpClient<MicrosoftGraphPageClient>().ConfigurePrimaryHttpMessageHandler(() => microsoftHandler);
         services.AddHttpClient<LinkedInDmaPageClient>().ConfigurePrimaryHttpMessageHandler(() => linkedInHandler);
 

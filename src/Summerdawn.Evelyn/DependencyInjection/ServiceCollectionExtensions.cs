@@ -131,6 +131,10 @@ public static class ServiceCollectionExtensions
         services.AddTransient<MicrosoftImportWorker>();
         services.AddTransient<LinkedInImportWorker>();
 
+        // Resolve a connector worker only when its import is requested, so unrelated connector credentials aren't required.
+        services.AddTransient<Func<MicrosoftImportWorker>>(provider => () => provider.GetRequiredService<MicrosoftImportWorker>());
+        services.AddTransient<Func<LinkedInImportWorker>>(provider => () => provider.GetRequiredService<LinkedInImportWorker>());
+
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDmaPageClient>(client =>
             {
