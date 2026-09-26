@@ -59,6 +59,13 @@ public static class ServiceCollectionExtensions
             microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
             microsoftOptions.Credential = options.Connectors.Microsoft.Credential;
         });
+        services.Configure<PipelineOrchestratorOptions>(pipelineOptions =>
+        {
+            pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.UserId)
+                && !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.Credential.CredentialType);
+            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.UserId)
+                && !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.AccessToken);
+        });
         services.Configure<AgentOptions>(agentOptions =>
         {
             agentOptions.Types = options.Agents.Types;
@@ -123,6 +130,10 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ImportService>();
         services.AddTransient<MicrosoftImportWorker>();
         services.AddTransient<LinkedInImportWorker>();
+
+        // Resolve a connector worker only when its import is requested, so unrelated connector credentials aren't required.
+        services.AddTransient<Func<MicrosoftImportWorker>>(provider => () => provider.GetRequiredService<MicrosoftImportWorker>());
+        services.AddTransient<Func<LinkedInImportWorker>>(provider => () => provider.GetRequiredService<LinkedInImportWorker>());
 
         // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDmaPageClient>(client =>
@@ -203,6 +214,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactDeduplicationWorker>();
         services.AddScoped<StatsService>();
         services.AddScoped<RefinementService>();
+        services.AddSingleton<PipelineOrchestrator>();
 
         return services;
     }

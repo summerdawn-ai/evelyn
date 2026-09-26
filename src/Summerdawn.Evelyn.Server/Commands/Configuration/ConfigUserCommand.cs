@@ -22,19 +22,19 @@ internal sealed class ConfigUserCommand
         /// <summary>
         /// Gets or sets the replacement email address patterns.
         /// </summary>
-        [CliOption(Required = false, AllowMultipleArgumentsPerToken = true, Description = "Email address patterns to replace the current array.")]
+        [CliOption(Description = "Email address patterns to replace the current array.", AllowMultipleArgumentsPerToken = true)]
         public string[]? EmailAddresses { get; set; }
 
         /// <summary>
         /// Gets or sets the replacement user names.
         /// </summary>
-        [CliOption(Required = false, AllowMultipleArgumentsPerToken = true, Description = "Names to replace the current array.")]
+        [CliOption(Description = "Names to replace the current array.", AllowMultipleArgumentsPerToken = true)]
         public string[]? Names { get; set; }
 
         /// <summary>
         /// Gets or sets the replacement profile URLs.
         /// </summary>
-        [CliOption(Required = false, AllowMultipleArgumentsPerToken = true, Description = "Profile URLs to replace the current array.")]
+        [CliOption(Description = "Profile URLs to replace the current array.", AllowMultipleArgumentsPerToken = true)]
         public string[]? ProfileUrls { get; set; }
 
         /// <summary>

@@ -1,6 +1,6 @@
 using DotMake.CommandLine;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Provides configuration options shared by Server commands.
@@ -10,7 +10,7 @@ internal abstract class ServerCommandBase
     /// <summary>
     /// Gets or sets settings file paths, applied in argument order instead of the local application-data settings file.
     /// </summary>
-    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Settings files, applied in argument order. Defaults to the local application-data appsettings.json.")]
+    [CliOption(Description = "Settings files, applied in argument order. Defaults to the local application-data appsettings.json.", AllowMultipleArgumentsPerToken = true)]
     public string[] Settings { get; set; } = [];
 
     /// <summary>

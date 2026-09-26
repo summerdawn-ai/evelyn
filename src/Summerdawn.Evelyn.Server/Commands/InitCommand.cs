@@ -1,9 +1,8 @@
 using DotMake.CommandLine;
 
-using Summerdawn.Evelyn.Server.Commands;
 using Summerdawn.Evelyn.Server.DependencyInjection;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Initializes a local Evelyn data directory.
@@ -14,13 +13,13 @@ internal sealed class InitCommand : ServerCommandBase
     /// <summary>
     /// Gets or sets the directory for new Evelyn settings and databases.
     /// </summary>
-    [CliOption(Name = "directory", Required = false, Description = "Directory in which to create Evelyn data. Defaults to the local application-data directory.")]
+    [CliOption(Description = "Directory in which to create Evelyn data. Defaults to the local application-data directory.", Name = "directory")]
     public string? Directory { get; set; }
 
     /// <summary>
     /// Gets or sets settings files to load during initialization without using local application-data settings.
     /// </summary>
-    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Settings files, applied in argument order. Should not be needed for init.")]
+    [CliOption(Description = "Settings files, applied in argument order. Should not be needed for init.", AllowMultipleArgumentsPerToken = true)]
     public new string[] Settings { get; set; } = [];
 
     /// <summary>

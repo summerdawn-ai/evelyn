@@ -128,12 +128,6 @@ internal sealed class RootCommand
     internal sealed class ImportMicrosoftIncrementalCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftIncrementalAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Runs the complete conversion.
-    /// </summary>
-    [CliCommand(Name = "convert", Description = "Run conversion from the raw database into the derived database. Args: none.")]
-    internal sealed class ConvertCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ConvertAsync(arguments, cancellationToken));
-
-    /// <summary>
     /// Runs one Microsoft conversion.
     /// </summary>
     [CliCommand(Name = "convert-microsoft", Description = "Run one Microsoft conversion resource into the derived database. Args: <contacts|email|calendar>.")]

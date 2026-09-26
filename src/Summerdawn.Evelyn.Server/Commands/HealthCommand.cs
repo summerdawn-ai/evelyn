@@ -30,7 +30,7 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the configured provider to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Configured provider name.")]
+        [CliArgument(Description = "Configured provider name.", Required = true)]
         public string ProviderName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckProviderAsync(ProviderName, cancellationToken));
@@ -45,7 +45,7 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the connector to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Description = "Connector name: Microsoft, LinkedIn, or Apify.", Required = true)]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckConnectorAsync(ConnectorName, cancellationToken));
@@ -60,7 +60,7 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the agent type to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent type: Pipeline or Interactive.")]
+        [CliArgument(Description = "Agent type: Pipeline or Interactive.", Required = true)]
         public AgentType AgentType { get; set; }
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));

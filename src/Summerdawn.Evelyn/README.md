@@ -16,12 +16,13 @@ Summerdawn.Evelyn/
 ├── Configuration/         # EvelynOptions and related option types
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
+├── Health/                # Connector and provider health-check extensions
 ├── Helpers/               # Shared contact/identity helpers and heuristics
-├── Security/              # Request-scoped federation authentication contracts
-└── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
-    ├── Import/            # Raw-data acquisition workers and models
-    ├── Conversion/        # Deterministic raw -> derived workers and processors
-    └── Refinement/        # Interaction and contact workers, processors, builders, and models
+├── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
+│   ├── Import/            # Raw-data acquisition workers and models
+│   ├── Conversion/        # Deterministic raw -> derived workers and processors
+│   └── Refinement/        # Interaction and contact workers, processors, builders, and models
+└── Security/              # Request-scoped federation authentication contracts
 ```
 
 ### Key Technologies
@@ -60,8 +61,9 @@ Client types are grouped in physical folders, but remain in the `Summerdawn.Evel
 
 Owns the durable data-processing entry points, result models, pipeline statistics, and three stage namespaces. These types remain in the core assembly until a separate assembly would create a useful runtime or dependency boundary.
 
+- `PipelineOrchestrator` selects configured connectors and runs their imports, conversions, and optional refinement serially; an interval repeats the complete cycle
 - `ImportService` dispatches direct provider imports
-- `ConversionService` rebuilds the derived graph by orchestrating conversion workers
+- `ConversionService` dispatches resource-scoped conversions to the corresponding workers
 - `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
 - `StatsService` reports per-table database totals and pending pipeline work for the development harness
 

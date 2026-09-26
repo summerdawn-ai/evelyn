@@ -19,7 +19,7 @@ If you want to run the harness in isolation, create a separate settings file in 
 
 ```bash
 # no arguments
-evelyn-dev convert
+evelyn-dev convert-microsoft --arguments email
 
 # arguments plus settings and verbose
 evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json" --verbose
@@ -56,7 +56,6 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 
 | Command | Arguments | Description |
 |---|---|---|
-| `convert` | — | Run the full deterministic conversion pipeline |
 | `convert-microsoft` | `<contacts\|email\|calendar>` | Run conversion for one Microsoft resource |
 | `convert-linkedin` | `<connections\|inbox>` | Run conversion for one LinkedIn resource |
 
@@ -68,10 +67,10 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 |---|---|---|
 | `enrich-interactions` | — | Batch interaction enrichment |
 | `enrich-interaction` | `<interaction-id>` | Enrich one interaction |
-| `enrich-contacts` | — | Batch contact enrichment |
-| `enrich-contact` | `<contact-id>` | Enrich one contact |
 | `deduplicate-contacts` | — | Batch contact deduplication |
 | `deduplicate-contact` | `<identity-id>` | Resolve one unresolved identity |
+| `enrich-contacts` | — | Batch contact enrichment |
+| `enrich-contact` | `<contact-id>` | Enrich one contact |
 | `rollup-contacts` | — | Run the LinkedIn-timed attribution prepass for contacts with new visible candidate events, then batch contact rollup over attribution outcomes and contacts with newer visible participation evidence |
 | `rollup-contact` | `<contact-id>` | Roll up one contact |
 | `attribute-contact` | `<contact-id>` | Single-item validation hook for the attribution worker to inspect inferred first-meeting links without running full batch rollup |

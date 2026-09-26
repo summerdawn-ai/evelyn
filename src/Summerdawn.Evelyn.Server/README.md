@@ -11,6 +11,20 @@ A command-line interface that hosts Evelyn API and dashboard, runs the pipeline,
 - **.NET 10** — target framework
 - **DotMake.CommandLine** — attribute-based command-line parsing and invocation
 
+### Project Structure
+
+```text
+Summerdawn.Evelyn.Server/
+├── Commands/           # commands
+│   ├── Configuration/  # config commands
+│   ├── Pipeline/       # import and refinement commands
+│   └── Handlers/       # command orchestration
+├── DependencyInjection/ # service-provider and web-host setup
+├── Helpers/             # configuration, interval, and port helpers
+├── Program.cs           # application entry point
+└── ServerFeatures.cs    # API and dashboard feature selection
+```
+
 ## Usage
 
 ### Init
@@ -64,6 +78,26 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- health agent pipeline
 
 Missing optional connectors are reported as not configured during aggregate health checks. A named health check fails when its target is absent, incomplete, or cannot authenticate.
 
+### Pipeline
+
+Run one import-and-conversion cycle for all configured connectors, or select one connector:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- import
+dotnet run --project src/Summerdawn.Evelyn.Server -- import --connector Microsoft
+```
+
+`import` repeats immediately, then every 15 minutes by default. Supply `--interval PT30M` to change the cadence; `--once` runs only one cycle and cannot be combined with `--interval`. Import workers use their existing incremental behavior and fall back to a full initial import when no completed baseline exists. LinkedIn connections are always imported in full.
+
+Run one ordered refinement pass, or repeat it at an interval:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- refine
+dotnet run --project src/Summerdawn.Evelyn.Server -- refine --interval PT30M
+```
+
+`refine` repeats immediately, then every 15 minutes by default. Supply `--interval PT30M` to change the cadence; `--once` runs one pass. `serve` hosts the API and dashboard without running the pipeline.
+
 ### Serve
 
 Run the API and dashboard on one host:
@@ -88,6 +122,16 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve --port 1234
 `serve` serves the dashboard and API from the same origin, so the dashboard uses relative API URLs and remains compatible with reverse proxies and Cloudflared tunnels. `serve dashboard` requires `--api` because its API is hosted by a separate process.
 
 Supply an explicit configuration file with `--settings <path>`. The Server reports the selected listening URL and the discovered API endpoints after startup.
+
+### Run
+
+Serve the API and dashboard while continuously running the pipeline:
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Server -- run
+```
+
+`run` starts at port `5002` and selects the next available port when no `--port` is supplied. The pipeline repeats every 15 minutes by default; supply `--interval PT30M` to change the cadence. Supply an explicit configuration file with `--settings <path>`.
 
 ### Ask
 

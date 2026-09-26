@@ -12,13 +12,13 @@ internal abstract class ArgumentsCommandBase(Func<CommandHandler, string[], Canc
     /// <summary>
     /// Gets or sets the raw arguments passed to the development command.
     /// </summary>
-    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Pass command values after --arguments in the order shown in the command's Args description.")]
+    [CliOption(Description = "Pass command values after --arguments in the order shown in the command's Args description.", AllowMultipleArgumentsPerToken = true)]
     public string[] Arguments { get; set; } = [];
 
     /// <summary>
     /// Gets or sets additional settings files to load.
     /// </summary>
-    [CliOption(AllowMultipleArgumentsPerToken = true, Description = "Additional settings files.")]
+    [CliOption(Description = "Additional settings files.", AllowMultipleArgumentsPerToken = true)]
     public string[] Settings { get; set; } = [];
 
     /// <summary>

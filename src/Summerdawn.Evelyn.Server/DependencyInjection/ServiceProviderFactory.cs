@@ -25,23 +25,34 @@ internal static class ServiceProviderFactory
     private static ServiceProvider Build(Features features, string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings)
     {
         var builder = Host.CreateApplicationBuilder();
+
         builder.Configuration.AddEvelynSettings<Program.AssemblyMarker>(noDefaultSettings, noApplicationDataSettings, settings, verbose);
+
         builder.Logging.AddEvelynLogging(builder.Configuration);
+
         if (features.HasFlag(Features.Evelyn))
         {
+            // Register core Evelyn services.
             builder.Services.AddEvelynServices(builder.Configuration);
+
+            // Register command handlers.
+            builder.Services.AddTransient<InitCommandHandler>();
+            builder.Services.AddTransient<ConfigCommandHandler>();
+            builder.Services.AddTransient<HealthCommandHandler>();
+            builder.Services.AddTransient<PipelineCommandHandler>();
+            builder.Services.AddTransient<AskCommandHandler>();
         }
 
         if (features.HasFlag(Features.A2A))
         {
+            // Register A2A HTTP client.
             builder.Services.Configure<RemoteOptions>(builder.Configuration.GetSection("Evelyn:Remote"));
             builder.Services.AddHttpClient<A2AClient>();
+
+            // Register command handler.
+            builder.Services.AddTransient<AskCommandHandler>();
         }
 
-        builder.Services.AddTransient<AskCommandHandler>();
-        builder.Services.AddTransient<InitCommandHandler>();
-        builder.Services.AddTransient<ConfigCommandHandler>();
-        builder.Services.AddTransient<HealthCommandHandler>();
         return builder.Services.BuildServiceProvider();
     }
 

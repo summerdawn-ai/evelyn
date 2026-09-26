@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests.Configuration;
+namespace Summerdawn.Evelyn.Server.Tests;
 
 public sealed class ConfigCommandHandlerTests
 {

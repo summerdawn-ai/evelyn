@@ -7,7 +7,8 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// <summary>
 /// Dispatches direct provider imports that stream connector pages into the raw database.
 /// </summary>
-public sealed class ImportService(MicrosoftImportWorker microsoftWorker, LinkedInImportWorker linkedInWorker, ILogger<ImportService> logger)
+public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFactory, Func<LinkedInImportWorker> linkedInWorkerFactory,
+    ILogger<ImportService> logger)
 {
     /// <summary>
     /// Runs one direct Microsoft import.
@@ -28,7 +29,7 @@ public sealed class ImportService(MicrosoftImportWorker microsoftWorker, LinkedI
     {
         logger.LogInformation("Starting direct Microsoft {Mode} import for {Resource}.", mode, resource);
 
-        var runId = await microsoftWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, filter, select, startDateTimeUtc, endDateTimeUtc,
+        var runId = await microsoftWorkerFactory().RunAsync(resource, mode, resumeRunId, fromTimestampUtc, filter, select, startDateTimeUtc, endDateTimeUtc,
             cancellationToken);
         logger.LogInformation("Finished direct Microsoft {Mode} import for {Resource} run {RunId}.", mode, resource, runId);
         return runId;
@@ -48,7 +49,7 @@ public sealed class ImportService(MicrosoftImportWorker microsoftWorker, LinkedI
     {
         logger.LogInformation("Starting direct LinkedIn {Mode} import for {Resource}.", mode, resource);
 
-        var runId = await linkedInWorker.RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken);
+        var runId = await linkedInWorkerFactory().RunAsync(resource, mode, resumeRunId, fromTimestampUtc, cancellationToken);
         logger.LogInformation("Finished direct LinkedIn {Mode} import for {Resource} run {RunId}.", mode, resource, runId);
         return runId;
     }

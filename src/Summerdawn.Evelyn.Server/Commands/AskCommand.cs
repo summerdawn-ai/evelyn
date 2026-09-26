@@ -1,9 +1,8 @@
 using DotMake.CommandLine;
 
-using Summerdawn.Evelyn.Server.Commands;
 using Summerdawn.Evelyn.Server.DependencyInjection;
 
-namespace Summerdawn.Evelyn.Server;
+namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
 /// Asks the local assistant, the configured remote Evelyn, or a named federation peer.
@@ -20,19 +19,19 @@ internal sealed class AskCommand : ServerCommandBase
     /// <summary>
     /// Gets or sets the conversation to continue.
     /// </summary>
-    [CliOption(Description = "Conversation ID to continue a conversation.", Required = false)]
+    [CliOption(Description = "Conversation ID to continue a conversation.")]
     public string? ConversationId { get; set; }
 
     /// <summary>
     /// Gets or sets whether to use the configured remote Evelyn.
     /// </summary>
-    [CliOption(Description = "Ask the configured remote Evelyn over A2A.")]
+    [CliOption(Description = "Ask the configured remote Evelyn over A2A.", Group = "AskDestination")]
     public bool Remote { get; set; }
 
     /// <summary>
     /// Gets or sets the federation peer to ask.
     /// </summary>
-    [CliOption(Description = "Ask a configured federation peer by name.", Required = false)]
+    [CliOption(Description = "Ask a configured federation peer by name.", Group = "AskDestination")]
     public string? Peer { get; set; }
 
     /// <summary>
@@ -40,11 +39,6 @@ internal sealed class AskCommand : ServerCommandBase
     /// </summary>
     public async Task RunAsync(CliContext context)
     {
-        if (Remote && !string.IsNullOrWhiteSpace(Peer))
-        {
-            throw new InvalidOperationException("Use either --remote or --peer, not both.");
-        }
-
         await using var provider = Remote
             ? ServiceProviderFactory.BuildForRemote(Settings, NoDefaultSettings, Verbose)
             : ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose);

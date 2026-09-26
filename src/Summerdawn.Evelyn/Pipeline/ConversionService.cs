@@ -1,105 +1,80 @@
-using Microsoft.EntityFrameworkCore;
-
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
 namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
-/// Coordinates conversion from raw imported source data into the derived contact and interaction graph.
+/// Dispatches conversion of raw source data by resource type into the derived relationship graph.
 /// </summary>
-public sealed class ConversionService(EvelynDerivedDbContext dbContext, MicrosoftContactConversionWorker contactConversionWorker,
-    LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker emailConversationWorker,
-    LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker calendarEventWorker, ILogger<ConversionService> logger)
+public sealed class ConversionService(MicrosoftContactConversionWorker microsoftContactWorker,
+    LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker microsoftEmailWorker,
+    LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker microsoftEventWorker,
+    ILogger<ConversionService> logger)
 {
     /// <summary>
-    /// Incrementally updates the derived graph from the current raw data by converting contacts first and interactions afterwards.
+    /// Converts all available raw records for the selected Microsoft resource type.
     /// </summary>
-    /// <param name="cancellationToken">Cancels the conversion run.</param>
-    public async Task<ConversionResult> ConvertAsync(CancellationToken cancellationToken = default)
+    public async Task<ConversionResult> ConvertMicrosoftAsync(MicrosoftImportResource resource, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Starting conversion from the configured raw repository.");
-
-        // Contacts convert before interactions. Email, LinkedIn, and calendar workers use ContactManager
-        // to resolve participant identities, and ContactManager needs Microsoft and LinkedIn contact
-        // identities to be present in the derived graph before any interaction participant lookups run.
-        var microsoftContacts = await contactConversionWorker.RunAsync(cancellationToken);
-        var linkedInConnections = await linkedInConnectionWorker.RunAsync(cancellationToken);
-        var emailConversations = await emailConversationWorker.RunAsync(cancellationToken);
-        var linkedInConversations = await linkedInConversationWorker.RunAsync(cancellationToken);
-        var calendarEvents = await calendarEventWorker.RunAsync(cancellationToken);
-
-        // Reload derived row counts after all workers have committed so the statistics reflect the
-        // stored graph rather than in-memory worker return values, which count creates vs updates
-        // rather than totals.
-        var stats = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        logger.LogInformation("Starting Microsoft conversion for {Resource}.", resource);
+        var result = resource switch
         {
-            ["contacts_total"] = await CountContactsAsync(cancellationToken),
-            ["microsoft_contacts_total"] = microsoftContacts.SourceContactCount,
-            ["microsoft_contacts_created"] = microsoftContacts.CreatedContactCount,
-            ["microsoft_contacts_updated"] = microsoftContacts.UpdatedContactCount,
-            ["microsoft_contacts_skipped"] = microsoftContacts.SkippedContactCount,
-            ["linkedin_connections_total"] = linkedInConnections.SourceConnectionCount,
-            ["linkedin_connections_created"] = linkedInConnections.CreatedIdentityCount,
-            ["linkedin_connections_updated"] = linkedInConnections.UpdatedIdentityCount,
-            ["linkedin_connections_skipped"] = linkedInConnections.SkippedIdentityCount,
-            ["source_notes_total"] = microsoftContacts.SourceNoteCount,
-            ["email_conversations_total"] = emailConversations.ConversationCount,
-            ["email_conversations_created"] = emailConversations.CreatedInteractionCount,
-            ["email_conversations_updated"] = emailConversations.UpdatedInteractionCount,
-            ["email_conversations_skipped"] = emailConversations.SkippedInteractionCount,
-            ["linkedin_conversations_total"] = linkedInConversations.ConversationCount,
-            ["linkedin_conversations_created"] = linkedInConversations.CreatedInteractionCount,
-            ["linkedin_conversations_updated"] = linkedInConversations.UpdatedInteractionCount,
-            ["linkedin_conversations_skipped"] = linkedInConversations.SkippedInteractionCount,
-            ["calendar_events_total"] = calendarEvents.SourceEventCount,
-            ["calendar_events_created"] = calendarEvents.CreatedInteractionCount,
-            ["calendar_events_updated"] = calendarEvents.UpdatedInteractionCount,
-            ["calendar_events_skipped"] = calendarEvents.SkippedInteractionCount,
-            ["interactions_total"] = await CountInteractionsAsync(cancellationToken),
+            MicrosoftImportResource.Contacts => await ConvertMicrosoftContactsAsync(cancellationToken),
+            MicrosoftImportResource.Email => await ConvertMicrosoftEmailAsync(cancellationToken),
+            MicrosoftImportResource.Calendar => await ConvertMicrosoftEventsAsync(cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported Microsoft conversion resource."),
         };
+        logger.LogInformation(
+            "Finished Microsoft conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",
+            resource, result.SourceCount, result.CreatedCount, result.UpdatedCount, result.SkippedCount);
+        return result;
+    }
 
-        var interactionTypeCounts = await dbContext.Interactions.AsNoTracking()
-            .GroupBy(interaction => interaction.Type)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToListAsync(cancellationToken);
-
-        foreach (var group in interactionTypeCounts
-            .OrderBy(group => group.Key))
+    /// <summary>
+    /// Converts all available raw records for the selected LinkedIn resource type.
+    /// </summary>
+    public async Task<ConversionResult> ConvertLinkedInAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    {
+        logger.LogInformation("Starting LinkedIn conversion for {Resource}.", resource);
+        var result = resource switch
         {
-            stats[$"interaction_type_{group.Key}"] = group.Count;
-        }
-
-        int contactIdentityCount = await CountContactIdentitiesAsync(cancellationToken);
-        const string completionMessage =
-            "Finished conversion with {ContactCount} contacts, "
-            + "{InteractionCount} interactions, and {ContactIdentityCount} identities";
-        logger.LogInformation(completionMessage, stats["contacts_total"], stats["interactions_total"], contactIdentityCount);
-
-        return new ConversionResult(stats["contacts_total"], contactIdentityCount, stats["interactions_total"], stats);
+            LinkedInImportResource.Connections => await ConvertLinkedInConnectionsAsync(cancellationToken),
+            LinkedInImportResource.Inbox => await ConvertLinkedInConversationsAsync(cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported LinkedIn conversion resource."),
+        };
+        logger.LogInformation(
+            "Finished LinkedIn conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",
+            resource, result.SourceCount, result.CreatedCount, result.UpdatedCount, result.SkippedCount);
+        return result;
     }
 
-    /// <summary>
-    /// Loads the persisted derived-contact count for run statistics.
-    /// </summary>
-    private async Task<int> CountContactsAsync(CancellationToken cancellationToken)
+    private async Task<ConversionResult> ConvertMicrosoftContactsAsync(CancellationToken cancellationToken)
     {
-        return await dbContext.Contacts.CountAsync(cancellationToken);
+        var result = await microsoftContactWorker.RunAsync(cancellationToken);
+        return new ConversionResult(result.SourceContactCount, result.CreatedContactCount, result.UpdatedContactCount, result.SkippedContactCount);
     }
 
-    /// <summary>
-    /// Loads the persisted derived contact-identity count for run statistics.
-    /// </summary>
-    private async Task<int> CountContactIdentitiesAsync(CancellationToken cancellationToken)
+    private async Task<ConversionResult> ConvertMicrosoftEmailAsync(CancellationToken cancellationToken)
     {
-        return await dbContext.ContactIdentities.CountAsync(cancellationToken);
+        var result = await microsoftEmailWorker.RunAsync(cancellationToken);
+        return new ConversionResult(result.SourceMessageCount, result.CreatedInteractionCount, result.UpdatedInteractionCount, result.SkippedInteractionCount);
     }
 
-    /// <summary>
-    /// Loads the persisted derived interaction count for run statistics.
-    /// </summary>
-    private async Task<int> CountInteractionsAsync(CancellationToken cancellationToken)
+    private async Task<ConversionResult> ConvertMicrosoftEventsAsync(CancellationToken cancellationToken)
     {
-        return await dbContext.Interactions.CountAsync(cancellationToken);
+        var result = await microsoftEventWorker.RunAsync(cancellationToken);
+        return new ConversionResult(result.SourceEventCount, result.CreatedInteractionCount, result.UpdatedInteractionCount, result.SkippedInteractionCount);
+    }
+
+    private async Task<ConversionResult> ConvertLinkedInConnectionsAsync(CancellationToken cancellationToken)
+    {
+        var result = await linkedInConnectionWorker.RunAsync(cancellationToken);
+        return new ConversionResult(result.SourceConnectionCount, result.CreatedIdentityCount, result.UpdatedIdentityCount, result.SkippedIdentityCount);
+    }
+
+    private async Task<ConversionResult> ConvertLinkedInConversationsAsync(CancellationToken cancellationToken)
+    {
+        var result = await linkedInConversationWorker.RunAsync(cancellationToken);
+        return new ConversionResult(result.SourceMessageCount, result.CreatedInteractionCount, result.UpdatedInteractionCount, result.SkippedInteractionCount);
     }
 }
