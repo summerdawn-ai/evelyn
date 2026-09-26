@@ -51,8 +51,8 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
         [Steps.ImportMicrosoftContacts] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Contacts, token),
         [Steps.ImportMicrosoftEmail] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Email, token),
         [Steps.ImportMicrosoftCalendar] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Calendar, token),
-        [Steps.ImportLinkedInConnections] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Connections, ImportMode.Full, token),
-        [Steps.ImportLinkedInInbox] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Inbox, ImportMode.Incremental, token),
+        [Steps.ImportLinkedInConnections] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Connections, token),
+        [Steps.ImportLinkedInInbox] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Inbox, token),
         [Steps.ConvertMicrosoftContacts] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Contacts, token),
         [Steps.ConvertMicrosoftEmail] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Email, token),
         [Steps.ConvertMicrosoftCalendar] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Calendar, token),
@@ -224,9 +224,10 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// <summary>
     /// Imports one LinkedIn resource in its supported mode and verifies its persisted run completed.
     /// </summary>
-    private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, ImportMode mode, CancellationToken cancellationToken)
+    private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, mode, cancellationToken: cancellationToken);
+        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(
+            resource, ImportMode.Incremental, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 

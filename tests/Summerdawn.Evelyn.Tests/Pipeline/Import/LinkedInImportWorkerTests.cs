@@ -51,56 +51,88 @@ public sealed class LinkedInImportWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_ResumeMode_ContinuesStoredPayload()
+    public async Task RunAsync_ResumeMode_ContinuesStoredIncrementalBaseline()
     {
-        // Seed a faulted run so resume has a stored cursor to continue from.
+        // Seed a faulted incremental run whose first page has no records at or after its baseline.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = DateTime.ParseAsUtc("2026-06-01T12:00:00Z");
         var firstWorker = CreateLinkedInWorker(fixture.ImportRepository,
             ImportTestSupport.CreateSequenceHandler(
-                (HttpStatusCode.OK, CreateLinkedInInboxPage(0, "2026-06-01T09:00:00Z", nextStart: 1)),
+                (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, "2026-06-01T09:00:00Z")),
                 (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")));
 
-        var runId = await firstWorker.RunAsync(LinkedInImportResource.Inbox, ImportMode.Full);
+        var runId = await firstWorker.RunAsync(LinkedInImportResource.Inbox, ImportMode.Incremental, fromTimestampUtc: baselineUtc);
         var firstRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(firstRun);
         Assert.Equal("Faulted", firstRun.State);
+        var firstDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(firstRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(baselineUtc, firstDetails.FromTimestampUtc);
+        Assert.Equal(1, firstDetails.LastCompletedPageNumber);
+        Assert.Equal(1, firstDetails.NextStart);
 
-        // Resume from the saved cursor and finish the remaining page.
+        // Resume at the saved cursor and retain only the message newer than the persisted baseline.
         var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository,
             ImportTestSupport.CreateSequenceHandler(
-                (HttpStatusCode.OK, CreateLinkedInInboxPage(1, "2026-06-02T09:00:00Z", nextStart: 2)),
+                (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, 2, "2026-06-01T11:00:00Z", "2026-06-01T13:00:00Z")),
                 (HttpStatusCode.NotFound, "{\"message\":\"no data found\"}")));
 
         var resumedRunId = await resumeWorker.RunAsync(LinkedInImportResource.Inbox, ImportMode.Resume, resumeRunId: runId);
 
-        // The same run should complete and contain both imported inbox rows.
+        // The same run should complete without importing records older than its original baseline.
         Assert.Equal(runId, resumedRunId);
         var resumedRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(resumedRun);
         Assert.Equal("Completed", resumedRun.State);
-        Assert.Equal(2, await fixture.Repository.CountAsync("LinkedInMessage"));
+        Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInMessage"));
     }
 
     [Fact]
-    public async Task RunAsync_IncrementalMode_SkipsPagesOlderThanTheBaseline()
+    public async Task RunAsync_IncrementalInboxMode_FiltersEveryPageByMessageTimestamp()
     {
-        // Build an inbox stream where the first page is older than the requested cutoff.
+        // The page order is not chronological, so match qualifying messages within every downloaded page.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var fromTimestampUtc = DateTime.ParseAsUtc("2026-06-01T00:00:00Z");
+        var fromTimestampUtc = DateTime.ParseAsUtc("2026-06-01T10:00:00Z");
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
             ImportTestSupport.CreateSequenceHandler(
-                (HttpStatusCode.OK, CreateLinkedInInboxPage(0, "2026-05-01T09:00:00Z", nextStart: 1)),
-                (HttpStatusCode.OK, CreateLinkedInInboxPage(1, "2026-06-02T09:00:00Z", nextStart: 2)),
-                (HttpStatusCode.OK, CreateLinkedInInboxPage(1, "2026-06-02T09:00:00Z", nextStart: 2)),
+                (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, "2026-06-01T09:00:00Z", "2026-06-01T10:00:00Z")),
+                (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, 2, "2026-06-02T09:00:00Z", "2026-05-30T09:00:00Z")),
                 (HttpStatusCode.NotFound, "{\"message\":\"no data found\"}")));
 
         var runId = await worker.RunAsync(LinkedInImportResource.Inbox, ImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
 
-        // The older page should be skipped, leaving only the newer inbox row imported.
+        // Both pages are scanned and only records on or after the exact UTC timestamp are imported.
         var run = await fixture.LoadRunAsync(runId);
         Assert.NotNull(run);
         Assert.Equal("Completed", run.State);
-        Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInMessage"));
+        Assert.Equal(2, await fixture.Repository.CountAsync("LinkedInMessage"));
+    }
+
+    [Fact]
+    public async Task RunAsync_IncrementalConnectionsMode_IncludesTheWholeBaselineDay()
+    {
+        // Connected On has date-only precision, so the baseline day is intentionally included.
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var fromTimestampUtc = DateTime.ParseAsUtc("2026-05-20T16:00:00Z");
+        var worker = CreateLinkedInWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(
+                    "https://api.linkedin.com/rest/memberSnapshotData?q=criteria&domain=CONNECTIONS&start=1",
+                    ("https://www.linkedin.com/in/older", "19 May 2026"),
+                    ("https://www.linkedin.com/in/baseline-day", "20 May 2026"),
+                    ("https://www.linkedin.com/in/newer", "21 May 2026"))),
+                (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null,
+                    ("https://www.linkedin.com/in/second-baseline-day", "20 May 2026"),
+                    ("https://www.linkedin.com/in/oldest", "18 May 2026"))),
+                (HttpStatusCode.NotFound, "{\"message\":\"no data found\"}")));
+
+        var runId = await worker.RunAsync(LinkedInImportResource.Connections, ImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
+
+        var run = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(run);
+        Assert.Equal("Completed", run.State);
+        Assert.Equal(3, await fixture.Repository.CountAsync("LinkedInConnection"));
     }
 
     private static LinkedInImportWorker CreateLinkedInWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler)
@@ -111,6 +143,9 @@ public sealed class LinkedInImportWorkerTests
     }
 
     private static string CreateLinkedInConnectionsPage(string profileUrl, string? nextHref = null)
+        => CreateLinkedInConnectionsPageWithRows(nextHref, (profileUrl, "20 May 2026"));
+
+    private static string CreateLinkedInConnectionsPageWithRows(string? nextHref, params (string ProfileUrl, string ConnectedOn)[] connections)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -118,16 +153,14 @@ public sealed class LinkedInImportWorkerTests
             {
                 new Dictionary<string, object?>
                 {
-                    ["snapshotData"] = new[]
-                    {
+                    ["snapshotData"] = connections.Select(connection =>
                         new Dictionary<string, object?>
                         {
-                            ["URL"] = profileUrl,
+                            ["URL"] = connection.ProfileUrl,
                             ["First Name"] = "Alice",
                             ["Last Name"] = "Example",
-                            ["Connected On"] = "20 May 2026",
-                        },
-                    },
+                            ["Connected On"] = connection.ConnectedOn,
+                        }).ToArray(),
                 },
             },
             ["paging"] = new Dictionary<string, object?>
@@ -148,7 +181,7 @@ public sealed class LinkedInImportWorkerTests
         return JsonSerializer.Serialize(payload);
     }
 
-    private static string CreateLinkedInInboxPage(int start, string date, int? nextStart = null)
+    private static string CreateLinkedInInboxPageWithDates(int start, int? nextStart, params string[] dates)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -156,23 +189,21 @@ public sealed class LinkedInImportWorkerTests
             {
                 new Dictionary<string, object?>
                 {
-                    ["snapshotData"] = new[]
-                    {
+                    ["snapshotData"] = dates.Select((date, index) =>
                         new Dictionary<string, object?>
                         {
-                            ["CONVERSATION ID"] = $"conversation-{start}",
+                            ["CONVERSATION ID"] = $"conversation-{start}-{index}",
                             ["DATE"] = date,
-                            ["SUBJECT"] = $"Subject {start}",
-                            ["CONVERSATION TITLE"] = $"Title {start}",
+                            ["SUBJECT"] = $"Subject {start}-{index}",
+                            ["CONVERSATION TITLE"] = $"Title {start}-{index}",
                             ["FOLDER"] = "inbox",
                             ["FROM"] = "Alice Example",
                             ["TO"] = "Bob Example",
                             ["SENDER PROFILE URL"] = "https://www.linkedin.com/in/alice",
                             ["RECIPIENT PROFILE URLS"] = "https://www.linkedin.com/in/bob",
                             ["ATTACHMENTS"] = "",
-                            ["CONTENT"] = $"Message {start}",
-                        },
-                    },
+                            ["CONTENT"] = $"Message {start}-{index}",
+                        }).ToArray(),
                 },
             },
             ["paging"] = new Dictionary<string, object?>
