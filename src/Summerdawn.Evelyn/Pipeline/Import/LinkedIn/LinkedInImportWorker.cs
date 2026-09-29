@@ -75,7 +75,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         }
 
         var details = DeserializeDetails(run.DetailsJson);
-        _ = LinkedInImportFilter.Parse(details.Filter, resource);
+        _ = ImportFilterHelper.ParseLinkedInFilter(details.Filter, resource);
         await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
@@ -89,7 +89,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
         string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
-        _ = LinkedInImportFilter.Parse(normalizedFilter, resource);
+        _ = ImportFilterHelper.ParseLinkedInFilter(normalizedFilter, resource);
 
         return new LinkedInImportDetails
         {
@@ -116,7 +116,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         CancellationToken cancellationToken)
     {
         string resourceName = GetManifestName(resource);
-        var filter = LinkedInImportFilter.Parse(details.Filter, resource);
+        var filter = ImportFilterHelper.ParseLinkedInFilter(details.Filter, resource);
         logger.LogDebug("Starting LinkedIn import worker for {Resource}.", resource);
 
         // Process one page at a time so progress remains durable if a later page fails.
@@ -256,7 +256,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                     throw new JsonException("LinkedIn snapshot records must be JSON objects.");
                 }
 
-                bool shouldImport = filter?.Matches(snapshot) ?? true;
+                bool shouldImport = filter is null || ImportFilterHelper.MatchesLinkedInFilter(filter, snapshot);
                 if (baselineUtc.HasValue)
                 {
                     bool meetsIncrementalBaseline = ShouldImportSnapshot(snapshot, resource, baselineUtc.Value, out bool hasUsableTimestamp);
@@ -304,7 +304,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             return true;
         }
 
-        if (LinkedInImportFilter.TryParseMessageTimestampUtc(rawDate, out var sentAtUtc))
+        if (ImportFilterHelper.TryParseLinkedInMessageTimestampUtc(rawDate, out var sentAtUtc))
         {
             hasUsableTimestamp = true;
             return sentAtUtc >= baselineUtc;

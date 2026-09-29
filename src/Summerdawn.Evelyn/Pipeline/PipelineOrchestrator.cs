@@ -69,8 +69,8 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     public Task RunImportAsync(TimeSpan? interval = null, CancellationToken cancellationToken = default)
     {
-        var selected = ConfiguredImportSteps();
-        if (selected == Steps.None)
+        var selected = GetConfiguredImportSteps();
+        if (!options.Value.RunMicrosoft && !options.Value.RunLinkedIn)
         {
             throw new InvalidOperationException("No Microsoft or LinkedIn connector is configured.");
         }
@@ -88,7 +88,14 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             throw new InvalidOperationException("The Microsoft connector is not configured.");
         }
 
-        return RunStepsAsync(Steps.AllMicrosoft, interval, cancellationToken);
+        ImportFilterHelper.ValidateInteractionMaxAge(options.Value.MicrosoftFilter.InteractionMaxAge);
+        var selected = GetMicrosoftSteps(options.Value.MicrosoftFilter.Resources);
+        if (selected == Steps.None)
+        {
+            logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "Microsoft");
+        }
+
+        return RunStepsAsync(selected, interval, cancellationToken);
     }
 
     /// <summary>
@@ -101,7 +108,14 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             throw new InvalidOperationException("The LinkedIn connector is not configured.");
         }
 
-        return RunStepsAsync(Steps.AllLinkedIn, interval, cancellationToken);
+        ImportFilterHelper.ValidateInteractionMaxAge(options.Value.LinkedInFilter.InteractionMaxAge);
+        var selected = GetLinkedInSteps(options.Value.LinkedInFilter.Resources);
+        if (selected == Steps.None)
+        {
+            logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "LinkedIn");
+        }
+
+        return RunStepsAsync(selected, interval, cancellationToken);
     }
 
     /// <summary>
@@ -115,27 +129,94 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     public Task RunAsync(TimeSpan interval, CancellationToken cancellationToken = default)
     {
-        var selected = ConfiguredImportSteps();
+        var selected = GetConfiguredImportSteps();
         return RunStepsAsync(selected | Steps.AllRefinement, interval, cancellationToken);
     }
 
     /// <summary>
     /// Selects enabled connectors and reports any that the combined pipeline will skip.
     /// </summary>
-    private Steps ConfiguredImportSteps()
+    private Steps GetConfiguredImportSteps()
     {
         var configured = options.Value;
         if (!configured.RunMicrosoft)
         {
             logger.LogWarning("Skipping {Connector} import and conversion because the connector is not configured.", "Microsoft");
         }
+        else
+        {
+            ImportFilterHelper.ValidateInteractionMaxAge(configured.MicrosoftFilter.InteractionMaxAge);
+        }
 
         if (!configured.RunLinkedIn)
         {
             logger.LogWarning("Skipping {Connector} import and conversion because the connector is not configured.", "LinkedIn");
         }
+        else
+        {
+            ImportFilterHelper.ValidateInteractionMaxAge(configured.LinkedInFilter.InteractionMaxAge);
+        }
 
-        return (configured.RunMicrosoft ? Steps.AllMicrosoft : Steps.None) | (configured.RunLinkedIn ? Steps.AllLinkedIn : Steps.None);
+        var microsoftSteps = configured.RunMicrosoft
+            ? GetMicrosoftSteps(configured.MicrosoftFilter.Resources)
+            : Steps.None;
+        var linkedInSteps = configured.RunLinkedIn
+            ? GetLinkedInSteps(configured.LinkedInFilter.Resources)
+            : Steps.None;
+        if (configured.RunMicrosoft && microsoftSteps == Steps.None)
+        {
+            logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "Microsoft");
+        }
+
+        if (configured.RunLinkedIn && linkedInSteps == Steps.None)
+        {
+            logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "LinkedIn");
+        }
+
+        return microsoftSteps | linkedInSteps;
+    }
+
+    private static Steps GetMicrosoftSteps(MicrosoftImportResource[]? resources)
+    {
+        if (resources is null)
+        {
+            return Steps.AllMicrosoft;
+        }
+
+        var steps = Steps.None;
+        foreach (var resource in resources.Distinct())
+        {
+            steps |= resource switch
+            {
+                MicrosoftImportResource.Contacts => Steps.ImportMicrosoftContacts | Steps.ConvertMicrosoftContacts,
+                MicrosoftImportResource.Email => Steps.ImportMicrosoftEmail | Steps.ConvertMicrosoftEmail,
+                MicrosoftImportResource.Calendar => Steps.ImportMicrosoftCalendar | Steps.ConvertMicrosoftCalendar,
+                _ => throw new ArgumentOutOfRangeException(nameof(resources), resource, "Unsupported Microsoft import resource."),
+            };
+        }
+
+        return steps;
+    }
+
+    private static Steps GetLinkedInSteps(LinkedInImportResource[]? resources)
+    {
+        if (resources is null)
+        {
+            return Steps.AllLinkedIn;
+        }
+
+        var steps = Steps.None;
+        foreach (var resource in resources.Distinct())
+        {
+            steps |= resource switch
+            {
+                LinkedInImportResource.Connections => Steps.ImportLinkedInConnections | Steps.ConvertLinkedInConnections,
+                LinkedInImportResource.Inbox => Steps.ImportLinkedInInbox | Steps.ConvertLinkedInInbox,
+                _ => throw new ArgumentOutOfRangeException(nameof(resources), resource, "Unsupported LinkedIn import resource."),
+            };
+        }
+
+        return steps;
     }
 
     /// <summary>
@@ -216,7 +297,9 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportMicrosoftAsync(resource, cancellationToken: cancellationToken);
+        string? filter = ImportFilterHelper.GetMicrosoftFilter(resource,
+            provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.MicrosoftFilter.InteractionMaxAge);
+        var runId = await provider.GetRequiredService<ImportService>().ImportMicrosoftAsync(resource, filter, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "Microsoft", resource.ToString(), cancellationToken);
     }
 
@@ -225,7 +308,9 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, cancellationToken: cancellationToken);
+        string? filter = ImportFilterHelper.GetLinkedInFilter(resource,
+            provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.LinkedInFilter.InteractionMaxAge);
+        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, filter, cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 

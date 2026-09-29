@@ -87,7 +87,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
         await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com",
-            ["CredentialType:ClientSecretCredential", "TenantId:tenant", "ClientId:client", "ClientSecret:secret"], CancellationToken.None);
+            ["CredentialType:ClientSecretCredential", "TenantId:tenant", "ClientId:client", "ClientSecret:secret"], null, null, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -108,6 +108,76 @@ public sealed class ConfigCommandHandlerTests
             }
             """,
             Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task AddLinkedInConnectorAsync_WritesResourceNamesAndInteractionAge()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddLinkedInConnectorAsync(fixture.Path, "linkedin-user", "access-token", ["Inbox"], "P90D", CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Connectors": {
+                  "LinkedIn": {
+                    "UserId": "linkedin-user",
+                    "AccessToken": "access-token",
+                    "Filter": {
+                      "Resources": ["Inbox"],
+                      "InteractionMaxAge": "P90D"
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Theory]
+    [InlineData("P0D")]
+    [InlineData("invalid")]
+    [InlineData("2024-06-01T12:00:00")]
+    public async Task AddLinkedInConnectorAsync_WithInvalidInteractionMaxAge_ThrowsWithoutWritingSettings(string interactionMaxAge)
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await Assert.ThrowsAsync<FormatException>(() =>
+            fixture.Handler.AddLinkedInConnectorAsync(fixture.Path, "linkedin-user", "access-token", ["Connections"], interactionMaxAge, CancellationToken.None));
+
+        Assert.Equal("{}", Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateLinkedInConnectorAsync_UpdatesFilterPropertiesIndependentlyAndSupportsReset()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Evelyn": {
+                "Connectors": {
+                  "LinkedIn": {
+                    "UserId": "linkedin-user",
+                    "Filter": {
+                      "Resources": ["Connections"],
+                      "InteractionMaxAge": "P90D"
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, ["Inbox"], null, CancellationToken.None);
+        var updated = JsonNode.Parse(await fixture.ReadAsync())!;
+        AssertJsonEqual("""{"Resources":["Inbox"],"InteractionMaxAge":"P90D"}""", Compact(updated["Evelyn"]!["Connectors"]!["LinkedIn"]!["Filter"]!.ToJsonString()));
+
+        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, ["All"], "None", CancellationToken.None);
+        var reset = JsonNode.Parse(await fixture.ReadAsync())!;
+        AssertJsonEqual("""{"Resources":null,"InteractionMaxAge":null}""", Compact(reset["Evelyn"]!["Connectors"]!["LinkedIn"]!["Filter"]!.ToJsonString()));
     }
 
     [Fact]

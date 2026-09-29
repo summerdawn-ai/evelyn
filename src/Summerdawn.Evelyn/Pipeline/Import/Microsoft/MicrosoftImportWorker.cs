@@ -103,7 +103,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
         if (resource == MicrosoftImportResource.Calendar)
         {
-            _ = MicrosoftImportFilter.ParseCalendarWindow(normalizedFilter);
+            _ = ImportFilterHelper.ParseMicrosoftCalendarWindow(normalizedFilter);
         }
 
         string effectiveSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
@@ -252,7 +252,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// </summary>
     private static (DateTime Start, DateTime End) ResolveCalendarWindow(string? filter, DateTime? incrementalBaselineUtc, DateTime windowAsOfUtc)
     {
-        var (filterStart, filterEnd) = MicrosoftImportFilter.ParseCalendarWindow(filter);
+        var (filterStart, filterEnd) = ImportFilterHelper.ParseMicrosoftCalendarWindow(filter);
         var end = filterEnd ?? GetEndOfDayUtc(windowAsOfUtc);
         var start = filterStart ?? end.AddDays(-7300);
         if (incrementalBaselineUtc.HasValue)

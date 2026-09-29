@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -91,6 +93,76 @@ public sealed class PipelineOrchestratorTests
     }
 
     [Fact]
+    public async Task RunImportAsync_UsesConfiguredResourcesAndInteractionAgeFilters()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: true, linkedInConfigured: true,
+            microsoftResources: ["Email"], microsoftInteractionMaxAge: "2024-06-01T00:00:00Z",
+            linkedInResources: ["Inbox"], linkedInInteractionMaxAge: "2024-06-01T00:00:00Z");
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+        microsoftHandler.ReleaseFirstRequest();
+        linkedInHandler.ReleaseFirstRequest();
+
+        await orchestrator.RunImportAsync();
+
+        string microsoftRequest = Uri.UnescapeDataString(Assert.Single(microsoftHandler.Requests));
+        string linkedInRequest = Uri.UnescapeDataString(Assert.Single(linkedInHandler.Requests));
+        Assert.EndsWith("/messages", new Uri(microsoftRequest).AbsolutePath, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("receivedDateTime gt 2024-06-01T00:00:00.0000000+00:00", microsoftRequest);
+        Assert.DoesNotContain("/contacts", microsoftRequest, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("domain=CONNECTIONS", linkedInRequest, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("/memberSnapshotData", new Uri(linkedInRequest).AbsolutePath, StringComparison.OrdinalIgnoreCase);
+
+        var importRepository = new SqliteEvelynRawRepositoryForImport(Path.Combine(fixture.DirectoryPath, "raw.db"));
+        var linkedInRun = await importRepository.LoadLatestRunAsync("LinkedIn/inbox", ["Completed"]);
+        Assert.NotNull(linkedInRun);
+        using var details = JsonDocument.Parse(linkedInRun.DetailsJson);
+        Assert.Equal("sentAtUtc gt 2024-06-01T00:00:00.0000000+00:00", details.RootElement.GetProperty("filter").GetString());
+    }
+
+    [Fact]
+    public async Task RunImportAsync_WithEmptyResourceSelections_DoesNoImportWork()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: true, linkedInConfigured: true,
+            configureServices: configuredServices =>
+            {
+                configuredServices.Configure<PipelineOrchestratorOptions>(pipeline =>
+                {
+                    pipeline.MicrosoftFilter.Resources = [];
+                    pipeline.LinkedInFilter.Resources = [];
+                });
+            });
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+
+        await orchestrator.RunImportAsync();
+
+        Assert.Equal(0, microsoftHandler.RequestCount);
+        Assert.Equal(0, linkedInHandler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RunImportAsync_WithInvalidInteractionMaxAgeAndNonInteractionResources_ThrowsBeforeNetworkRequests()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: true, linkedInConfigured: true,
+            microsoftResources: ["Contacts"], microsoftInteractionMaxAge: "invalid",
+            linkedInResources: ["Connections"], linkedInInteractionMaxAge: "invalid");
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+
+        await Assert.ThrowsAsync<FormatException>(() => orchestrator.RunImportAsync());
+
+        Assert.Equal(0, microsoftHandler.RequestCount);
+        Assert.Equal(0, linkedInHandler.RequestCount);
+    }
+
+    [Fact]
     public async Task RunImportAsync_WhenNoConnectorIsConfigured_FailsBeforeStartingWork()
     {
         // Arrange an unconfigured pipeline and request-counting handlers to detect accidental network work.
@@ -155,7 +227,8 @@ public sealed class PipelineOrchestratorTests
     }
 
     private static ServiceProvider CreateServices(PipelineDatabaseFixture fixture, BlockingPipelineHandler microsoftHandler, BlockingPipelineHandler linkedInHandler,
-        bool microsoftConfigured, bool linkedInConfigured, Action<ServiceCollection>? configureServices = null)
+        bool microsoftConfigured, bool linkedInConfigured, Action<ServiceCollection>? configureServices = null, string[]? microsoftResources = null,
+        string? microsoftInteractionMaxAge = null, string[]? linkedInResources = null, string? linkedInInteractionMaxAge = null)
     {
         // Build real pipeline services over isolated storage with in-memory settings and deterministic substitutes.
         var settings = new Dictionary<string, string?>
@@ -165,7 +238,11 @@ public sealed class PipelineOrchestratorTests
             ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = microsoftConfigured ? "ClientSecretCredential" : null,
             ["Evelyn:Connectors:LinkedIn:UserId"] = linkedInConfigured ? "test-linkedin-user" : null,
             ["Evelyn:Connectors:LinkedIn:AccessToken"] = linkedInConfigured ? "test-linkedin-token" : null,
+            ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = microsoftInteractionMaxAge,
+            ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = linkedInInteractionMaxAge,
         };
+        AddResources(settings, "Evelyn:Connectors:Microsoft:Filter:Resources", microsoftResources);
+        AddResources(settings, "Evelyn:Connectors:LinkedIn:Filter:Resources", linkedInResources);
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -188,6 +265,19 @@ public sealed class PipelineOrchestratorTests
         services.AddSingleton<IContactRollupProcessor, TestContactRollupProcessor>();
         configureServices?.Invoke(services);
         return services.BuildServiceProvider();
+    }
+
+    private static void AddResources(IDictionary<string, string?> settings, string key, string[]? resources)
+    {
+        if (resources is null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < resources.Length; index++)
+        {
+            settings[$"{key}:{index}"] = resources[index];
+        }
     }
 
     private static async Task WaitForEnrichedContactAsync(PipelineDatabaseFixture fixture)
@@ -318,6 +408,7 @@ public sealed class PipelineOrchestratorTests
 
     private sealed class BlockingPipelineHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
     {
+        private readonly ConcurrentQueue<string> requests = new();
         private readonly TaskCompletionSource firstRequestStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource firstRequestReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int requestCount;
@@ -328,6 +419,8 @@ public sealed class PipelineOrchestratorTests
 
         public int MaximumConcurrentRequests => Volatile.Read(ref maximumConcurrentRequests);
 
+        public string[] Requests => requests.ToArray();
+
         public Task WaitForFirstRequestAsync() => firstRequestStarted.Task;
 
         public void ReleaseFirstRequest() => firstRequestReleased.TrySetResult();
@@ -335,6 +428,7 @@ public sealed class PipelineOrchestratorTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             int requestNumber = Interlocked.Increment(ref requestCount);
+            requests.Enqueue(request.RequestUri?.ToString() ?? string.Empty);
             int active = Interlocked.Increment(ref activeRequests);
             UpdateMaximum(active);
             try
