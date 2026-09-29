@@ -92,6 +92,40 @@ public sealed class PipelineOrchestratorTests
             identity.Type == ContactIdentityType.LinkedInProfileUrl));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunSourceImportAsync_WithFullImport_DoesNotApplyIncrementalBaseline(bool microsoft)
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: microsoft,
+            linkedInConfigured: !microsoft, microsoftResources: microsoft ? ["Contacts"] : null,
+            linkedInResources: microsoft ? null : ["Connections"]);
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+        microsoftHandler.ReleaseFirstRequest();
+        linkedInHandler.ReleaseFirstRequest();
+
+        if (microsoft)
+        {
+            await orchestrator.RunMicrosoftImportAsync();
+            await orchestrator.RunMicrosoftImportAsync(full: true);
+        }
+        else
+        {
+            await orchestrator.RunLinkedInImportAsync();
+            await orchestrator.RunLinkedInImportAsync(full: true);
+        }
+
+        var repository = new SqliteEvelynRawRepositoryForImport(Path.Combine(fixture.DirectoryPath, "raw.db"));
+        var run = await repository.LoadLatestRunAsync(microsoft ? "Microsoft/contacts" : "LinkedIn/connections", ["Completed"]);
+        Assert.NotNull(run);
+        using var details = JsonDocument.Parse(run.DetailsJson);
+        Assert.Equal(JsonValueKind.Null, details.RootElement.GetProperty("incrementalBaselineUtc").ValueKind);
+        Assert.Equal(microsoft ? 2 : 4, microsoft ? microsoftHandler.RequestCount : linkedInHandler.RequestCount);
+    }
+
     [Fact]
     public async Task RunImportAsync_UsesConfiguredResourcesAndInteractionAgeFilters()
     {

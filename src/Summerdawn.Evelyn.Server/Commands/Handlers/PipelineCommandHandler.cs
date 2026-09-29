@@ -10,20 +10,20 @@ internal sealed class PipelineCommandHandler(PipelineOrchestrator orchestrator)
     /// <summary>
     /// Runs import and conversion workers once or periodically.
     /// </summary>
-    internal Task RunImportAsync(TimeSpan? interval, CancellationToken cancellationToken) =>
-        orchestrator.RunImportAsync(interval, cancellationToken);
+    internal Task RunImportAsync(TimeSpan? interval, bool full, CancellationToken cancellationToken) =>
+        orchestrator.RunImportAsync(interval, full, cancellationToken);
 
     /// <summary>
     /// Runs Microsoft imports and conversions once or periodically.
     /// </summary>
-    internal Task RunMicrosoftImportAsync(TimeSpan? interval, CancellationToken cancellationToken) =>
-        orchestrator.RunMicrosoftImportAsync(interval, cancellationToken);
+    internal Task RunMicrosoftImportAsync(TimeSpan? interval, bool full, CancellationToken cancellationToken) =>
+        orchestrator.RunMicrosoftImportAsync(interval, full, cancellationToken);
 
     /// <summary>
     /// Runs LinkedIn imports and conversions once or periodically.
     /// </summary>
-    internal Task RunLinkedInImportAsync(TimeSpan? interval, CancellationToken cancellationToken) =>
-        orchestrator.RunLinkedInImportAsync(interval, cancellationToken);
+    internal Task RunLinkedInImportAsync(TimeSpan? interval, bool full, CancellationToken cancellationToken) =>
+        orchestrator.RunLinkedInImportAsync(interval, full, cancellationToken);
 
     /// <summary>
     /// Runs refinement workers once or periodically.
