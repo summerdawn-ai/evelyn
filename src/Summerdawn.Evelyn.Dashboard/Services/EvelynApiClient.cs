@@ -122,17 +122,7 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         };
         request.Headers.Accept.ParseAdd("text/event-stream");
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-
-        // HTTP failures occur before the SSE protocol starts, so preserve the status and response body.
-        if (!response.IsSuccessStatusCode)
-        {
-            string error = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new HttpRequestException(string.IsNullOrWhiteSpace(error)
-                    ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})."
-                    : error.Trim(),
-                inner: null,
-                response.StatusCode);
-        }
+        await EnsureSuccessAsync(response, cancellationToken);
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
@@ -182,7 +172,9 @@ public sealed class EvelynApiClient(HttpClient httpClient)
                             HttpStatusCode.NotFound);
                     }
 
-                    throw new InvalidOperationException(payload.Message ?? "The AG-UI stream returned an error.");
+                    throw new InvalidOperationException(
+                        "The agent could not complete the request.",
+                        new InvalidOperationException(payload.Message ?? "The AG-UI stream returned an error."));
             }
         }
 
@@ -267,8 +259,13 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         }
 
         string error = await response.Content.ReadAsStringAsync(cancellationToken);
+        bool isServerError = (int)response.StatusCode >= 500;
+        bool isHtmlResponse = response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml";
+        string message = string.IsNullOrWhiteSpace(error) || isServerError || isHtmlResponse
+            ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})."
+            : error.Trim();
         throw new HttpRequestException(
-            string.IsNullOrWhiteSpace(error) ? $"The API returned {(int)response.StatusCode} ({response.ReasonPhrase})." : error.Trim(),
+            message,
             inner: null,
             response.StatusCode);
     }

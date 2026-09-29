@@ -3,15 +3,15 @@
 @inject IJSRuntime JSRuntime
 @inject EvelynApiClient ApiClient
 
-<PageTitle>Peers | Evelyn Dashboard</PageTitle>
+<PageTitle>Peers | Evelyn</PageTitle>
 
 <main class="settings-page">
     <header class="settings-header settings-header-with-action">
         <div class="settings-title-group">
-            <a class="back-link" href="/settings" aria-label="Back to settings" title="Back to settings">←</a>
+            <a class="icon-control back-link" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
             <h1>Peers</h1>
         </div>
-        <a class="icon-action" href="/settings/peers/new" aria-label="Add peer" title="Add peer">＋</a>
+        <a class="icon-control icon-action" href="/settings/peers/new" aria-label="Add peer" title="Add peer"><DashboardIcon Name="add" /></a>
     </header>
 
     @if (errorMessage is not null)
@@ -27,7 +27,7 @@
     {
         <section class="settings-section">
             <p>No peers are configured.</p>
-            <a class="settings-primary-link" href="/settings/peers/new">Add a peer</a>
+            <a class="button button--primary settings-primary-link" href="/settings/peers/new">Add a peer</a>
         </section>
     }
     else
@@ -41,12 +41,20 @@
                             <strong>@peer.Name</strong>
                             <small>@peer.EndpointUrl</small>
                         </span>
-                        <span class="settings-row-chevron" aria-hidden="true">›</span>
+                        <DashboardIcon Name="chevron" Class="settings-row-chevron" />
                     </a>
                     <div class="settings-row-actions">
-                        <a class="icon-action" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")" aria-label="@($"Edit {peer.Name}")" title="Edit">✎</a>
-                        <button class="icon-action danger-icon" @onclick="() => DeletePeerAsync(peer)" aria-label="@($"Delete {peer.Name}")" title="Delete">🗑</button>
+                        <a class="icon-control icon-action" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")" aria-label="@($"Edit {peer.Name}")" title="Edit"><DashboardIcon Name="edit" /></a>
+                        <button type="button" class="icon-control icon-action danger-icon" @onclick="() => RequestDeletePeer(peer)" aria-label="@($"Delete {peer.Name}")" aria-expanded="@(confirmDeleteId == peer.Id)" title="Delete"><DashboardIcon Name="delete" /></button>
                     </div>
+                    @if (confirmDeleteId == peer.Id)
+                    {
+                        <div class="settings-delete-confirmation" role="group" aria-label="@($"Confirm deleting {peer.Name}")">
+                            <p>Delete <strong>@peer.Name</strong>? This cannot be undone.</p>
+                            <button type="button" class="button button--secondary" @onclick="CancelDelete">Cancel</button>
+                            <button type="button" class="button button--danger" @onclick="() => DeletePeerAsync(peer)">Delete</button>
+                        </div>
+                    }
                 </article>
             }
         </section>
@@ -58,6 +66,7 @@
     private IJSObjectReference? storageModule;
     private bool isReady;
     private string? errorMessage;
+    private string? confirmDeleteId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -92,18 +101,24 @@
         }
     }
 
+    private void RequestDeletePeer(EvelynApiClient.FederationPeerSummary peer)
+    {
+        errorMessage = null;
+        confirmDeleteId = peer.Id;
+    }
+
+    private void CancelDelete()
+    {
+        confirmDeleteId = null;
+    }
+
     private async Task DeletePeerAsync(EvelynApiClient.FederationPeerSummary peer)
     {
-        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Delete the peer “{peer.Name}”?");
-        if (!confirmed)
-        {
-            return;
-        }
-
         try
         {
             errorMessage = null;
             await ApiClient.DeleteFederationPeerAsync(peer.Id);
+            confirmDeleteId = null;
             await ReloadAsync();
         }
         catch (Exception exception)

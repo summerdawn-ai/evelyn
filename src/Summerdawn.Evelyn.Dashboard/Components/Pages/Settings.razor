@@ -3,11 +3,11 @@
 @inject IJSRuntime JSRuntime
 @inject EvelynApiClient ApiClient
 
-<PageTitle>Settings | Evelyn Dashboard</PageTitle>
+<PageTitle>Settings | Evelyn</PageTitle>
 
 <main class="settings-page">
     <header class="settings-header">
-        <a class="back-link" href="/" aria-label="Back to chat" title="Back to chat">←</a>
+        <a class="icon-control back-link" href="/" aria-label="Back to chat" title="Back to chat"><DashboardIcon Name="back" /></a>
         <h1>Settings</h1>
     </header>
 
@@ -25,20 +25,20 @@
         <section class="settings-section">
             <h2>Federation</h2>
             <a class="settings-row" href="/settings/grants">
-                <span class="settings-row-icon" aria-hidden="true">⇄</span>
+                <span class="settings-row-icon"><DashboardIcon Name="grants" /></span>
                 <span class="settings-row-copy">
                     <strong>Grants</strong>
                     <small>You are sharing with @grantCount grant@(grantCount == 1 ? string.Empty : "s").</small>
                 </span>
-                <span class="settings-row-chevron" aria-hidden="true">›</span>
+                <DashboardIcon Name="chevron" Class="settings-row-chevron" />
             </a>
             <a class="settings-row" href="/settings/peers">
-                <span class="settings-row-icon" aria-hidden="true">◎</span>
+                <span class="settings-row-icon"><DashboardIcon Name="peers" /></span>
                 <span class="settings-row-copy">
                     <strong>Peers</strong>
                     <small>You have access to @peerCount peer@(peerCount == 1 ? string.Empty : "s").</small>
                 </span>
-                <span class="settings-row-chevron" aria-hidden="true">›</span>
+                <DashboardIcon Name="chevron" Class="settings-row-chevron" />
             </a>
         </section>
     }
