@@ -46,28 +46,28 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// <summary>
     /// Maps atomic operations to service calls in import, conversion, then refinement order.
     /// </summary>
-    private static readonly SortedDictionary<Steps, Func<IServiceProvider, CancellationToken, Task>> StepActions = new()
+    private static readonly SortedDictionary<Steps, Func<IServiceProvider, bool, CancellationToken, Task>> StepActions = new()
     {
-        [Steps.ImportMicrosoftContacts] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Contacts, token),
-        [Steps.ImportMicrosoftEmail] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Email, token),
-        [Steps.ImportMicrosoftCalendar] = (provider, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Calendar, token),
-        [Steps.ImportLinkedInConnections] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Connections, token),
-        [Steps.ImportLinkedInInbox] = (provider, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Inbox, token),
-        [Steps.ConvertMicrosoftContacts] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Contacts, token),
-        [Steps.ConvertMicrosoftEmail] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Email, token),
-        [Steps.ConvertMicrosoftCalendar] = (provider, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Calendar, token),
-        [Steps.ConvertLinkedInConnections] = (provider, token) => ConvertLinkedInAsync(provider, LinkedInImportResource.Connections, token),
-        [Steps.ConvertLinkedInInbox] = (provider, token) => ConvertLinkedInAsync(provider, LinkedInImportResource.Inbox, token),
-        [Steps.EnrichInteractions] = (provider, token) => RefineAsync(provider, service => service.EnrichInteractionsAsync(token)),
-        [Steps.DeduplicateContacts] = (provider, token) => RefineAsync(provider, service => service.DeduplicateContactsAsync(token)),
-        [Steps.EnrichContacts] = (provider, token) => RefineAsync(provider, service => service.EnrichContactsAsync(token)),
-        [Steps.RollupContacts] = (provider, token) => RefineAsync(provider, service => service.RollupContactsAsync(token)),
+        [Steps.ImportMicrosoftContacts] = (provider, fullImport, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Contacts, fullImport, token),
+        [Steps.ImportMicrosoftEmail] = (provider, fullImport, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Email, fullImport, token),
+        [Steps.ImportMicrosoftCalendar] = (provider, fullImport, token) => ImportMicrosoftAsync(provider, MicrosoftImportResource.Calendar, fullImport, token),
+        [Steps.ImportLinkedInConnections] = (provider, fullImport, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Connections, fullImport, token),
+        [Steps.ImportLinkedInInbox] = (provider, fullImport, token) => ImportLinkedInAsync(provider, LinkedInImportResource.Inbox, fullImport, token),
+        [Steps.ConvertMicrosoftContacts] = (provider, _, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Contacts, token),
+        [Steps.ConvertMicrosoftEmail] = (provider, _, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Email, token),
+        [Steps.ConvertMicrosoftCalendar] = (provider, _, token) => ConvertMicrosoftAsync(provider, MicrosoftImportResource.Calendar, token),
+        [Steps.ConvertLinkedInConnections] = (provider, _, token) => ConvertLinkedInAsync(provider, LinkedInImportResource.Connections, token),
+        [Steps.ConvertLinkedInInbox] = (provider, _, token) => ConvertLinkedInAsync(provider, LinkedInImportResource.Inbox, token),
+        [Steps.EnrichInteractions] = (provider, _, token) => RefineAsync(provider, service => service.EnrichInteractionsAsync(token)),
+        [Steps.DeduplicateContacts] = (provider, _, token) => RefineAsync(provider, service => service.DeduplicateContactsAsync(token)),
+        [Steps.EnrichContacts] = (provider, _, token) => RefineAsync(provider, service => service.EnrichContactsAsync(token)),
+        [Steps.RollupContacts] = (provider, _, token) => RefineAsync(provider, service => service.RollupContactsAsync(token)),
     };
 
     /// <summary>
-    /// Runs imports and conversions for all configured connectors.
+    /// Runs imports and conversions for all configured connectors, optionally without incremental baselines.
     /// </summary>
-    public Task RunImportAsync(TimeSpan? interval = null, CancellationToken cancellationToken = default)
+    public Task RunImportAsync(TimeSpan? interval = null, bool full = false, CancellationToken cancellationToken = default)
     {
         var selected = GetConfiguredImportSteps();
         if (!options.Value.RunMicrosoft && !options.Value.RunLinkedIn)
@@ -75,13 +75,13 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             throw new InvalidOperationException("No Microsoft or LinkedIn connector is configured.");
         }
 
-        return RunStepsAsync(selected, interval, cancellationToken);
+        return RunStepsAsync(selected, interval, cancellationToken, full);
     }
 
     /// <summary>
-    /// Runs Microsoft imports and conversions when the connector is configured.
+    /// Runs Microsoft imports and conversions when the connector is configured, optionally without incremental baselines.
     /// </summary>
-    public Task RunMicrosoftImportAsync(TimeSpan? interval = null, CancellationToken cancellationToken = default)
+    public Task RunMicrosoftImportAsync(TimeSpan? interval = null, bool full = false, CancellationToken cancellationToken = default)
     {
         if (!options.Value.RunMicrosoft)
         {
@@ -95,13 +95,13 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "Microsoft");
         }
 
-        return RunStepsAsync(selected, interval, cancellationToken);
+        return RunStepsAsync(selected, interval, cancellationToken, full);
     }
 
     /// <summary>
-    /// Runs LinkedIn imports and conversions when the connector is configured.
+    /// Runs LinkedIn imports and conversions when the connector is configured, optionally without incremental baselines.
     /// </summary>
-    public Task RunLinkedInImportAsync(TimeSpan? interval = null, CancellationToken cancellationToken = default)
+    public Task RunLinkedInImportAsync(TimeSpan? interval = null, bool full = false, CancellationToken cancellationToken = default)
     {
         if (!options.Value.RunLinkedIn)
         {
@@ -115,7 +115,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             logger.LogInformation("Skipping {Connector} import and conversion because no resources are selected.", "LinkedIn");
         }
 
-        return RunStepsAsync(selected, interval, cancellationToken);
+        return RunStepsAsync(selected, interval, cancellationToken, full);
     }
 
     /// <summary>
@@ -226,7 +226,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// Import and conversion failures stop the current cycle. In repeating mode, a refinement-step failure is logged and later refinement
     /// steps continue; the next cycle retries the failed step. One-shot calls propagate unexpected failures.
     /// </remarks>
-    private async Task RunStepsAsync(Steps selected, TimeSpan? interval, CancellationToken cancellationToken)
+    private async Task RunStepsAsync(Steps selected, TimeSpan? interval, CancellationToken cancellationToken, bool fullImport = false)
     {
         if (interval is { } repeatInterval && repeatInterval <= TimeSpan.Zero)
         {
@@ -246,7 +246,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
                         continue;
                     }
 
-                    await RunStepAsync(step, run, interval, cancellationToken);
+                    await RunStepAsync(step, run, fullImport, interval, cancellationToken);
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -271,14 +271,14 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// <summary>
     /// Runs one selected operation with a fresh scope and isolates repeating refinement failures.
     /// </summary>
-    private async Task RunStepAsync(Steps step, Func<IServiceProvider, CancellationToken, Task> run, TimeSpan? interval,
-        CancellationToken cancellationToken)
+    private async Task RunStepAsync(Steps step, Func<IServiceProvider, bool, CancellationToken, Task> run, bool fullImport,
+        TimeSpan? interval, CancellationToken cancellationToken)
     {
         try
         {
             // A separate scope per step prevents scoped database state leaking across stages or cycles.
             await using var scope = scopeFactory.CreateAsyncScope();
-            await run(scope.ServiceProvider, cancellationToken);
+            await run(scope.ServiceProvider, fullImport, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -293,24 +293,32 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     }
 
     /// <summary>
-    /// Imports one Microsoft resource and verifies that its persisted run completed before conversion can begin.
+    /// Imports one Microsoft resource in incremental or full mode and verifies that its persisted run completed before conversion can begin.
     /// </summary>
-    private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftImportResource resource, CancellationToken cancellationToken)
+    private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftImportResource resource, bool fullImport,
+        CancellationToken cancellationToken)
     {
         string? filter = ImportFilterHelper.GetMicrosoftFilter(resource,
             provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.MicrosoftFilter.InteractionMaxAge);
-        var runId = await provider.GetRequiredService<ImportService>().ImportMicrosoftAsync(resource, filter, cancellationToken: cancellationToken);
+        var importService = provider.GetRequiredService<ImportService>();
+        var runId = fullImport
+            ? await importService.ImportMicrosoftFullAsync(resource, filter, cancellationToken: cancellationToken)
+            : await importService.ImportMicrosoftAsync(resource, filter, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "Microsoft", resource.ToString(), cancellationToken);
     }
 
     /// <summary>
-    /// Imports one LinkedIn resource in its supported mode and verifies its persisted run completed.
+    /// Imports one LinkedIn resource in incremental or full mode and verifies its persisted run completed.
     /// </summary>
-    private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, CancellationToken cancellationToken)
+    private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, bool fullImport,
+        CancellationToken cancellationToken)
     {
         string? filter = ImportFilterHelper.GetLinkedInFilter(resource,
             provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.LinkedInFilter.InteractionMaxAge);
-        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, filter, cancellationToken);
+        var importService = provider.GetRequiredService<ImportService>();
+        var runId = fullImport
+            ? await importService.ImportLinkedInFullAsync(resource, filter, cancellationToken)
+            : await importService.ImportLinkedInAsync(resource, filter, cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 
