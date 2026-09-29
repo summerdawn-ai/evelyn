@@ -12,6 +12,8 @@ namespace Summerdawn.Evelyn.Api.Controllers;
 [Route("api/federation/grants")]
 public sealed class FederationGrantController(FederationService federationService) : ControllerBase
 {
+    private const string GetGrantRouteName = "GetGrant";
+
     /// <summary>
     /// Gets all federation grants without their API keys.
     /// </summary>
@@ -36,7 +38,7 @@ public sealed class FederationGrantController(FederationService federationServic
         try
         {
             var grant = await federationService.CreateGrantAsync(ModelMapper.Map(request), cancellationToken);
-            return CreatedAtAction(nameof(GetGrantAsync), new { id = grant.Id }, ModelMapper.Map(grant));
+            return CreatedAtRoute(GetGrantRouteName, new { id = grant.Id }, ModelMapper.Map(grant));
         }
         catch (InvalidOperationException exception)
         {
@@ -54,7 +56,7 @@ public sealed class FederationGrantController(FederationService federationServic
     /// <param name="id">The federation-grant identifier.</param>
     /// <param name="cancellationToken">The token used to cancel the operation.</param>
     /// <returns>A 200 OK response containing grant details, or a 404 Not Found response.</returns>
-    [HttpGet("{id}")]
+    [HttpGet("{id}", Name = GetGrantRouteName)]
     public async Task<ActionResult<FederationGrantDto>> GetGrantAsync(string id, CancellationToken cancellationToken)
     {
         var grant = await federationService.GetGrantAsync(id, cancellationToken);
