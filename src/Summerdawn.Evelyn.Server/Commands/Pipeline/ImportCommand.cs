@@ -11,8 +11,8 @@ internal sealed class ImportCommand : PipelineCommandBase
     /// <summary>
     /// Gets or sets the connector whose data is imported.
     /// </summary>
-    [CliOption(Description = "Connector to import. If omitted, imports all configured connectors.",
-        AllowedValues = ["Microsoft", "LinkedIn"], Required = false)]
+    [CliOption(Required = false, Description = "Connector to import. If omitted, imports all configured connectors.",
+        AllowedValues = ["Microsoft", "LinkedIn"])]
     public string? Connector { get; set; }
 
     /// <summary>

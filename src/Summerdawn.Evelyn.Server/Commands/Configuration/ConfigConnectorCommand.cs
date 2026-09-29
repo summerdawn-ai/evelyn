@@ -23,7 +23,7 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to show.
         /// </summary>
-        [CliArgument(Description = "Connector name: Microsoft, LinkedIn, or Apify.", Required = true)]
+        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowConnectorAsync(path, ConnectorName, cancellationToken));
@@ -40,26 +40,26 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Microsoft user identifier.
             /// </summary>
-            [CliOption(Description = "Microsoft user ID or mailbox address to connect.", Required = true)]
+            [CliOption(Required = true, Description = "Microsoft user ID or mailbox address to connect.")]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the Microsoft authentication properties.
             /// </summary>
-            [CliOption(Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", Required = true, AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = true, Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
             public string[] Credential { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the Microsoft resources to import.
             /// </summary>
-            [CliOption(Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.",
-                Required = false, AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = false, Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.",
+                AllowMultipleArgumentsPerToken = true)]
             public string[]? Resources { get; set; }
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
             /// </summary>
-            [CliOption(Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.", Required = false)]
+            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.")]
             public string? InteractionMaxAge { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
@@ -72,26 +72,26 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the LinkedIn user identifier.
             /// </summary>
-            [CliOption(Description = "LinkedIn user ID to connect.", Required = true)]
+            [CliOption(Required = true, Description = "LinkedIn user ID to connect.")]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the LinkedIn access token.
             /// </summary>
-            [CliOption(Description = "LinkedIn access token used to authenticate requests.", Required = true)]
+            [CliOption(Required = true, Description = "LinkedIn access token used to authenticate requests.")]
             public string AccessToken { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the LinkedIn resources to import.
             /// </summary>
-            [CliOption(Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
-                Required = false, AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = false, Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
+                AllowMultipleArgumentsPerToken = true)]
             public string[]? Resources { get; set; }
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
             /// </summary>
-            [CliOption(Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.", Required = false)]
+            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.")]
             public string? InteractionMaxAge { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
@@ -104,19 +104,19 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Apify API key.
             /// </summary>
-            [CliOption(Description = "Apify API key used to authenticate requests.", Required = true)]
+            [CliOption(Required = true, Description = "Apify API key used to authenticate requests.")]
             public string ApiKey { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the Apify API base URL.
             /// </summary>
-            [CliOption(Description = "Apify API base URL; omit to use the configured default.")]
+            [CliOption(Required = false, Description = "Apify API base URL; omit to use the configured default.")]
             public string? BaseUrl { get; set; }
 
             /// <summary>
             /// Gets or sets the Apify LinkedIn profile actor identifier.
             /// </summary>
-            [CliOption(Description = "Apify actor identifier to use for LinkedIn profile lookups.")]
+            [CliOption(Required = false, Description = "Apify actor identifier to use for LinkedIn profile lookups.")]
             public string? LinkedInProfileActor { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.AddApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
@@ -134,25 +134,25 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement Microsoft user identifier.
             /// </summary>
-            [CliOption(Description = "New Microsoft user ID or mailbox address to connect.")]
+            [CliOption(Required = false, Description = "New Microsoft user ID or mailbox address to connect.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets replacement Microsoft authentication properties.
             /// </summary>
-            [CliOption(Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = false, Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
             public string[]? Credential { get; set; }
 
             /// <summary>
             /// Gets or sets the Microsoft resources to import.
             /// </summary>
-            [CliOption(Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.", Required = false, AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = false, Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.", AllowMultipleArgumentsPerToken = true)]
             public string[]? Resources { get; set; }
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
             /// </summary>
-            [CliOption(Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.", Required = false)]
+            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.")]
             public string? InteractionMaxAge { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
@@ -165,26 +165,26 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement LinkedIn user identifier.
             /// </summary>
-            [CliOption(Description = "New LinkedIn user ID to connect.")]
+            [CliOption(Required = false, Description = "New LinkedIn user ID to connect.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement LinkedIn access token.
             /// </summary>
-            [CliOption(Description = "New LinkedIn access token used to authenticate requests.")]
+            [CliOption(Required = false, Description = "New LinkedIn access token used to authenticate requests.")]
             public string? AccessToken { get; set; }
 
             /// <summary>
             /// Gets or sets the LinkedIn resources to import.
             /// </summary>
-            [CliOption(Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
-                Required = false, AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = false, Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
+                AllowMultipleArgumentsPerToken = true)]
             public string[]? Resources { get; set; }
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
             /// </summary>
-            [CliOption(Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.", Required = false)]
+            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit.")]
             public string? InteractionMaxAge { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
@@ -197,19 +197,19 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement Apify API key.
             /// </summary>
-            [CliOption(Description = "New Apify API key used to authenticate requests.")]
+            [CliOption(Required = false, Description = "New Apify API key used to authenticate requests.")]
             public string? ApiKey { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement Apify API base URL.
             /// </summary>
-            [CliOption(Description = "New Apify API base URL.")]
+            [CliOption(Required = false, Description = "New Apify API base URL.")]
             public string? BaseUrl { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement Apify LinkedIn profile actor identifier.
             /// </summary>
-            [CliOption(Description = "New Apify actor identifier for LinkedIn profile lookups.")]
+            [CliOption(Required = false, Description = "New Apify actor identifier for LinkedIn profile lookups.")]
             public string? LinkedInProfileActor { get; set; }
 
             public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.UpdateApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
@@ -222,7 +222,7 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to remove.
         /// </summary>
-        [CliArgument(Description = "Connector name: Microsoft, LinkedIn, or Apify.", Required = true)]
+        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveConnectorAsync(path, ConnectorName, cancellationToken));
