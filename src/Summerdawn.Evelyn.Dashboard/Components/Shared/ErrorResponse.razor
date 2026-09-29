@@ -1,0 +1,8 @@
+<div class="agent-activity error-activity" role="alert">
+    <span>@Message</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = string.Empty;
+}

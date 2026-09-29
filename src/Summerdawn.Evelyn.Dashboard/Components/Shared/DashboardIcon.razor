@@ -1,0 +1,33 @@
+<svg class="@CssClass" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <use href="@($"/icons.svg#{IconId}")" />
+</svg>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    private string CssClass => string.IsNullOrWhiteSpace(Class) ? "dashboard-icon" : $"dashboard-icon {Class}";
+
+    // To add an icon, add its Lucide <symbol> to wwwroot/icons.svg and map a semantic
+    // Name to the symbol ID here. Use <DashboardIcon Name="..."/> in Razor, and update
+    // wwwroot/icons.LICENSE.txt if the icon requires additional attribution or license text.
+    private string IconId => Name switch
+    {
+        "settings" => "settings",
+        "new" => "message-square-plus",
+        "send" => "send",
+        "stop" => "square",
+        "back" => "chevron-left",
+        "add" => "plus",
+        "chevron" => "chevron-right",
+        "edit" => "pencil",
+        "delete" => "trash",
+        "grants" => "arrow-left-right",
+        "peers" => "users",
+        "down" => "arrow-down",
+        _ => throw new ArgumentOutOfRangeException(nameof(Name), Name, "Unknown dashboard icon.")
+    };
+}

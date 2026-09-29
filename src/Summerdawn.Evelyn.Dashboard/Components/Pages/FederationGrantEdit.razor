@@ -5,11 +5,11 @@
 @inject NavigationManager Navigation
 @inject EvelynApiClient ApiClient
 
-<PageTitle>@(IsNew ? "Add Grant" : "Edit Grant") | Evelyn Dashboard</PageTitle>
+<PageTitle>@(IsNew ? "Add Grant" : "Edit Grant") | Evelyn</PageTitle>
 
 <main class="settings-page">
     <header class="settings-header">
-        <a class="back-link" href="/settings/grants" aria-label="Back to grants" title="Back to grants">←</a>
+        <a class="icon-control back-link" href="/settings/grants" aria-label="Back to grants" title="Back to grants"><DashboardIcon Name="back" /></a>
         <h1>@(IsNew ? "Add Grant" : "Edit Grant")</h1>
     </header>
 
@@ -34,8 +34,8 @@
                 <InputTextArea @bind-Value="grantPolicyText" rows="5" />
             </label>
             <div class="settings-form-actions">
-                <a class="secondary-button" href="/settings/grants">Cancel</a>
-                <button type="submit">Save</button>
+                <a class="button button--secondary" href="/settings/grants">Cancel</a>
+                <button class="button button--primary" type="submit">Save</button>
             </div>
         </form>
 

@@ -3,27 +3,37 @@
 @using System.Text
 @using System.Text.Json
 @using Markdig
+@using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 @inject EvelynApiClient ApiClient
+@inject ILogger<Chat> Logger
 
-<PageTitle>Evelyn Dashboard</PageTitle>
+<PageTitle>Evelyn</PageTitle>
 
 @if (showApiKeyPrompt)
 {
     <div class="api-key-overlay">
         <div class="api-key-card">
-            <h2>Please enter API key</h2>
-            <div class="api-key-input-row">
-                <input type="@(apiKeyVisible ? "text" : "password")"
-                       @bind="apiKeyInput"
-                       @bind:event="oninput"
-                       @onkeydown="HandleApiKeyKeyDown"
-                       placeholder="API key"
-                       class="api-key-input" />
-                <button class="api-key-toggle" @onclick="() => apiKeyVisible = !apiKeyVisible">
-                    @(apiKeyVisible ? "Hide" : "Show")
-                </button>
+            <div class="api-key-copy">
+                <h2>Please enter your API key</h2>
+                <p id="api-key-description">Enter the key configured for this Evelyn server to continue.</p>
+            </div>
+            <div class="api-key-field">
+                <label for="api-key-input">API key</label>
+                <div class="api-key-input-row">
+                    <input id="api-key-input"
+                           type="@(apiKeyVisible ? "text" : "password")"
+                           @bind="apiKeyInput"
+                           @bind:event="oninput"
+                           @onkeydown="HandleApiKeyKeyDown"
+                           aria-describedby="api-key-description"
+                           placeholder="Enter your API key"
+                           class="api-key-input" />
+                    <button type="button" class="button button--secondary api-key-toggle" @onclick="() => apiKeyVisible = !apiKeyVisible">
+                        @(apiKeyVisible ? "Hide" : "Show")
+                    </button>
+                </div>
             </div>
             @if (apiKeyStatus == "incorrect")
             {
@@ -33,22 +43,31 @@
             {
                 <p class="api-key-message api-key-message--ok">Key saved.</p>
             }
-            <button class="api-key-save" @onclick="SaveApiKeyAsync">Save</button>
+            <button type="button" class="button button--primary api-key-save" @onclick="SaveApiKeyAsync">Save</button>
         </div>
     </div>
 }
 
-<div class="chat-container">
-    <header class="chat-header">
-        <div class="chat-header-copy">
-            <h1>Evelyn</h1>
-            <p class="subtitle">Ask a question about your contacts or interactions.</p>
-        </div>
-        <a class="icon-link" href="/settings" aria-label="Settings" title="Settings">⚙</a>
+<div class="chat-container @(IsEmptyConversation ? "is-empty" : string.Empty)">
+    <header class="chat-header" aria-label="Chat actions">
+        <button class="icon-control icon-button" @onclick="StartNewConversation" disabled="@(isThinking || !isReady)"
+                aria-label="New conversation" title="New conversation">
+            <DashboardIcon Name="new" />
+        </button>
+        <a class="icon-control icon-button" href="/settings" aria-label="Settings" title="Settings">
+            <DashboardIcon Name="settings" />
+        </a>
     </header>
 
     <div class="chat-messages-shell">
         <div class="chat-messages" @ref="messagesElement" @onscroll="HandleMessagesScroll">
+            @if (IsEmptyConversation)
+            {
+                <div class="empty-state">
+                    <h1>@CurrentGreeting</h1>
+                </div>
+            }
+
             @for (var conversationIndex = 0; conversationIndex < conversations.Count; conversationIndex++)
             {
             if (conversationIndex > 0)
@@ -110,48 +129,34 @@
 
             if (errorMessage is not null && conversationIndex == activeConversationIndex)
             {
-                <div class="message agent error">
-                    <div class="bubble">⚠ @errorMessage</div>
-                </div>
+                <ErrorResponse Message="@errorMessage" />
             }
         }
 
-        @if (conversations.Count == 0)
-        {
-            <div class="empty-state">
-                <p>Your conversation history will appear here after the dashboard loads.</p>
-            </div>
-        }
         </div>
 
         <button @ref="scrollToBottomButton"
-                class="scroll-to-bottom-button is-hidden"
+                class="icon-control scroll-to-bottom-button is-hidden"
                 @onclick="ScrollToBottomAsync"
                 aria-label="Scroll to latest"
-                title="Scroll to latest">↓</button>
+                title="Scroll to latest"><DashboardIcon Name="down" /></button>
     </div>
 
     <div class="chat-input-area">
-        <textarea
+        <textarea @ref="composerElement"
                   @bind="inputText"
                   @bind:event="oninput"
-                  @onkeydown="HandleKeyDown"
-                  placeholder="Ask a question…"
-                  rows="2"
+                  placeholder="Ask Evelyn"
+                  rows="1"
+                  aria-label="Ask Evelyn"
                   disabled="@(isThinking || !isReady)"></textarea>
-        <button class="send-button" @onclick="SendMessage" disabled="@(isThinking || !isReady || string.IsNullOrWhiteSpace(inputText))">
-            Send
-        </button>
-        @if (isThinking)
-        {
-            <button class="stop-button" @onclick="StopMessage" aria-label="Stop response" title="Stop response">■</button>
-        }
-        <button class="conversation-button"
-                @onclick="StartNewConversation"
-                disabled="@(isThinking || !isReady || !HasExistingConversation)"
-                aria-label="New conversation"
-                title="New conversation">
-            <span aria-hidden="true">✎</span>
+        <button @ref="composerActionButton"
+                class="icon-control composer-action-button @(isThinking ? "is-stop" : string.Empty)"
+                @onclick="@(isThinking ? StopMessage : SendMessage)"
+                disabled="@(!isThinking && (!isReady || string.IsNullOrWhiteSpace(inputText)))"
+                aria-label="@(isThinking ? "Stop response" : "Send message")"
+                title="@(isThinking ? "Stop response" : "Send message")">
+            <DashboardIcon Name="@(isThinking ? "stop" : "send")" />
         </button>
     </div>
 
@@ -214,6 +219,7 @@
     private bool isThinking;
     private bool hasStreamingAssistantMessage;
     private bool isReady;
+    private bool shouldResizeComposer;
     private int activeConversationIndex;
     private string? errorMessage;
     private IJSObjectReference? storageModule;
@@ -227,12 +233,24 @@
     private bool showScrollToBottom;
     private bool shouldScrollAfterRender;
     private ElementReference scrollToBottomButton;
+    private ElementReference composerElement;
+    private ElementReference composerActionButton;
+    private int greetingIndex = Random.Shared.Next(3);
+    private static readonly string[] Greetings = ["What would you like to explore?", "What do you want to ask Evelyn?", "Where should we begin?"];
+
+    private string CurrentGreeting => Greetings[greetingIndex];
+
+    private bool IsEmptyConversation => conversations.Count == 0
+        || activeConversationIndex < 0
+        || activeConversationIndex >= conversations.Count
+        || conversations[activeConversationIndex].Messages.Count == 0;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             storageModule = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./chatState.js");
+            await storageModule.InvokeVoidAsync("wireComposer", composerElement, composerActionButton);
             await LoadStateAsync();
 
             // Restore any previously saved API key from session storage.
@@ -253,6 +271,12 @@
             shouldScrollAfterRender = true;
             StateHasChanged();
             return;
+        }
+
+        if (storageModule is not null && shouldResizeComposer)
+        {
+            shouldResizeComposer = false;
+            await storageModule.InvokeVoidAsync("resizeComposer", composerElement);
         }
 
         if (storageModule is not null && shouldScrollAfterRender && keepScrolledToBottom)
@@ -348,6 +372,7 @@
         string? conversationId = conversation.ConversationId;
 
         inputText = string.Empty;
+        shouldResizeComposer = true;
         errorMessage = null;
         conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
@@ -382,7 +407,8 @@
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
+            Logger.LogError(ex, "The agent request failed while generating a response.");
+            errorMessage = "Evelyn could not complete that response. Please try again.";
             await SaveStateAsync();
         }
         finally
@@ -394,17 +420,10 @@
         }
     }
 
-    private void StopMessage()
+    private Task StopMessage()
     {
         queryCancellation?.Cancel();
-    }
-
-    private async Task HandleKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter" && !e.ShiftKey)
-        {
-            await SendMessage();
-        }
+        return Task.CompletedTask;
     }
 
     private async Task StartNewConversation()
@@ -418,6 +437,8 @@
         activeConversationIndex = 0;
         EnsureDefaultConversation();
         inputText = string.Empty;
+        shouldResizeComposer = true;
+        greetingIndex = (greetingIndex + 1) % Greetings.Length;
         errorMessage = null;
         keepScrolledToBottom = true;
         showScrollToBottom = false;
@@ -441,8 +462,6 @@
 
         return conversations[activeConversationIndex];
     }
-
-    private bool HasExistingConversation => conversations.Any(conversation => conversation.Messages.Count > 0);
 
     private async Task<EvelynApiClient.AssistantResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
         Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler, CancellationToken cancellationToken)
@@ -994,6 +1013,7 @@
 
         if (storageModule is not null)
         {
+            await storageModule.InvokeVoidAsync("unwireComposer", composerElement);
             await storageModule.DisposeAsync();
         }
     }

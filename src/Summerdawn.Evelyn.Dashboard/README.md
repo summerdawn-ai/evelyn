@@ -24,6 +24,7 @@ Summerdawn.Evelyn.Dashboard/
 - **Blazor WebAssembly** — client-side UI framework
 - **AG-UI over SSE** — incremental agent events and answer text
 - **Markdig** — markdown rendering for agent responses
+- **Lucide SVG icons** — locally bundled symbols rendered without a runtime package or CDN
 
 ## Usage
 
@@ -54,7 +55,7 @@ An animated `...` indicates that Evelyn is working. While working, the dashboard
 
 ### Conversations
 
-You can ask follow-up questions within the same conversation. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question. Use the **✎** button to clear the current chat and begin a fresh conversation.
+You can ask follow-up questions within the same conversation. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question. Use the **New conversation** button to clear the current chat and begin a fresh conversation.
 
 The Dashboard saves the active conversation in your browser. Closing the browser or navigating away does not normally remove the active conversation. When you later return to the Dashboard at the same address in the same browser, it restores that conversation and can continue it when you send a follow-up.
 

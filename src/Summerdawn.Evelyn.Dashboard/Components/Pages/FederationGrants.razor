@@ -3,15 +3,15 @@
 @inject IJSRuntime JSRuntime
 @inject EvelynApiClient ApiClient
 
-<PageTitle>Grants | Evelyn Dashboard</PageTitle>
+<PageTitle>Grants | Evelyn</PageTitle>
 
 <main class="settings-page">
     <header class="settings-header settings-header-with-action">
         <div class="settings-title-group">
-            <a class="back-link" href="/settings" aria-label="Back to settings" title="Back to settings">←</a>
+            <a class="icon-control back-link" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
             <h1>Grants</h1>
         </div>
-        <a class="icon-action" href="/settings/grants/new" aria-label="Add grant" title="Add grant">＋</a>
+        <a class="icon-control icon-action" href="/settings/grants/new" aria-label="Add grant" title="Add grant"><DashboardIcon Name="add" /></a>
     </header>
 
     @if (errorMessage is not null)
@@ -27,7 +27,7 @@
     {
         <section class="settings-section">
             <p>No grants are configured.</p>
-            <a class="settings-primary-link" href="/settings/grants/new">Add a grant</a>
+            <a class="button button--primary settings-primary-link" href="/settings/grants/new">Add a grant</a>
         </section>
     }
     else
@@ -41,12 +41,20 @@
                             <strong>@grant.Name</strong>
                             <small>Federation endpoint: /api/a2a/federation</small>
                         </span>
-                        <span class="settings-row-chevron" aria-hidden="true">›</span>
+                        <DashboardIcon Name="chevron" Class="settings-row-chevron" />
                     </a>
                     <div class="settings-row-actions">
-                        <a class="icon-action" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")" aria-label="@($"Edit {grant.Name}")" title="Edit">✎</a>
-                        <button class="icon-action danger-icon" @onclick="() => DeleteGrantAsync(grant)" aria-label="@($"Delete {grant.Name}")" title="Delete">🗑</button>
+                        <a class="icon-control icon-action" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")" aria-label="@($"Edit {grant.Name}")" title="Edit"><DashboardIcon Name="edit" /></a>
+                        <button type="button" class="icon-control icon-action danger-icon" @onclick="() => RequestDeleteGrant(grant)" aria-label="@($"Delete {grant.Name}")" aria-expanded="@(confirmDeleteId == grant.Id)" title="Delete"><DashboardIcon Name="delete" /></button>
                     </div>
+                    @if (confirmDeleteId == grant.Id)
+                    {
+                        <div class="settings-delete-confirmation" role="group" aria-label="@($"Confirm deleting {grant.Name}")">
+                            <p>Delete <strong>@grant.Name</strong>? This cannot be undone.</p>
+                            <button type="button" class="button button--secondary" @onclick="CancelDelete">Cancel</button>
+                            <button type="button" class="button button--danger" @onclick="() => DeleteGrantAsync(grant)">Delete</button>
+                        </div>
+                    }
                 </article>
             }
         </section>
@@ -58,6 +66,7 @@
     private IJSObjectReference? storageModule;
     private bool isReady;
     private string? errorMessage;
+    private string? confirmDeleteId;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -92,18 +101,24 @@
         }
     }
 
+    private void RequestDeleteGrant(EvelynApiClient.FederationGrantSummary grant)
+    {
+        errorMessage = null;
+        confirmDeleteId = grant.Id;
+    }
+
+    private void CancelDelete()
+    {
+        confirmDeleteId = null;
+    }
+
     private async Task DeleteGrantAsync(EvelynApiClient.FederationGrantSummary grant)
     {
-        bool confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Delete the grant “{grant.Name}”?");
-        if (!confirmed)
-        {
-            return;
-        }
-
         try
         {
             errorMessage = null;
             await ApiClient.DeleteFederationGrantAsync(grant.Id);
+            confirmDeleteId = null;
             await ReloadAsync();
         }
         catch (Exception exception)
