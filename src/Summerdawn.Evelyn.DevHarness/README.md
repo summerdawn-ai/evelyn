@@ -24,8 +24,8 @@ evelyn-dev convert-microsoft --arguments email
 # arguments plus settings and verbose
 evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json" --verbose
 
-# null placeholder to skip the optional filter while still supplying later arguments
-evelyn-dev import-microsoft --arguments calendar null "subject, start, end" 2025-01-01T00:00:00Z 2025-06-01T00:00:00Z
+# null placeholder to skip the optional filter while supplying a select clause
+evelyn-dev import-microsoft --arguments contacts null "id,displayName"
 ```
 
 ### Database Setup
@@ -43,11 +43,11 @@ Import commands stream connector pages directly into `raw.db` and track run stat
 
 | Command | Arguments | Description |
 |---|---|---|
-| `import-microsoft` | `<contacts\|email\|calendar> [filter] [select] [start-date-time-utc] [end-date-time-utc]` | Full Microsoft import: stream all pages for the resource into `raw.db`; `filter` and `select` apply to full imports, `start-date-time-utc`/`end-date-time-utc` override the calendar window, and calendar defaults to a 20-year window ending today UTC |
-| `import-microsoft-incremental` | `<contacts\|email\|calendar> [from-timestamp-utc]` | Incremental Microsoft import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; calendar falls back to a 30-day overlap window |
+| `import-microsoft` | `<contacts\|email\|calendar> [filter] [select]` | Full Microsoft import: stream all pages for the resource into `raw.db`. Calendar filters use `startAtUtc gt <timestamp>` and/or `endAtUtc lt <timestamp>`; omitted bounds use the default 20-year window |
+| `import-microsoft-incremental` | `<contacts\|email\|calendar> [filter] [select]` | Incremental Microsoft import: derive a baseline from the last completed run and apply the caller's filter independently; calendar imports intersect the filter window with a 30-day overlap window |
 | `import-microsoft-resume` | `<contacts\|email\|calendar> [resume-run-id]` | Resume the latest `Running` or `Faulted` Microsoft run, or the run identified by `resume-run-id` |
 | `import-linkedin` | `<connections\|inbox>` | Full LinkedIn import: stream all pages for the resource into `raw.db` |
-| `import-linkedin-incremental` | `<connections\|inbox> [from-timestamp-utc]` | Incremental LinkedIn import: derive a baseline from the last completed run, or from `from-timestamp-utc` when supplied; download every page and filter records locally |
+| `import-linkedin-incremental` | `<connections\|inbox>` | Incremental LinkedIn import: derive a baseline from the last completed run; download every page and filter records locally |
 | `import-linkedin-resume` | `<connections\|inbox> [resume-run-id]` | Resume the latest `Running` or `Faulted` LinkedIn run, or the run identified by `resume-run-id` |
 
 ### Conversion

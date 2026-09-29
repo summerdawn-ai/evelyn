@@ -11,19 +11,14 @@ public sealed record MicrosoftImportDetails
     public required string UserId { get; init; }
 
     /// <summary>
-    /// Gets the optional OData filter applied to the import.
+    /// Gets the optional OData filter.
     /// </summary>
     public string? Filter { get; init; }
 
     /// <summary>
-    /// Gets the optional overall calendar range start.
+    /// Gets the UTC baseline for incremental import processing.
     /// </summary>
-    public string? StartDateTime { get; init; }
-
-    /// <summary>
-    /// Gets the optional overall calendar range end.
-    /// </summary>
-    public string? EndDateTime { get; init; }
+    public DateTime? IncrementalBaselineUtc { get; init; }
 
     /// <summary>
     /// Gets the effective select clause for the import.

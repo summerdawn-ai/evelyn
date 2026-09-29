@@ -9,7 +9,7 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
-/// Imports LinkedIn connector pages directly into raw tables while persisting run state in the raw database.
+/// Imports LinkedIn connector pages into raw tables while persisting run state in the raw database.
 /// </summary>
 public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawRepository, LinkedInDmaPageClient pageClient,
     IOptions<LinkedInConnectorOptions> options, ILogger<LinkedInImportWorker> logger)
@@ -21,24 +21,98 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     };
 
     /// <summary>
-    /// Runs one direct LinkedIn import worker.
+    /// Imports a LinkedIn resource incrementally from the latest completed run, or fully when no completed run exists.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
-    /// <param name="mode">The worker initialization mode.</param>
-    /// <param name="resumeRunId">The optional run identifier to resume.</param>
-    /// <param name="fromTimestampUtc">The optional incremental baseline timestamp.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(LinkedInImportResource resource, ImportMode mode, Guid? resumeRunId = null,
-        DateTime? fromTimestampUtc = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Starting direct LinkedIn {Mode} import worker for {Resource}.", mode, resource);
+        var details = CreateDetails();
+        var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
+        if (completedRun is not null)
+        {
+            details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
+        }
 
+        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports every page for a LinkedIn resource without applying an incremental baseline.
+    /// </summary>
+    /// <param name="resource">The LinkedIn resource to import.</param>
+    /// <param name="cancellationToken">Cancels the import.</param>
+    /// <returns>The persisted run identifier.</returns>
+    public async Task<Guid> RunFullAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    {
+        var details = CreateDetails();
+        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
+    }
+
+    /// <summary>
+    /// Resumes a LinkedIn import using its persisted baseline and page cursor.
+    /// </summary>
+    /// <param name="resource">The LinkedIn resource being resumed.</param>
+    /// <param name="resumeRunId">The optional run identifier; when omitted, the latest resumable run is selected.</param>
+    /// <param name="cancellationToken">Cancels the import.</param>
+    /// <returns>The persisted run identifier.</returns>
+    /// <remarks>The baseline and page cursor are restored from the run and cannot be changed.</remarks>
+    public async Task<Guid> ResumeAsync(LinkedInImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
+    {
         string runType = BuildRunType(resource);
-        string resourceName = GetManifestName(resource);
-        var (runId, details) = await InitializeRunAsync(runType, mode, resumeRunId, fromTimestampUtc, cancellationToken);
+        var run = resumeRunId.HasValue
+            ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
+            : await rawRepository.LoadLatestRunAsync(runType,
+                [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
+        if (run is null || run.Type != runType || run.State is not (nameof(ImportRunState.Running) or nameof(ImportRunState.Faulted)))
+        {
+            throw new InvalidOperationException($"No resumable run was found for type '{runType}'.");
+        }
 
-        // Resume work page-by-page so the persisted run state can be advanced after every successful page import.
+        var details = DeserializeDetails(run.DetailsJson);
+        await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
+    }
+
+    #region Prepare
+
+    /// <summary>
+    /// Creates provider details for a new LinkedIn run at the first page.
+    /// </summary>
+    private LinkedInImportDetails CreateDetails()
+    {
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
+
+        return new LinkedInImportDetails
+        {
+            UserId = userId,
+            NextStart = 0,
+            LastCompletedPageNumber = 0,
+        };
+    }
+
+    /// <summary>
+    /// Builds the stable provider/resource discriminator stored on the raw run row.
+    /// </summary>
+    private static string BuildRunType(LinkedInImportResource resource) => $"LinkedIn/{resource.ToString().ToLowerInvariant()}";
+
+    #endregion
+
+    #region Import
+
+    /// <summary>
+    /// Imports every remaining LinkedIn page and persists each page with its cursor checkpoint.
+    /// </summary>
+    private async Task<Guid> ImportPagesAsync(LinkedInImportResource resource, Guid runId, LinkedInImportDetails details,
+        CancellationToken cancellationToken)
+    {
+        string resourceName = GetManifestName(resource);
+        logger.LogDebug("Starting LinkedIn import worker for {Resource}.", resource);
+
+        // Process one page at a time so progress remains durable if a later page fails.
         try
         {
             if (details.NextStart.HasValue)
@@ -47,15 +121,15 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                 {
                     int currentStart = details.NextStart ?? page.NextStart ?? 0;
                     int pageNumber = details.LastCompletedPageNumber + 1;
-                    logger.LogDebug("Downloading LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start}.", mode, resource, pageNumber, currentStart);
+                    logger.LogDebug("Downloading LinkedIn {Resource} page {PageNumber} starting at {Start}.", resource, pageNumber, currentStart);
                     int importedItemCount = 0;
 
                     if (page.ItemCount > 0)
                     {
                         using var document = JsonDocument.Parse(page.Json);
                         int unfilterableItemCount = 0;
-                        using var filteredDocument = details.FromTimestampUtc.HasValue
-                            ? FilterPageByTimestamp(document.RootElement, resource, details.FromTimestampUtc.Value, out unfilterableItemCount)
+                        using var filteredDocument = details.IncrementalBaselineUtc.HasValue
+                            ? FilterPageByTimestamp(document.RootElement, resource, details.IncrementalBaselineUtc.Value, out unfilterableItemCount)
                             : null;
                         var importRoot = filteredDocument?.RootElement ?? document.RootElement;
 
@@ -78,7 +152,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                             // Commit the raw import and the next cursor together so resume always starts from durable data.
                             importedItemCount = await rawRepository.ImportLinkedInPageAsync(CreateRunReference(runId), resourceName, importRoot, cancellationToken);
                             await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                                Serialize(checkpointDetails), null, cancellationToken);
+                                SerializeDetails(checkpointDetails), null, cancellationToken);
                             await rawRepository.CommitTransactionAsync(cancellationToken);
                             details = checkpointDetails;
                         }
@@ -87,9 +161,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                             // Roll back the page write first, then persist the last successful checkpoint and provider error details.
                             await rawRepository.RollbackTransactionAsync(cancellationToken);
                             logger.LogError(ex,
-                                "Failed to import LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
-                                mode, resource, pageNumber, currentStart, runId);
-                            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
+                                "Failed to import LinkedIn {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
+                                resource, pageNumber, currentStart, runId);
+                            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
                                 SerializeRunError(ex), cancellationToken);
                             logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
                                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -106,7 +180,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                         };
 
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                            Serialize(checkpointDetails), null, cancellationToken);
+                            SerializeDetails(checkpointDetails), null, cancellationToken);
                         details = checkpointDetails;
                     }
 
@@ -118,13 +192,13 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         }
         catch (Exception ex)
         {
-            // Persist the pre-page checkpoint on download failure because no new page content was imported.
+            // Preserve the last successful checkpoint when page processing fails outside the transactional write handler.
             int currentStart = details.NextStart ?? 0;
             int pageNumber = details.LastCompletedPageNumber + 1;
             logger.LogError(ex,
-                "Failed to download LinkedIn {Mode} {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
-                mode, resource, pageNumber, currentStart, runId);
-            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
+                "Failed while processing LinkedIn {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
+                resource, pageNumber, currentStart, runId);
+            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
                 SerializeRunError(ex), cancellationToken);
             logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -133,65 +207,10 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
 
         // Clear the cursor on completion so the completed run cannot be resumed as if more pages were pending.
         details.NextStart = null;
-        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
+        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details), null, cancellationToken);
         logger.LogInformation("Completed LinkedIn import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
-    }
-
-    /// <summary>
-    /// Restores or creates the provider-specific details record that backs one direct LinkedIn run.
-    /// </summary>
-    private async Task<(Guid RunId, LinkedInImportDetails Details)> InitializeRunAsync(string runType, ImportMode mode,
-        Guid? resumeRunId, DateTime? fromTimestampUtc, CancellationToken cancellationToken)
-    {
-        if (mode == ImportMode.Resume)
-        {
-            // Resume mode restores the stored details first so the worker continues exactly where the last checkpoint stopped.
-            var existingRun = resumeRunId.HasValue
-                ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
-                : await rawRepository.LoadLatestRunAsync(runType,
-                    [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
-
-            if (existingRun is null)
-            {
-                throw new InvalidOperationException($"No resumable run was found for type '{runType}'.");
-            }
-
-            var details = Deserialize(existingRun.DetailsJson);
-            await rawRepository.UpdateRunAsync(existingRun.Id, ImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
-            return (existingRun.Id, details);
-        }
-
-        // Fresh incremental runs retain their baseline while every LinkedIn resource starts at the first page.
-        var newDetails = mode == ImportMode.Incremental
-            ? await CreateIncrementalDetailsAsync(runType, fromTimestampUtc, cancellationToken)
-            : CreateFullDetails();
-
-        var createdRun = await rawRepository.CreateRunAsync(runType, Serialize(newDetails), cancellationToken);
-        return (createdRun.Id, newDetails);
-    }
-
-    /// <summary>
-    /// Builds the details record for an incremental LinkedIn run.
-    /// </summary>
-    private async Task<LinkedInImportDetails> CreateIncrementalDetailsAsync(string runType, DateTime? fromTimestampUtc,
-        CancellationToken cancellationToken)
-    {
-        DateTime? baselineUtc = fromTimestampUtc.HasValue
-            ? DateTime.NormalizeToUtc(fromTimestampUtc.Value)
-            : null;
-
-        if (!baselineUtc.HasValue)
-        {
-            var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
-            if (completedRun is not null)
-            {
-                baselineUtc = completedRun.CreatedAtUtc;
-            }
-        }
-
-        return CreateFullDetails() with { FromTimestampUtc = baselineUtc };
     }
 
     /// <summary>
@@ -285,31 +304,16 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     }
 
     /// <summary>
-    /// Builds the details record for a full LinkedIn run.
+    /// Deserializes one persisted LinkedIn import details record.
     /// </summary>
-    private LinkedInImportDetails CreateFullDetails()
-    {
-        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
-
-        return new LinkedInImportDetails
-        {
-            UserId = userId,
-            NextStart = 0,
-            LastCompletedPageNumber = 0,
-        };
-    }
-
-    /// <summary>
-    /// Deserializes one persisted LinkedIn direct-import details record.
-    /// </summary>
-    private static LinkedInImportDetails Deserialize(string detailsJson) =>
+    private static LinkedInImportDetails DeserializeDetails(string detailsJson) =>
         JsonSerializer.Deserialize<LinkedInImportDetails>(detailsJson, JsonOptions)
-        ?? throw new InvalidOperationException("Failed to deserialize LinkedIn direct import details.");
+        ?? throw new InvalidOperationException("Failed to deserialize LinkedIn import details.");
 
     /// <summary>
-    /// Serializes one LinkedIn direct-import details record for persistence.
+    /// Serializes one LinkedIn import details record for persistence.
     /// </summary>
-    private static string Serialize(LinkedInImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
+    private static string SerializeDetails(LinkedInImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
 
     /// <summary>
     /// Serializes one provider exception into the compact error details stored on the run row.
@@ -344,17 +348,14 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     }
 
     /// <summary>
-    /// Builds the stable provider/resource discriminator stored on the raw run row.
-    /// </summary>
-    private static string BuildRunType(LinkedInImportResource resource) => $"LinkedIn/{resource.ToString().ToLowerInvariant()}";
-
-    /// <summary>
     /// Builds the raw manifest resource name for one LinkedIn import resource.
     /// </summary>
     private static string GetManifestName(LinkedInImportResource resource) => resource == LinkedInImportResource.Inbox ? "inbox" : "connections";
 
     /// <summary>
-    /// Builds the synthetic direct-import source reference stored on imported raw rows.
+    /// Builds the synthetic import source reference stored on imported raw rows.
     /// </summary>
     private static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
+
+    #endregion
 }

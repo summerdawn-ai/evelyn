@@ -10,7 +10,6 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Pipeline;
-using Summerdawn.Evelyn.Pipeline.Import;
 
 using static Summerdawn.Evelyn.DevHarness.ConsoleHelper;
 
@@ -412,18 +411,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Imports one LinkedIn resource resume into raw tables.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Resume,
-            resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
-    }
-
-    /// <summary>
     /// Imports one LinkedIn resource into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -431,19 +418,30 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Full, cancellationToken: cancellationToken);
+        return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), cancellationToken);
     }
 
     /// <summary>
-    /// Imports one LinkedIn resource incrementally into raw tables.
+    /// Imports one LinkedIn resource in resume mode into the Evelyn database.
+    /// </summary>
+    /// <param name="arguments">Raw command arguments.</param>
+    /// <param name="cancellationToken">Cancellation token for the command.</param>
+    public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<ImportService>();
+        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+            GetOptionalGuidArgument(arguments, 1), cancellationToken);
+    }
+
+    /// <summary>
+    /// Imports one LinkedIn resource incrementally into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportLinkedInIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), ImportMode.Incremental,
-            fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), cancellationToken);
     }
 
     /// <summary>
@@ -454,36 +452,32 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Full,
-            filter: GetOptionalStringArgument(arguments, 1),
-            select: GetOptionalStringArgument(arguments, 2),
-            startDateTimeUtc: GetOptionalDateTimeArgument(arguments, 3),
-            endDateTimeUtc: GetOptionalDateTimeArgument(arguments, 4),
-            cancellationToken: cancellationToken);
+        return service.ImportMicrosoftFullAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
     }
 
     /// <summary>
-    /// Imports one Microsoft resource incrementally into raw tables.
+    /// Imports one Microsoft resource incrementally into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Incremental,
-            fromTimestampUtc: GetOptionalDateTimeArgument(arguments, 1), cancellationToken: cancellationToken);
+        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
     }
 
     /// <summary>
-    /// Imports one Microsoft resource resume into raw tables.
+    /// Imports one Microsoft resource in resume mode into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public Task ImportMicrosoftResumeAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0), ImportMode.Resume,
-            resumeRunId: GetOptionalGuidArgument(arguments, 1), cancellationToken: cancellationToken);
+        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+            GetOptionalGuidArgument(arguments, 1), cancellationToken);
     }
 
     /// <summary>
@@ -570,18 +564,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return arguments[index];
-    }
-
-    private static DateTime? GetOptionalDateTimeArgument(string[] arguments, int index)
-    {
-        if (arguments.Length <= index)
-        {
-            return null;
-        }
-
-        return arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase)
-            ? null
-            : DateTime.ParseAsUtc(arguments[index]);
     }
 
     private static Guid? GetOptionalGuidArgument(string[] arguments, int index)

@@ -216,8 +216,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportMicrosoftAsync(
-            resource, ImportMode.Incremental, cancellationToken: cancellationToken);
+        var runId = await provider.GetRequiredService<ImportService>().ImportMicrosoftAsync(resource, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "Microsoft", resource.ToString(), cancellationToken);
     }
 
@@ -226,19 +225,8 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(
-            resource, ImportMode.Incremental, cancellationToken: cancellationToken);
+        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
-    }
-
-    /// <summary>
-    /// Runs a refinement pass while leaving per-item failure reporting and retry eligibility to the service.
-    /// </summary>
-    private static async Task RefineAsync(IServiceProvider provider, Func<RefinementService, Task<RefinementResult>> run)
-    {
-        // The service logs worker failures and returns their count; these items stay eligible for the next pass.
-        // Do not abort later passes when one item fails, or they could be starved on every repeated cycle.
-        await run(provider.GetRequiredService<RefinementService>());
     }
 
     /// <summary>
@@ -266,5 +254,15 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             string error = run.LastErrorResponseJson ?? "No error details were recorded.";
             throw new InvalidOperationException($"{source} {resource} import run {runId} ended in state '{run.State}'. Error: {error}");
         }
+    }
+
+    /// <summary>
+    /// Runs a refinement pass while leaving per-item failure reporting and retry eligibility to the service.
+    /// </summary>
+    private static async Task RefineAsync(IServiceProvider provider, Func<RefinementService, Task<RefinementResult>> run)
+    {
+        // The service logs worker failures and returns their count; these items stay eligible for the next pass.
+        // Do not abort later passes when one item fails, or they could be starved on every repeated cycle.
+        await run(provider.GetRequiredService<RefinementService>());
     }
 }

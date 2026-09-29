@@ -11,13 +11,146 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
 public sealed class MicrosoftImportWorkerTests
 {
     [Fact]
-    public async Task RunAsync_HappyPath_CompletesRunAndWritesData()
+    public async Task RunAsync_CombinesCallerFilterWithDerivedBaseline()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
+        const string filter = "displayName eq 'Alice'";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
+            out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
+
+        Assert.Single(recorder.RequestUris);
+        string requestedUri = Uri.UnescapeDataString(recorder.RequestUris[0]);
+        Assert.Contains($"lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
+        Assert.Contains(filter, requestedUri);
+        Assert.Contains(" and ", requestedUri);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithoutCompletedRun_UsesCallerFilterWithoutBaseline()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        const string filter = "displayName eq 'Alice'";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
+
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains(filter, requestedUri);
+        Assert.DoesNotContain("lastModifiedDateTime ge", requestedUri);
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Null(details.IncrementalBaselineUtc);
+    }
+
+    [Fact]
+    public async Task RunAsync_ParenthesizesCallerFilterBeforeAddingBaseline()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
+        const string filter = "displayName eq 'Alice' or displayName eq 'Bob'";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+
+        await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
+
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains($"({filter}) and lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
+    }
+
+    [Fact]
+    public async Task RunAsync_CalendarKeepsEventsOlderThanBaselineLastModified()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var fromTimestampUtc = await SeedCompletedCalendarRunAsync(fixture);
+        var eventStartUtc = DateTime.UtcNow.AddDays(-5);
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK,
+                CreateCalendarPage("old-future-event", eventStartUtc, fromTimestampUtc.AddYears(-1)))),
+            out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Null(details.Filter);
+        Assert.Equal(fromTimestampUtc, details.IncrementalBaselineUtc);
+        Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftEvent"));
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.DoesNotContain("$filter=", requestedUri);
+        Assert.Contains($"startDateTime={fromTimestampUtc.AddDays(-30):O}", requestedUri);
+    }
+
+    [Fact]
+    public async Task RunAsync_CalendarFilterSetsWindowWithoutDiscardingOldReturnedEvents()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedCalendarRunAsync(fixture);
+        var startUtc = baselineUtc.AddDays(-5);
+        var endUtc = baselineUtc.AddDays(1);
+        string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {endUtc:O}";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK,
+                CreateCalendarPage("old-future-event", startUtc.AddDays(1), baselineUtc.AddYears(-1)))), out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, filter: filter);
+
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains($"startDateTime={startUtc:O}", requestedUri);
+        Assert.Contains($"endDateTime={endUtc:O}", requestedUri);
+        Assert.DoesNotContain("$filter=", requestedUri);
+        Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftEvent"));
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
+    }
+
+    [Fact]
+    public async Task RunAsync_CalendarFilterBeforeOverlap_UsesOverlapStart()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedCalendarRunAsync(fixture);
+        string filter = $"startAtUtc gt {baselineUtc.AddDays(-365):O}";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+
+        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, filter: filter);
+
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains($"startDateTime={baselineUtc.AddDays(-30):O}", requestedUri);
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
+    }
+
+    [Fact]
+    public async Task RunFullAsync_HappyPath_CompletesRunAndWritesData()
     {
         // Build an isolated raw database and a single successful Graph page.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateMicrosoftWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out _);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts);
 
         // Confirm the run completed and that the raw contact row was written.
         var run = await fixture.LoadRunAsync(runId);
@@ -28,7 +161,7 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_FaultPath_MarksRunFaultedAndStopsProcessing()
+    public async Task RunFullAsync_FaultPath_MarksRunFaultedAndStopsProcessing()
     {
         // Arrange a successful first page followed by a fault on the next page.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -37,7 +170,7 @@ public sealed class MicrosoftImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts);
 
         // The first page should persist, but the run must end faulted.
         var run = await fixture.LoadRunAsync(runId);
@@ -48,7 +181,7 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_FaultPath_PreservesTheLastSuccessfulCheckpoint()
+    public async Task RunFullAsync_FaultPath_PreservesTheLastSuccessfulCheckpoint()
     {
         // Keep the same fault pattern and inspect the persisted checkpoint payload.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -57,7 +190,7 @@ public sealed class MicrosoftImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts);
 
         // The checkpoint should still point at the last durable good page.
         var run = await fixture.LoadRunAsync(runId);
@@ -69,59 +202,7 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_ResumeMode_ContinuesStoredPayload()
-    {
-        // Seed a faulted run so resume has a persisted token to continue from.
-        await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
-                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
-                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
-
-        var runId = await firstWorker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full);
-        var firstRun = await fixture.LoadRunAsync(runId);
-        Assert.NotNull(firstRun);
-        Assert.Equal("Faulted", firstRun.State);
-
-        // Resume from the saved checkpoint and verify the worker finishes the remaining page.
-        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
-
-        var resumedRunId = await resumeWorker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Resume, resumeRunId: runId);
-
-        // The same run id should complete and now contain both contact rows.
-        Assert.Equal(runId, resumedRunId);
-        var resumedRun = await fixture.LoadRunAsync(runId);
-        Assert.NotNull(resumedRun);
-        Assert.Equal("Completed", resumedRun.State);
-        Assert.Equal(2, await fixture.Repository.CountAsync("MicrosoftContact"));
-    }
-
-    [Fact]
-    public async Task RunAsync_IncrementalMode_UsesProvidedTimestampCutoff()
-    {
-        // Start from an explicit incremental baseline and capture the outgoing Graph URL.
-        await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var fromTimestampUtc = DateTime.ParseAsUtc("2026-06-01T10:00:00Z");
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
-            out var recorder);
-
-        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Incremental, fromTimestampUtc: fromTimestampUtc);
-
-        // Validate both the request URL and the persisted filter metadata.
-        Assert.Single(recorder.RequestUris);
-        string requestedUri = Uri.UnescapeDataString(recorder.RequestUris[0]);
-        Assert.Contains($"lastModifiedDateTime ge {fromTimestampUtc:O}", requestedUri);
-
-        var run = await fixture.LoadRunAsync(runId);
-        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        Assert.NotNull(details);
-        Assert.Equal($"lastModifiedDateTime ge {fromTimestampUtc:O}", details.Filter);
-    }
-
-    [Fact]
-    public async Task RunAsync_FullMode_UsesProvidedFilterAndSelect()
+    public async Task RunFullAsync_UsesProvidedFilterAndSelect()
     {
         // Confirm full-mode overrides are carried through into the request and run details.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -131,7 +212,7 @@ public sealed class MicrosoftImportWorkerTests
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
             out var recorder);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, ImportMode.Full, filter: filter, select: select);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts, filter: filter, select: select);
 
         // The Graph URL and stored details should both reflect the explicit overrides.
         Assert.Single(recorder.RequestUris);
@@ -148,34 +229,114 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task RunAsync_FullCalendarMode_UsesProvidedStartAndEndRange()
+    public async Task RunFullAsync_CalendarParsesFilterIntoCalendarWindow()
     {
-        // Build a calendar request with explicit bounds so the slice math stays visible.
+        // Express the requested window through the same filter input used by other Microsoft imports.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var startDateTimeUtc = DateTime.ParseAsUtc("2026-01-01T00:00:00Z");
-        var endDateTimeUtc = DateTime.ParseAsUtc("2026-01-15T23:59:59Z");
+        var startUtc = DateTime.ParseAsUtc("2026-01-01T00:00:00Z");
+        var endUtc = DateTime.ParseAsUtc("2026-01-15T23:59:59Z");
+        string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {endUtc:O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("event-1"))),
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateCalendarPage("event-1", startUtc, endUtc))),
             out var recorder);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, ImportMode.Full, startDateTimeUtc: startDateTimeUtc, endDateTimeUtc: endDateTimeUtc);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
 
-        // The outgoing request and persisted details should preserve the requested time window.
+        // The calendar API receives a window, while the checkpoint retains only the caller-supplied filter.
         Assert.Single(recorder.RequestUris);
         string requestedUri = Uri.UnescapeDataString(recorder.RequestUris[0]);
-        Assert.Contains($"startDateTime={startDateTimeUtc:O}", requestedUri);
-        Assert.Contains($"endDateTime={endDateTimeUtc:O}", requestedUri);
+        Assert.Contains($"startDateTime={startUtc:O}", requestedUri);
+        Assert.Contains($"endDateTime={endUtc:O}", requestedUri);
+        Assert.DoesNotContain("$filter=", requestedUri);
 
         var run = await fixture.LoadRunAsync(runId);
         var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
         Assert.NotNull(details);
-        Assert.Equal(startDateTimeUtc.ToString("O"), details.StartDateTime);
-        Assert.Equal(endDateTimeUtc.ToString("O"), details.EndDateTime);
+        Assert.Equal(filter, details.Filter);
     }
 
     [Fact]
-    public async Task RunAsync_CalendarCheckpoint_StoresCompositeContinuationTokenWithoutSliceFields()
+    public async Task RunFullAsync_CalendarDefaultsAnOmittedFilterBound()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var endUtc = DateTime.ParseAsUtc("2026-01-15T23:59:59Z");
+        string filter = $"endAtUtc lt {endUtc:O}";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            CreateEmptyCalendarPages(4),
+            out var recorder);
+
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Equal(4, recorder.RequestUris.Count);
+        string newestSliceUri = Uri.UnescapeDataString(recorder.RequestUris[0]);
+        Assert.Contains($"endDateTime={endUtc:O}", newestSliceUri);
+        string oldestSliceUri = Uri.UnescapeDataString(recorder.RequestUris[^1]);
+        Assert.Contains($"startDateTime={endUtc.AddDays(-7300):O}", oldestSliceUri);
+    }
+
+    [Fact]
+    public async Task RunFullAsync_CalendarDefaultsOmittedEndBoundToToday()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var startUtc = DateTime.UtcNow.AddDays(-10);
+        string filter = $"startAtUtc gt {startUtc:O}";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains($"startDateTime={startUtc:O}", requestedUri);
+        string endValue = requestedUri.Split("endDateTime=", StringSplitOptions.None)[1].Split('&')[0];
+        var requestedEndUtc = DateTime.ParseAsUtc(endValue);
+        Assert.Equal(TimeSpan.FromTicks(TimeSpan.TicksPerDay - 1), requestedEndUtc.TimeOfDay);
+    }
+
+    [Theory]
+    [InlineData("subject eq 'event'")]
+    [InlineData("startAtUtc lt 2026-01-01T00:00:00Z")]
+    [InlineData("startAtUtc gt invalid")]
+    [InlineData("startAtUtc gt 2026-01-01T00:00:00Z or endAtUtc lt 2026-01-02T00:00:00Z")]
+    [InlineData("StartAtUtc gt 2026-01-01T00:00:00Z")]
+    [InlineData("EndAtUtc lt 2026-01-02T00:00:00Z")]
+    [InlineData("start gt 2026-01-01T00:00:00Z")]
+    [InlineData("end lt 2026-01-02T00:00:00Z")]
+    public async Task RunFullAsync_CalendarRejectsUnsupportedFilter(string filter)
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            CreateEmptyCalendarPages(4), out _);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter));
+    }
+
+    [Fact]
+    public async Task RunFullAsync_CalendarLeavesFilterNullWhenOmitted()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            CreateEmptyCalendarPages(4), out _);
+
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar);
+
+        var run = await fixture.LoadRunAsync(runId);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Null(details.Filter);
+    }
+
+    [Fact]
+    public async Task RunFullAsync_CalendarCheckpointStoresCompositeContinuationTokenWithoutSliceFields()
     {
         // Force a calendar nextLink so the worker persists the composite token rather than a plain URL.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -184,7 +345,8 @@ public sealed class MicrosoftImportWorkerTests
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("event-1", "https://graph.microsoft.com/v1.0/users/user@example.com/calendar/calendarView?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
-        var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, ImportMode.Full);
+        var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar);
+
 
         // The stored continuation token should carry the overall window and current slice metadata.
         var run = await fixture.LoadRunAsync(runId);
@@ -195,6 +357,128 @@ public sealed class MicrosoftImportWorkerTests
         Assert.Contains("&end=", details.ContinuationToken);
         Assert.Contains("&sliceStart=", details.ContinuationToken);
         Assert.Contains("&sliceEnd=", details.ContinuationToken);
+    }
+
+    [Fact]
+    public async Task ResumeAsync_ContinuesStoredPayload()
+    {
+        // Seed a faulted run so resume has a persisted token to continue from.
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler(
+                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
+                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+
+        var runId = await firstWorker.RunFullAsync(MicrosoftImportResource.Contacts);
+        var firstRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(firstRun);
+        Assert.Equal("Faulted", firstRun.State);
+
+        // Resume from the saved checkpoint and verify the worker finishes the remaining page.
+        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
+
+        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftImportResource.Contacts, resumeRunId: runId);
+
+        // The same run id should complete and now contain both contact rows.
+        Assert.Equal(runId, resumedRunId);
+        var resumedRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(resumedRun);
+        Assert.Equal("Completed", resumedRun.State);
+        Assert.Equal(2, await fixture.Repository.CountAsync("MicrosoftContact"));
+    }
+
+    [Fact]
+    public async Task ResumeAsync_RebuildsIncrementalFilterFromStoredFilterAndBaseline()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
+        const string filter = "displayName eq 'Alice'";
+        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+
+        var runId = await firstWorker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
+
+        var faultedRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(faultedRun);
+        Assert.Equal("Faulted", faultedRun.State);
+
+        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out var recorder);
+        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftImportResource.Contacts, resumeRunId: runId);
+
+        Assert.Equal(runId, resumedRunId);
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        Assert.Contains($"lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
+        Assert.Contains(filter, requestedUri);
+        var resumedRun = await fixture.LoadRunAsync(runId);
+        Assert.NotNull(resumedRun);
+        Assert.Equal("Completed", resumedRun.State);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        Assert.Equal(filter, details.Filter);
+        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
+    }
+
+    [Fact]
+    public async Task ResumeAsync_CalendarRetainsOriginalImplicitEndAfterDayChanges()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var startUtc = DateTime.UtcNow.AddDays(-5);
+        string filter = $"startAtUtc gt {startUtc:O}";
+        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+        var runId = await firstWorker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
+        var faultedRun = await fixture.LoadRunAsync(runId);
+        Assert.Equal("Faulted", faultedRun.State);
+
+        var originalDay = DateTime.UtcNow.AddDays(-1);
+        await using (var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE Run SET CreatedAtUtc = $created_at_utc WHERE Id = $id";
+            command.Parameters.AddWithValue("$created_at_utc", originalDay.ToString("O"));
+            command.Parameters.AddWithValue("$id", runId.ToString("D"));
+            Assert.Equal(1, await command.ExecuteNonQueryAsync());
+        }
+
+        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+        await resumeWorker.ResumeAsync(MicrosoftImportResource.Calendar, resumeRunId: runId);
+
+        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
+        var originalEnd = DateTime.SpecifyKind(originalDay.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+        Assert.Contains($"startDateTime={startUtc:O}", requestedUri);
+        Assert.Contains($"endDateTime={originalEnd:O}", requestedUri);
+
+        var resumedRun = await fixture.LoadRunAsync(runId);
+        var resumedDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(resumedDetails);
+        Assert.Equal(filter, resumedDetails.Filter);
+        Assert.Equal(originalDay, resumedRun.CreatedAtUtc);
+    }
+
+    private static async Task<DateTime> SeedCompletedContactsRunAsync(RawDatabaseFixture fixture)
+    {
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
+        var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftImportResource.Contacts));
+        Assert.Equal("Completed", run.State);
+        return run.CreatedAtUtc;
+    }
+
+    private static async Task<DateTime> SeedCompletedCalendarRunAsync(RawDatabaseFixture fixture)
+    {
+        var startUtc = DateTime.UtcNow.AddDays(-1);
+        string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {startUtc.AddDays(1):O}";
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
+        var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter));
+        Assert.Equal("Completed", run.State);
+        return run.CreatedAtUtc;
     }
 
     private static MicrosoftImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
@@ -232,6 +516,31 @@ public sealed class MicrosoftImportWorkerTests
 
         return JsonSerializer.Serialize(payload);
     }
+
+    private static string CreateCalendarPage(string eventId, DateTime startUtc, DateTime lastModifiedUtc)
+    {
+        var payload = new
+        {
+            value = new[]
+            {
+                new
+                {
+                    id = eventId,
+                    changeKey = "ck",
+                    subject = $"Subject {eventId}",
+                    start = new { dateTime = startUtc.ToString("O"), timeZone = "UTC" },
+                    end = new { dateTime = startUtc.AddHours(1).ToString("O"), timeZone = "UTC" },
+                    createdDateTime = startUtc.AddDays(-365).ToString("O"),
+                    lastModifiedDateTime = lastModifiedUtc.ToString("O"),
+                },
+            },
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
+
+    private static HttpMessageHandler CreateEmptyCalendarPages(int pageCount) =>
+        ImportTestSupport.CreateSequenceHandler(Enumerable.Repeat((HttpStatusCode.OK, """{"value":[]}"""), pageCount).ToArray());
 
     private sealed class RequestRecorder
     {
