@@ -12,6 +12,8 @@ namespace Summerdawn.Evelyn.Api.Controllers;
 [Route("api/federation/peers")]
 public sealed class FederationPeerController(FederationService federationService) : ControllerBase
 {
+    private const string GetPeerRouteName = "GetPeer";
+
     /// <summary>
     /// Gets all federation peers without their API keys.
     /// </summary>
@@ -36,7 +38,7 @@ public sealed class FederationPeerController(FederationService federationService
         try
         {
             var peer = await federationService.CreatePeerAsync(ModelMapper.Map(request), cancellationToken);
-            return CreatedAtAction(nameof(GetPeerAsync), new { id = peer.Id }, ModelMapper.Map(peer));
+            return CreatedAtRoute(GetPeerRouteName, new { id = peer.Id }, ModelMapper.Map(peer));
         }
         catch (InvalidOperationException exception)
         {
@@ -54,7 +56,7 @@ public sealed class FederationPeerController(FederationService federationService
     /// <param name="id">The federation-peer identifier.</param>
     /// <param name="cancellationToken">The token used to cancel the operation.</param>
     /// <returns>A 200 OK response containing peer details, or a 404 Not Found response.</returns>
-    [HttpGet("{id}")]
+    [HttpGet("{id}", Name = GetPeerRouteName)]
     public async Task<ActionResult<FederationPeerDto>> GetPeerAsync(string id, CancellationToken cancellationToken)
     {
         var peer = await federationService.GetPeerAsync(id, cancellationToken);
