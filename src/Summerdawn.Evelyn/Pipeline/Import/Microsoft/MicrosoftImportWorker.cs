@@ -7,7 +7,7 @@ using Summerdawn.Evelyn.Database.Raw;
 namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
-/// Imports Microsoft connector pages directly into raw tables while persisting run state in the raw database.
+/// Imports Microsoft connector pages into raw tables while persisting run state in the raw database.
 /// </summary>
 public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepository, MicrosoftGraphPageClient pageClient,
      IOptions<MicrosoftConnectorOptions> options, ILogger<MicrosoftImportWorker> logger)
@@ -21,39 +21,124 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     };
 
     /// <summary>
-    /// Runs one direct Microsoft import worker.
+    /// Imports a Microsoft resource incrementally from the latest completed run, or fully when no completed run exists.
     /// </summary>
     /// <param name="resource">The Microsoft resource to import.</param>
-    /// <param name="mode">The worker initialization mode.</param>
-    /// <param name="resumeRunId">The optional run identifier to resume.</param>
-    /// <param name="fromTimestampUtc">The optional incremental baseline timestamp.</param>
-    /// <param name="filter">The optional OData filter for full imports.</param>
-    /// <param name="select">The optional select clause for full imports.</param>
-    /// <param name="startDateTimeUtc">The optional calendar range start for full imports.</param>
-    /// <param name="endDateTimeUtc">The optional calendar range end for full imports.</param>
+    /// <param name="filter">The optional OData filter to apply alongside the incremental baseline.</param>
+    /// <param name="select">The optional select clause.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(MicrosoftImportResource resource, ImportMode mode, Guid? resumeRunId = null,
-        DateTime? fromTimestampUtc = null, string? filter = null, string? select = null, DateTime? startDateTimeUtc = null, DateTime? endDateTimeUtc = null,
+    public async Task<Guid> RunAsync(MicrosoftImportResource resource, string? filter = null, string? select = null,
         CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Starting direct Microsoft import worker for {Resource} in {Mode} mode.", resource, mode);
-
-        // Keep full-mode overrides constrained to fresh runs so resumed and incremental runs cannot silently change their scope.
-        if (mode != ImportMode.Full && (!string.IsNullOrWhiteSpace(filter) || !string.IsNullOrWhiteSpace(select) || startDateTimeUtc.HasValue || endDateTimeUtc.HasValue))
+        var details = CreateDetails(resource, filter, select);
+        var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
+        if (completedRun is not null)
         {
-            throw new InvalidOperationException("Filter, select, and calendar range overrides are only supported for full Microsoft imports.");
+            details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
         }
 
-        string runType = BuildRunType(resource);
-        string resourceName = GetResourceDefinition(resource).ManifestName;
-        var (runId, details) = await InitializeRunAsync(resource, runType, mode, resumeRunId, fromTimestampUtc, filter, select, startDateTimeUtc,
-            endDateTimeUtc, cancellationToken);
+        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, run.CreatedAtUtc, details, cancellationToken);
+    }
 
-        // Microsoft downloads advance through page cursors first and only then move to the next calendar slice.
+    /// <summary>
+    /// Imports every page for a Microsoft resource without applying an incremental baseline.
+    /// </summary>
+    /// <param name="resource">The Microsoft resource to import.</param>
+    /// <param name="filter">The optional OData filter.</param>
+    /// <param name="select">The optional select clause.</param>
+    /// <param name="cancellationToken">Cancels the import.</param>
+    /// <returns>The persisted run identifier.</returns>
+    public async Task<Guid> RunFullAsync(MicrosoftImportResource resource, string? filter = null, string? select = null,
+        CancellationToken cancellationToken = default)
+    {
+        var details = CreateDetails(resource, filter, select);
+        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, run.CreatedAtUtc, details, cancellationToken);
+    }
+
+    /// <summary>
+    /// Resumes a Microsoft import using its persisted request and cursor.
+    /// </summary>
+    /// <param name="resource">The Microsoft resource being resumed.</param>
+    /// <param name="resumeRunId">The optional run identifier; when omitted, the latest resumable run is selected.</param>
+    /// <param name="cancellationToken">Cancels the import.</param>
+    /// <returns>The persisted run identifier.</returns>
+    /// <remarks>
+    /// The original filter and baseline are restored from the run; its creation time anchors implicit calendar window bounds.
+    /// </remarks>
+    public async Task<Guid> ResumeAsync(MicrosoftImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
+    {
+        string runType = BuildRunType(resource);
+        var run = resumeRunId.HasValue
+            ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
+            : await rawRepository.LoadLatestRunAsync(runType,
+                [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
+        if (run is null || run.Type != runType || run.State is not (nameof(ImportRunState.Running) or nameof(ImportRunState.Faulted)))
+        {
+            throw new InvalidOperationException($"No resumable run was found for type '{runType}'.");
+        }
+
+        var details = DeserializeDetails(run.DetailsJson);
+        if (details.LastCompletedPageNumber > 0 && string.IsNullOrWhiteSpace(details.ContinuationToken))
+        {
+            throw new InvalidOperationException("Microsoft resume runs require a continuation token after at least one persisted page.");
+        }
+
+        await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
+        return await ImportPagesAsync(resource, run.Id, run.CreatedAtUtc, details, cancellationToken);
+    }
+
+    #region Prepare
+
+    /// <summary>
+    /// Creates request details shared by fresh full and incremental Microsoft runs.
+    /// </summary>
+    private MicrosoftImportDetails CreateDetails(MicrosoftImportResource resource, string? filter, string? select)
+    {
+        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
+        var resourceDefinition = GetResourceDefinition(resource);
+        string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
+
+        if (resource == MicrosoftImportResource.Calendar)
+        {
+            _ = ImportFilterHelper.ParseMicrosoftCalendarWindow(normalizedFilter);
+        }
+
+        string effectiveSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
+
+        return new MicrosoftImportDetails
+        {
+            UserId = userId,
+            Filter = normalizedFilter,
+            Select = effectiveSelect,
+            ContinuationToken = null,
+            LastCompletedPageNumber = 0,
+            PageSize = DefaultPageSize,
+        };
+    }
+
+    /// <summary>
+    /// Builds the stable provider/resource discriminator stored on the raw run row.
+    /// </summary>
+    private static string BuildRunType(MicrosoftImportResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
+
+    #endregion
+
+    #region Import
+
+    /// <summary>
+    /// Imports all remaining pages for a prepared run and persists each page with its checkpoint.
+    /// </summary>
+    private async Task<Guid> ImportPagesAsync(MicrosoftImportResource resource, Guid runId, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
+        CancellationToken cancellationToken)
+    {
+        string resourceName = GetResourceDefinition(resource).ManifestName;
+        logger.LogDebug("Starting Microsoft import worker for {Resource}.", resource);
         try
         {
-            var pages = CreatePageStream(resource, mode, details, cancellationToken);
+            var pages = CreatePageStream(resource, runCreatedAtUtc, details, cancellationToken);
 
             await foreach (var page in pages)
             {
@@ -62,7 +147,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
                 if (page.ItemCount > 0)
                 {
-                    // Parse the provider details once so the same JSON document is used for import and not reparsed inside the repository.
+                    // Reuse the parsed response for the raw write.
                     using var document = JsonDocument.Parse(page.Json);
                     await rawRepository.BeginTransactionAsync(cancellationToken);
                     var checkpointDetails = details with
@@ -73,10 +158,10 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
                     try
                     {
-                        // Persist the page import and the checkpoint together so resume never advances past data that did not reach raw.db.
+                        // Store the imported data and its next cursor atomically so resume cannot skip an uncommitted page.
                         await rawRepository.ImportMicrosoftPageAsync(CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                            Serialize(checkpointDetails), null, cancellationToken);
+                            SerializeDetails(checkpointDetails), null, cancellationToken);
                         await rawRepository.CommitTransactionAsync(cancellationToken);
                         details = checkpointDetails;
                     }
@@ -85,7 +170,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                         // Roll back the raw write first, then persist the last known-good checkpoint plus the provider error details.
                         await rawRepository.RollbackTransactionAsync(cancellationToken);
                         logger.LogError(ex, "Failed to import Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-                        await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
+                        await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
                             SerializeRunError(ex), cancellationToken);
                         logger.LogWarning("Microsoft import run {RunId} ended in {State} after {PageCount} page(s).",
                             runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -102,7 +187,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                     };
 
                     await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                        Serialize(checkpointDetails), null, cancellationToken);
+                        SerializeDetails(checkpointDetails), null, cancellationToken);
                     details = checkpointDetails;
                 }
 
@@ -112,10 +197,10 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         }
         catch (Exception ex)
         {
-            // Persist the pre-page checkpoint on download failure because no new data reached the raw tables.
+            // Preserve the last successful checkpoint when page processing fails outside the transactional write handler.
             int pageNumber = details.LastCompletedPageNumber + 1;
-            logger.LogError(ex, "Failed to download Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
-            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), Serialize(details),
+            logger.LogError(ex, "Failed while processing Microsoft {Resource} page {PageNumber} for run {RunId}.", resource, pageNumber, runId);
+            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
                 SerializeRunError(ex), cancellationToken);
             logger.LogWarning("Microsoft import run {RunId} ended in {State} after {PageCount} page(s).",
                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
@@ -124,160 +209,80 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
         // Clear the cursor on completion so resume cannot restart a run that has already fully finished.
         details.ContinuationToken = null;
-        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), Serialize(details), null, cancellationToken);
+        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details), null, cancellationToken);
         logger.LogInformation("Completed Microsoft import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;
     }
 
     /// <summary>
-    /// Restores or creates the provider-specific details record that backs one direct Microsoft run.
+    /// Creates the page stream from the persisted request, resuming from its cursor when present.
     /// </summary>
-    private async Task<(Guid RunId, MicrosoftImportDetails Details)> InitializeRunAsync(MicrosoftImportResource resource, string runType,
-        ImportMode mode, Guid? resumeRunId, DateTime? fromTimestampUtc, string? filter, string? select, DateTime? startDateTimeUtc, DateTime? endDateTimeUtc,
+    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftImportResource resource, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
         CancellationToken cancellationToken)
     {
-        if (mode == ImportMode.Resume)
+        if (!string.IsNullOrWhiteSpace(details.ContinuationToken))
         {
-            // Resume mode restores the stored details first so the worker continues from the last persisted checkpoint.
-            var existingRun = resumeRunId.HasValue
-                ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
-                : await rawRepository.LoadLatestRunAsync(runType,
-                    [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
-
-            if (existingRun is null)
-            {
-                throw new InvalidOperationException($"No resumable run was found for type '{runType}'.");
-            }
-
-            var details = Deserialize(existingRun.DetailsJson);
-            await rawRepository.UpdateRunAsync(existingRun.Id, ImportRunState.Running.ToString(), Serialize(details), null, cancellationToken);
-            return (existingRun.Id, details);
-        }
-
-        // Fresh runs either derive a baseline from the last completed run or start from the full request shape.
-        var newDetails = mode == ImportMode.Incremental
-            ? await CreateIncrementalDetailsAsync(resource, runType, fromTimestampUtc, cancellationToken)
-            : CreateFullDetails(resource, filter, select, startDateTimeUtc, endDateTimeUtc);
-
-        var createdRun = await rawRepository.CreateRunAsync(runType, Serialize(newDetails), cancellationToken);
-        return (createdRun.Id, newDetails);
-    }
-
-    /// <summary>
-    /// Builds the details record for an incremental Microsoft run.
-    /// </summary>
-    private async Task<MicrosoftImportDetails> CreateIncrementalDetailsAsync(MicrosoftImportResource resource, string runType,
-        DateTime? fromTimestampUtc, CancellationToken cancellationToken)
-    {
-        DateTime baselineUtc;
-        if (fromTimestampUtc.HasValue)
-        {
-            baselineUtc = DateTime.NormalizeToUtc(fromTimestampUtc.Value);
-        }
-        else
-        {
-            var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
-            if (completedRun is null)
-            {
-                return CreateFullDetails(resource, filter: null, select: null, start: null, end: null);
-            }
-
-            baselineUtc = completedRun.CreatedAtUtc;
+            return pageClient.GetPagesAsync(details.ContinuationToken, cancellationToken);
         }
 
         if (resource == MicrosoftImportResource.Calendar)
         {
-            // Calendar incremental imports use a safety overlap because calendarView does not support last-modified filtering.
-            var nowUtc = DateTime.UtcNow;
-            var end = GetEndOfDayUtc(nowUtc);
-            var start = baselineUtc.ToUniversalTime().AddDays(-30);
-            return CreateFullDetails(resource, filter: null, select: null, start, end);
+            // Never filter returned events by last-modified time: old future events may enter this moving window.
+            var (start, end) = ResolveCalendarWindow(details.Filter, details.IncrementalBaselineUtc, runCreatedAtUtc);
+            return pageClient.GetPagesAsync(resource, details.UserId, select: details.Select, startDateTime: start.ToString("O"),
+                endDateTime: end.ToString("O"), pageSize: details.PageSize, cancellationToken: cancellationToken);
         }
 
-        // Contacts and mail can filter directly on the Graph lastModifiedDateTime field.
-        string filter = $"lastModifiedDateTime ge {baselineUtc.ToUniversalTime():O}";
-        return CreateFullDetails(resource, filter, select: null, start: null, end: null);
+        // Recreate incremental filters from the baseline without persisting a generated filter in the details.
+        string? filter = details.Filter;
+        if (details.IncrementalBaselineUtc.HasValue)
+        {
+            var baselineUtc = DateTime.NormalizeToUtc(details.IncrementalBaselineUtc.Value);
+            string baselineFilter = $"lastModifiedDateTime ge {baselineUtc:O}";
+            filter = filter is null ? baselineFilter : $"({filter}) and {baselineFilter}";
+        }
+
+        return pageClient.GetPagesAsync(resource, details.UserId, filter, details.Select, pageSize: details.PageSize,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
-    /// Builds the details record for a full Microsoft run.
+    /// Resolves a calendar filter against the default window and applies the incremental overlap when present.
     /// </summary>
-    private MicrosoftImportDetails CreateFullDetails(MicrosoftImportResource resource, string? filter, string? select, DateTime? start, DateTime? end)
+    private static (DateTime Start, DateTime End) ResolveCalendarWindow(string? filter, DateTime? incrementalBaselineUtc, DateTime windowAsOfUtc)
     {
-        string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
-        var resourceDefinition = GetResourceDefinition(resource);
-        string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
-
-        if (resourceDefinition.ManifestName == "calendar" && !string.IsNullOrWhiteSpace(normalizedFilter))
+        var (filterStart, filterEnd) = ImportFilterHelper.ParseMicrosoftCalendarWindow(filter);
+        var end = filterEnd ?? GetEndOfDayUtc(windowAsOfUtc);
+        var start = filterStart ?? end.AddDays(-7300);
+        if (incrementalBaselineUtc.HasValue)
         {
-            throw new InvalidOperationException("Filtering is not supported for the calendar view.");
-        }
-
-        if (resourceDefinition.ManifestName == "calendar" && start is null && end is null)
-        {
-            // Calendar windows need a bounded default span because the Graph API requires explicit start and end values.
-            end = GetEndOfDayUtc(DateTime.UtcNow);
-            start = end.Value.AddDays(-7300);
-        }
-
-        if (resourceDefinition.ManifestName == "calendar" && (start is null || end is null))
-        {
-            throw new InvalidOperationException("Calendar imports require both start and end timestamps, or neither to use the default 20-year window.");
-        }
-
-        string? startIso = start?.ToUniversalTime().ToString("O");
-        string? endIso = end?.ToUniversalTime().ToString("O");
-        string effectiveSelect = string.IsNullOrWhiteSpace(select) ? resourceDefinition.DefaultSelect : select;
-
-        return new MicrosoftImportDetails
-        {
-            UserId = userId,
-            Filter = normalizedFilter,
-            StartDateTime = startIso,
-            EndDateTime = endIso,
-            Select = effectiveSelect,
-            ContinuationToken = null,
-            LastCompletedPageNumber = 0,
-            PageSize = DefaultPageSize,
-        };
-    }
-
-    /// <summary>
-    /// Recreates the page stream for a fresh or resumed Microsoft direct import.
-    /// </summary>
-    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftImportResource resource, ImportMode mode, MicrosoftImportDetails details,
-        CancellationToken cancellationToken)
-    {
-        // Resumed runs prefer the stored cursor, but the very first page can still be retried from the original request shape.
-        if (mode == ImportMode.Resume)
-        {
-            if (!string.IsNullOrWhiteSpace(details.ContinuationToken))
+            var overlapStart = DateTime.NormalizeToUtc(incrementalBaselineUtc.Value).AddDays(-30);
+            if (start < overlapStart)
             {
-                return pageClient.GetPagesAsync(details.ContinuationToken, cancellationToken);
-            }
-
-            if (details.LastCompletedPageNumber > 0)
-            {
-                throw new InvalidOperationException("Microsoft resume runs require a continuation token after at least one persisted page.");
+                start = overlapStart;
             }
         }
 
-        return pageClient.GetPagesAsync(resource, details.UserId, details.Filter, details.Select, details.StartDateTime, details.EndDateTime, details.PageSize,
-            cancellationToken);
+        if (start >= end)
+        {
+            throw new InvalidOperationException("The calendar filter and incremental window do not overlap.");
+        }
+
+        return (start, end);
     }
 
     /// <summary>
-    /// Deserializes one persisted Microsoft direct-import details record.
+    /// Deserializes one persisted Microsoft import details record.
     /// </summary>
-    private static MicrosoftImportDetails Deserialize(string detailsJson) =>
+    private static MicrosoftImportDetails DeserializeDetails(string detailsJson) =>
         JsonSerializer.Deserialize<MicrosoftImportDetails>(detailsJson, JsonOptions)
-        ?? throw new InvalidOperationException("Failed to deserialize Microsoft direct import details.");
+        ?? throw new InvalidOperationException("Failed to deserialize Microsoft import details.");
 
     /// <summary>
-    /// Serializes one Microsoft direct-import details record for persistence.
+    /// Serializes one Microsoft import details record for persistence.
     /// </summary>
-    private static string Serialize(MicrosoftImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
+    private static string SerializeDetails(MicrosoftImportDetails details) => JsonSerializer.Serialize(details, JsonOptions);
 
     /// <summary>
     /// Serializes one provider exception into the compact error details stored on the run row.
@@ -294,12 +299,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     }
 
     /// <summary>
-    /// Builds the stable provider/resource discriminator stored on the raw run row.
-    /// </summary>
-    private static string BuildRunType(MicrosoftImportResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
-
-    /// <summary>
-    /// Builds the synthetic direct-import source reference stored on imported raw rows.
+    /// Builds the synthetic import source reference stored on imported raw rows.
     /// </summary>
     private static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
 
@@ -338,4 +338,6 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     }
 
     private sealed record MicrosoftResourceDefinition(string ManifestName, string EndpointSegment, string DefaultSelect);
+
+    #endregion
 }

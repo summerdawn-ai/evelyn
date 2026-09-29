@@ -54,7 +54,7 @@ Manage the external settings file with non-interactive commands. Configuration m
 ```bash
 dotnet run --project src/Summerdawn.Evelyn.Server -- config provider add OpenRouter --type chat --base-url https://openrouter.ai/api/v1 --api-key <secret>
 dotnet run --project src/Summerdawn.Evelyn.Server -- config connector add microsoft --user-id mailbox@example.com --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>
-dotnet run --project src/Summerdawn.Evelyn.Server -- config connector update linkedin --access-token <secret>
+dotnet run --project src/Summerdawn.Evelyn.Server -- config connector update linkedin --access-token <secret> --resources Inbox --interactionMaxAge 2021-01-01T00:00:00Z
 dotnet run --project src/Summerdawn.Evelyn.Server -- config user update --email-addresses me@example.com %@example.com --names "Example User"
 ```
 

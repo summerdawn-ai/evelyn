@@ -53,18 +53,22 @@ public static class ServiceCollectionExtensions
         {
             linkedInOptions.UserId = options.Connectors.LinkedIn.UserId;
             linkedInOptions.AccessToken = options.Connectors.LinkedIn.AccessToken;
+            linkedInOptions.Filter = options.Connectors.LinkedIn.Filter;
         });
         services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
         {
             microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
             microsoftOptions.Credential = options.Connectors.Microsoft.Credential;
+            microsoftOptions.Filter = options.Connectors.Microsoft.Filter;
         });
         services.Configure<PipelineOrchestratorOptions>(pipelineOptions =>
         {
             pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.UserId)
                 && !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.Credential.CredentialType);
+            pipelineOptions.MicrosoftFilter = options.Connectors.Microsoft.Filter;
             pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.UserId)
                 && !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.AccessToken);
+            pipelineOptions.LinkedInFilter = options.Connectors.LinkedIn.Filter;
         });
         services.Configure<AgentOptions>(agentOptions =>
         {

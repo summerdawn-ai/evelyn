@@ -62,7 +62,7 @@ Client types are grouped in physical folders, but remain in the `Summerdawn.Evel
 Owns the durable data-processing entry points, result models, pipeline statistics, and three stage namespaces. These types remain in the core assembly until a separate assembly would create a useful runtime or dependency boundary.
 
 - `PipelineOrchestrator` selects configured connectors and runs their imports, conversions, and optional refinement serially; an interval repeats the complete cycle
-- `ImportService` dispatches direct provider imports
+- `ImportService` dispatches provider imports
 - `ConversionService` dispatches resource-scoped conversions to the corresponding workers
 - `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
 - `StatsService` reports per-table database totals and pending pipeline work for the development harness
@@ -72,9 +72,8 @@ Owns the durable data-processing entry points, result models, pipeline statistic
 Owns the direct-import workers that stream connector pages into `raw.db`. See the Import stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#import-stage).
 
 - `MicrosoftImportWorker` streams Microsoft Graph pages into `raw.db` one page at a time, committing each page and its checkpoint together in a single transaction
-- `LinkedInImportWorker` streams LinkedIn DMA pages into `raw.db` with the same page-per-transaction checkpoint pattern; accounts for the DMA API's broken paging and error-signaled end-of-data; and filters after download for incremental imports because the DMA API does not provide data in order
+- `LinkedInImportWorker` streams LinkedIn DMA pages into `raw.db` with the same page-per-transaction checkpoint pattern; accounts for the DMA API's broken paging and error-signaled end-of-data; filters downloaded snapshots by the configured resource-specific filter; and filters by incremental baseline because the DMA API does not provide data in order
 - `MicrosoftImportDetails` / `LinkedInImportDetails` are the serializable checkpoint shapes stored in the `Run.DetailsJson` column
-- `ImportMode` controls worker initialization (`Full`, `Incremental`, or `Resume`); `ImportRunState` tracks the run lifecycle (`Running`, `Completed`, `Faulted`)
 
 #### Conversion
 

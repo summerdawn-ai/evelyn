@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Summerdawn.Evelyn.Clients;
+
 namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
@@ -196,30 +198,48 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds the Microsoft connector.
     /// </summary>
-    internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, CancellationToken cancellationToken)
+    internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, string[]? resources,
+        string? interactionMaxAge, CancellationToken cancellationToken)
     {
-        return AddConnectorAsync(path, "Microsoft", Connector(("UserId", userId), ("Credential", Credential(credential))), cancellationToken);
+        var connector = Connector(("UserId", userId), ("Credential", Credential(credential)));
+        if (CreateFilter<MicrosoftImportResource>(resources, interactionMaxAge) is { } filter)
+        {
+            connector["Filter"] = filter;
+        }
+
+        return AddConnectorAsync(path, "Microsoft", connector, cancellationToken);
     }
 
     /// <summary>
     /// Updates the Microsoft connector.
     /// </summary>
-    internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[]? credential, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "Microsoft",
-        [("UserId", userId), ("Credential", credential is { Length: > 0 } ? Credential(credential) : null)], cancellationToken);
+    internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[]? credential, string[]? resources,
+        string? interactionMaxAge, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "Microsoft",
+        [("UserId", userId), ("Credential", credential is { Length: > 0 } ? Credential(credential) : null)], cancellationToken,
+        CreateFilter<MicrosoftImportResource>(resources, interactionMaxAge));
 
     /// <summary>
     /// Adds the LinkedIn connector.
     /// </summary>
-    internal Task AddLinkedInConnectorAsync(string path, string userId, string accessToken, CancellationToken cancellationToken)
+    internal Task AddLinkedInConnectorAsync(string path, string userId, string accessToken, string[]? resources,
+        string? interactionMaxAge, CancellationToken cancellationToken)
     {
-        return AddConnectorAsync(path, "LinkedIn", Connector(("UserId", userId), ("AccessToken", accessToken)), cancellationToken);
+        var connector = Connector(("UserId", userId), ("AccessToken", accessToken));
+        if (CreateFilter<LinkedInImportResource>(resources, interactionMaxAge) is { } filter)
+        {
+            connector["Filter"] = filter;
+        }
+
+        return AddConnectorAsync(path, "LinkedIn", connector, cancellationToken);
     }
 
     /// <summary>
     /// Updates the LinkedIn connector.
     /// </summary>
-    internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "LinkedIn",
-        [("UserId", userId), ("AccessToken", accessToken)], cancellationToken);
+    internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, string[]? resources,
+        string? interactionMaxAge, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "LinkedIn",
+        [("UserId", userId), ("AccessToken", accessToken)], cancellationToken,
+        CreateFilter<LinkedInImportResource>(resources, interactionMaxAge));
 
     /// <summary>
     /// Adds the Apify connector.
@@ -268,12 +288,13 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Updates supplied properties on one named connector object.
     /// </summary>
-    private async Task UpdateConnectorAsync(string path, string name, (string Name, JsonNode? Value)[] values, CancellationToken cancellationToken)
+    private async Task UpdateConnectorAsync(string path, string name, (string Name, JsonNode? Value)[] values, CancellationToken cancellationToken,
+        JsonObject? filterUpdates = null)
     {
         await MutateAsync(path, root =>
         {
             var connector = RequiredObject(Object(root, "Evelyn", "Connectors"), name, "connector");
-            if (!values.Any(value => value.Value is not null))
+            if (!values.Any(value => value.Value is not null) && filterUpdates is not { Count: > 0 })
             {
                 throw new ArgumentException("Specify at least one value to update.");
             }
@@ -282,7 +303,80 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             {
                 connector[propertyName] = value;
             }
+
+            if (filterUpdates is not null)
+            {
+                var filter = Object(connector, "Filter");
+                foreach (var (propertyName, value) in filterUpdates)
+                {
+                    filter[propertyName] = value?.DeepClone();
+                }
+            }
         }, cancellationToken);
+    }
+
+    private static JsonObject? CreateFilter<TResource>(string[]? resources, string? interactionMaxAge)
+        where TResource : struct, Enum
+    {
+        if (resources is null && interactionMaxAge is null)
+        {
+            return null;
+        }
+
+        JsonObject filter = [];
+        if (resources is not null)
+        {
+            filter["Resources"] = ParseResources<TResource>(resources);
+        }
+
+        if (interactionMaxAge is not null)
+        {
+            if (string.Equals(interactionMaxAge, "None", StringComparison.OrdinalIgnoreCase))
+            {
+                filter["InteractionMaxAge"] = null;
+            }
+            else
+            {
+                ImportFilterHelper.ValidateInteractionMaxAge(interactionMaxAge);
+                filter["InteractionMaxAge"] = interactionMaxAge;
+            }
+        }
+
+        return filter;
+    }
+
+    private static JsonArray? ParseResources<TResource>(string[] resources)
+        where TResource : struct, Enum
+    {
+        if (resources.Length == 1 && string.Equals(resources[0], "All", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (resources.Length == 1 && string.Equals(resources[0], "None", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        if (resources.Length == 0 || resources.Any(resource =>
+                string.Equals(resource, "All", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(resource, "None", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException("Use All or None by itself, or specify one or more resource names.");
+        }
+
+        JsonArray result = [];
+        foreach (string resource in resources.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Enum.TryParse(resource, ignoreCase: true, out TResource parsed) || !Enum.IsDefined(parsed))
+            {
+                throw new ArgumentException($"Resource '{resource}' is not supported for this connector.");
+            }
+
+            result.Add(parsed.ToString());
+        }
+
+        return result;
     }
 
     /// <summary>

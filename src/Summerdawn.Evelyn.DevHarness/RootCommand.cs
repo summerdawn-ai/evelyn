@@ -94,7 +94,7 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs a full LinkedIn import.
     /// </summary>
-    [CliCommand(Name = "import-linkedin", Description = "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox>.")]
+    [CliCommand(Name = "import-linkedin", Description = "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox> [filter]. Filters use connectedOn for connections or sentAtUtc for inbox messages.")]
     internal sealed class ImportLinkedInCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken));
 
     /// <summary>
@@ -106,13 +106,13 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs an incremental LinkedIn import.
     /// </summary>
-    [CliCommand(Name = "import-linkedin-incremental", Description = "Import one LinkedIn resource incrementally from the latest completed run. Args: <connections|inbox> [from-timestamp-utc].")]
+    [CliCommand(Name = "import-linkedin-incremental", Description = "Import one LinkedIn resource incrementally from the latest completed run. Args: <connections|inbox> [filter]. The filter is combined with the incremental baseline.")]
     internal sealed class ImportLinkedInIncrementalCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInIncrementalAsync(arguments, cancellationToken));
 
     /// <summary>
     /// Runs a full Microsoft import.
     /// </summary>
-    [CliCommand(Name = "import-microsoft", Description = "Import one Microsoft resource directly into raw.db. Args: <contacts|email|calendar> [filter] [select] [start-date-time-utc] [end-date-time-utc]. Calendar defaults to a 20-year window ending today UTC when no start/end override is provided.")]
+    [CliCommand(Name = "import-microsoft", Description = "Import one Microsoft resource directly into raw.db. Args: <contacts|email|calendar> [filter] [select]. Calendar filters support startAtUtc gt <timestamp> and endAtUtc lt <timestamp>; omitted bounds use the default 20-year window.")]
     internal sealed class ImportMicrosoftCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken));
 
     /// <summary>
@@ -124,7 +124,7 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs an incremental Microsoft import.
     /// </summary>
-    [CliCommand(Name = "import-microsoft-incremental", Description = "Import Microsoft data incrementally from the latest completed run. Args: <contacts|email|calendar> [from-timestamp-utc].")]
+    [CliCommand(Name = "import-microsoft-incremental", Description = "Import Microsoft data incrementally from the latest completed run. Args: <contacts|email|calendar> [filter] [select].")]
     internal sealed class ImportMicrosoftIncrementalCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftIncrementalAsync(arguments, cancellationToken));
 
     /// <summary>

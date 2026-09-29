@@ -14,4 +14,9 @@ public class MicrosoftConnectorOptions
     /// Gets or sets the Azure credential configuration for Microsoft Graph access.
     /// </summary>
     public AzureCredentialOptions Credential { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the optional filter settings for the connector.
+    /// </summary>
+    public MicrosoftConnectorFilterOptions Filter { get; set; } = new();
 }

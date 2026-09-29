@@ -11,9 +11,14 @@ public sealed record LinkedInImportDetails
     public required string UserId { get; init; }
 
     /// <summary>
+    /// Gets the optional OData-style filter.
+    /// </summary>
+    public string? Filter { get; init; }
+
+    /// <summary>
     /// Gets the UTC baseline used to filter records in an incremental run.
     /// </summary>
-    public DateTime? FromTimestampUtc { get; init; }
+    public DateTime? IncrementalBaselineUtc { get; init; }
 
     /// <summary>
     /// Gets or sets the LinkedIn page cursor for the next page to fetch.

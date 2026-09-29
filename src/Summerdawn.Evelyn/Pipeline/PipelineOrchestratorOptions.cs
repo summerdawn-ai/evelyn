@@ -1,3 +1,5 @@
+using Summerdawn.Evelyn.Configuration;
+
 namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
@@ -14,4 +16,14 @@ public sealed class PipelineOrchestratorOptions
     /// Gets or sets whether LinkedIn imports are available.
     /// </summary>
     public bool RunLinkedIn { get; set; }
+
+    /// <summary>
+    /// Gets or sets the Microsoft import filter.
+    /// </summary>
+    public MicrosoftConnectorFilterOptions MicrosoftFilter { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the LinkedIn import filter.
+    /// </summary>
+    public LinkedInConnectorFilterOptions LinkedInFilter { get; set; } = new();
 }

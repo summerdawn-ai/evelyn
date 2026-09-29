@@ -45,11 +45,11 @@ During this stage, source data is fetched from Microsoft Graph and LinkedIn and 
 
 ### Import Modes
 
-Every import worker supports three initialization modes:
+Every import worker exposes distinct full, incremental, and resume operations:
 
-- **Full** — starts from the beginning of the provider resource. For Microsoft calendar, defaults to a 20-year window ending today UTC.
-- **Incremental** — derives a baseline from the last completed run and only fetches data that changed since then. Microsoft contacts and email filter directly on `lastModifiedDateTime`; Microsoft calendar uses a 30-day overlap window because `calendarView` does not support last-modified filtering; LinkedIn downloads every page and filters individual records locally due to DMA API limitations.
-- **Resume** — restores an existing `Running` or `Faulted` run and continues page fetching from the last persisted cursor.
+- **Full** — starts a new import from the beginning of the provider resource.
+- **Incremental** — uses the latest completed run as its baseline; when no completed run exists, starts a full import.
+- **Resume** — continues an existing `Running` or `Faulted` run from its saved request and last persisted cursor.
 
 ### Run State
 
@@ -63,9 +63,13 @@ Import writes to `raw.db` using upsert semantics: reinserting a page that was al
 
 The Microsoft import worker streams Microsoft Graph pages one at a time and persists each page as a single atomic operation paired with its checkpoint update.
 
+**Filter note**: Contacts and email combine a caller-supplied filter with the incremental baseline filtering on `lastModifiedDateTime`. Calendar filters use the case-sensitive camel-case event timestamp names `startAtUtc` and `endAtUtc`, accepting only `startAtUtc gt <timestamp>` and `endAtUtc lt <timestamp>` predicates joined by `and`; OData operators and keywords are case-insensitive. Any other filter syntax is rejected. An omitted `endAtUtc` defaults to end-of-day UTC on the day the run starts; an omitted `startAtUtc` defaults to 7,300 days before the resolved end. Incremental runs intersect that window with the 30-day overlap from their persisted baseline and reject a window with no overlap.
+
+The moving window can reveal an old event for the first time even when its `lastModifiedDateTime` predates the incremental baseline, so incremental calendar imports retain all returned events and do not filter by `lastModifiedDateTime`, but conversion's change-key comparison skips unchanged derived interactions.
+
 - **Worker:** `MicrosoftImportWorker`
 - **Scope:** all pages for one Microsoft Graph resource (`Contacts`, `Email`, or `Calendar`)
-- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental, optional OData overrides for full imports
+- **Input:** resource and optional OData filter/select for full or incremental imports; resume accepts only the resource and optional run identifier, restoring the saved request
 - **Client:** `MicrosoftGraphPageClient` — streams continuation-token-paged Graph responses; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — owns run lifecycle and transactional page writes to the raw tables
 - **Work:** initialize or restore a `Run` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
@@ -79,15 +83,15 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 - **End-of-data is signaled by an error response** (HTTP 404 or HTTP 400 with `no data found`), not by a missing next-link. `LinkedInDmaPageClient` normalizes these into a terminal page result.
 - **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
 - **No server-side timestamp filtering or ordering guarantee.** The API does not accept a date filter, and page order cannot safely identify a time boundary. Full and incremental runs therefore download every page from the first cursor and filter individual records locally when a baseline is available.
-- **Incremental filtering.** Inbox messages are retained when their parsed UTC `DATE` is on or after the baseline. Connections expose only a `Connected On` date, so incremental imports include the entire baseline date as an overlap; idempotent raw upserts absorb same-day repeats. Connections are small enough that scanning all pages is preferable to relying on an undocumented order.
-- **Resume behavior.** A resumed run continues from its last committed page cursor and restores its persisted incremental baseline, applying the same record-level filter to every remaining page. Raw upserts make any re-imported rows harmless.
+
+**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Operators (`gt`, `lt`, `ge`, `le`, `eq`) and the `and` keyword are case-insensitive, matching the Microsoft calendar filter parser. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Incremental imports retain inbox messages whose UTC `DATE` is on or after the baseline. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
 
 - **Worker:** `LinkedInImportWorker`
 - **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)
-- **Input:** resource, mode, optional run identifier for resume, optional baseline timestamp for incremental filtering
+- **Input:** resource and optional filter for full or incremental imports; resume accepts the resource and optional run identifier and restores the saved baseline, filter, and page cursor
 - **Client:** `LinkedInDmaPageClient` — streams offset-cursor-paged DMA responses with normalized end-of-data handling; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — same contract as the Microsoft worker
-- **Work:** initialize or restore a `Run` row; for each non-empty page, parse the JSON, filter individual snapshots against the persisted baseline when incremental, begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
+- **Work:** initialize a `Run` row or restore a resumable run's baseline, filter, and cursor; validate that the filter targets the selected resource; for each non-empty page, parse the JSON and retain snapshots meeting both the filter and the persisted incremental baseline when present; begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
 - **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
 - **Post-Condition:** same as Microsoft; a later full or incremental import traverses every page, so gaps or partial pages left by a faulted or resumed run can be recovered
 
