@@ -11,7 +11,7 @@ internal sealed class ServeCommand : ServerCommandBase
     /// <summary>
     /// Gets or sets the HTTP listening port.
     /// </summary>
-    [CliOption(Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+    [CliOption(Required = false, Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
     public int? Port { get; set; }
 
     /// <summary>
@@ -38,7 +38,7 @@ internal sealed class ServeCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the separately hosted API base URL.
         /// </summary>
-        [CliOption(Description = "Base URL of the API when the dashboard runs separately.", Required = true, Name = "api")]
+        [CliOption(Required = true, Description = "Base URL of the API when the dashboard runs separately.", Name = "api")]
         public string ApiBaseUrl { get; set; } = null!;
 
         public Task RunAsync(CliContext context) => RunAsync(context, ApiBaseUrl);
@@ -52,7 +52,7 @@ internal sealed class ServeCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the HTTP listening port.
         /// </summary>
-        [CliOption(Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+        [CliOption(Required = false, Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
         public int? Port { get; set; }
 
         /// <summary>
