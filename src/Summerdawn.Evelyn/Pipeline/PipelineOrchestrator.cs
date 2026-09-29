@@ -225,7 +225,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     /// </summary>
     private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInImportResource resource, CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, cancellationToken);
+        var runId = await provider.GetRequiredService<ImportService>().ImportLinkedInAsync(resource, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 

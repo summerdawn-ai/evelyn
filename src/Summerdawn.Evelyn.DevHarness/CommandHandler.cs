@@ -418,7 +418,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), cancellationToken);
+        return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1), cancellationToken);
     }
 
     /// <summary>
@@ -441,7 +442,8 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0), cancellationToken);
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+            GetOptionalStringArgument(arguments, 1), cancellationToken);
     }
 
     /// <summary>

@@ -94,7 +94,7 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs a full LinkedIn import.
     /// </summary>
-    [CliCommand(Name = "import-linkedin", Description = "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox>.")]
+    [CliCommand(Name = "import-linkedin", Description = "Import one LinkedIn resource directly into raw.db. Args: <connections|inbox> [filter]. Filters use connectedOn for connections or sentAtUtc for inbox messages.")]
     internal sealed class ImportLinkedInCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken));
 
     /// <summary>
@@ -106,7 +106,7 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs an incremental LinkedIn import.
     /// </summary>
-    [CliCommand(Name = "import-linkedin-incremental", Description = "Import one LinkedIn resource incrementally from the latest completed run. Args: <connections|inbox>.")]
+    [CliCommand(Name = "import-linkedin-incremental", Description = "Import one LinkedIn resource incrementally from the latest completed run. Args: <connections|inbox> [filter]. The filter is combined with the incremental baseline.")]
     internal sealed class ImportLinkedInIncrementalCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInIncrementalAsync(arguments, cancellationToken));
 
     /// <summary>

@@ -24,11 +24,12 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// Imports a LinkedIn resource incrementally from the latest completed run, or fully when no completed run exists.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
+    /// <param name="filter">The optional resource-specific client-side filter.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
-        var details = CreateDetails();
+        var details = CreateDetails(resource, filter);
         var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
         if (completedRun is not null)
         {
@@ -43,11 +44,12 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// Imports every page for a LinkedIn resource without applying an incremental baseline.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
+    /// <param name="filter">The optional resource-specific client-side filter.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunFullAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunFullAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
-        var details = CreateDetails();
+        var details = CreateDetails(resource, filter);
         var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
@@ -73,6 +75,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         }
 
         var details = DeserializeDetails(run.DetailsJson);
+        _ = LinkedInImportFilter.Parse(details.Filter, resource);
         await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
@@ -82,13 +85,16 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Creates provider details for a new LinkedIn run at the first page.
     /// </summary>
-    private LinkedInImportDetails CreateDetails()
+    private LinkedInImportDetails CreateDetails(LinkedInImportResource resource, string? filter)
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
+        string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
+        _ = LinkedInImportFilter.Parse(normalizedFilter, resource);
 
         return new LinkedInImportDetails
         {
             UserId = userId,
+            Filter = normalizedFilter,
             NextStart = 0,
             LastCompletedPageNumber = 0,
         };
@@ -110,6 +116,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         CancellationToken cancellationToken)
     {
         string resourceName = GetManifestName(resource);
+        var filter = LinkedInImportFilter.Parse(details.Filter, resource);
         logger.LogDebug("Starting LinkedIn import worker for {Resource}.", resource);
 
         // Process one page at a time so progress remains durable if a later page fails.
@@ -128,8 +135,8 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                     {
                         using var document = JsonDocument.Parse(page.Json);
                         int unfilterableItemCount = 0;
-                        using var filteredDocument = details.IncrementalBaselineUtc.HasValue
-                            ? FilterPageByTimestamp(document.RootElement, resource, details.IncrementalBaselineUtc.Value, out unfilterableItemCount)
+                        using var filteredDocument = filter is not null || details.IncrementalBaselineUtc.HasValue
+                            ? FilterPage(document.RootElement, resource, filter, details.IncrementalBaselineUtc, out unfilterableItemCount)
                             : null;
                         var importRoot = filteredDocument?.RootElement ?? document.RootElement;
 
@@ -214,10 +221,10 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     }
 
     /// <summary>
-    /// Filters a downloaded page by its record timestamps without relying on provider page order.
+    /// Filters downloaded snapshots by configured predicates and the incremental baseline.
     /// </summary>
-    private static JsonDocument FilterPageByTimestamp(JsonElement pageRoot, LinkedInImportResource resource, DateTime baselineUtc,
-        out int unfilterableItemCount)
+    private static JsonDocument FilterPage(JsonElement pageRoot, LinkedInImportResource resource, LinkedInImportFilter? filter,
+        DateTime? baselineUtc, out int unfilterableItemCount)
     {
         if (JsonNode.Parse(pageRoot.GetRawText()) is not JsonObject page || page["elements"] is not JsonArray elements)
         {
@@ -249,17 +256,22 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                     throw new JsonException("LinkedIn snapshot records must be JSON objects.");
                 }
 
-                if (ShouldImportSnapshot(snapshot, resource, baselineUtc, out bool hasUsableTimestamp))
+                bool shouldImport = filter?.Matches(snapshot) ?? true;
+                if (baselineUtc.HasValue)
                 {
-                    if (!hasUsableTimestamp)
+                    bool meetsIncrementalBaseline = ShouldImportSnapshot(snapshot, resource, baselineUtc.Value, out bool hasUsableTimestamp);
+                    if (shouldImport && meetsIncrementalBaseline && !hasUsableTimestamp)
                     {
                         unfilterableItemCount++;
                     }
 
-                    continue;
+                    shouldImport &= meetsIncrementalBaseline;
                 }
 
-                snapshots.RemoveAt(index);
+                if (!shouldImport)
+                {
+                    snapshots.RemoveAt(index);
+                }
             }
         }
 
@@ -292,9 +304,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             return true;
         }
 
-        string? normalizedDate = ParseLinkedInMessageDate(rawDate);
-        if (normalizedDate is not null && DateTime.TryParse(normalizedDate, CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var sentAtUtc))
+        if (LinkedInImportFilter.TryParseMessageTimestampUtc(rawDate, out var sentAtUtc))
         {
             hasUsableTimestamp = true;
             return sentAtUtc >= baselineUtc;
@@ -327,24 +337,6 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         };
 
         return JsonSerializer.Serialize(details);
-    }
-
-    /// <summary>
-    /// Normalizes a LinkedIn inbox DATE field into a strict UTC ISO timestamp string.
-    /// </summary>
-    private static string? ParseLinkedInMessageDate(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        // LinkedIn emits values like "2024-06-01 12:34:56 UTC", so normalize before exact parsing.
-        string normalized = raw.Trim().Replace(" UTC", "Z").Replace(' ', 'T');
-        return DateTime.TryParseExact(normalized, "yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture,
-            DateTimeStyles.AdjustToUniversal, out var value)
-            ? value.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
-            : raw;
     }
 
     /// <summary>

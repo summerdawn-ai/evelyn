@@ -47,10 +47,10 @@ public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFac
     /// <summary>
     /// Imports one LinkedIn resource incrementally, or fully if no completed run exists.
     /// </summary>
-    public async Task<Guid> ImportLinkedInAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<Guid> ImportLinkedInAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting LinkedIn import for {Resource}.", resource);
-        var runId = await linkedInWorkerFactory().RunAsync(resource, cancellationToken);
+        var runId = await linkedInWorkerFactory().RunAsync(resource, filter, cancellationToken);
         logger.LogInformation("Finished LinkedIn import for {Resource} run {RunId}.", resource, runId);
         return runId;
     }
@@ -58,10 +58,10 @@ public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFac
     /// <summary>
     /// Starts a full LinkedIn import for one resource.
     /// </summary>
-    public async Task<Guid> ImportLinkedInFullAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<Guid> ImportLinkedInFullAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting full LinkedIn import for {Resource}.", resource);
-        var runId = await linkedInWorkerFactory().RunFullAsync(resource, cancellationToken);
+        var runId = await linkedInWorkerFactory().RunFullAsync(resource, filter, cancellationToken);
         logger.LogInformation("Finished full LinkedIn import for {Resource} run {RunId}.", resource, runId);
         return runId;
     }

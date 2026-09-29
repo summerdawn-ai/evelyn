@@ -46,8 +46,8 @@ Import commands stream connector pages directly into `raw.db` and track run stat
 | `import-microsoft` | `<contacts\|email\|calendar> [filter] [select]` | Full Microsoft import: stream all pages for the resource into `raw.db`. Calendar filters use `startAtUtc gt <timestamp>` and/or `endAtUtc lt <timestamp>`; omitted bounds use the default 20-year window |
 | `import-microsoft-incremental` | `<contacts\|email\|calendar> [filter] [select]` | Incremental Microsoft import: derive a baseline from the last completed run and apply the caller's filter independently; calendar imports intersect the filter window with a 30-day overlap window |
 | `import-microsoft-resume` | `<contacts\|email\|calendar> [resume-run-id]` | Resume the latest `Running` or `Faulted` Microsoft run, or the run identified by `resume-run-id` |
-| `import-linkedin` | `<connections\|inbox>` | Full LinkedIn import: stream all pages for the resource into `raw.db` |
-| `import-linkedin-incremental` | `<connections\|inbox>` | Incremental LinkedIn import: derive a baseline from the last completed run; download every page and filter records locally |
+| `import-linkedin` | `<connections\|inbox> [filter]` | Full LinkedIn import: stream all pages for the resource into `raw.db`, applying an optional client-side filter (`connectedOn` date or `sentAtUtc` timestamp) |
+| `import-linkedin-incremental` | `<connections\|inbox> [filter]` | Incremental LinkedIn import: derive a baseline from the last completed run, combine it with the optional client-side filter, and download every page |
 | `import-linkedin-resume` | `<connections\|inbox> [resume-run-id]` | Resume the latest `Running` or `Faulted` LinkedIn run, or the run identified by `resume-run-id` |
 
 ### Conversion
