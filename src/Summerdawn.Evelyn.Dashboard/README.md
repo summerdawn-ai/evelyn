@@ -15,7 +15,7 @@ Summerdawn.Evelyn.Dashboard/
 ├── Components/    # Blazor components and pages
 ├── Services/      # EvelynApiClient — the only coupling point to the API
 ├── Program.cs     # Application entry point and service registration
-└── wwwroot/       # Static assets
+└── wwwroot/       # Global, shared, and static assets
 ```
 
 ### Key Technologies
