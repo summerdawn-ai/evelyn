@@ -135,7 +135,20 @@
                 class="icon-control scroll-to-bottom-button is-hidden"
                 @onclick="ScrollToBottomAsync"
                 aria-label="Scroll to latest"
-                title="Scroll to latest"><DashboardIcon Name="down" /></button>
+                title="Scroll to latest">
+            @if (isThinking)
+            {
+                <span class="scroll-activity-indicator" aria-hidden="true">
+                    <span class="scroll-activity-dot"></span>
+                    <span class="scroll-activity-dot"></span>
+                    <span class="scroll-activity-dot"></span>
+                </span>
+            }
+            else
+            {
+                <DashboardIcon Name="down" />
+            }
+        </button>
     </div>
 
     <div class="chat-input-area">

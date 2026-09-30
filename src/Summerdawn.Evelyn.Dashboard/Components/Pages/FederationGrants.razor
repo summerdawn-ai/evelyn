@@ -8,7 +8,7 @@
 <main class="settings-page">
     <header class="settings-header settings-header-with-action">
         <div class="settings-title-group">
-            <a class="icon-control back-link" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
+            <a class="icon-control icon-action" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
             <h1>Grants</h1>
         </div>
         <a class="icon-control icon-action" href="/settings/grants/new" aria-label="Add grant" title="Add grant"><DashboardIcon Name="add" /></a>
@@ -36,13 +36,12 @@
             @foreach (var grant in grants)
             {
                 <article class="settings-list-row">
-                    <a class="settings-row settings-row-main" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")">
+                    <div class="settings-row settings-row-main">
                         <span class="settings-row-copy">
                             <strong>@grant.Name</strong>
                             <small>Federation endpoint: /api/a2a/federation</small>
                         </span>
-                        <DashboardIcon Name="chevron" Class="settings-row-chevron" />
-                    </a>
+                    </div>
                     <div class="settings-row-actions">
                         <a class="icon-control icon-action" href="@($"/settings/grants/{Uri.EscapeDataString(grant.Id)}")" aria-label="@($"Edit {grant.Name}")" title="Edit"><DashboardIcon Name="edit" /></a>
                         <button type="button" class="icon-control icon-action danger-icon" @onclick="() => RequestDeleteGrant(grant)" aria-label="@($"Delete {grant.Name}")" aria-expanded="@(confirmDeleteId == grant.Id)" title="Delete"><DashboardIcon Name="delete" /></button>
