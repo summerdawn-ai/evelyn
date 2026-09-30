@@ -8,7 +8,7 @@
 <main class="settings-page">
     <header class="settings-header settings-header-with-action">
         <div class="settings-title-group">
-            <a class="icon-control back-link" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
+            <a class="icon-control icon-action" href="/settings" aria-label="Back to settings" title="Back to settings"><DashboardIcon Name="back" /></a>
             <h1>Peers</h1>
         </div>
         <a class="icon-control icon-action" href="/settings/peers/new" aria-label="Add peer" title="Add peer"><DashboardIcon Name="add" /></a>
@@ -36,13 +36,12 @@
             @foreach (var peer in peers)
             {
                 <article class="settings-list-row">
-                    <a class="settings-row settings-row-main" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")">
+                    <div class="settings-row settings-row-main">
                         <span class="settings-row-copy">
                             <strong>@peer.Name</strong>
                             <small>@peer.EndpointUrl</small>
                         </span>
-                        <DashboardIcon Name="chevron" Class="settings-row-chevron" />
-                    </a>
+                    </div>
                     <div class="settings-row-actions">
                         <a class="icon-control icon-action" href="@($"/settings/peers/{Uri.EscapeDataString(peer.Id)}")" aria-label="@($"Edit {peer.Name}")" title="Edit"><DashboardIcon Name="edit" /></a>
                         <button type="button" class="icon-control icon-action danger-icon" @onclick="() => RequestDeletePeer(peer)" aria-label="@($"Delete {peer.Name}")" aria-expanded="@(confirmDeleteId == peer.Id)" title="Delete"><DashboardIcon Name="delete" /></button>
