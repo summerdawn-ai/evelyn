@@ -33,7 +33,8 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
         if (completedRun is not null)
         {
-            details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
+            var previousMaxUtc = DeserializeDetails(completedRun.DetailsJson).MaxSourceTimestampUtc;
+            details = details with { IncrementalBaselineUtc = previousMaxUtc, MaxSourceTimestampUtc = previousMaxUtc };
         }
 
         var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
@@ -147,12 +148,13 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                                 unfilterableItemCount, resource, runId);
                         }
 
-                        await rawRepository.BeginTransactionAsync(cancellationToken);
                         var checkpointDetails = details with
                         {
                             LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
                             NextStart = page.IsDone ? null : page.NextStart,
+                            MaxSourceTimestampUtc = GetMaxSourceTimestampUtc(resource, importRoot, details.MaxSourceTimestampUtc),
                         };
+                        await rawRepository.BeginTransactionAsync(cancellationToken);
 
                         try
                         {
@@ -311,6 +313,60 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Computes the greatest timestamp among imported snapshots without relying on page order.
+    /// </summary>
+    private static DateTime? GetMaxSourceTimestampUtc(LinkedInImportResource resource, JsonElement root, DateTime? previousMaxUtc)
+    {
+        var maximumUtc = previousMaxUtc;
+        foreach (var element in root.GetProperty("elements").EnumerateArray())
+        {
+            if (!element.TryGetProperty("snapshotData", out var snapshots))
+            {
+                continue;
+            }
+
+            foreach (var snapshot in snapshots.EnumerateArray())
+            {
+                string key = resource == LinkedInImportResource.Connections ? "URL" : "CONVERSATION ID";
+                if (!snapshot.TryGetProperty(key, out var identifier) || identifier.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(identifier.GetString()))
+                {
+                    continue;
+                }
+
+                string dateKey = resource == LinkedInImportResource.Connections ? "Connected On" : "DATE";
+                if (!snapshot.TryGetProperty(dateKey, out var date) || date.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                string? rawDate = date.GetString();
+                DateTime timestampUtc;
+                if (resource == LinkedInImportResource.Connections)
+                {
+                    if (!DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
+                    {
+                        continue;
+                    }
+
+                    timestampUtc = DateTime.SpecifyKind(connectedOn.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
+                }
+                else if (!ImportFilterHelper.TryParseLinkedInMessageTimestampUtc(rawDate, out timestampUtc))
+                {
+                    continue;
+                }
+
+                if (!maximumUtc.HasValue || timestampUtc > maximumUtc.Value)
+                {
+                    maximumUtc = timestampUtc;
+                }
+            }
+        }
+
+        return maximumUtc;
     }
 
     /// <summary>

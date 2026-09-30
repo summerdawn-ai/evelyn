@@ -71,6 +71,42 @@ public sealed class MicrosoftImportWorkerTests
         Assert.Contains($"({filter}) and lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
     }
 
+    [Theory]
+    [InlineData(MicrosoftImportResource.Contacts)]
+    [InlineData(MicrosoftImportResource.Email)]
+    public async Task RunAsync_UsesGreatestImportedSourceTimestampAcrossPagesAndCarriesItThroughEmptyRuns(MicrosoftImportResource resource)
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var newestUtc = new DateTime(2026, 6, 20, 12, 0, 0, DateTimeKind.Utc);
+        var olderUtc = newestUtc.AddDays(-2);
+        string endpoint = resource == MicrosoftImportResource.Email ? "messages" : "contacts";
+        string page2 = $"https://graph.microsoft.com/v1.0/users/user@example.com/{endpoint}?page=2";
+        string CreatePage(string id, DateTime timestamp, string? next = null) =>
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["value"] = new[] { new { id, lastModifiedDateTime = timestamp.ToString("O") } },
+                ["@odata.nextLink"] = next,
+            });
+        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreatePage("newest", newestUtc, page2)),
+            (HttpStatusCode.OK, CreatePage("older", olderUtc))), out _);
+
+        var firstRun = await fixture.LoadRunAsync(await firstWorker.RunFullAsync(resource));
+        var firstDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(firstRun.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(newestUtc, firstDetails.MaxSourceTimestampUtc);
+
+        var emptyWorker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+        var emptyRun = await fixture.LoadRunAsync(await emptyWorker.RunAsync(resource));
+        var emptyDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(emptyRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(emptyDetails);
+        Assert.Contains($"lastModifiedDateTime ge {newestUtc:O}", Uri.UnescapeDataString(Assert.Single(recorder.RequestUris)));
+        Assert.Equal(newestUtc, emptyDetails.IncrementalBaselineUtc);
+        Assert.Equal(newestUtc, emptyDetails.MaxSourceTimestampUtc);
+    }
+
     [Fact]
     public async Task RunAsync_CalendarKeepsEventsOlderThanBaselineLastModified()
     {
@@ -373,6 +409,10 @@ public sealed class MicrosoftImportWorkerTests
         var firstRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(firstRun);
         Assert.Equal("Faulted", firstRun.State);
+        var firstDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(firstRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc), firstDetails.MaxSourceTimestampUtc);
 
         // Resume from the saved checkpoint and verify the worker finishes the remaining page.
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
@@ -386,6 +426,10 @@ public sealed class MicrosoftImportWorkerTests
         Assert.NotNull(resumedRun);
         Assert.Equal("Completed", resumedRun.State);
         Assert.Equal(2, await fixture.Repository.CountAsync("MicrosoftContact"));
+        var resumedDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(resumedDetails);
+        Assert.Equal(firstDetails.MaxSourceTimestampUtc, resumedDetails.MaxSourceTimestampUtc);
     }
 
     [Fact]
@@ -467,6 +511,10 @@ public sealed class MicrosoftImportWorkerTests
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftImportResource.Contacts));
         Assert.Equal("Completed", run.State);
+        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        await fixture.ImportRepository.UpdateRunAsync(run.Id, run.State,
+            JsonSerializer.Serialize(details with { MaxSourceTimestampUtc = run.CreatedAtUtc }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }), null);
         return run.CreatedAtUtc;
     }
 

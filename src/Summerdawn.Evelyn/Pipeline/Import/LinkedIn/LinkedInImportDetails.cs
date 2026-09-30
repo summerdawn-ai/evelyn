@@ -21,6 +21,11 @@ public sealed record LinkedInImportDetails
     public DateTime? IncrementalBaselineUtc { get; init; }
 
     /// <summary>
+    /// Gets the greatest source timestamp imported by this run or carried forward from its preceding run.
+    /// </summary>
+    public DateTime? MaxSourceTimestampUtc { get; init; }
+
+    /// <summary>
     /// Gets or sets the LinkedIn page cursor for the next page to fetch.
     /// </summary>
     public int? NextStart { get; set; }

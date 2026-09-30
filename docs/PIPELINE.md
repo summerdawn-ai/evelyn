@@ -48,7 +48,7 @@ During this stage, source data is fetched from Microsoft Graph and LinkedIn and 
 Every import worker exposes distinct full, incremental, and resume operations:
 
 - **Full** — starts a new import from the beginning of the provider resource.
-- **Incremental** — uses the latest completed run as its baseline; when no completed run exists, starts a full import.
+- **Incremental** — uses the maximum imported source timestamp from the latest completed run as its baseline; when no completed run exists, starts a full import.
 - **Resume** — continues an existing `Running` or `Faulted` run from its saved request and last persisted cursor.
 
 ### Run State
@@ -84,7 +84,7 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 - **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
 - **No server-side timestamp filtering or ordering guarantee.** The API does not accept a date filter, and page order cannot safely identify a time boundary. Full and incremental runs therefore download every page from the first cursor and filter individual records locally when a baseline is available.
 
-**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Operators (`gt`, `lt`, `ge`, `le`, `eq`) and the `and` keyword are case-insensitive, matching the Microsoft calendar filter parser. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Incremental imports retain inbox messages whose UTC `DATE` is on or after the baseline. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
+**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Incremental imports retain inbox messages whose UTC `DATE` is on or after the baseline. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
 
 - **Worker:** `LinkedInImportWorker`
 - **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)

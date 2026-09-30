@@ -59,6 +59,33 @@ public sealed class LinkedInImportWorkerTests
     }
 
     [Fact]
+    public async Task RunAsync_InboxUsesGreatestSourceTimestampAcrossUnorderedPagesInclusively()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        const string newest = "2026-05-20T12:00:00Z";
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, newest)),
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, null, "2026-05-18T12:00:00Z")),
+            (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+        var firstRun = await fixture.LoadRunAsync(await firstWorker.RunFullAsync(LinkedInImportResource.Inbox));
+        var firstDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(firstRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(new DateTime(2026, 5, 20, 12, 0, 0, DateTimeKind.Utc), firstDetails.MaxSourceTimestampUtc);
+
+        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(3, null, newest, "2026-05-19T12:00:00Z")),
+            (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+        var secondRun = await fixture.LoadRunAsync(await secondWorker.RunAsync(LinkedInImportResource.Inbox));
+        var secondDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(secondRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(secondDetails);
+        Assert.Equal(firstDetails.MaxSourceTimestampUtc, secondDetails.IncrementalBaselineUtc);
+        Assert.Equal(firstDetails.MaxSourceTimestampUtc, secondDetails.MaxSourceTimestampUtc);
+        Assert.Equal(3, await fixture.Repository.CountAsync("LinkedInMessage"));
+    }
+
+    [Fact]
     public async Task ImportLinkedInFullAsync_AppliesFilterInUtc()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
@@ -172,6 +199,32 @@ public sealed class LinkedInImportWorkerTests
     }
 
     [Fact]
+    public async Task RunAsync_ConnectionsRetainsEntireMaximumSourceDate()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null, ("https://www.linkedin.com/in/first", "20 May 2026"))),
+            (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+        var firstRun = await fixture.LoadRunAsync(await firstWorker.RunFullAsync(LinkedInImportResource.Connections));
+        var firstDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(firstRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(new DateTime(2026, 5, 20, 0, 0, 0, DateTimeKind.Utc), firstDetails.MaxSourceTimestampUtc);
+
+        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null,
+                ("https://www.linkedin.com/in/second", "20 May 2026"),
+                ("https://www.linkedin.com/in/older", "19 May 2026"))),
+            (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+        var secondRun = await fixture.LoadRunAsync(await secondWorker.RunAsync(LinkedInImportResource.Connections));
+        var secondDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(secondRun.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(secondDetails);
+        Assert.Equal(firstDetails.MaxSourceTimestampUtc, secondDetails.IncrementalBaselineUtc);
+        Assert.Equal(2, await fixture.Repository.CountAsync("LinkedInConnection"));
+    }
+
+    [Fact]
     public async Task RunFullAsync_HappyPath_CompletesRunAndWritesData()
     {
         // Create an isolated raw database and a page sequence with one successful payload.
@@ -255,12 +308,47 @@ public sealed class LinkedInImportWorkerTests
         Assert.Equal(baselineUtc, resumedDetails.IncrementalBaselineUtc);
     }
 
+    [Fact]
+    public async Task ResumeAsync_PreservesSourceMaximumAndOriginalBaseline()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var baselineUtc = await SeedCompletedRunAsync(fixture, LinkedInImportResource.Inbox);
+        var firstTimestamp = baselineUtc.AddHours(1);
+        var secondTimestamp = baselineUtc.AddHours(2);
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, firstTimestamp.ToString("O"))),
+            (HttpStatusCode.InternalServerError, """{"message":"boom"}""")));
+
+        var runId = await firstWorker.RunAsync(LinkedInImportResource.Inbox);
+        var faulted = await fixture.LoadRunAsync(runId);
+        Assert.Equal("Faulted", faulted.State);
+        var firstDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(faulted.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(firstDetails);
+        Assert.Equal(baselineUtc, firstDetails.IncrementalBaselineUtc);
+        Assert.Equal(firstTimestamp, firstDetails.MaxSourceTimestampUtc);
+
+        var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, null, secondTimestamp.ToString("O"))),
+            (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+        var resumed = await fixture.LoadRunAsync(await resumeWorker.ResumeAsync(LinkedInImportResource.Inbox, resumeRunId: runId));
+        var resumedDetails = JsonSerializer.Deserialize<LinkedInImportDetails>(resumed.DetailsJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(resumedDetails);
+        Assert.Equal(baselineUtc, resumedDetails.IncrementalBaselineUtc);
+        Assert.Equal(secondTimestamp, resumedDetails.MaxSourceTimestampUtc);
+    }
+
     private static async Task<DateTime> SeedCompletedRunAsync(RawDatabaseFixture fixture, LinkedInImportResource resource)
     {
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
             ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"elements":[],"paging":{"links":[]}}""")));
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(resource));
         Assert.Equal("Completed", run.State);
+        var details = JsonSerializer.Deserialize<LinkedInImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.NotNull(details);
+        await fixture.ImportRepository.UpdateRunAsync(run.Id, run.State,
+            JsonSerializer.Serialize(details with { MaxSourceTimestampUtc = run.CreatedAtUtc }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }), null);
         return run.CreatedAtUtc;
     }
 

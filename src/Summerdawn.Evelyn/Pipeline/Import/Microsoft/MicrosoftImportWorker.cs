@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
@@ -35,7 +36,19 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
         if (completedRun is not null)
         {
-            details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
+            var previousDetails = DeserializeDetails(completedRun.DetailsJson);
+            if (resource == MicrosoftImportResource.Calendar)
+            {
+                details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
+            }
+            else
+            {
+                details = details with
+                {
+                    IncrementalBaselineUtc = previousDetails.MaxSourceTimestampUtc,
+                    MaxSourceTimestampUtc = previousDetails.MaxSourceTimestampUtc,
+                };
+            }
         }
 
         var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
@@ -149,12 +162,13 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                 {
                     // Reuse the parsed response for the raw write.
                     using var document = JsonDocument.Parse(page.Json);
-                    await rawRepository.BeginTransactionAsync(cancellationToken);
                     var checkpointDetails = details with
                     {
                         LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
                         ContinuationToken = page.ContinuationToken,
+                        MaxSourceTimestampUtc = GetMaxSourceTimestampUtc(resource, document.RootElement, details.MaxSourceTimestampUtc),
                     };
+                    await rawRepository.BeginTransactionAsync(cancellationToken);
 
                     try
                     {
@@ -270,6 +284,48 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         }
 
         return (start, end);
+    }
+
+    private DateTime? GetMaxSourceTimestampUtc(MicrosoftImportResource resource, JsonElement root, DateTime? previousMaxUtc)
+    {
+        if (resource == MicrosoftImportResource.Calendar)
+        {
+            return null;
+        }
+
+        var maximumUtc = previousMaxUtc;
+        int missingTimestampCount = 0;
+        if (!root.TryGetProperty("value", out var values))
+        {
+            return maximumUtc;
+        }
+
+        foreach (var item in values.EnumerateArray())
+        {
+            if (!item.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(id.GetString()))
+            {
+                continue;
+            }
+
+            if (!item.TryGetProperty("lastModifiedDateTime", out var timestamp) || timestamp.ValueKind != JsonValueKind.String ||
+                !DateTimeOffset.TryParse(timestamp.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+            {
+                missingTimestampCount++;
+                continue;
+            }
+
+            if (!maximumUtc.HasValue || parsed.UtcDateTime > maximumUtc.Value)
+            {
+                maximumUtc = parsed.UtcDateTime;
+            }
+        }
+
+        if (missingTimestampCount > 0)
+        {
+            logger.LogWarning("Imported {ItemCount} Microsoft {Resource} item(s) without a usable last-modified timestamp.", missingTimestampCount, resource);
+        }
+
+        return maximumUtc;
     }
 
     /// <summary>
