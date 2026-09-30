@@ -21,6 +21,11 @@ public sealed record MicrosoftImportDetails
     public DateTime? IncrementalBaselineUtc { get; init; }
 
     /// <summary>
+    /// Gets the greatest source timestamp imported by this run or carried forward from its preceding run.
+    /// </summary>
+    public DateTime? MaxSourceTimestampUtc { get; init; }
+
+    /// <summary>
     /// Gets the effective select clause for the import.
     /// </summary>
     public required string Select { get; init; }

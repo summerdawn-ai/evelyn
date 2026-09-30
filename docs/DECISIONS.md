@@ -90,3 +90,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-09-26 | CLI | Scope | Restrict CLI configuration commands to operations that read or change configuration files, rather than creating commands for every resource that is already manageable through REST (e.g. federation grants and peers). |
 | 2026-09-26 | Import | LinkedIn | Treat incremental LinkedIn imports as full page scans followed by local record filtering because the DMA API provides neither timestamp filters nor guaranteed chronological ordering. |
 | 2026-09-29 | Import | Filters | Allow interaction age filtering to be configured  either as a relative duration (easier for users) or an absolute timestamp (cleaner). |
+| 2026-09-29 | Import | Incremental | Avoid missed imports due to clock drift by using the greatest imported source timestamp from a completed run as an inclusive baseline, rather than the local run creation time. |
