@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -15,7 +18,6 @@ public partial class Chat
 
     private string inputText = string.Empty;
     private bool isThinking;
-    private bool hasStreamingAssistantMessage;
     private bool isReady;
     private bool shouldResizeComposer;
     private int activeConversationIndex;
@@ -181,7 +183,6 @@ public partial class Chat
         errorMessage = null;
         conversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
         isThinking = true;
-        hasStreamingAssistantMessage = false;
         queryCancellation = new CancellationTokenSource();
         shouldScrollAfterRender = keepScrolledToBottom;
 
@@ -190,15 +191,9 @@ public partial class Chat
 
         try
         {
-            var response = await AskWithFallbackAsync(question, conversation, conversationId, UpdateAgentEventAsync, queryCancellation.Token);
+            await AskWithFallbackAsync(question, conversation, conversationId, queryCancellation.Token);
             var targetConversation = GetActiveConversation();
-            targetConversation.ConversationId = response.ConversationId;
-            if (!hasStreamingAssistantMessage && !string.IsNullOrEmpty(response.Answer))
-            {
-                targetConversation.Messages.Add(new ChatActivity { Text = response.Answer });
-            }
-
-            if (response.ConversationId is null)
+            if (errorMessage is null && targetConversation.ConversationId is null)
             {
                 conversations.Add(new ConversationState());
                 activeConversationIndex = conversations.Count - 1;
@@ -268,20 +263,15 @@ public partial class Chat
         return conversations[activeConversationIndex];
     }
 
-    private async Task<EvelynApiClient.AssistantResponse> AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId,
-        Func<EvelynApiClient.AgentStreamEvent, Task> eventHandler, CancellationToken cancellationToken)
+    private async Task AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId, CancellationToken cancellationToken)
     {
-        try
+        using var response = await ApiClient.SendAgentRequestAsync(question, conversationId, cancellationToken);
+        if (conversationId is not null
+            && response.StatusCode is HttpStatusCode.BadRequest
+            && (await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken))?.GetValueOrDefault("code") is "conversation_not_found")
         {
-            return await ApiClient.AskAgentStreamingAsync(question, conversationId, eventHandler, cancellationToken);
-        }
-        catch (HttpRequestException ex) when (conversationId is not null && IsExpiredConversationError(ex))
-        {
-            // Provider-managed conversations can expire independently of browser state. Remove the
-            // failed turn and retry it in a fresh conversation so the user does not lose the question.
             RemovePartialAssistantActivities(conversation);
             RemoveUnansweredUserMessage(conversation);
-            hasStreamingAssistantMessage = false;
 
             var freshConversation = new ConversationState();
             conversations.Add(freshConversation);
@@ -289,7 +279,21 @@ public partial class Chat
             freshConversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
             await SaveStateAsync();
 
-            return await ApiClient.AskAgentStreamingAsync(question, eventHandler: eventHandler, cancellationToken: cancellationToken);
+            await AskWithFallbackAsync(question, freshConversation, conversationId: null, cancellationToken);
+            return;
+        }
+
+        response.EnsureSuccessStatusCode();
+        bool runEnded = false;
+        await foreach (var streamEvent in EvelynApiClient.ReadAgentEventsAsync(response, cancellationToken))
+        {
+            await UpdateAgentEventAsync(streamEvent);
+            runEnded |= streamEvent.Type is "RUN_FINISHED" or "RUN_ERROR";
+        }
+
+        if (!runEnded)
+        {
+            throw new InvalidOperationException("The AG-UI stream closed before the run finished.");
         }
     }
 

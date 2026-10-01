@@ -67,7 +67,7 @@ Because a conversation ID represents existing conversation state, clients should
 
 #### AG-UI and A2A
 
-For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`.
+For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`. If a supplied conversation ID does not exist, the API returns an error.
 
 The following sequence illustrates how the hosted protocols create and resume a conversation with a `FoundryProject` provider:
 

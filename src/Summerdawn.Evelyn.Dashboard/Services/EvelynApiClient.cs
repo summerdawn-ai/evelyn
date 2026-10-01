@@ -1,5 +1,5 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -104,79 +104,32 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         await SendNoContentAsync(HttpMethod.Delete, $"api/federation/peers/{Uri.EscapeDataString(id)}", cancellationToken);
 
     /// <summary>
-    /// Sends a natural-language question to the AG-UI agent and reports protocol events as they arrive.
+    /// Sends a natural-language question to the AG-UI agent and returns the raw response once its headers arrive.
     /// </summary>
-    public async Task<AssistantResponse> AskAgentStreamingAsync(string question, string? conversationId = null,
-        Func<AgentStreamEvent, Task>? eventHandler = null, CancellationToken cancellationToken = default)
+    public Task<HttpResponseMessage> SendAgentRequestAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
     {
         var requestPayload = new AgentRequest(
             conversationId,
             Guid.NewGuid().ToString(),
             [new AgentUserMessage(Guid.NewGuid().ToString(), question)]);
 
-        // Response headers are returned as soon as the AG-UI SSE connection is established; the
-        // body is intentionally consumed incrementally below.
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/agent")
+        var request = new HttpRequestMessage(HttpMethod.Post, "api/agent")
         {
             Content = JsonContent.Create(requestPayload, options: JsonOptions),
         };
         request.Headers.Accept.ParseAdd("text/event-stream");
-        using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
+        return httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+    }
 
+    /// <summary>
+    /// Decodes the AG-UI events of a successful agent response as they arrive.
+    /// </summary>
+    public static async IAsyncEnumerable<AgentStreamEvent> ReadAgentEventsAsync(HttpResponseMessage response,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
         var data = new StringBuilder();
-        var answer = new StringBuilder();
-        string? responseThreadId = conversationId;
-        bool runFinished = false;
-
-        // Process one complete SSE data field after the blank-line event delimiter is observed.
-        async Task ProcessEventAsync()
-        {
-            if (data.Length == 0)
-            {
-                return;
-            }
-
-            var payload = JsonSerializer.Deserialize<AgentStreamEvent>(data.ToString(), JsonOptions)
-                ?? throw new InvalidOperationException("The AG-UI stream returned an empty event.");
-            data.Clear();
-
-            if (!string.IsNullOrWhiteSpace(payload.ThreadId))
-            {
-                responseThreadId = payload.ThreadId;
-            }
-
-            if (payload.Type == "TEXT_MESSAGE_CONTENT" && payload.Delta is not null)
-            {
-                answer.Append(payload.Delta);
-            }
-
-            if (eventHandler is not null)
-            {
-                await eventHandler(payload);
-            }
-
-            switch (payload.Type)
-            {
-                case "RUN_FINISHED":
-                    runFinished = true;
-                    break;
-                case "RUN_ERROR":
-                    if (payload.Code == "conversation_expired")
-                    {
-                        throw new HttpRequestException(
-                            payload.Message ?? "The AG-UI stream returned an expired conversation.",
-                            inner: null,
-                            HttpStatusCode.NotFound);
-                    }
-
-                    throw new InvalidOperationException(
-                        "The agent could not complete the request.",
-                        new InvalidOperationException(payload.Message ?? "The AG-UI stream returned an error."));
-            }
-        }
 
         // SSE is line-oriented: comments are ignored, data lines are accumulated, and an empty
         // line marks the end of one event.
@@ -184,12 +137,10 @@ public sealed class EvelynApiClient(HttpClient httpClient)
         {
             if (line.Length == 0)
             {
-                await ProcessEventAsync();
-                if (runFinished)
+                if (data.Length > 0)
                 {
-                    // RUN_FINISHED is terminal for this client. Closing the browser fetch here
-                    // may be reported as net::ERR_ABORTED even though the run completed normally.
-                    break;
+                    yield return DeserializeAgentEvent(data);
+                    data.Clear();
                 }
 
                 continue;
@@ -213,16 +164,15 @@ public sealed class EvelynApiClient(HttpClient httpClient)
             }
         }
 
-        if (!runFinished && data.Length > 0)
+        if (data.Length > 0)
         {
-            // Process a final event even if the server closes without an additional blank line.
-            await ProcessEventAsync();
+            yield return DeserializeAgentEvent(data);
         }
-
-        return runFinished
-            ? new AssistantResponse(answer.ToString(), responseThreadId)
-            : throw new InvalidOperationException("The AG-UI stream closed before the run finished.");
     }
+
+    private static AgentStreamEvent DeserializeAgentEvent(StringBuilder data) =>
+        JsonSerializer.Deserialize<AgentStreamEvent>(data.ToString(), JsonOptions)
+            ?? throw new InvalidOperationException("The AG-UI stream returned an empty event.");
 
     private async Task<T> GetRequiredAsync<T>(string requestUri, CancellationToken cancellationToken)
     {
@@ -269,13 +219,6 @@ public sealed class EvelynApiClient(HttpClient httpClient)
             inner: null,
             response.StatusCode);
     }
-
-    /// <summary>
-    /// Represents the dashboard-facing assistant response payload.
-    /// </summary>
-    /// <param name="Answer">The agent's answer text.</param>
-    /// <param name="ConversationId">The provider-managed conversation identifier, when available.</param>
-    public sealed record AssistantResponse(string Answer, string? ConversationId);
 
     /// <summary>
     /// Represents one safe AG-UI event received while the assistant agent is running.
