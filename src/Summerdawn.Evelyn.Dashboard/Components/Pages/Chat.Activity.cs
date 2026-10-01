@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -18,8 +17,6 @@ public partial class Chat
 
     private async Task UpdateAgentEventAsync(EvelynApiClient.AgentStreamEvent streamEvent)
     {
-        // The SSE reader invokes this callback as events arrive; marshal the render onto Blazor's
-        // synchronization context before changing component state.
         var conversation = GetActiveConversation();
         if (!string.IsNullOrWhiteSpace(streamEvent.ThreadId))
         {
@@ -62,7 +59,10 @@ public partial class Chat
                 break;
             case "TEXT_MESSAGE_CONTENT" when !string.IsNullOrEmpty(streamEvent.Delta):
                 AppendAssistantText(conversation, streamEvent.MessageId, streamEvent.Delta);
-                hasStreamingAssistantMessage = true;
+                break;
+            case "RUN_ERROR":
+                Logger.LogError("The agent run failed with code {ErrorCode} and message {ErrorMessage}.", streamEvent.Code, streamEvent.Message);
+                errorMessage = "Evelyn could not complete that response. Please try again.";
                 break;
         }
 
@@ -443,27 +443,6 @@ public partial class Chat
         }
 
         conversation.Messages.RemoveAt(lastMessageIndex);
-    }
-
-    private static bool IsExpiredConversationError(HttpRequestException exception)
-    {
-        if (exception.StatusCode is HttpStatusCode.NotFound)
-        {
-            return true;
-        }
-
-        if (exception.StatusCode is not HttpStatusCode.InternalServerError)
-        {
-            return false;
-        }
-
-        string message = exception.Message;
-        return message.Contains("previous_response_id", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("invalid_request_error", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("invalid_value", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("begins with 'resp'", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("doesn't exist", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string RenderMarkdown(string text)

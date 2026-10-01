@@ -1,3 +1,5 @@
+using System.ClientModel;
+
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Hosting;
 
@@ -9,8 +11,8 @@ namespace Summerdawn.Evelyn.Api;
 /// <remarks>
 /// Foundry conversations are the sole history authority. The AG-UI client supplies the Foundry
 /// <c>conv_*</c> ID as its thread ID, and A2A clients supply the same ID as their context ID, when
-/// resuming a provider-managed conversation. Any other hosted session ID is rejected rather than
-/// creating an unbound session.
+/// resuming a provider-managed conversation. Any other hosted session ID is rejected with Foundry's
+/// <c>conversation_not_found</c> error rather than creating an unbound session.
 /// </remarks>
 internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
 {
@@ -25,14 +27,14 @@ internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
         var chatClientAgent = agent.GetService<ChatClientAgent>()
             ?? throw new InvalidOperationException("The hosted assistant agent must be created by a chat-client provider.");
 
-        // Foundry validates the supplied provider ID when it runs the session. Do not silently
-        // replace an unrecognized hosted-protocol ID with an unbound session.
-        if (sessionStoreId.StartsWith("conv_", StringComparison.Ordinal) || sessionStoreId.StartsWith("resp_", StringComparison.Ordinal))
+        // Foundry validates conversation IDs when it runs the session. Reject any other hosted-protocol ID
+        // with the same error Foundry would return, rather than creating an unbound session.
+        if (!sessionStoreId.StartsWith("conv_", StringComparison.Ordinal) && !sessionStoreId.StartsWith("resp_", StringComparison.Ordinal))
         {
-            return await chatClientAgent.CreateSessionAsync(sessionStoreId, cancellationToken);
+            throw new ClientResultException($"HTTP 400 (invalid_request_error: conversation_not_found) Conversation with id '{sessionStoreId}' not found.");
         }
 
-        throw new BadHttpRequestException("A hosted agent session ID must be a Foundry conversation or response ID.");
+        return await chatClientAgent.CreateSessionAsync(sessionStoreId, cancellationToken);
     }
 
     /// <inheritdoc/>
