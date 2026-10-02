@@ -423,3 +423,6 @@ infra/**/modules/*.json
 *.msix
 *.msm
 *.msp
+
+# Foo
+tmp/
