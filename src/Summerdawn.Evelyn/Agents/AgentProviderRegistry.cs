@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 
 using Azure.AI.Extensions.OpenAI;
 using Azure.AI.Projects;
@@ -17,9 +18,9 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
-internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOptions> configuredProviders) : IDisposable
+internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOptions> configuredProviders, ILoggerFactory loggerFactory) : IDisposable
 {
-    private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders);
+    private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, loggerFactory);
 
     /// <summary>
     /// Creates a chat client for the specified configured provider and model.
@@ -76,7 +77,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Builds the provider registrations from configuration.
     /// </summary>
-    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderOptions> configuredProviders)
+    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderOptions> configuredProviders, ILoggerFactory loggerFactory)
     {
         if (configuredProviders.Count == 0)
         {
@@ -102,9 +103,9 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
             var sessionGate = CreateSessionGate(provider);
             registrations[providerKey] = provider.Type switch
             {
-                AgentProviderType.Chat => CreateChatRegistration(provider, sessionGate),
-                AgentProviderType.Responses => CreateResponsesRegistration(provider, sessionGate),
-                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, sessionGate),
+                AgentProviderType.Chat => CreateChatRegistration(provider, sessionGate, loggerFactory),
+                AgentProviderType.Responses => CreateResponsesRegistration(provider, sessionGate, loggerFactory),
+                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, sessionGate, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
         }
@@ -115,27 +116,31 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate)
+    private static AgentProviderRegistration CreateChatRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider);
+        var client = CreateOpenAIClient(provider, loggerFactory);
         return new(model => CreateThrottledChatClient(client.GetChatClient(model).AsIChatClient(), sessionGate), null, sessionGate);
     }
 
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate)
+    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider);
+        var client = CreateOpenAIClient(provider, loggerFactory);
         return new(model => CreateThrottledChatClient(client.GetResponsesClient().AsIChatClient(model), sessionGate), null, sessionGate);
     }
 
     /// <summary>
     /// Creates the registration for a Microsoft Foundry project provider.
     /// </summary>
-    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate)
+    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate, ILoggerFactory loggerFactory)
     {
-        var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential());
+        var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential(),
+            new AIProjectClientOptions(AIProjectClientOptions.ServiceVersion.V1)
+            {
+                ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
+            });
         var openAIClient = projectClient.ProjectOpenAIClient;
         var conversationsClient = openAIClient.GetProjectConversationsClient();
 
@@ -150,9 +155,13 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(AgentProviderOptions provider) =>
+    private static OpenAIClient CreateOpenAIClient(AgentProviderOptions provider, ILoggerFactory loggerFactory) =>
         new(new ApiKeyCredential(provider.ApiKey),
-            new OpenAIClientOptions { Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type) });
+            new OpenAIClientOptions
+            {
+                Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
+                ClientLoggingOptions = new(){ LoggerFactory = loggerFactory },
+            });
 
     #endregion
 

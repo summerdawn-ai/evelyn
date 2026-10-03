@@ -109,6 +109,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
         // Add the logging middleware to the agent's pipeline so that all tool activities
         // and errors are logged.
         agent = agent.AsBuilder().UseLogging().Build(scopedServices);
+
+        // Anonymize tool calls.
         agent = agent.AsBuilder()
             .Use(runFunc: null, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
             .Build(scopedServices);

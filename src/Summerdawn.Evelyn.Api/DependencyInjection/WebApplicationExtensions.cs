@@ -4,6 +4,7 @@ using A2A.AspNetCore;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Api.Middleware;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
 using Summerdawn.Evelyn.Configuration;
@@ -43,6 +44,9 @@ public static class WebApplicationExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
+
+        // Enable basic request logging without enabling verbose logs.
+        app.UseMiddleware<RequestLoggingMiddleware>();
 
         // Add REST endpoints.
         var controllerEndpoints = app.MapControllers();
