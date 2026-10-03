@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "serve": {
+      "commandName": "Project",
+      "commandLineArgs": "serve"
+    },
+    "ask": {
+      "commandName": "Project",
+      "commandLineArgs": "ask \"How many contacts do I have?\""
+    }
+  }
+}
