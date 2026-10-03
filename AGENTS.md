@@ -33,8 +33,8 @@
 ## Validation and Formatting
 
 - DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
-- DO run `dotnet format` before submitting your changes to automatically apply code style preferences and rules to your code, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
-- DO fix any code style (and other) warnings shown by `dotnet build`.
+- DO run `dotnet build` and fix any reported code style (and other) warnings.
+- DO run `dotnet format` after the build succeeds and before submitting your changes to automatically apply code style preferences and rules to your code, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
 
 ## Scoped Rules
 
