@@ -8,11 +8,11 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates runtime chat clients from configured agent types and named providers.
 /// </summary>
-public sealed class ChatClientFactory(IOptions<AgentOptions> options) : IDisposable
+public sealed class ChatClientFactory(IOptions<AgentOptions> options, ILoggerFactory loggerFactory) : IDisposable
 {
     private readonly IReadOnlyDictionary<AgentType, string> agentProviders = options.Value.Types
         .ToDictionary(pair => pair.Key, pair => pair.Value.Provider);
-    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers);
+    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers, loggerFactory);
 
     /// <summary>
     /// Creates the chat client configured for the specified agent type.
