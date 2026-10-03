@@ -121,6 +121,45 @@ The harness uses [.NET Configuration providers](https://learn.microsoft.com/en-u
 5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
 6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
 
+## Logging
+
+By default, Evelyn logs its main operational events and API requests, as defined by the .NET logging configuration embedded in the application. The default settings keep application messages at `Information` and suppress external messages below `Warning`.
+
+### Verbose Logging
+
+Use `--verbose` to enable more detailed logging. The verbose settings are equivalent to:
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Summerdawn.Evelyn": "Debug",
+      "LoggingAgent": "Trace"
+    }
+  }
+}
+```
+
 ### File Logging
 
-File logging is disabled by default. To enable it, set `Logging:File:LogLevel:Default` to `Information`, `Warning`, or another desired level. The configured output directory is created automatically if file logging is enabled, and each run that emits an enabled log entry gets a timestamped file such as `evelyn-2026-08-09T15-13-19.8860000+02-00.log` in the `Logs` subdirectory of Evelyn's configured data directory. The default data directory is `%LOCALAPPDATA%\Summerdawn.ai\Evelyn`, but `Evelyn:DataDirectory` can point elsewhere. Set `Logging:File:OutputDirectory` to override the logs directory. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom.log" } ] }`. This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.
+File logging is disabled by default. To enable it, configure the `Logging` section of your application settings file to set the desired log level, for example:
+
+```json
+{
+  "Logging": {
+    "File": {
+      "LogLevel": {
+        "Default": "Information"
+      },
+      "OutputDirectory": "C:\\Logs\\Evelyn"
+    }
+  }
+}
+```
+
+The output directory is optional; when omitted, logs are written to the `Logs` subdirectory of Evelyn's data directory. The directory is created automatically when file logging is enabled.
+
+Log files are created with timestamped names such as `evelyn-2026-10-03T16-00-00.0000000+02-00-0.log`, and a new file is created once the default maximum size of 10 MB per file is reached. The default filename can be overridden with Karambolo's normal `Logging:File:Files` setting, for example `{ "Files": [ { "Path": "custom-<counter>.log" } ] }`, and the maximum file size can be overridden by setting `Logging:File:MaxFileSize`.
+
+This uses the lightweight, dependency-free Karambolo Microsoft logging provider; it intentionally does not add custom retention or rotation behavior.
