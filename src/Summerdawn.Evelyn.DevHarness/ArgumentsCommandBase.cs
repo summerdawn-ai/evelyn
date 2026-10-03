@@ -2,6 +2,8 @@ using DotMake.CommandLine;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using Summerdawn.Evelyn.DevHarness.DependencyInjection;
+
 namespace Summerdawn.Evelyn.DevHarness;
 
 /// <summary>

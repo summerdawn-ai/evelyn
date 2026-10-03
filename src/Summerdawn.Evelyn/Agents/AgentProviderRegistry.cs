@@ -1,5 +1,4 @@
 using System.ClientModel;
-using System.ClientModel.Primitives;
 
 using Azure.AI.Extensions.OpenAI;
 using Azure.AI.Projects;
@@ -160,7 +159,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
             new OpenAIClientOptions
             {
                 Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
-                ClientLoggingOptions = new(){ LoggerFactory = loggerFactory },
+                ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
             });
 
     #endregion
