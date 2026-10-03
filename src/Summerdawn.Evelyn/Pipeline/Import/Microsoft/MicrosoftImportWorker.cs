@@ -179,6 +179,12 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                         await rawRepository.CommitTransactionAsync(cancellationToken);
                         details = checkpointDetails;
                     }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        // Roll back the uncommitted page before propagating shutdown.
+                        await rawRepository.RollbackTransactionAsync(CancellationToken.None);
+                        throw;
+                    }
                     catch (Exception ex)
                     {
                         // Roll back the raw write first, then persist the last known-good checkpoint plus the provider error details.
@@ -208,6 +214,11 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                 logger.LogInformation("Imported Microsoft page {PageNumber} with {ItemCount} item(s); next page {NextPage}.",
                     pageNumber, page.ItemCount, page.ContinuationToken is null ? "complete" : "pending");
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Preserve the last committed checkpoint on requested shutdown.
+            throw;
         }
         catch (Exception ex)
         {
