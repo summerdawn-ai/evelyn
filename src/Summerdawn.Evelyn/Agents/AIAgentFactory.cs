@@ -102,8 +102,9 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
             services: scopedServices);
 
         // Add current system messages before every agent invocation.
+        var systemMessageMiddleware = new SystemMessageMiddleware(systemMessageBuilders);
         agent = agent.AsBuilder()
-            .Use(runFunc: null, runStreamingFunc: new SystemMessageMiddleware(systemMessageBuilders).RunStreamingAsync)
+            .Use(runFunc: systemMessageMiddleware.RunAsync, runStreamingFunc: systemMessageMiddleware.RunStreamingAsync)
             .Build(scopedServices);
 
         // Add the logging middleware to the agent's pipeline so that all tool activities
@@ -112,7 +113,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
 
         // Anonymize tool calls.
         agent = agent.AsBuilder()
-            .Use(runFunc: null, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
+            .Use(runFunc: ToolActivityAnonymizationMiddleware.RunAsync, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
             .Build(scopedServices);
 
         return Task.FromResult(agent);
