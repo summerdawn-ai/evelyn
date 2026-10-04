@@ -256,7 +256,7 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |Credential|object (required only for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
 |MaxConcurrentSessions|`int?` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait for an available session until canceled. Omit the setting for no concurrency limit|`12`|
 
-Only `FoundryProject` providers support `Credential`; `Chat` and `Responses` providers require `ApiKey` instead. `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from its own `Credential` subsection: `DefaultAzureCredential` uses `TenantId` and `ClientId` as its tenant and managed-identity client ID, `AzureCliCredential` uses `TenantId`, `ClientSecretCredential` requires `TenantId`, `ClientId`, and `ClientSecret`, and `ManagedIdentityCredential` uses its default options. The API uses `ManagedIdentityCredential` by default and overrides it with `AzureCliCredential` in `appsettings.Development.json`.
+`Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
 Provider clients use resilience policies and honor retry-after headers; if you still receive `429` responses, set or reduce `MaxConcurrentSessions`.
 
