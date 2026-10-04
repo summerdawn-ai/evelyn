@@ -145,7 +145,7 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void AddEvelynServices_ThrowsClearErrorWhenMicrosoftCredentialsAreMissing()
+    public void AddEvelynServices_UsesDefaultAzureCredentialWhenMicrosoftCredentialsAreMissing()
     {
         var configuration = new ConfigurationBuilder().Build();
 
@@ -155,8 +155,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
 
-        var exception = Assert.Throws<ArgumentException>(() => provider.GetRequiredService<TokenCredential>());
-        Assert.Contains("Unsupported credential type", exception.Message);
+        Assert.IsType<DefaultAzureCredential>(provider.GetRequiredService<TokenCredential>());
     }
 
     [Fact]

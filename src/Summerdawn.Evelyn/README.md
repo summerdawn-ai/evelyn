@@ -254,11 +254,11 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
 |Credential|object (required only for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
-|MaxConcurrentSessions|`int` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait indefinitely for an available session until their cancellation token is canceled. Omit the setting for no concurrency limit|`12`|
+|MaxConcurrentSessions|`int?` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait for an available session until canceled. Omit the setting for no concurrency limit|`12`|
 
-Only `FoundryProject` providers support `Credential`; `Chat` and `Responses` providers require `ApiKey` instead. `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from its own `Credential` subsection: `DefaultAzureCredential` uses `TenantId` and `ClientId` as its tenant and managed-identity client ID, `AzureCliCredential` uses `TenantId`, `ClientSecretCredential` requires `TenantId`, `ClientId`, and `ClientSecret`, and `ManagedIdentityCredential` uses its default options. The API uses `ManagedIdentityCredential` by default and overrides it with `AzureCliCredential` in `appsettings.Development.json`.
+`Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
-The appropriate `MaxConcurrentSessions` value depends on the provider's maximum throughput, the average length of a session, and the average token usage of a session. If the provider returns `429` responses, reduce this value; to increase performance, increase it gradually while monitoring for throttling.
+Provider clients use resilience policies and honor retry-after headers; if you still receive `429` responses, set or reduce `MaxConcurrentSessions`.
 
 #### User
 

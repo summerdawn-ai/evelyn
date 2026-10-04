@@ -46,6 +46,8 @@ The API supports three agent protocols for the same assistant agent:
 
 A2A and MCP do not expose tool calls or responses, preambles, or thinking traces. If, in the future, we add agent tools whose responses are rendered visually by the dashboard, they should not be added to the assistant agent used for A2A and MCP. Instead, they could be added to MCP as separate MCP Apps tools, using the same UI rendering component as the dashboard.
 
+The adapters for all agent protocols use middleware to log agent execution, handle streaming errors, and anonymize tool calls.
+
 ### Authentication
 
 Authentication expects an API key in the `X-Api-Key` header:

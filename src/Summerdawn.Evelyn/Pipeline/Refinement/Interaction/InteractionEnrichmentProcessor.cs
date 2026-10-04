@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Database.Derived;
@@ -31,11 +32,14 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
     public async Task<InteractionEnrichmentResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await GetAgentAsync(interactionType);
-        string response = (await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var payload = TryParsePayload(response);
+        var response = await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken);
+        var payload = TryParsePayload(response.Text);
         if (payload is null)
         {
-            logger.LogWarning("Failed to parse interaction enrichment payload.");
+            string errorCodes = string.Join(", ", response.Messages.SelectMany(message => message.Contents).OfType<ErrorContent>()
+                .Select(error => error.ErrorCode).Where(code => !string.IsNullOrWhiteSpace(code)).Distinct(StringComparer.Ordinal));
+
+            logger.LogWarning("Failed to parse interaction enrichment payload with provider error codes {ProviderErrorCodes}.", errorCodes);
             return new InteractionEnrichmentResult(null, [], []);
         }
 
