@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Server.Commands;
 
@@ -159,6 +160,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     #region User
 
     /// <summary>
+    /// Shows persisted user identity values.
+    /// </summary>
+    internal Task ShowUserAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "User"], cancellationToken);
+
+    /// <summary>
     /// Updates persisted user identity values.
     /// </summary>
     internal Task UpdateUserAsync(string path, string[]? emailAddresses, string[]? names, string[]? profileUrls, CancellationToken cancellationToken) => MutateAsync(path, root =>
@@ -178,6 +184,33 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         if (profileUrls is not null)
         {
             user["ProfileUrls"] = Array(profileUrls);
+        }
+    }, cancellationToken);
+
+    #endregion
+
+    #region Authentication
+
+    /// <summary>
+    /// Shows the hosted API authentication settings, including any configured API key.
+    /// </summary>
+    internal Task ShowAuthenticationAsync(string path, CancellationToken cancellationToken) =>
+        LogSectionAsync(path, ["Authentication"], cancellationToken, redactSecrets: false);
+
+    /// <summary>
+    /// Updates the hosted API authentication mode and credentials.
+    /// </summary>
+    internal Task UpdateAuthenticationAsync(string path, AuthenticationMode mode, string? apiKey, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        var authentication = Object(root, "Authentication");
+        authentication["Mode"] = mode.ToString();
+        if (mode == AuthenticationMode.ApiKey)
+        {
+            authentication["ApiKey"] = apiKey;
+        }
+        else
+        {
+            authentication.Remove("ApiKey");
         }
     }, cancellationToken);
 
@@ -393,7 +426,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Logs a redacted settings section.
     /// </summary>
-    private async Task LogSectionAsync(string path, string[] sections, CancellationToken cancellationToken)
+    private async Task LogSectionAsync(string path, string[] sections, CancellationToken cancellationToken, bool redactSecrets = true)
     {
         var root = await LoadAsync(path, cancellationToken);
         JsonNode? node = root;
@@ -402,7 +435,8 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             node = node?[section];
         }
 
-        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, RedactSecrets(node).ToJsonString(JsonOptions));
+        var configuration = redactSecrets ? RedactSecrets(node) : node?.DeepClone() ?? new JsonObject();
+        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, configuration.ToJsonString(JsonOptions));
     }
 
     /// <summary>

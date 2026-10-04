@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 
+using Microsoft.Extensions.Logging;
+
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Server.Commands;
 
 namespace Summerdawn.Evelyn.Server.Tests;
@@ -214,6 +217,87 @@ public sealed class ConfigCommandHandlerTests
     }
 
     [Fact]
+    public async Task UpdateAuthenticationAsync_ApiKey_PersistsKeyAndPreservesOtherSettings()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Authentication": {
+                "Audience": "evelyn"
+              },
+              "Evelyn": {
+                "DataDirectory": "data"
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.ApiKey, "server-secret", CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Authentication": {
+                "Audience": "evelyn",
+                "Mode": "ApiKey",
+                "ApiKey": "server-secret"
+              },
+              "Evelyn": {
+                "DataDirectory": "data"
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateAuthenticationAsync_None_RemovesPreviouslyPersistedKey()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Authentication": {
+                "Mode": "ApiKey",
+                "ApiKey": "old-secret"
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.None, null, CancellationToken.None);
+
+        AssertJsonEqual("""{"Authentication":{"Mode":"None"}}""", Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task ShowAuthenticationAsync_LogsApiKeyWithoutRedacting()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""{"Authentication":{"Mode":"ApiKey","ApiKey":"server-secret"}}""");
+        var logger = new RecordingLogger();
+        var handler = new ConfigCommandHandler(logger);
+
+        await handler.ShowAuthenticationAsync(fixture.Path, CancellationToken.None);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        string configuration = Assert.IsType<string>(entry.Properties["Configuration"]);
+        Assert.Contains("server-secret", configuration);
+        Assert.DoesNotContain("***", configuration);
+    }
+
+    [Fact]
+    public async Task ShowUserAsync_LogsPersistedUserConfiguration()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""{"Evelyn":{"User":{"Names":["Example User"]}}}""");
+        var logger = new RecordingLogger();
+        var handler = new ConfigCommandHandler(logger);
+
+        await handler.ShowUserAsync(fixture.Path, CancellationToken.None);
+
+        var entry = Assert.Single(logger.Entries);
+        string configuration = Assert.IsType<string>(entry.Properties["Configuration"]);
+        Assert.Contains("Example User", configuration);
+    }
+
+    [Fact]
     public async Task AddProviderAsync_ExistingProvider_ThrowsWithoutChangingSettings()
     {
         const string json =
@@ -285,6 +369,21 @@ public sealed class ConfigCommandHandlerTests
     private static string Compact(string json) => Compact(JsonNode.Parse(json));
     private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
     private static void AssertJsonEqual(string expected, string actual) => Assert.Equal(Compact(expected), Compact(actual));
+
+    private sealed class RecordingLogger : ILogger<ConfigCommandHandler>
+    {
+        internal List<(LogLevel Level, Dictionary<string, object?> Properties)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var properties = (IReadOnlyList<KeyValuePair<string, object?>>)state!;
+            Entries.Add((logLevel, properties.ToDictionary(pair => pair.Key, pair => pair.Value)));
+        }
+    }
 
     private sealed class SettingsFixture : IAsyncDisposable
     {
