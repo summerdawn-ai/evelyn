@@ -10,6 +10,16 @@ namespace Summerdawn.Evelyn.Server;
 public static class Program
 {
     /// <summary>
+    /// Specifies the shared CLI process-termination and web-host shutdown timeout in seconds.
+    /// </summary>
+    internal const int ShutdownTimeoutSeconds = 10;
+
+    private static readonly CliSettings ShutdownSettings = new()
+    {
+        ProcessTerminationTimeout = TimeSpan.FromSeconds(ShutdownTimeoutSeconds),
+    };
+
+    /// <summary>
     /// Runs the requested Evelyn command.
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
@@ -18,13 +28,21 @@ public static class Program
     {
         try
         {
-            return await Cli.RunAsync<RootCommand>(args);
+            return await Cli.RunAsync<RootCommand>(args, ShutdownSettings);
         }
         catch (Exception ex)
         {
             using var loggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
             var logger = loggerFactory.CreateLogger(typeof(Program).FullName!);
-            logger.LogError(ex, "Evelyn command failed.");
+
+            if (ex is OperationCanceledException)
+            {
+                // Report cancellation without the failure log and stack trace used for other command exceptions.
+                logger.LogInformation("Execution is stopping.");
+                return 0;
+            }
+
+            logger.LogError(ex, "Execution failed.");
             return 1;
         }
     }

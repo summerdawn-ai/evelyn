@@ -31,9 +31,4 @@ internal sealed class PipelineCommandHandler(PipelineOrchestrator orchestrator)
     internal Task RunRefinementAsync(TimeSpan? interval, CancellationToken cancellationToken) =>
         orchestrator.RunRefinementAsync(interval, cancellationToken);
 
-    /// <summary>
-    /// Runs configured import and refinement workers continuously.
-    /// </summary>
-    internal Task RunAsync(TimeSpan interval, CancellationToken cancellationToken) =>
-        orchestrator.RunAsync(interval, cancellationToken);
 }
