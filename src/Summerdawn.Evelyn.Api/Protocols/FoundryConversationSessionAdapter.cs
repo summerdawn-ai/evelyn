@@ -1,9 +1,11 @@
 using System.ClientModel;
 
 using Microsoft.Agents.AI;
-using Microsoft.Agents.AI.Hosting;
 
 namespace Summerdawn.Evelyn.Api;
+
+// Agent Framework's session-store contract remains experimental.
+#pragma warning disable MAAI001
 
 /// <summary>
 /// Adapts hosted agent sessions to Foundry-backed conversations without retaining conversation history in the API.
@@ -17,13 +19,10 @@ namespace Summerdawn.Evelyn.Api;
 internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
 {
     /// <inheritdoc/>
-    public override ValueTask DeleteSessionAsync(AIAgent agent, string sessionStoreId, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-
-    /// <inheritdoc/>
-    public override async ValueTask<AgentSession> GetSessionAsync(AIAgent agent, string sessionStoreId,
+    public override async ValueTask<AgentSession?> GetSessionAsync(AIAgent agent, AgentSessionStoreKey key,
         CancellationToken cancellationToken = default)
     {
+        string sessionStoreId = key.SessionId;
         var chatClientAgent = agent.GetService<ChatClientAgent>()
             ?? throw new InvalidOperationException("The hosted assistant agent must be created by a chat-client provider.");
 
@@ -38,6 +37,8 @@ internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
     }
 
     /// <inheritdoc/>
-    public override ValueTask SaveSessionAsync(AIAgent agent, string sessionStoreId, AgentSession session,
+    public override ValueTask SaveSessionAsync(AIAgent agent, AgentSessionStoreKey key, AgentSession session,
         CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 }
+
+#pragma warning restore MAAI001

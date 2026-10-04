@@ -181,7 +181,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// </summary>
     private static async Task<string?> CreateFoundryProjectConversationAsync(ProjectConversationsClient conversationsClient, CancellationToken cancellationToken)
     {
-        var conversation = await conversationsClient.CreateProjectConversationAsync(new ProjectConversationCreationOptions(), cancellationToken);
+        var conversation = await conversationsClient.CreateProjectConversationAsync(null, cancellationToken);
         return conversation.Value.Id;
     }
 

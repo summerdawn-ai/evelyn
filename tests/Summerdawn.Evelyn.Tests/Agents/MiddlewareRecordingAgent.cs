@@ -12,6 +12,9 @@ internal sealed class MiddlewareRecordingAgent : AIAgent
     public int StreamingCalls { get; private set; }
     public ChatMessage[] InputMessages { get; private set; } = [];
     public AgentResponse Response { get; init; } = new(new ChatMessage(ChatRole.Assistant, "Answer"));
+    public Exception? NormalException { get; init; }
+    public IReadOnlyList<AgentResponseUpdate> Updates { get; init; } =
+        [new AgentResponseUpdate { Role = ChatRole.Assistant, Contents = [new TextContent("Answer")] }];
 
     protected override ValueTask<AgentSession> CreateSessionCoreAsync(CancellationToken cancellationToken = default) =>
         ValueTask.FromResult<AgentSession>(new TestSession());
@@ -29,7 +32,7 @@ internal sealed class MiddlewareRecordingAgent : AIAgent
     {
         NormalCalls++;
         InputMessages = messages.ToArray();
-        return Task.FromResult(Response);
+        return NormalException is { } exception ? Task.FromException<AgentResponse>(exception) : Task.FromResult(Response);
     }
 
     protected override async IAsyncEnumerable<AgentResponseUpdate> RunCoreStreamingAsync(IEnumerable<ChatMessage> messages, AgentSession? session,
@@ -38,7 +41,11 @@ internal sealed class MiddlewareRecordingAgent : AIAgent
         StreamingCalls++;
         InputMessages = messages.ToArray();
         await Task.CompletedTask;
-        yield return new AgentResponseUpdate { Role = ChatRole.Assistant, Contents = [new TextContent("Answer")] };
+        foreach (var update in Updates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return update;
+        }
     }
 
     private sealed class TestSession : AgentSession;

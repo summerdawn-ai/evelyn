@@ -101,15 +101,20 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
             },
             services: scopedServices);
 
+        // Add the logging middleware to the agent's pipeline so that all tool activities
+        // and errors are logged.
+        agent = agent.AsBuilder().UseLogging().Build(scopedServices);
+
         // Add current system messages before every agent invocation.
         var systemMessageMiddleware = new SystemMessageMiddleware(systemMessageBuilders);
         agent = agent.AsBuilder()
             .Use(runFunc: systemMessageMiddleware.RunAsync, runStreamingFunc: systemMessageMiddleware.RunStreamingAsync)
             .Build(scopedServices);
 
-        // Add the logging middleware to the agent's pipeline so that all tool activities
-        // and errors are logged.
-        agent = agent.AsBuilder().UseLogging().Build(scopedServices);
+        // Surface terminal stream failures inside the logging boundary.
+        agent = agent.AsBuilder()
+            .Use(runFunc: ClientStreamingErrorMiddleware.RunAsync, runStreamingFunc: ClientStreamingErrorMiddleware.RunStreamingAsync)
+            .Build(scopedServices);
 
         // Anonymize tool calls.
         agent = agent.AsBuilder()
