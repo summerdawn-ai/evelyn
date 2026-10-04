@@ -180,6 +180,10 @@ LinkedIn conversation conversion follows the same incremental window policy as e
 
 During this stage, derived entities are updated in place. Refinement is not a single pass — it is a set of independent workers that each act on one eligible work item and write one coherent result. The workers are described below.
 
+### Error Handling
+
+Refinement workers use resilience policies and honor retry-after headers to recover from transient failures. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
+
 ### Interaction Enrichment
 
 Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processed first.

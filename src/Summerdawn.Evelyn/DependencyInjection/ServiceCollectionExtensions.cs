@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 
 using Azure.Core;
@@ -112,7 +111,8 @@ public static class ServiceCollectionExtensions
                     client.BaseAddress = new Uri($"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/", UriKind.Absolute);
                     client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                 })
-                .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey));
+                .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey))
+                .AddStandardResilienceHandler();
         }
 
         services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
@@ -122,6 +122,13 @@ public static class ServiceCollectionExtensions
         // --- Register the agent layer. ---
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
+
+        // Register a separate HTTP client with independent resilience for each configured provider.
+        foreach (string providerKey in options.Agents.Providers.Keys)
+        {
+            services.AddHttpClient($"agents-{providerKey}")
+                .AddStandardResilienceHandler(ConfigureProviderResilienceHandler);
+        }
 
         // --- Register federation. Hosts supply IFederationContextAccessor when they support federation requests. ---
         services.AddSingleton<IFederationGrantProvider, FederationGrantProvider>();
@@ -139,27 +146,14 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Func<MicrosoftImportWorker>>(provider => () => provider.GetRequiredService<MicrosoftImportWorker>());
         services.AddTransient<Func<LinkedInImportWorker>>(provider => () => provider.GetRequiredService<LinkedInImportWorker>());
 
-        // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
+       // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDmaPageClient>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
             .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
                 linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
-            .AddResilienceHandler("linkedin", static handler =>
-            {
-                handler.AddRetry(new HttpRetryStrategyOptions
-                {
-                    MaxRetryAttempts = 20,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true,
-                    Delay = TimeSpan.FromSeconds(5),
-                    MaxDelay = TimeSpan.FromMinutes(5),
-                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                        .Handle<HttpRequestException>()
-                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
-                });
-            });
+            .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.
         services.AddHttpClient<MicrosoftGraphPageClient>(client =>
@@ -167,20 +161,7 @@ public static class ServiceCollectionExtensions
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
             .AddHttpMessageHandler<MicrosoftGraphAuthenticationHandler>()
-            .AddResilienceHandler("graph", static handler =>
-            {
-                handler.AddRetry(new HttpRetryStrategyOptions
-                {
-                    MaxRetryAttempts = 20,
-                    BackoffType = DelayBackoffType.Exponential,
-                    UseJitter = true,
-                    Delay = TimeSpan.FromSeconds(5),
-                    MaxDelay = TimeSpan.FromMinutes(5),
-                    ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                        .Handle<HttpRequestException>()
-                        .HandleResult(static response => response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500),
-                });
-            });
+            .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // --- Register the assistant and pipeline services. ---
         services.AddScoped<AssistantService>();
@@ -225,4 +206,23 @@ public static class ServiceCollectionExtensions
 
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
+
+    private static void ConfigureProviderResilienceHandler(HttpStandardResilienceOptions options)
+    {
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+        options.Retry.MaxRetryAttempts = 20;
+        // Foundry can return only millisecond headers; the generator also reuses standard header handling.
+        options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync;
+    }
+
+    private static void ConfigureLongTailResilienceHandler(HttpStandardResilienceOptions options)
+    {
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+        options.Retry.MaxRetryAttempts = 20;
+        options.Retry.BackoffType = DelayBackoffType.Exponential;
+        options.Retry.UseJitter = true;
+        options.Retry.Delay = TimeSpan.FromSeconds(5);
+        options.Retry.MaxDelay = TimeSpan.FromMinutes(5);
+        options.Retry.ShouldRetryAfterHeader = true;
+    }
 }
