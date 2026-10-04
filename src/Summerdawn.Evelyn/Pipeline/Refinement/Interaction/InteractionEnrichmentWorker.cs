@@ -117,6 +117,11 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             logger.LogInformation("Processed interaction {Interaction} as Enriched.", interaction.ToDisplayString());
             return new InteractionWorkResult(InteractionWorkStatus.Enriched, interaction.Type);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Propagate requested shutdown instead of logging it as an enrichment failure.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to enrich interaction {Interaction}", interaction.ToDisplayString());

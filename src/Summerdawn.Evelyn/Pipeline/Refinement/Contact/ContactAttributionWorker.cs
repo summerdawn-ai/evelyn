@@ -137,6 +137,11 @@ public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, I
                 contact.SourceKind,
                 await IsCandidateSnapshotCurrentAsync(windowStartUtc, windowEndExclusiveUtc, reviewStartedUtc, cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Propagate requested shutdown instead of logging it as an attribution failure.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to attribute contact {Contact}", contact.ToDisplayString());

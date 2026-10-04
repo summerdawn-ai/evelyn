@@ -76,6 +76,11 @@ public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IConta
             logger.LogInformation("Rolled up contact {Contact}.", contact.ToDisplayString());
             return new ContactRollupWorkResult(ContactRollupWorkStatus.RolledUp, contact.SourceKind);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Propagate requested shutdown instead of logging it as a rollup failure.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to roll up contact {Contact}", contact.ToDisplayString());

@@ -21,6 +21,7 @@ Summerdawn.Evelyn.Server/
 │   └── Handlers/       # command orchestration
 ├── DependencyInjection/ # service-provider and web-host setup
 ├── Helpers/             # configuration, interval, and port helpers
+├── Hosting/             # hosting support
 ├── Program.cs           # application entry point
 └── ServerFeatures.cs    # API and dashboard feature selection
 ```

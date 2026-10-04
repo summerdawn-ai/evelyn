@@ -51,6 +51,11 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
             logger.LogInformation("Enriched contact {Contact}.", contact.ToDisplayString());
             return new ContactWorkResult(ContactWorkStatus.Enriched, contact.SourceKind);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Propagate requested shutdown instead of logging it as an enrichment failure.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to enrich contact {Contact}", contact.ToDisplayString());

@@ -1,6 +1,8 @@
 using Summerdawn.Evelyn.Api.DependencyInjection;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
+using Summerdawn.Evelyn.Pipeline;
+using Summerdawn.Evelyn.Server.Hosting;
 
 namespace Summerdawn.Evelyn.Server.DependencyInjection;
 
@@ -14,12 +16,14 @@ internal static class WebApplicationFactory
     /// </summary>
     /// <param name="features">The web surfaces to register and map.</param>
     /// <param name="port">The port reserved for this Server host.</param>
+    /// <param name="apiBaseUrl">The API base URL for dashboard-only hosting.</param>
     /// <param name="settings">Explicit settings files applied in argument order.</param>
     /// <param name="noDefaultSettings">Whether to skip embedded defaults.</param>
     /// <param name="verbose">Whether to apply verbose logging settings.</param>
-    /// <param name="apiBaseUrl">The API base URL for dashboard-only hosting.</param>
+    /// <param name="pipelineInterval">The pipeline repeat interval for run, or null for web-only serve commands.</param>
     /// <returns>The configured web application.</returns>
-    internal static WebApplication Build(ServerFeatures features, int port, string[] settings, bool noDefaultSettings, bool verbose, string? apiBaseUrl)
+    internal static WebApplication Build(ServerFeatures features, int port, string? apiBaseUrl, string[] settings, bool noDefaultSettings, bool verbose,
+        TimeSpan? pipelineInterval = null)
     {
         // Static content is deployed beside the executable or extracted beside bundled assemblies, never in the caller's working directory.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -40,6 +44,9 @@ internal static class WebApplicationFactory
 
         builder.Logging.AddEvelynLogging(builder.Configuration);
 
+        // Configure the shutdown timeout for the web host.
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(Program.ShutdownTimeoutSeconds));
+
         if (features.HasFlag(ServerFeatures.Api))
         {
             // Register core Evelyn services.
@@ -47,6 +54,17 @@ internal static class WebApplicationFactory
 
             // Register REST API and agent-protocol services.
             builder.Services.AddEvelynApi(builder.Configuration);
+        }
+
+        // If we are running the pipeline as well, host it alongside the web surfaces using the same service provider.
+        // The background service delegates scheduling to the orchestrator; the host manages its startup and shutdown.
+        if (pipelineInterval is { } interval)
+        {
+            builder.Services.AddSingleton(provider => new PipelineBackgroundService(
+                token => provider.GetRequiredService<PipelineOrchestrator>().RunAsync(interval, token),
+                provider.GetRequiredService<IHostApplicationLifetime>()));
+
+            builder.Services.AddHostedService(provider => provider.GetRequiredService<PipelineBackgroundService>());
         }
 
         var app = builder.Build();

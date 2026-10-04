@@ -54,6 +54,11 @@ public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext,
                 _ => throw new InvalidOperationException($"Unsupported deduplication action '{decision.Action}'."),
             };
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Propagate requested shutdown instead of logging it as a deduplication failure.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to deduplicate identity {Identity}", identity.ToDisplayString());

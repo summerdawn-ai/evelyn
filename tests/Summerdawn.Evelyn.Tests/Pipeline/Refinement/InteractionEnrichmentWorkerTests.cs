@@ -59,6 +59,44 @@ public sealed class InteractionEnrichmentWorkerTests
         Assert.Equal(identities[0].Id, participations[0].ContactIdentityId);
     }
 
+    [Fact]
+    public async Task RunAsync_WhenCancellationOccursDuringRawContentLoad_PropagatesCancellation()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            new InteractionEntity
+            {
+                Id = "interaction-1",
+                Type = InteractionType.LinkedInConversation,
+                StartedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                EndedAtUtc = DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                NeedsEnrichment = true,
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.LinkedInConversation,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                SourceReference = SourceReferenceCodec.LinkedInConversation(
+                    "conversation-1",
+                    DateTime.ParseAsUtc("2025-01-01T10:00:00Z"),
+                    DateTime.ParseAsUtc("2025-01-01T10:00:00Z")),
+            });
+
+        await using var dbContext = fixture.CreateDbContext();
+        using var cancellation = new CancellationTokenSource();
+        using var mutationGate = new SemaphoreSlim(1, 1);
+        var worker = new InteractionEnrichmentWorker(
+            dbContext,
+            new CancellingRawContentLoader(cancellation),
+            null!,
+            null!,
+            null!,
+            null!,
+            NullLogger<InteractionEnrichmentWorker>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => worker.RunAsync("interaction-1", mutationGate, cancellation.Token));
+    }
+
     private static IUserIdentityHelper CreateIdentityHelper() => new UserIdentityHelper(
         Options.Create(
             new UserIdentityHelperOptions
@@ -68,4 +106,13 @@ public sealed class InteractionEnrichmentWorkerTests
                     Names = ["Alice Example"],
                 },
             }));
+
+    private sealed class CancellingRawContentLoader(CancellationTokenSource cancellation) : IInteractionRawContentLoader
+    {
+        public Task<InteractionRawContent> LoadAsync(ParsedSourceReference sourceReference, CancellationToken cancellationToken = default)
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled<InteractionRawContent>(cancellationToken);
+        }
+    }
 }

@@ -18,7 +18,7 @@ internal sealed class ServeCommand : ServerCommandBase
     /// Runs the Evelyn API and dashboard together.
     /// </summary>
     public Task RunAsync(CliContext context) =>
-        ServeCommandHandler.ServeAsync(ServerFeatures.All, Port, Settings, NoDefaultSettings, Verbose, null, context.CancellationToken);
+        ServeCommandHandler.ServeAsync(ServerFeatures.All, Port, apiBaseUrl: null, Settings, NoDefaultSettings, Verbose, context.CancellationToken);
 
     /// <summary>
     /// Runs the Evelyn API.
@@ -59,6 +59,6 @@ internal sealed class ServeCommand : ServerCommandBase
         /// Builds and runs the selected web surfaces until cancellation.
         /// </summary>
         protected Task RunAsync(CliContext context, string? apiBaseUrl) =>
-            ServeCommandHandler.ServeAsync(features, Port, Settings, NoDefaultSettings, Verbose, apiBaseUrl, context.CancellationToken);
+            ServeCommandHandler.ServeAsync(features, Port, apiBaseUrl, Settings, NoDefaultSettings, Verbose, context.CancellationToken);
     }
 }
