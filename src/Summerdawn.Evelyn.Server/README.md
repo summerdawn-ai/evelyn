@@ -42,8 +42,8 @@ Summerdawn.Evelyn.Server/
 
      > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
 
-3. Configure the source connectors and at least one agent provider using the credentials described in [Authorization](#authorization).
-4. Optionally require an API key for Evelyn's hosted user-facing endpoints:
+3. Configure the source connectors and the default agent provider using credentials as described in [Authorization](#authorization).
+4. Set an API key for Evelyn's hosted user-facing endpoints:
 
    ```bash
    evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
@@ -154,7 +154,7 @@ Use `config` to manage the Evelyn settings file:
 
 ```bash
 # Add a provider
-evelyn config provider add OpenRouter --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
+evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
 
 # Add a connector
 evelyn config connector add microsoft --user-id mailbox@example.com --credential CredentialType:ClientSecretCredential "TenantId:<tenant>" "ClientId:<client>" "ClientSecret:<secret>"
@@ -191,22 +191,22 @@ Missing optional connectors are reported as not configured during aggregate heal
 
 ### Pipeline
 
-Use `pipeline import` to import pending data from configured connectors:
+Use `import` to import pending data from configured connectors:
 
 ```bash
 evelyn import
 evelyn import --once
-evelyn import --connector Microsoft --interval P1D
+evelyn import --connector Microsoft --interval PT12H
 ```
 
 By default, `import` repeats every 15 minutes. Supply `--interval` to change the cadence, `--once` to run only one pass, or `--full` for one full pass without an incremental baseline.
 
-Use `pipeline refine` to run refinement for unrefined imported data:
+Use `refine` to run refinement for unrefined imported data:
 
 ```bash
 evelyn refine
 evelyn refine --once
-evelyn refine --interval P1D
+evelyn refine --interval PT12H
 ```
 
 By default, `refine` repeats every 15 minutes. Supply `--interval` to change the cadence, or `--once` to run only one pass.
