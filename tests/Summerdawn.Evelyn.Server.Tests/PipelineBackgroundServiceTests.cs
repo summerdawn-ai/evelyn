@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.Json;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -20,17 +22,45 @@ public sealed class PipelineBackgroundServiceTests
     [InlineData(true)]
     public async Task Build_WhenRunIsSelected_RegistersPipelineOnlyInRunHost(bool run)
     {
-        await using var app = WebApplicationFactory.Build(
-            ServerFeatures.Api, 0, null, [], noDefaultSettings: false, verbose: false, pipelineInterval: run ? TimeSpan.FromMinutes(15) : null);
-
-        var pipeline = app.Services.GetService<PipelineBackgroundService>();
-        Assert.Equal(run, pipeline is not null);
-        if (pipeline is not null)
+        string directory = Directory.CreateTempSubdirectory("evelyn-host-tests-").FullName;
+        try
         {
-            Assert.Contains(app.Services.GetServices<IHostedService>(), service => ReferenceEquals(service, pipeline));
-        }
+            string settingsPath = Path.Combine(directory, "appsettings.json");
+            await File.WriteAllTextAsync(settingsPath, JsonSerializer.Serialize(new
+            {
+                Evelyn = new
+                {
+                    DataDirectory = directory,
+                    Agents = new
+                    {
+                        Providers = new
+                        {
+                            Default = new { Type = "Chat", BaseUrl = "http://127.0.0.1:1/v1", ApiKey = "test-only" },
+                        },
+                    },
+                },
+                Logging = new { File = new { LogLevel = new { Default = "None" } } },
+            }));
+            // Explicit settings skip application-data settings and keep all runtime paths inside this test's directory.
+            await using var app = WebApplicationFactory.Build(
+                ServerFeatures.Api, 0, null, [settingsPath], noDefaultSettings: false, verbose: false,
+                pipelineInterval: run ? TimeSpan.FromMinutes(15) : null);
 
-        Assert.Equal(TimeSpan.FromSeconds(10), app.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout);
+            Assert.Equal(directory, app.Configuration["Evelyn:DataDirectory"]);
+            Assert.Equal("http://127.0.0.1:1/v1", app.Configuration["Evelyn:Agents:Providers:Default:BaseUrl"]);
+            var pipeline = app.Services.GetService<PipelineBackgroundService>();
+            Assert.Equal(run, pipeline is not null);
+            if (pipeline is not null)
+            {
+                Assert.Contains(app.Services.GetServices<IHostedService>(), service => ReferenceEquals(service, pipeline));
+            }
+
+            Assert.Equal(TimeSpan.FromSeconds(10), app.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -164,6 +194,9 @@ public sealed class PipelineBackgroundServiceTests
     private static WebApplication BuildApplication(Func<CancellationToken, Task> runPipeline, TimeSpan? shutdownTimeout = null, RecordingLogger? logger = null)
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection();
+        builder.Logging.ClearProviders();
         if (logger is not null)
         {
             builder.Logging.AddProvider(logger);
