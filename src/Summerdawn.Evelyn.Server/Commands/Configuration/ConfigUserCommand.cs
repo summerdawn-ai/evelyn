@@ -5,13 +5,22 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Manages the local user's identity configuration.
 /// </summary>
-[CliCommand(Name = "user", Description = "Manage the local user's identity configuration.", Children = [typeof(UpdateCommand)])]
+[CliCommand(Name = "user", Description = "Manage the local user's identity configuration.", Children = [typeof(ShowCommand), typeof(UpdateCommand)])]
 internal sealed class ConfigUserCommand
 {
     /// <summary>
     /// Shows user configuration command help.
     /// </summary>
     public void Run(CliContext context) => context.ShowHelp();
+
+    /// <summary>
+    /// Shows persisted local user identity configuration.
+    /// </summary>
+    [CliCommand(Name = "show", Description = "Show local user identity configuration.")]
+    internal sealed class ShowCommand : ConfigCommandBase
+    {
+        public Task RunAsync(CliContext context) => RunAsync(context, static (handler, path, cancellationToken) => handler.ShowUserAsync(path, cancellationToken));
+    }
 
     /// <summary>
     /// Replaces supplied local user identity arrays.
