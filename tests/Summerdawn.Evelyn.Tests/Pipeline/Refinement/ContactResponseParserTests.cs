@@ -5,6 +5,19 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
 
 public sealed class ContactResponseParserTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("\"text\"")]
+    public void TryParse_WithInvalidPayload_ReturnsNull(string response)
+    {
+        Assert.Null(ContactResponseParser.TryParseEnrichmentResult(response));
+        Assert.Null(ContactResponseParser.TryParseRollupPatch(response));
+        Assert.Null(ContactResponseParser.TryParseAttributionDecision(response));
+    }
+
     [Fact]
     public void TryParse_WithExpandedDesiredState_ParsesContactAttributesAndNotes()
     {

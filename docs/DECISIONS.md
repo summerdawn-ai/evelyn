@@ -93,3 +93,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-09-29 | Import | Incremental | Avoid missed imports due to clock drift by using the greatest imported source timestamp from a completed run as an inclusive baseline, rather than the local run creation time. |
 | 2026-10-04 | API | Streaming Protocols | Use middleware to ensure that errors during streaming (e.g. `rate_limit_exceeded`) are not silently swallowed by the AG-UI and A2A SDKs, leaving to empty client responses. |
 | 2026-10-04 | CLI | Hosting | Host the pipeline as a background service when running alongside the web app to simplify startup and graceful shutdown, but keep directly awaiting standalone commands without a host. |
+| 2026-10-05 | Pipeline | Error Handling | Throw exceptions on errors rather than adding error flags to every result or response type, keeping data contracts focused on their purpose. |

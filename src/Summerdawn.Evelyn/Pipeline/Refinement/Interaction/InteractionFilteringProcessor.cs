@@ -32,7 +32,13 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         var privacyAgent = await privacyAgentLazy.Value;
         string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var privacyPayload = TryParsePrivacyPayload(privacyResponse);
-        if (privacyPayload?.IsPrivate == true)
+        if (privacyPayload is null)
+        {
+            logger.LogWarning("Failed to parse privacy payload for interaction type {InteractionType}.", interactionType);
+            throw new InvalidOperationException("Interaction privacy filtering returned an invalid payload.");
+        }
+
+        if (privacyPayload.IsPrivate)
         {
             return new InteractionFilteringResult(true, false, privacyPayload.Reason);
         }
@@ -51,24 +57,24 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
             return new InteractionFilteringResult(false, false, null);
         }
 
-        // Default malformed importance payloads to "important" so parsing issues do not hide interactions.
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
             : await conversationImportanceAgentLazy.Value;
         string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
         var importancePayload = TryParseImportancePayload(importanceResponse);
-        if (importancePayload?.IsImportant == false)
+        if (importancePayload is null)
+        {
+            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}.", interactionType);
+            throw new InvalidOperationException("Interaction importance filtering returned an invalid payload.");
+        }
+
+        if (!importancePayload.IsImportant)
         {
             return new InteractionFilteringResult(false, true, importancePayload.Reason);
         }
 
-        if (importancePayload is null)
-        {
-            logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}", interactionType);
-        }
-
         // Include (most recent) reason why interaction was _not_ filtered in result.
-        return new InteractionFilteringResult(false, false, importancePayload?.Reason);
+        return new InteractionFilteringResult(false, false, importancePayload.Reason);
     }
 
     /// <summary>
@@ -97,9 +103,12 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
             return null;
         }
 
-        bool isPrivate = root.TryGetProperty("is_private", out var value) &&
-            value.ValueKind is JsonValueKind.True or JsonValueKind.False &&
-            value.GetBoolean();
+        if (!root.TryGetProperty("is_private", out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return null;
+        }
+
+        bool isPrivate = value.GetBoolean();
         string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
             ? reasonValue.GetString()?.Trim()
             : null;
@@ -107,7 +116,7 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
     }
 
     /// <summary>
-    /// Parses the importance agent JSON payload, defaulting malformed results to important.
+    /// Parses the importance agent JSON payload into the minimal filter result shape.
     /// </summary>
     private static FilterImportancePayload? TryParseImportancePayload(string response)
     {
@@ -116,9 +125,12 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
             return null;
         }
 
-        bool isImportant = !root.TryGetProperty("is_important", out var value) ||
-            value.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
-            value.GetBoolean();
+        if (!root.TryGetProperty("is_important", out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return null;
+        }
+
+        bool isImportant = value.GetBoolean();
         string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
             ? reasonValue.GetString()?.Trim()
             : null;
@@ -146,7 +158,7 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         {
             using var document = JsonDocument.Parse(trimmed);
             root = document.RootElement.Clone();
-            return true;
+            return root.ValueKind == JsonValueKind.Object;
         }
         catch (JsonException)
         {

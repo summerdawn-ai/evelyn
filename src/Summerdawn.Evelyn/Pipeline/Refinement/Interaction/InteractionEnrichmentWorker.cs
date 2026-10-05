@@ -78,13 +78,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
             var enrichment = await interactionEnrichmentProcessor.EnrichAsync(interaction, rawContent, cancellationToken);
 
-            // Return an error if the enrichment agent returned an empty
-            // result, indicating that the agent invocation failed.
-            if (string.IsNullOrWhiteSpace(enrichment.Summary))
-            {
-                return new InteractionWorkResult(InteractionWorkStatus.Error, interaction.Type);
-            }
-
             // Mention creation and the final writes are serialized because they mutate shared graph state.
             // Inside the gate, this worker turns agent suggestions into participations, then commits the
             // interaction summary/topics as one coherent update.

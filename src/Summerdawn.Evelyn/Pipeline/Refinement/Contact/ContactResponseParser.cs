@@ -22,6 +22,10 @@ internal static class ContactResponseParser
         {
             using var document = JsonDocument.Parse(trimmed);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
             var contact = ParseContact(root);
             string? summary = ReadOptionalString(root, "summary");
@@ -52,6 +56,10 @@ internal static class ContactResponseParser
         {
             using var document = JsonDocument.Parse(trimmed);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
             string? history = NormalizeNull(ReadOptionalString(root, "history"));
             var relationship = TryParseNullableEnum<ContactRelationship>(root, "relationship");
@@ -78,6 +86,10 @@ internal static class ContactResponseParser
         {
             using var document = JsonDocument.Parse(trimmed);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
             string? interactionId = NormalizeNull(ReadOptionalString(root, "interactionId"));
             double? confidence = ReadOptionalDouble(root, "confidence");

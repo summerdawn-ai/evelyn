@@ -68,6 +68,11 @@ public sealed class ContactDeduplicationProcessor(IAIAgentFactory factory, IServ
         {
             using var document = JsonDocument.Parse(trimmed);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
             string? actionValue = root.TryGetProperty("action", out var actionElement) && actionElement.ValueKind == JsonValueKind.String
                 ? actionElement.GetString()?.Trim()
                 : null;

@@ -16,19 +16,18 @@ public sealed class InteractionEnrichmentProcessorTests
     [InlineData("{}")]
     [InlineData("{\"summary\":null}")]
     [InlineData("{\"summary\":\"  \"}")]
+    [InlineData("{\"summary\":42}")]
+    [InlineData("null")]
+    [InlineData("[]")]
     [InlineData("")]
     [InlineData("not json")]
-    public async Task RunAsync_WhenResponseIsInvalidOrMissingSummary_ReturnsResultWithNullSummary(string response)
+    public async Task RunAsync_WhenResponseIsInvalidOrMissingSummary_Throws(string response)
     {
         var agent = new MiddlewareRecordingAgent { Response = new AgentResponse(new ChatMessage(ChatRole.Assistant, response)) };
         using var processor = CreateProcessor(agent);
 
-        var result = await processor.RunAsync(InteractionType.EmailConversation, "Synthetic enrichment prompt");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processor.RunAsync(InteractionType.EmailConversation, "Synthetic enrichment prompt"));
 
-        Assert.NotNull(result);
-        Assert.Null(result.Summary);
-        Assert.Empty(result.Topics);
-        Assert.Empty(result.SuggestedMentions);
         Assert.Equal(1, agent.NormalCalls);
         Assert.Equal(0, agent.StreamingCalls);
     }
@@ -50,7 +49,7 @@ public sealed class InteractionEnrichmentProcessorTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenResponseContainsOnlyProviderError_ReturnsResultWithNullSummary()
+    public async Task RunAsync_WhenResponseContainsOnlyProviderError_Throws()
     {
         var agent = new MiddlewareRecordingAgent
         {
@@ -58,12 +57,7 @@ public sealed class InteractionEnrichmentProcessorTests
         };
         using var processor = CreateProcessor(agent);
 
-        var result = await processor.RunAsync(InteractionType.EmailConversation, "Synthetic enrichment prompt");
-
-        Assert.NotNull(result);
-        Assert.Null(result.Summary);
-        Assert.Empty(result.Topics);
-        Assert.Empty(result.SuggestedMentions);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processor.RunAsync(InteractionType.EmailConversation, "Synthetic enrichment prompt"));
     }
 
     [Fact]

@@ -40,7 +40,7 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
                 .Select(error => error.ErrorCode).Where(code => !string.IsNullOrWhiteSpace(code)).Distinct(StringComparer.Ordinal));
 
             logger.LogWarning("Failed to parse interaction enrichment payload with provider error codes {ProviderErrorCodes}.", errorCodes);
-            return new InteractionEnrichmentResult(null, [], []);
+            throw new InvalidOperationException("Interaction enrichment returned an invalid payload.");
         }
 
         return payload;
@@ -81,11 +81,19 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
         {
             using var document = JsonDocument.Parse(trimmed);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
             string? summary = root.TryGetProperty("summary", out var summaryElement) &&
                 summaryElement.ValueKind == JsonValueKind.String
                 ? summaryElement.GetString()?.Trim()
                 : null;
+            if (string.IsNullOrWhiteSpace(summary))
+            {
+                return null;
+            }
 
             var topics = new List<string>();
             if (root.TryGetProperty("topics", out var topicsElement) && topicsElement.ValueKind == JsonValueKind.Array)
@@ -139,7 +147,7 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
                 }
             }
 
-            return new InteractionEnrichmentResult(string.IsNullOrWhiteSpace(summary) ? null : summary, topics, suggestedMentions);
+            return new InteractionEnrichmentResult(summary, topics, suggestedMentions);
         }
         catch (JsonException)
         {

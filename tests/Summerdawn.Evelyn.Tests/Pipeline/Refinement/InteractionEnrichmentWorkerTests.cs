@@ -1,8 +1,13 @@
 using System.Reflection;
 
+using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
+
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline.Refinement;
+using Summerdawn.Evelyn.Tests.Agents;
 
 namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
 
@@ -59,6 +64,48 @@ public sealed class InteractionEnrichmentWorkerTests
         Assert.Equal(identities[0].Id, participations[0].ContactIdentityId);
     }
 
+    [Theory]
+    [InlineData(AgentKeys.PrivacyFilter)]
+    [InlineData(AgentKeys.ConversationImportanceFilter)]
+    [InlineData(AgentKeys.ConversationEnrichment)]
+    public async Task RunAsync_WhenProcessorCannotParseResponse_ReturnsErrorAndPreservesState(string failingAgentKey)
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        var timestamp = DateTime.ParseAsUtc("2025-01-01T10:00:00Z");
+        await fixture.SeedAsync(new InteractionEntity
+        {
+            Id = "interaction-1",
+            Type = InteractionType.LinkedInConversation,
+            Summary = "Existing summary",
+            NeedsEnrichment = true,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.LinkedInConversation,
+            SourceConfidence = 1.0,
+            SourceEvidence = "seed",
+            SourceReference = SourceReferenceCodec.LinkedInConversation("conversation-1", timestamp, timestamp),
+        });
+        await using var dbContext = fixture.CreateDbContext();
+        var factory = new StubAgentFactory(failingAgentKey);
+        var promptBuilder = new InteractionPromptBuilder(new(), new(), new());
+        using var filteringProcessor = new InteractionFilteringProcessor(factory, null!, promptBuilder, NullLogger<InteractionFilteringProcessor>.Instance);
+        using var enrichmentProcessor = new InteractionEnrichmentProcessor(factory, null!, promptBuilder, NullLogger<InteractionEnrichmentProcessor>.Instance);
+        var worker = new InteractionEnrichmentWorker(dbContext, new EmptyRawContentLoader(), filteringProcessor, enrichmentProcessor,
+            null!, null!, NullLogger<InteractionEnrichmentWorker>.Instance);
+        using var mutationGate = new SemaphoreSlim(1, 1);
+
+        var result = await worker.RunAsync("interaction-1", mutationGate);
+        dbContext.ChangeTracker.Clear();
+        var interaction = await dbContext.Interactions.SingleAsync();
+
+        Assert.Equal(InteractionEnrichmentWorker.InteractionWorkStatus.Error, result.Status);
+        Assert.True(interaction.NeedsEnrichment);
+        Assert.Equal("Existing summary", interaction.Summary);
+        Assert.Equal("seed", interaction.SourceEvidence);
+        Assert.False(interaction.IsConfidential);
+        Assert.False(interaction.IsIrrelevant);
+        Assert.Empty(await dbContext.Participations.ToListAsync());
+    }
+
     [Fact]
     public async Task RunAsync_WhenCancellationOccursDuringRawContentLoad_PropagatesCancellation()
     {
@@ -113,6 +160,21 @@ public sealed class InteractionEnrichmentWorkerTests
         {
             cancellation.Cancel();
             return Task.FromCanceled<InteractionRawContent>(cancellationToken);
+        }
+    }
+
+    private sealed class EmptyRawContentLoader : IInteractionRawContentLoader
+    {
+        public Task<InteractionRawContent> LoadAsync(ParsedSourceReference sourceReference, CancellationToken cancellationToken = default) =>
+            Task.FromResult<InteractionRawContent>(new LinkedInInteractionRawContent([], null!));
+    }
+
+    private sealed class StubAgentFactory(string failingAgentKey) : IAIAgentFactory
+    {
+        public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+        {
+            string response = key == failingAgentKey ? "not json" : key == AgentKeys.PrivacyFilter ? "{\"is_private\":false}" : "{\"is_important\":true}";
+            return Task.FromResult<AIAgent>(new MiddlewareRecordingAgent { Response = new AgentResponse(new ChatMessage(ChatRole.Assistant, response)) });
         }
     }
 }
