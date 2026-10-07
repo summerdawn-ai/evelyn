@@ -78,13 +78,6 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
             // keeping it outside the critical section lets other workers continue resolving/saving in parallel.
             var enrichment = await interactionEnrichmentProcessor.EnrichAsync(interaction, rawContent, cancellationToken);
 
-            // Return an error if the enrichment agent returned an empty
-            // result, indicating that the agent invocation failed.
-            if (string.IsNullOrWhiteSpace(enrichment.Summary))
-            {
-                return new InteractionWorkResult(InteractionWorkStatus.Error, interaction.Type);
-            }
-
             // Mention creation and the final writes are serialized because they mutate shared graph state.
             // Inside the gate, this worker turns agent suggestions into participations, then commits the
             // interaction summary/topics as one coherent update.
@@ -255,13 +248,12 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 && attribute.SourceMethod == DataSourceMethod.Llm)
             .ExecuteDeleteAsync(cancellationToken);
 
-        foreach (string topic in topics
-            .Where(topic => !string.IsNullOrWhiteSpace(topic))
-            .Select(topic => topic.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            await dbContext.InteractionAttributes.AddAsync(
-                new InteractionAttributeEntity
+        dbContext.InteractionAttributes.AddRange(
+            topics
+                .Where(topic => !string.IsNullOrWhiteSpace(topic))
+                .Select(topic => topic.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(topic => new InteractionAttributeEntity
                 {
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
@@ -272,9 +264,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     SourceKind = DataSourceKind.InteractionEnrichment,
                     SourceMethod = DataSourceMethod.Llm,
                     SourceConfidence = 0.9,
-                },
-                cancellationToken);
-        }
+                }));
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

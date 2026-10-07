@@ -9,6 +9,34 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
 public sealed class ContactEnrichmentWorkerTests
 {
     [Fact]
+    public async Task RunAsync_WhenProcessorThrows_ReturnsErrorAndPreservesState()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateContact("contact-1", "Alice Example", summary: "Old summary", needsEnrichment: true),
+            CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", DataSourceKind.MicrosoftContact),
+            CreateAttribute("attribute-1", "contact-1", AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable, DataSourceKind.ContactEnrichment),
+            CreateNote("note-1", "contact-1", NoteType.ProfileExcerpt, "Old excerpt.", DataSourceKind.ContactEnrichment));
+        await using var dbContext = fixture.CreateDbContext();
+        var worker = new ContactEnrichmentWorker(
+            dbContext,
+            new ConversionWorkerTestSupport.FakeRawRepository
+            {
+                Contacts = [new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null)],
+            },
+            new FakeLinkedInProfileClient(null), new ThrowingContactEnrichmentProcessor(), NullLogger<ContactEnrichmentWorker>.Instance);
+
+        var result = await worker.RunAsync("contact-1");
+        var contact = await fixture.LoadContactAsync("contact-1");
+
+        Assert.Equal(ContactEnrichmentWorker.ContactWorkStatus.Error, result.Status);
+        Assert.True(contact!.NeedsEnrichment);
+        Assert.Equal("Old summary", contact.Summary);
+        Assert.Equal("attribute-1", Assert.Single(contact.Attributes).Id);
+        Assert.Equal("note-1", Assert.Single(contact.Notes).Id);
+    }
+
+    [Fact]
     public async Task RunAsync_WithDesiredState_SyncsOnlyContactEnrichmentRows()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -177,6 +205,12 @@ public sealed class ContactEnrichmentWorkerTests
     private sealed class FakeContactEnrichmentProcessor(ContactEnrichmentResult result) : IContactEnrichmentProcessor
     {
         public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default) => Task.FromResult(result);
+    }
+
+    private sealed class ThrowingContactEnrichmentProcessor : IContactEnrichmentProcessor
+    {
+        public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Contact enrichment returned an invalid payload.");
     }
 
 }

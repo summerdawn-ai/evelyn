@@ -28,8 +28,8 @@ public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IService
     public async Task<ContactEnrichmentResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
         var agent = await agentLazy.Value;
-        string response = (await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var result = ContactResponseParser.TryParseEnrichmentResult(response);
+        var response = await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken);
+        var result = ContactResponseParser.TryParseEnrichmentResponse(response.Text ?? string.Empty);
         if (result is null)
         {
             logger.LogWarning("Failed to parse contact enrichment payload.");
