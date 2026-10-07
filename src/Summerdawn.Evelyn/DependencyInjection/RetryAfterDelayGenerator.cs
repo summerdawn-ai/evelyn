@@ -15,7 +15,7 @@ internal static class RetryAfterDelayGenerator
         new HttpRetryStrategyOptions().DelayGenerator ?? throw new InvalidOperationException("The standard HTTP retry delay generator is unavailable.");
 
     /// <summary>
-    /// Computes the longest valid retry-header delay, or a ten-second fallback.
+    /// Computes the longest valid retry-header delay, or returns null to use the configured retry backoff.
     /// </summary>
     internal static async ValueTask<TimeSpan?> GenerateAsync(RetryDelayGeneratorArguments<HttpResponseMessage> args)
     {
@@ -37,6 +37,6 @@ internal static class RetryAfterDelayGenerator
             }
         }
 
-        return delay ?? TimeSpan.FromSeconds(10);
+        return delay;
     }
 }

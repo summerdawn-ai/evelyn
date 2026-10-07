@@ -15,17 +15,19 @@ public sealed class RetryAfterDelayGeneratorTests
     [InlineData("retry-after-ms", "1500", 1500)]
     [InlineData("x-ms-retry-after-ms", "1500", 1500)]
     [InlineData("retry-after-ms", "0", 0)]
-    [InlineData("retry-after-ms", "-1", 10000)]
-    [InlineData("retry-after-ms", "invalid", 10000)]
-    [InlineData("retry-after-ms", "9223372036854775807", 10000)]
-    public async Task GenerateAsync_HonorsValidHeadersOrUsesFallback(string header, string value, int expectedMilliseconds)
+    [InlineData("Retry-After", "invalid", null)]
+    [InlineData("retry-after-ms", "-1", null)]
+    [InlineData("retry-after-ms", "invalid", null)]
+    [InlineData("retry-after-ms", "9223372036854775807", null)]
+    [InlineData("x-ms-retry-after-ms", "invalid", null)]
+    public async Task GenerateAsync_HonorsValidHeadersOrDefersToRetryBackoff(string header, string value, int? expectedMilliseconds)
     {
         using var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
         response.Headers.TryAddWithoutValidation(header, value);
 
         var delay = await GenerateAsync(response);
 
-        Assert.Equal(TimeSpan.FromMilliseconds(expectedMilliseconds), delay);
+        Assert.Equal(expectedMilliseconds.HasValue ? TimeSpan.FromMilliseconds(expectedMilliseconds.Value) : null, delay);
     }
 
     [Fact]
@@ -51,11 +53,11 @@ public sealed class RetryAfterDelayGeneratorTests
     }
 
     [Fact]
-    public async Task GenerateAsync_MissingHeadersUsesTenSecondFallback()
+    public async Task GenerateAsync_MissingHeadersDefersToRetryBackoff()
     {
         using var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
 
-        Assert.Equal(TimeSpan.FromSeconds(10), await GenerateAsync(response));
+        Assert.Null(await GenerateAsync(response));
     }
 
     private static async Task<TimeSpan?> GenerateAsync(HttpResponseMessage response)

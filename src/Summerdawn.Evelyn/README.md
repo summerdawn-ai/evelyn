@@ -258,7 +258,7 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 
 `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
-Provider clients use resilience policies and honor retry-after headers; if you still receive `429` responses, set or reduce `MaxConcurrentSessions`.
+Each agent provider has an independent HTTP resilience pipeline, which uses resilience policies and honors retry-after headers. If you receive `429` responses anyway, set or reduce `MaxConcurrentSessions`.
 
 #### User
 

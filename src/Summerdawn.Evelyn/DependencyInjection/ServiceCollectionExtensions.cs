@@ -126,8 +126,8 @@ public static class ServiceCollectionExtensions
         // Register a separate HTTP client with independent resilience for each configured provider.
         foreach (string providerKey in options.Agents.Providers.Keys)
         {
-            services.AddHttpClient($"agents-{providerKey}")
-                .AddStandardResilienceHandler(ConfigureProviderResilienceHandler);
+            services.AddHttpClient($"agents-{providerKey}", client => client.Timeout = Timeout.InfiniteTimeSpan)
+                .AddResilienceHandler("provider", ConfigureProviderResilienceHandler);
         }
 
         // --- Register federation. Hosts supply IFederationContextAccessor when they support federation requests. ---
@@ -146,7 +146,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Func<MicrosoftImportWorker>>(provider => () => provider.GetRequiredService<MicrosoftImportWorker>());
         services.AddTransient<Func<LinkedInImportWorker>>(provider => () => provider.GetRequiredService<LinkedInImportWorker>());
 
-       // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
+        // Treat LinkedIn rate limits and transient 5xx responses as long-tail retries because portability exports are bursty.
         services.AddHttpClient<LinkedInDmaPageClient>(client =>
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -207,12 +207,21 @@ public static class ServiceCollectionExtensions
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 
-    private static void ConfigureProviderResilienceHandler(HttpStandardResilienceOptions options)
+    private static void ConfigureProviderResilienceHandler(ResiliencePipelineBuilder<HttpResponseMessage> builder)
     {
+        var options = new HttpStandardResilienceOptions();
         options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
         options.Retry.MaxRetryAttempts = 20;
+        options.Retry.BackoffType = DelayBackoffType.Exponential;
+        options.Retry.UseJitter = true;
         // Foundry can return only millisecond headers; the generator also reuses standard header handling.
         options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync;
+
+        // Keep the standard strategy order without a breaker that short-circuits provider throttling retries.
+        builder.AddRateLimiter(options.RateLimiter)
+            .AddTimeout(options.TotalRequestTimeout)
+            .AddRetry(options.Retry)
+            .AddTimeout(options.AttemptTimeout);
     }
 
     private static void ConfigureLongTailResilienceHandler(HttpStandardResilienceOptions options)
