@@ -248,13 +248,12 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                 && attribute.SourceMethod == DataSourceMethod.Llm)
             .ExecuteDeleteAsync(cancellationToken);
 
-        foreach (string topic in topics
-            .Where(topic => !string.IsNullOrWhiteSpace(topic))
-            .Select(topic => topic.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            await dbContext.InteractionAttributes.AddAsync(
-                new InteractionAttributeEntity
+        dbContext.InteractionAttributes.AddRange(
+            topics
+                .Where(topic => !string.IsNullOrWhiteSpace(topic))
+                .Select(topic => topic.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(topic => new InteractionAttributeEntity
                 {
                     Id = Guid.NewGuid().ToString("D"),
                     InteractionId = interactionId,
@@ -265,9 +264,7 @@ public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext
                     SourceKind = DataSourceKind.InteractionEnrichment,
                     SourceMethod = DataSourceMethod.Llm,
                     SourceConfidence = 0.9,
-                },
-                cancellationToken);
-        }
+                }));
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
