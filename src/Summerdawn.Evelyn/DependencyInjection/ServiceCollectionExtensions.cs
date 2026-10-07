@@ -210,12 +210,20 @@ public static class ServiceCollectionExtensions
     private static void ConfigureProviderResilienceHandler(ResiliencePipelineBuilder<HttpResponseMessage> builder)
     {
         var options = new HttpStandardResilienceOptions();
-        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+        // Twenty capped waits and twenty-one attempt timeouts must fit inside the total budget.
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(15);
+        // Retain enough attempts to recover from temporary provider quota exhaustion.
         options.Retry.MaxRetryAttempts = 20;
+        // Start with seconds, not millisecond-scale retries that amplify quota failures.
+        options.Retry.Delay = TimeSpan.FromSeconds(2);
+        // Space repeated failures progressively instead of exhausting retries in seconds.
         options.Retry.BackoffType = DelayBackoffType.Exponential;
+        // Bound later waits so recovery attempts continue within the total timeout.
+        options.Retry.MaxDelay = TimeSpan.FromSeconds(30);
+        // Avoid synchronized retry bursts from concurrent agent calls.
         options.Retry.UseJitter = true;
-        // Foundry can return only millisecond headers; the generator also reuses standard header handling.
-        options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync;
+        // Ignore all retry-after headers because short retry-after hints override exponential backoff.
+        options.Retry.ShouldRetryAfterHeader = false;
 
         // Keep the standard strategy order without a breaker that short-circuits provider throttling retries.
         builder.AddRateLimiter(options.RateLimiter)

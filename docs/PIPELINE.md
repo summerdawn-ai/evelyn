@@ -182,7 +182,7 @@ During this stage, derived entities are updated in place. Refinement is not a si
 
 ### Error Handling
 
-Refinement workers use resilience policies and honor retry-after headers to recover from transient failures. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
+Refinement workers use resilience policies with exponential backoff and jitter to recover from transient failures, and ignore retry-after headers so short hints cannot override backoff. In addition, concurrency limits can be set per provider to help avoid throttling responses and stay within a provider's request quota. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
 
 ### Interaction Enrichment
 
