@@ -90,6 +90,45 @@ public sealed class ChatClientFactoryTests
         Assert.Equal(4, handler.Calls);
     }
 
+    [Theory]
+    [InlineData(AgentProviderType.Chat)]
+    [InlineData(AgentProviderType.Responses)]
+    public async Task CreateChatClient_ProductionPolicyRetriesWithoutOpeningCircuit(AgentProviderType type)
+    {
+        using var handler = new ModelHandler(type) { AlwaysRateLimited = true };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Agents:Types:Pipeline:Provider"] = "test",
+            ["Evelyn:Agents:Types:Pipeline:Model"] = "test-model",
+            ["Evelyn:Agents:Providers:test:Type"] = type.ToString(),
+            ["Evelyn:Agents:Providers:test:BaseUrl"] = "https://example.invalid",
+            ["Evelyn:Agents:Providers:test:ApiKey"] = "test-key",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+        services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);
+        using var provider = services.BuildServiceProvider();
+        using var httpClient = provider.GetRequiredService<IHttpClientFactory>().CreateClient("agents-test");
+        Assert.Equal(Timeout.InfiniteTimeSpan, httpClient.Timeout);
+        using var client = provider.GetRequiredService<ChatClientFactory>().CreateChatClient(AgentType.Pipeline, "test-model");
+        ChatMessage[] messages = [new(ChatRole.User, "Synthetic question")];
+
+        // Exceed the standard breaker's 100-attempt minimum throughput within its sampling window.
+        for (int request = 0; request < 6; request++)
+        {
+            var exception = await Assert.ThrowsAsync<ClientResultException>(() => client.GetResponseAsync(messages));
+            Assert.Equal(429, exception.Status);
+            Assert.Equal((request + 1) * 21, handler.Calls);
+        }
+
+        handler.AlwaysRateLimited = false;
+        var response = await client.GetResponseAsync(messages);
+
+        Assert.Equal("OK", response.Text);
+        Assert.Equal(127, handler.Calls);
+    }
+
     private sealed class ModelHandler(AgentProviderType type) : HttpMessageHandler
     {
         public int Calls { get; private set; }
