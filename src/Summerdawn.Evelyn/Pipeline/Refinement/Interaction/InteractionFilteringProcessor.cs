@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
@@ -30,17 +28,17 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         // Run privacy first because private interactions should never continue to importance or enrichment.
         string filterPrompt = promptBuilder.BuildFilterPrompt(interaction, rawContent);
         var privacyAgent = await privacyAgentLazy.Value;
-        string privacyResponse = (await privacyAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var privacyPayload = TryParsePrivacyPayload(privacyResponse);
-        if (privacyPayload is null)
+        var privacyResponse = await privacyAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken);
+        var privacyResult = InteractionResponseParser.TryParsePrivacyFilterResponse(privacyResponse.Text ?? string.Empty);
+        if (privacyResult is null)
         {
             logger.LogWarning("Failed to parse privacy payload for interaction type {InteractionType}.", interactionType);
             throw new InvalidOperationException("Interaction privacy filtering returned an invalid payload.");
         }
 
-        if (privacyPayload.IsPrivate)
+        if (privacyResult.IsPrivate)
         {
-            return new InteractionFilteringResult(true, false, privacyPayload.Reason);
+            return new InteractionFilteringResult(true, false, privacyResult.Reason);
         }
 
         // Reuse the conversation importance filter for both email and LinkedIn conversations.
@@ -60,21 +58,21 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         var importanceAgent = importanceKey == AgentKeys.EventImportanceFilter
             ? await eventImportanceAgentLazy.Value
             : await conversationImportanceAgentLazy.Value;
-        string importanceResponse = (await importanceAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var importancePayload = TryParseImportancePayload(importanceResponse);
-        if (importancePayload is null)
+        var importanceResponse = await importanceAgent.RunAsync(filterPrompt, cancellationToken: cancellationToken);
+        var importanceResult = InteractionResponseParser.TryParseImportanceFilterResponse(importanceResponse.Text ?? string.Empty);
+        if (importanceResult is null)
         {
             logger.LogWarning("Failed to parse importance payload for interaction type {InteractionType}.", interactionType);
             throw new InvalidOperationException("Interaction importance filtering returned an invalid payload.");
         }
 
-        if (!importancePayload.IsImportant)
+        if (!importanceResult.IsImportant)
         {
-            return new InteractionFilteringResult(false, true, importancePayload.Reason);
+            return new InteractionFilteringResult(false, true, importanceResult.Reason);
         }
 
         // Include (most recent) reason why interaction was _not_ filtered in result.
-        return new InteractionFilteringResult(false, false, importancePayload.Reason);
+        return new InteractionFilteringResult(false, false, importanceResult.Reason);
     }
 
     /// <summary>
@@ -94,79 +92,6 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
     }
 
     /// <summary>
-    /// Parses the privacy agent JSON payload into the minimal filter result shape.
-    /// </summary>
-    private static FilterPrivacyPayload? TryParsePrivacyPayload(string response)
-    {
-        if (!TryParseRoot(response, out var root))
-        {
-            return null;
-        }
-
-        if (!root.TryGetProperty("is_private", out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            return null;
-        }
-
-        bool isPrivate = value.GetBoolean();
-        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
-            ? reasonValue.GetString()?.Trim()
-            : null;
-        return new FilterPrivacyPayload(isPrivate, reason);
-    }
-
-    /// <summary>
-    /// Parses the importance agent JSON payload into the minimal filter result shape.
-    /// </summary>
-    private static FilterImportancePayload? TryParseImportancePayload(string response)
-    {
-        if (!TryParseRoot(response, out var root))
-        {
-            return null;
-        }
-
-        if (!root.TryGetProperty("is_important", out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            return null;
-        }
-
-        bool isImportant = value.GetBoolean();
-        string? reason = root.TryGetProperty("reason", out var reasonValue) && reasonValue.ValueKind == JsonValueKind.String
-            ? reasonValue.GetString()?.Trim()
-            : null;
-        return new FilterImportancePayload(isImportant, reason);
-    }
-
-    /// <summary>
-    /// Extracts a JSON root object from a raw agent response, including fenced-code responses.
-    /// </summary>
-    private static bool TryParseRoot(string response, out JsonElement root)
-    {
-        root = default;
-        string trimmed = response.Trim();
-        if (trimmed.StartsWith("```", StringComparison.Ordinal))
-        {
-            string[] chunks = trimmed.Split("```", StringSplitOptions.RemoveEmptyEntries);
-            trimmed = chunks.Length == 0 ? trimmed : chunks[0];
-            if (trimmed.StartsWith("json", StringComparison.OrdinalIgnoreCase))
-            {
-                trimmed = trimmed[4..].Trim();
-            }
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(trimmed);
-            root = document.RootElement.Clone();
-            return root.ValueKind == JsonValueKind.Object;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
     /// Disposes a lazily created agent only when its construction has completed successfully.
     /// </summary>
     private static void DisposeAgent(Lazy<Task<AIAgent>> agentLazy)
@@ -177,7 +102,4 @@ public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServ
         }
     }
 
-    private sealed record FilterPrivacyPayload(bool IsPrivate, string? Reason);
-
-    private sealed record FilterImportancePayload(bool IsImportant, string? Reason);
 }

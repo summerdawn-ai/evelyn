@@ -13,9 +13,10 @@ public sealed class ContactResponseParserTests
     [InlineData("\"text\"")]
     public void TryParse_WithInvalidPayload_ReturnsNull(string response)
     {
-        Assert.Null(ContactResponseParser.TryParseEnrichmentResult(response));
-        Assert.Null(ContactResponseParser.TryParseRollupPatch(response));
-        Assert.Null(ContactResponseParser.TryParseAttributionDecision(response));
+        Assert.Null(ContactResponseParser.TryParseEnrichmentResponse(response));
+        Assert.Null(ContactResponseParser.TryParseRollupResponse(response));
+        Assert.Null(ContactResponseParser.TryParseAttributionResponse(response));
+        Assert.Null(ContactResponseParser.TryParseDeduplicationResponse(response));
     }
 
     [Fact]
@@ -55,7 +56,7 @@ public sealed class ContactResponseParserTests
             }
             """;
 
-        var result = ContactResponseParser.TryParseEnrichmentResult(response);
+        var result = ContactResponseParser.TryParseEnrichmentResponse(response);
 
         Assert.NotNull(result);
         Assert.Equal("Alice Example", result!.Contact.DisplayName);
@@ -104,7 +105,7 @@ public sealed class ContactResponseParserTests
             }
             """;
 
-        var result = ContactResponseParser.TryParseEnrichmentResult(response);
+        var result = ContactResponseParser.TryParseEnrichmentResponse(response);
 
         Assert.NotNull(result);
         Assert.Collection(
@@ -122,5 +123,17 @@ public sealed class ContactResponseParserTests
                 Assert.Equal("about", attribute.Relation);
             });
         Assert.Empty(result.Notes);
+    }
+
+    [Fact]
+    public void TryParseDeduplicationResponse_WithValidPayload_ReturnsDecision()
+    {
+        var result = ContactResponseParser.TryParseDeduplicationResponse(
+            """{"action":"attach","targetContactId":"contact-1","reason":"Same person"}""");
+
+        Assert.NotNull(result);
+        Assert.Equal(ContactDeduplicationAction.Attach, result!.Action);
+        Assert.Equal("contact-1", result.TargetContactId);
+        Assert.Equal("Same person", result.Reason);
     }
 }

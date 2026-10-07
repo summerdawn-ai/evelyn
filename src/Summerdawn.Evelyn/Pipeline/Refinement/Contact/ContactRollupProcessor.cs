@@ -18,8 +18,8 @@ public sealed class ContactRollupProcessor(IAIAgentFactory factory, IServiceProv
     {
         string rollupPrompt = promptBuilder.BuildRollupPrompt(context);
         var agent = await agentLazy.Value;
-        string response = (await agent.RunAsync(rollupPrompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var result = ContactResponseParser.TryParseRollupPatch(response);
+        var response = await agent.RunAsync(rollupPrompt, cancellationToken: cancellationToken);
+        var result = ContactResponseParser.TryParseRollupResponse(response.Text ?? string.Empty);
         if (result is null)
         {
             logger.LogWarning("Failed to parse contact rollup payload for contact {ContactId}.", context.Contact.Id);

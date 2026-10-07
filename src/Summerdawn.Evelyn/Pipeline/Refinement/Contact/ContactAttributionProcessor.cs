@@ -18,8 +18,8 @@ public sealed class ContactAttributionProcessor(IAIAgentFactory factory, IServic
     {
         string prompt = promptBuilder.BuildAttributionPrompt(context);
         var agent = await agentLazy.Value;
-        string response = (await agent.RunAsync(prompt, cancellationToken: cancellationToken)).Text ?? string.Empty;
-        var result = ContactResponseParser.TryParseAttributionDecision(response);
+        var response = await agent.RunAsync(prompt, cancellationToken: cancellationToken);
+        var result = ContactResponseParser.TryParseAttributionResponse(response.Text ?? string.Empty);
         if (result is null)
         {
             logger.LogWarning("Failed to parse contact attribution payload for contact {ContactId}.", context.Contact.Id);

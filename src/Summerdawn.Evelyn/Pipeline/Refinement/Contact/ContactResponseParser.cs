@@ -14,7 +14,7 @@ internal static class ContactResponseParser
     /// <summary>
     /// Parses a raw contact-enrichment response into the expected desired-state contract.
     /// </summary>
-    public static ContactEnrichmentResult? TryParseEnrichmentResult(string response)
+    public static ContactEnrichmentResult? TryParseEnrichmentResponse(string response)
     {
         string trimmed = StripCodeFence(response);
 
@@ -48,7 +48,7 @@ internal static class ContactResponseParser
     /// <summary>
     /// Parses a raw contact-rollup response into the expected patch contract.
     /// </summary>
-    public static ContactRollupPatch? TryParseRollupPatch(string response)
+    public static ContactRollupPatch? TryParseRollupResponse(string response)
     {
         string trimmed = StripCodeFence(response);
 
@@ -78,7 +78,7 @@ internal static class ContactResponseParser
     /// <summary>
     /// Parses a raw contact-attribution response into the expected decision contract.
     /// </summary>
-    public static ContactAttributionDecision? TryParseAttributionDecision(string response)
+    public static ContactAttributionDecision? TryParseAttributionResponse(string response)
     {
         string trimmed = StripCodeFence(response);
 
@@ -101,6 +101,38 @@ internal static class ContactResponseParser
             }
 
             return new ContactAttributionDecision(interactionId, confidence, evidence);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Parses a raw contact-deduplication response into the expected action-and-target-id contract.
+    /// </summary>
+    public static ContactDeduplicationDecision? TryParseDeduplicationResponse(string response)
+    {
+        string trimmed = StripCodeFence(response);
+
+        try
+        {
+            using var document = JsonDocument.Parse(trimmed);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            string? actionValue = ReadOptionalString(root, "action");
+            if (!TryParseDeduplicationAction(actionValue, out var action))
+            {
+                return null;
+            }
+
+            string? targetContactId = NormalizeNull(ReadOptionalString(root, "targetContactId"));
+            string? reason = NormalizeNull(ReadOptionalString(root, "reason"));
+            return new ContactDeduplicationDecision(action, targetContactId, reason);
         }
         catch (JsonException)
         {
@@ -284,6 +316,28 @@ internal static class ContactResponseParser
     }
 
     private static string? NormalizeNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static bool TryParseDeduplicationAction(string? value, out ContactDeduplicationAction action)
+    {
+        switch (value?.Trim().ToLowerInvariant())
+        {
+            case "attach":
+                action = ContactDeduplicationAction.Attach;
+                return true;
+            case "promote":
+                action = ContactDeduplicationAction.Promote;
+                return true;
+            case "skip":
+                action = ContactDeduplicationAction.Skip;
+                return true;
+            case "delete":
+                action = ContactDeduplicationAction.Delete;
+                return true;
+            default:
+                action = default;
+                return false;
+        }
+    }
 
     private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
         $"{type}|{(NormalizeWhitespace(relation) ?? string.Empty).ToLowerInvariant()}|{(NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant()}";
