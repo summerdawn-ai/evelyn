@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 
@@ -24,13 +25,18 @@ public sealed class ChatClientFactoryTests
         services.AddHttpClient("agents-first").ConfigurePrimaryHttpMessageHandler(() => failingHandler)
             .AddStandardResilienceHandler(options =>
             {
-                options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync;
+                options.Retry.ShouldRetryAfterHeader = false;
+                options.Retry.Delay = TimeSpan.FromMilliseconds(1);
                 options.Retry.MaxRetryAttempts = 1;
                 options.CircuitBreaker.MinimumThroughput = 2;
                 options.CircuitBreaker.FailureRatio = 0.5;
             });
         services.AddHttpClient("agents-second").ConfigurePrimaryHttpMessageHandler(() => healthyHandler)
-            .AddStandardResilienceHandler(options => options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync);
+            .AddStandardResilienceHandler(options =>
+            {
+                options.Retry.ShouldRetryAfterHeader = false;
+                options.Retry.Delay = TimeSpan.FromMilliseconds(1);
+            });
         using var provider = services.BuildServiceProvider();
         using var factory = new ChatClientFactory(Options.Create(new AgentOptions
         {
@@ -70,7 +76,8 @@ public sealed class ChatClientFactoryTests
             .AddStandardResilienceHandler(options =>
             {
                 options.Retry.MaxRetryAttempts = 1;
-                options.Retry.DelayGenerator = RetryAfterDelayGenerator.GenerateAsync;
+                options.Retry.ShouldRetryAfterHeader = false;
+                options.Retry.Delay = TimeSpan.FromMilliseconds(1);
             });
         using var provider = services.BuildServiceProvider();
         using var factory = new ChatClientFactory(Options.Create(new AgentOptions
@@ -106,6 +113,8 @@ public sealed class ChatClientFactoryTests
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
+        var timeProvider = new FastRetryTimeProvider();
+        services.AddSingleton<TimeProvider>(timeProvider);
         services.AddEvelynServices(configuration);
         services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);
         using var provider = services.BuildServiceProvider();
@@ -127,18 +136,83 @@ public sealed class ChatClientFactoryTests
 
         Assert.Equal("OK", response.Text);
         Assert.Equal(127, handler.Calls);
+        Assert.Equal(120, timeProvider.RetryTimerCount);
+    }
+
+    [Theory]
+    [InlineData(AgentProviderType.Chat, "Retry-After", "0")]
+    [InlineData(AgentProviderType.Chat, "Retry-After", "300")]
+    [InlineData(AgentProviderType.Chat, "retry-after-ms", "150")]
+    [InlineData(AgentProviderType.Responses, "Retry-After", "0")]
+    [InlineData(AgentProviderType.Responses, "Retry-After", "300")]
+    [InlineData(AgentProviderType.Responses, "x-ms-retry-after-ms", "150")]
+    public async Task CreateChatClient_ProductionPolicyIgnoresRetryHeadersAndBacksOff(AgentProviderType type, string retryHeader, string retryValue)
+    {
+        using var handler = new ModelHandler(type) { RateLimitedCalls = 3, RetryHeader = retryHeader, RetryValue = retryValue };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Agents:Types:Pipeline:Provider"] = "test",
+            ["Evelyn:Agents:Types:Pipeline:Model"] = "test-model",
+            ["Evelyn:Agents:Providers:test:Type"] = type.ToString(),
+            ["Evelyn:Agents:Providers:test:BaseUrl"] = "https://example.invalid",
+            ["Evelyn:Agents:Providers:test:ApiKey"] = "test-key",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+        services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);
+        using var provider = services.BuildServiceProvider();
+        using var httpClient = provider.GetRequiredService<IHttpClientFactory>().CreateClient("agents-test");
+        Assert.Equal(Timeout.InfiniteTimeSpan, httpClient.Timeout);
+        using var client = provider.GetRequiredService<ChatClientFactory>().CreateChatClient(AgentType.Pipeline, "test-model");
+        ChatMessage[] messages = [new(ChatRole.User, "Synthetic question")];
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        var stopwatch = Stopwatch.StartNew();
+        var response = await client.GetResponseAsync(messages, cancellationToken: cancellation.Token);
+
+        Assert.Equal("OK", response.Text);
+        Assert.Equal(4, handler.Calls);
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromSeconds(5), $"Three retries took only {stopwatch.Elapsed}.");
+    }
+
+    private sealed class FastRetryTimeProvider : TimeProvider
+    {
+        private int retryTimerCount;
+
+        public int RetryTimerCount => retryTimerCount;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            // Timeout timers start disabled and are armed through Change; keep those unchanged.
+            if (dueTime != Timeout.InfiniteTimeSpan)
+            {
+                Interlocked.Increment(ref retryTimerCount);
+                dueTime = TimeSpan.FromMilliseconds(1);
+            }
+
+            return new Timer(callback, state, dueTime, period);
+        }
     }
 
     private sealed class ModelHandler(AgentProviderType type) : HttpMessageHandler
     {
-        public int Calls { get; private set; }
+        private int calls;
+
+        public int Calls => calls;
         public bool AlwaysRateLimited { get; set; }
+        public int RateLimitedCalls { get; set; } = 1;
+        public int RetryAfterMilliseconds { get; set; }
+        public long RateLimitedUntil { get; set; }
+        public string RetryHeader { get; set; } = "x-ms-retry-after-ms";
+        public string? RetryValue { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Calls++;
-            var response = new HttpResponseMessage(Calls == 1 || AlwaysRateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK);
-            response.Headers.TryAddWithoutValidation("x-ms-retry-after-ms", "0");
+            int currentCall = Interlocked.Increment(ref calls);
+            bool rateLimited = currentCall <= RateLimitedCalls || AlwaysRateLimited || Stopwatch.GetTimestamp() < RateLimitedUntil;
+            var response = new HttpResponseMessage(rateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK);
+            response.Headers.TryAddWithoutValidation(RetryHeader, RetryValue ?? RetryAfterMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
             string json = response.StatusCode == HttpStatusCode.TooManyRequests
                 ? """{"error":{"code":"rate_limit_exceeded","message":"Synthetic quota failure"}}"""
                 : type == AgentProviderType.Chat
