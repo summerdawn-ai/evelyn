@@ -19,7 +19,8 @@ internal sealed class InitCommand : ServerCommandBase
     /// <summary>
     /// Gets or sets settings files to load during initialization without using local application-data settings.
     /// </summary>
-    [CliOption(Required = false, Description = "Settings files, applied in argument order. Should not be needed for init.", AllowMultipleArgumentsPerToken = true)]
+    [CliOption(Required = false, Description = "Settings files, applied in argument order. Should not be needed for init.",
+        AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
     public new string[] Settings { get; set; } = [];
 
     /// <summary>
