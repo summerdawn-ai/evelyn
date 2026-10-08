@@ -100,17 +100,17 @@ Produces the desired objective contact state from derived contact data, source-b
 **Key:** `contact-deduplication`  
 **Type:** `Pipeline`  
 **Instructions:** [`contact-deduplication-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-deduplication-instructions.md)  
-**Tools:** `query_database_pipeline`  
+**Tools:** `query_database_deduplication`
 **Include Detailed Tool Errors:** True
 
-Decides whether one unresolved identity should attach to an existing contact, promote into a new contact, remain unresolved, or be deleted. The pipeline query description contains the constrained schema and matching guidance needed for this decision.
+Decides whether one unresolved identity should attach to an existing contact, promote into a new contact, remain unresolved, or be deleted. Its query description states that source `Participation` has no `ContactId`; contact ids are read from `ContactIdentity`.
 
 ### Contact Attribution
 
 **Key:** `contact-attribution`  
 **Type:** `Pipeline`  
 **Instructions:** [`contact-attribution-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-attribution-instructions.md)  
-**Tools:** `query_database_pipeline`  
+**Tools:** `query_database_attribution`
 **Include Detailed Tool Errors:** True
 
 Infers one likely first calendar-event interaction for an eligible LinkedIn contact. Deterministic guardrails select the contact and candidate window; the agent makes only the fuzzy choice among the complete current candidate set or abstains.
@@ -142,13 +142,22 @@ For query tools, anonymization middleware strips raw SQL arguments and JSON resu
 
 Provides the assistant with broad relationship-intelligence queries against the derived SQLite database. It accepts exactly one read-only `SELECT` statement or CTE and returns a JSON array of row objects.
 
-#### Query Database Pipeline
+#### Query Database Deduplication
 
-**Name:** `query_database_pipeline`  
-**Description:** [`query-database-pipeline-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-pipeline-description.md)  
+**Name:** `query_database_deduplication`
+**Description:** [`query-database-deduplication-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-deduplication-description.md)
 **Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
 
-Provides the deduplication and attribution agents with a narrow pipeline-oriented schema and query guidance. It shares the same read-only SQL executor but does not contain owner-facing relationship-query examples.
+Provides the contact-deduplication agent with the base-table schema and explicit guidance that source `Participation` has no `ContactId` column. It uses the shared read-only SQL executor.
+
+#### Query Database Attribution
+
+**Configuration Key:** `query_database_attribution`
+**Name:** `query_database_attribution`
+**Description:** [`query-database-attribution-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-attribution-description.md)
+**Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
+
+Provides contact attribution with a separate description based on the visible `InteractionForQuery` and resolved `ParticipationForQuery` views.
 
 #### Query Database Federation
 

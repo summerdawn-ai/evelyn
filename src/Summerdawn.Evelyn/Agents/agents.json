@@ -63,7 +63,7 @@
       "Type": "Pipeline",
       "Description": "Decides whether a contact candidate should merge into another contact, be promoted, or be deleted",
       "InstructionsFile": "Instructions/contact-deduplication-instructions.md",
-      "Tools": [ "query_database_pipeline" ],
+      "Tools": [ "query_database_deduplication" ],
       "IncludeDetailedToolErrors": true
     },
     {
@@ -71,7 +71,7 @@
       "Type": "Pipeline",
       "Description": "Infers one likely first calendar-event interaction for a LinkedIn contact when deterministic guardrails allow it",
       "InstructionsFile": "Instructions/contact-attribution-instructions.md",
-      "Tools": [ "query_database_pipeline" ],
+      "Tools": [ "query_database_attribution" ],
       "IncludeDetailedToolErrors": true
     },
     {

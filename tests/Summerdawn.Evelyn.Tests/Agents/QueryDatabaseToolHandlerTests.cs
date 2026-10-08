@@ -39,7 +39,8 @@ public sealed class QueryDatabaseToolHandlerTests
 
     [Theory]
     [InlineData("query_database")]
-    [InlineData("query_database_pipeline")]
+    [InlineData("query_database_deduplication")]
+    [InlineData("query_database_attribution")]
     [InlineData("query_database_federation")]
     public async Task QueryDatabase_Variants_ReturnRows(string toolName)
     {
@@ -73,7 +74,7 @@ public sealed class QueryDatabaseToolHandlerTests
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var function = CreateTool(dbContext, "query_database_pipeline");
+        var function = CreateTool(dbContext, "query_database_deduplication");
         var innerClient = new QueryRetryChatClient();
         var chatClient = new FunctionInvokingChatClient(innerClient)
         {
@@ -95,17 +96,19 @@ public sealed class QueryDatabaseToolHandlerTests
         Assert.Contains("\"n\":1", successfulResult.Result?.ToString());
     }
 
-    [Fact]
-    public void QueryDatabaseAnonymization_PreservesToolNameAndClearsArguments()
+    [Theory]
+    [InlineData("query_database_deduplication")]
+    [InlineData("query_database_attribution")]
+    public void QueryDatabaseAnonymization_PreservesToolNameAndClearsArguments(string toolName)
     {
         var functionCall = new FunctionCallContent(
             "call-1",
-            "query_database_pipeline",
+            toolName,
             new Dictionary<string, object?> { ["query"] = "SELECT 1" });
 
         var anonymized = Assert.IsType<FunctionCallContent>(QueryDatabaseToolHandler.Anonymize(functionCall));
 
-        Assert.Equal("query_database_pipeline", anonymized.Name);
+        Assert.Equal(toolName, anonymized.Name);
         Assert.NotNull(anonymized.Arguments);
         Assert.Empty(anonymized.Arguments);
     }
@@ -148,12 +151,12 @@ public sealed class QueryDatabaseToolHandlerTests
             {
                 1 => new ChatMessage(ChatRole.Assistant,
                 [
-                    new FunctionCallContent("call-1", "query_database_pipeline",
+                    new FunctionCallContent("call-1", "query_database_deduplication",
                         new Dictionary<string, object?> { ["query"] = "SELECT private_column FROM Contact" })
                 ]),
                 2 => new ChatMessage(ChatRole.Assistant,
                 [
-                    new FunctionCallContent("call-2", "query_database_pipeline",
+                    new FunctionCallContent("call-2", "query_database_deduplication",
                         new Dictionary<string, object?> { ["query"] = "SELECT 1 AS n" })
                 ]),
                 _ => new ChatMessage(ChatRole.Assistant, "Query completed."),

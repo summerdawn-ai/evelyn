@@ -26,10 +26,16 @@ internal static class QueryDatabaseToolHandler
         Create(services, "query_database", "query-database-description.md");
 
     /// <summary>
-    /// Creates the pipeline database query function.
+    /// Creates the contact-deduplication database query function.
     /// </summary>
-    internal static AIFunction CreatePipeline(IServiceProvider services) =>
-        Create(services, "query_database_pipeline", "query-database-pipeline-description.md");
+    internal static AIFunction CreateDeduplication(IServiceProvider services) =>
+        Create(services, "query_database_deduplication", "query-database-deduplication-description.md");
+
+    /// <summary>
+    /// Creates the contact-attribution database query function.
+    /// </summary>
+    internal static AIFunction CreateAttribution(IServiceProvider services) =>
+        Create(services, "query_database_attribution", "query-database-attribution-description.md");
 
     /// <summary>
     /// Creates the federation database query function.
@@ -40,7 +46,7 @@ internal static class QueryDatabaseToolHandler
     private static AIFunction Create(IServiceProvider services, string toolName, string descriptionFileName)
     {
         var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynDerivedDbContext>>();
-        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(nameof(QueryDatabaseToolHandler)) ?? NullLogger.Instance;
+        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(QueryDatabaseToolHandler).FullName!) ?? NullLogger.Instance;
 
         async Task<string> QueryDatabase(string query, CancellationToken cancellationToken)
         {

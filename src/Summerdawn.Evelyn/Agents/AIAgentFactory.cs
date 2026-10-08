@@ -33,7 +33,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["query_database"] = QueryDatabaseToolHandler.CreateAssistant,
-            ["query_database_pipeline"] = QueryDatabaseToolHandler.CreatePipeline,
+            ["query_database_deduplication"] = QueryDatabaseToolHandler.CreateDeduplication,
+            ["query_database_attribution"] = QueryDatabaseToolHandler.CreateAttribution,
             ["query_database_federation"] = QueryDatabaseToolHandler.CreateFederation,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
             ["list_federation_peers"] = FederationToolHandler.CreateListPeers,

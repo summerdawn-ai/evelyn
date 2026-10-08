@@ -35,10 +35,12 @@ public sealed class ToolActivityAnonymizationMiddlewareTests
         Assert.Equal("Question", Assert.Single(inner.InputMessages).Text);
     }
 
-    [Fact]
-    public async Task RunAsync_AnonymizesToolCallsAndResultsWithoutDroppingResponseMetadata()
+    [Theory]
+    [InlineData("query_database_deduplication")]
+    [InlineData("query_database_attribution")]
+    public async Task RunAsync_AnonymizesToolCallsAndResultsWithoutDroppingResponseMetadata(string toolName)
     {
-        var call = new FunctionCallContent("call-1", "query_database_pipeline", new Dictionary<string, object?> { ["query"] = "private SQL" });
+        var call = new FunctionCallContent("call-1", toolName, new Dictionary<string, object?> { ["query"] = "private SQL" });
         var result = new FunctionResultContent("call-1", "private rows");
         var expected = new AgentResponse(
         [
