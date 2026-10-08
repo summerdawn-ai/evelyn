@@ -39,4 +39,9 @@ internal sealed record AgentConfig
     /// Gets the keys of tools available to the agent.
     /// </summary>
     public required string[] Tools { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether tool errors include detailed exception messages.
+    /// </summary>
+    public bool IncludeDetailedToolErrors { get; init; }
 }

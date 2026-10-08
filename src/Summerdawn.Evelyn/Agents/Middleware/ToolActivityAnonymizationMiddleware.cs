@@ -24,7 +24,8 @@ internal static class ToolActivityAnonymizationMiddleware
         new Dictionary<string, Func<AIContent, AIContent>>(StringComparer.OrdinalIgnoreCase)
         {
             ["query_database"] = QueryDatabaseToolHandler.Anonymize,
-            ["query_database_pipeline"] = QueryDatabaseToolHandler.Anonymize,
+            ["query_database_deduplication"] = QueryDatabaseToolHandler.Anonymize,
+            ["query_database_attribution"] = QueryDatabaseToolHandler.Anonymize,
             ["query_database_federation"] = QueryDatabaseToolHandler.Anonymize,
         };
 

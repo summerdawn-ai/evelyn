@@ -20,7 +20,8 @@ Model selection is configured separately through `Evelyn:Agents:Types`. See the 
 **Key:** `assistant`  
 **Type:** `Interactive`  
 **Instructions:** [`assistant-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/assistant-instructions.md)  
-**Tools:** `query_database`, `ask_another_agent`, `list_federation_peers`, `list_federation_grants`, `create_federation_grant`, `update_federation_grant`, `delete_federation_grant`
+**Tools:** `query_database`, `ask_another_agent`, `list_federation_peers`, `list_federation_grants`, `create_federation_grant`, `update_federation_grant`, `delete_federation_grant`  
+**Include Detailed Tool Errors:** False
 
 Answers natural-language questions about the owner's relationship history and contact network. It can use the owner's database, ask configured external peers within their approved policies, and manage inbound sharing grants. Peer names and policies are supplied through a fresh runtime system message.
 
@@ -31,7 +32,8 @@ The assistant returns self-contained natural-language answers. Dashboard tool ac
 **Key:** `federation`  
 **Type:** `Interactive`  
 **Instructions:** [`federation-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/federation-instructions.md)  
-**Tools:** `query_database_federation`
+**Tools:** `query_database_federation`  
+**Include Detailed Tool Errors:** False
 
 Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the assistant, so external callers cannot reach the internal toolset. The authenticated caller's approved grant is supplied in a fresh runtime system message.
 
@@ -98,16 +100,18 @@ Produces the desired objective contact state from derived contact data, source-b
 **Key:** `contact-deduplication`  
 **Type:** `Pipeline`  
 **Instructions:** [`contact-deduplication-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-deduplication-instructions.md)  
-**Tools:** `query_database_pipeline`
+**Tools:** `query_database_deduplication`
+**Include Detailed Tool Errors:** True
 
-Decides whether one unresolved identity should attach to an existing contact, promote into a new contact, remain unresolved, or be deleted. The pipeline query description contains the constrained schema and matching guidance needed for this decision.
+Decides whether one unresolved identity should attach to an existing contact, promote into a new contact, remain unresolved, or be deleted. Its query description states that source `Participation` has no `ContactId`; contact ids are read from `ContactIdentity`.
 
 ### Contact Attribution
 
 **Key:** `contact-attribution`  
 **Type:** `Pipeline`  
 **Instructions:** [`contact-attribution-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-attribution-instructions.md)  
-**Tools:** `query_database_pipeline`
+**Tools:** `query_database_attribution`
+**Include Detailed Tool Errors:** True
 
 Infers one likely first calendar-event interaction for an eligible LinkedIn contact. Deterministic guardrails select the contact and candidate window; the agent makes only the fuzzy choice among the complete current candidate set or abstains.
 
@@ -124,6 +128,8 @@ Applies interaction-derived relationship-history patches and add-only contact at
 
 Tool descriptions are embedded Markdown resources stored beside the tool handlers under [`Agents/Tools/Descriptions`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions). They own tool-specific schemas, conventions, examples, and output guidance, while agent instructions contain role, behavior, and cross-capability policy. Tool results remain structured data, and the dashboard owns localized tool-activity rendering.
 
+If a tool call fails, the calling agent receives an error response and is allowed to try again. Whether the error response is generic or includes details about the failure is configurable per agent.
+
 For query tools, anonymization middleware strips raw SQL arguments and JSON result payloads before the tool calls are streamed to the client. This is a presentation convenience, not a security boundary.
 
 ### Query
@@ -136,13 +142,22 @@ For query tools, anonymization middleware strips raw SQL arguments and JSON resu
 
 Provides the assistant with broad relationship-intelligence queries against the derived SQLite database. It accepts exactly one read-only `SELECT` statement or CTE and returns a JSON array of row objects.
 
-#### Query Database Pipeline
+#### Query Database Deduplication
 
-**Name:** `query_database_pipeline`  
-**Description:** [`query-database-pipeline-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-pipeline-description.md)  
+**Name:** `query_database_deduplication`
+**Description:** [`query-database-deduplication-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-deduplication-description.md)
 **Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
 
-Provides the deduplication and attribution agents with a narrow pipeline-oriented schema and query guidance. It shares the same read-only SQL executor but does not contain owner-facing relationship-query examples.
+Provides the contact-deduplication agent with the base-table schema and explicit guidance that source `Participation` has no `ContactId` column. It uses the shared read-only SQL executor.
+
+#### Query Database Attribution
+
+**Configuration Key:** `query_database_attribution`
+**Name:** `query_database_attribution`
+**Description:** [`query-database-attribution-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-attribution-description.md)
+**Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
+
+Provides contact attribution with a separate description based on the visible `InteractionForQuery` and resolved `ParticipationForQuery` views.
 
 #### Query Database Federation
 

@@ -96,3 +96,4 @@ This is the append-only record of durable repository-specific decisions. Add a n
 | 2026-10-05 | Pipeline | Error Handling | Throw exceptions on errors rather than adding error flags to every result or response type, keeping data contracts focused on their purpose. |
 | 2026-10-07 | Pipeline | Resilience | Disable circuit breaker policy for agent providers because throttling opens it and short-circuits recovery from 429 responses. |
 | 2026-10-07 | Pipeline | Resilience | Ignore retry-after headers for agent providers because they override exponential backoff and result in repeated fast 429 responses and retry exhaustion; stick with plain exponential backoff instead. |
+| 2026-10-08 | Agents | Query Tool | Don't stop query tool from throwing exceptions for invalid SQL even though they cause Error log entries,  improve tool instructions to prevent invalid SQL and enable detailed errors so agents can correct failed queries. |

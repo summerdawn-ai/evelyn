@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents.Middleware;
 using Summerdawn.Evelyn.Agents.Tools;
@@ -32,7 +33,8 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["query_database"] = QueryDatabaseToolHandler.CreateAssistant,
-            ["query_database_pipeline"] = QueryDatabaseToolHandler.CreatePipeline,
+            ["query_database_deduplication"] = QueryDatabaseToolHandler.CreateDeduplication,
+            ["query_database_attribution"] = QueryDatabaseToolHandler.CreateAttribution,
             ["query_database_federation"] = QueryDatabaseToolHandler.CreateFederation,
             ["ask_another_agent"] = AskAnotherAgentToolHandler.Create,
             ["list_federation_peers"] = FederationToolHandler.CreateListPeers,
@@ -79,8 +81,15 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
         var typeConfig = agentOptions.Value.Types[config.Type];
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
-        // The framework sends handled tool exceptions back to the model so it can retry,
-        // but logs each failed attempt at Error.
+        // Enable detailed tool errors for specific (pipeline) agents, otherwise the agents only receive 
+        // "Error: Function failed", which is not very useful for e.g. invalid SQL during database queries.
+        // The framework logs failed tool call attempts at Error either way, but allows the agent to try 
+        // again a limited number of times.
+        chatClient = new FunctionInvokingChatClient(chatClient, scopedServices.GetService<ILoggerFactory>(), scopedServices)
+        {
+            IncludeDetailedErrors = config.IncludeDetailedToolErrors
+        };
+
         AIAgent agent = new ChatClientAgent(
             chatClient,
             new ChatClientAgentOptions

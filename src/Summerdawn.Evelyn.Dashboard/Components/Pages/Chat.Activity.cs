@@ -326,7 +326,8 @@ public partial class Chat
     }
 
     private static bool IsQueryDatabaseTool(string? toolCallName) => toolCallName is "query_database"
-        or "query_database_pipeline"
+        or "query_database_deduplication"
+        or "query_database_attribution"
         or "query_database_federation";
 
     private static bool IsFederationTool(string? toolCallName) => toolCallName is "list_federation_peers"
