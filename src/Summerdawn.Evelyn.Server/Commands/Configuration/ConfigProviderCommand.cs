@@ -59,8 +59,9 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets credential properties for a Foundry project provider.
         /// </summary>
-        [CliOption(Required = false, Description = "Credential properties for a Foundry project provider as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
-        public string[]? Credential { get; set; }
+        [CliOption(Required = false, Description = "Credential properties for a Foundry project provider as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+        public string[] Credential { get; set; } = [];
 
         /// <summary>
         /// Gets or sets the maximum concurrent provider sessions.
@@ -102,8 +103,9 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets replacement Foundry credential properties.
         /// </summary>
-        [CliOption(Required = false, Description = "New set of credential properties for a Foundry project provider as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
-        public string[]? Credential { get; set; }
+        [CliOption(Required = false, Description = "New set of credential properties for a Foundry project provider as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+        public string[] Credential { get; set; } = [];
 
         /// <summary>
         /// Gets or sets the replacement concurrency limit.

@@ -46,7 +46,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         {
             var providers = Object(root, "Evelyn", "Agents", "Providers");
             var provider = RequiredObject(providers, name, "provider");
-            RequireUpdate(type, baseUrl, apiKey, credential, maxConcurrentSessions);
+            RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null, maxConcurrentSessions);
             if (type is not null)
             {
                 provider["Type"] = ProviderType(type);
@@ -169,19 +169,22 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// </summary>
     internal Task UpdateUserAsync(string path, string[]? emailAddresses, string[]? names, string[]? profileUrls, CancellationToken cancellationToken) => MutateAsync(path, root =>
     {
-        RequireUpdate(emailAddresses, names, profileUrls);
+        RequireUpdate(
+            emailAddresses is { Length: > 0 } ? emailAddresses : null,
+            names is { Length: > 0 } ? names : null,
+            profileUrls is { Length: > 0 } ? profileUrls : null);
         var user = Object(root, "Evelyn", "User");
-        if (emailAddresses is not null)
+        if (emailAddresses is { Length: > 0 })
         {
             user["EmailAddresses"] = Array(emailAddresses);
         }
 
-        if (names is not null)
+        if (names is { Length: > 0 })
         {
             user["Names"] = Array(names);
         }
 
-        if (profileUrls is not null)
+        if (profileUrls is { Length: > 0 })
         {
             user["ProfileUrls"] = Array(profileUrls);
         }
@@ -351,13 +354,13 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     private static JsonObject? CreateFilter<TResource>(string[]? resources, string? interactionMaxAge)
         where TResource : struct, Enum
     {
-        if (resources is null && interactionMaxAge is null)
+        if (resources is not { Length: > 0 } && interactionMaxAge is null)
         {
             return null;
         }
 
         JsonObject filter = [];
-        if (resources is not null)
+        if (resources is { Length: > 0 })
         {
             filter["Resources"] = ParseResources<TResource>(resources);
         }

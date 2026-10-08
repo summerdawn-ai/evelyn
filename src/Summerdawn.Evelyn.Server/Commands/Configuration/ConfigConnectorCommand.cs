@@ -46,15 +46,16 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = true, Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
+            [CliOption(Required = true, Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Credential { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the Microsoft resources to import.
             /// </summary>
             [CliOption(Required = false, Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.",
-                AllowMultipleArgumentsPerToken = true)]
-            public string[]? Resources { get; set; }
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Resources { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
@@ -85,8 +86,8 @@ internal sealed class ConfigConnectorCommand
             /// Gets or sets the LinkedIn resources to import.
             /// </summary>
             [CliOption(Required = false, Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
-                AllowMultipleArgumentsPerToken = true)]
-            public string[]? Resources { get; set; }
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Resources { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
@@ -140,14 +141,16 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets replacement Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = false, Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.", AllowMultipleArgumentsPerToken = true)]
-            public string[]? Credential { get; set; }
+            [CliOption(Required = false, Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Credential { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the Microsoft resources to import.
             /// </summary>
-            [CliOption(Required = false, Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.", AllowMultipleArgumentsPerToken = true)]
-            public string[]? Resources { get; set; }
+            [CliOption(Required = false, Description = "Resources to import: Contacts, Email, and/or Calendar. Use All to select every resource and None to select none.",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Resources { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
@@ -178,8 +181,8 @@ internal sealed class ConfigConnectorCommand
             /// Gets or sets the LinkedIn resources to import.
             /// </summary>
             [CliOption(Required = false, Description = "Resources to import: Connections and/or Inbox. Use All to select every resource and None to select none.",
-                AllowMultipleArgumentsPerToken = true)]
-            public string[]? Resources { get; set; }
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Resources { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the maximum age of imported interactions.
