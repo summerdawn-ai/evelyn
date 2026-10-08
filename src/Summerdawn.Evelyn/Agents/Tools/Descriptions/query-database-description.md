@@ -2,7 +2,9 @@ Query the local Evelyn derived SQLite database for the owner's relationship inte
 
 The `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Use several small queries when the question has independent parts or when a first lookup needs verification.
 
-Only query user-visible data. Use `InteractionForQuery` for interactions and `ParticipationForQuery` for contact/interactions joins. Do not use source or maintenance fields unless the user asks about provenance or timestamps.
+If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
+
+Only query user-visible data. Do not use source or maintenance fields unless the user asks about provenance or timestamps.
 
 ## Queryable Tables
 

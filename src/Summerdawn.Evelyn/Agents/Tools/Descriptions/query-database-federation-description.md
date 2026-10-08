@@ -2,6 +2,8 @@ Query the derived SQLite database for the current external caller's federation q
 
 The `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Use several small queries when needed, and query only for the caller's current question rather than bulk-exporting data.
 
+If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
+
 The caller's approved federation grant and policy are supplied in separate runtime instructions. The policy is an agent-level instruction for deciding what to request and what to disclose; this tool currently shares the same read-only query executor as the other query capabilities.
 
 ## Queryable Tables
