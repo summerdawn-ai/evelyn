@@ -179,5 +179,48 @@ public sealed class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsType<ClientSecretCredential>(provider.GetRequiredService<TokenCredential>());
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<MicrosoftAuthenticationSession>());
+    }
+
+    [Theory]
+    [InlineData("InteractiveLoginCredential")]
+    [InlineData("interactivelogincredential")]
+    public void AddEvelynServices_RegistersInteractiveLoginCredentialOnlyForMicrosoft(string credentialType)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Connectors:Microsoft:UserId"] = "user@example.com",
+            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = credentialType,
+            ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "cfd41d5c-3902-4a98-8d74-f6a548a16270",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<InteractiveLoginCredential>(provider.GetRequiredService<TokenCredential>());
+        Assert.Same(provider.GetRequiredService<InteractiveLoginCredential>(), provider.GetRequiredService<TokenCredential>());
+    }
+
+    [Theory]
+    [InlineData(null, "cfd41d5c-3902-4a98-8d74-f6a548a16270")]
+    [InlineData("user@example.com", null)]
+    [InlineData("user@example.com", "invalid-client-id")]
+    public void AddEvelynServices_InteractiveLoginCredentialRejectsIncompleteConfiguration(string? userId, string? clientId)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Connectors:Microsoft:UserId"] = userId,
+            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = nameof(InteractiveLoginCredential),
+            ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = clientId,
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<TokenCredential>());
     }
 }

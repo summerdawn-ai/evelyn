@@ -21,7 +21,7 @@ public sealed class HealthCommandHandlerTests
         await fixture.Handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
 
         Assert.Equal(
-            "Health check for connector Microsoft failed; the target is unhealthy because Invalid client secret.",
+            "Health check for connector Microsoft failed: Invalid client secret.",
             Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
     }
 
@@ -33,8 +33,40 @@ public sealed class HealthCommandHandlerTests
         await fixture.Handler.CheckAllAsync(CancellationToken.None);
 
         Assert.Equal(
-            "Health check for connector Microsoft failed; the target is unhealthy because Invalid client secret.",
+            "Health check for connector Microsoft failed: Invalid client secret.",
             Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
+    }
+
+    [Fact]
+    public async Task CheckAllAsync_WithMicrosoftCredentialDefaultsAndNoMailbox_SkipsConnector()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = "InteractiveLoginCredential",
+            ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "cfd41d5c-3902-4a98-8d74-f6a548a16270",
+        }).Build();
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var handler = new HealthCommandHandler(provider, configuration, NullLogger<HealthCommandHandler>.Instance);
+
+        await handler.CheckAllAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task CheckConnectorAsync_WithNoMicrosoftMailbox_LogsUnhealthyWithoutThrowing()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var services = new ServiceCollection();
+        services.Configure<MicrosoftConnectorOptions>(configuration.GetSection("Evelyn:Connectors:Microsoft"));
+        using var provider = services.BuildServiceProvider();
+        var loggerProvider = new RecordingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
+        var handler = new HealthCommandHandler(provider, configuration, loggerFactory.CreateLogger<HealthCommandHandler>());
+
+        await handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
+
+        Assert.Equal(
+            "Health check for connector Microsoft failed: The Microsoft connector is missing its user ID.",
+            Assert.Single(loggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
     }
 
     private static HealthCheckFixture CreateFixture(bool includeMicrosoftSettings = false)

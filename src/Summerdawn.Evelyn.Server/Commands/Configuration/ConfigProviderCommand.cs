@@ -41,7 +41,7 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets the provider type.
         /// </summary>
-        [CliOption(Required = true, Description = "Provider type: chat, responses, or foundry-project.")]
+        [CliOption(Required = true, Description = "Provider type: Chat, Responses, or FoundryProject.")]
         public string Type { get; set; } = string.Empty;
 
         /// <summary>
@@ -85,7 +85,7 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets the replacement provider type.
         /// </summary>
-        [CliOption(Required = false, Description = "New provider type: chat, responses, or foundry-project.")]
+        [CliOption(Required = false, Description = "New provider type: Chat, Responses, or FoundryProject.")]
         public string? Type { get; set; }
 
         /// <summary>

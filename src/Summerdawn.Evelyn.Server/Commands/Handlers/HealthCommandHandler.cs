@@ -95,7 +95,9 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// </summary>
     private async Task CheckConfiguredConnectorAsync(string connectorName, CancellationToken cancellationToken)
     {
-        if (!configuration.GetSection($"Evelyn:Connectors:{connectorName}").Exists())
+        var connector = configuration.GetSection($"Evelyn:Connectors:{connectorName}");
+        if (!connector.Exists()
+            || (connectorName == "Microsoft" && string.IsNullOrWhiteSpace(connector["UserId"])))
         {
             logger.LogInformation("Connector {ConnectorName} is not configured.", connectorName);
             return;
@@ -171,7 +173,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
         }
         catch (Exception exception)
         {
-            logger.LogError("Health check for {HealthCheckName} failed; the target is unhealthy because {FailureReason}", name, exception.Message);
+            logger.LogError("Health check for {HealthCheckName} failed: {FailureReason}", name, exception.Message);
         }
     }
 }

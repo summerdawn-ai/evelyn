@@ -114,6 +114,30 @@ public sealed class ConfigCommandHandlerTests
     }
 
     [Fact]
+    public async Task AddMicrosoftConnectorAsync_WithoutCustomCredential_WritesOnlyUserId()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com", [], [], null, CancellationToken.None);
+
+        AssertJsonEqual(
+            """{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com"}}}}""",
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateMicrosoftConnectorAsync_WithTenantOnly_PersistsOnlySuppliedCredential()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com"}}}}""");
+
+        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["TenantId:consumers"], [], null, CancellationToken.None);
+
+        AssertJsonEqual(
+            """{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com","Credential":{"TenantId":"consumers"}}}}}""",
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
     public async Task AddLinkedInConnectorAsync_WritesResourceNamesAndInteractionAge()
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");

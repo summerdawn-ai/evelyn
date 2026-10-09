@@ -11,7 +11,7 @@ public class MicrosoftConnectorOptions
     public string? UserId { get; set; }
 
     /// <summary>
-    /// Gets or sets the Azure credential configuration for Microsoft Graph access.
+    /// Gets or sets the Microsoft Graph credential configuration.
     /// </summary>
     public AzureCredentialOptions Credential { get; set; } = new();
 
