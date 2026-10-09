@@ -49,7 +49,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null, maxConcurrentSessions);
             if (type is not null)
             {
-                provider["Type"] = ProviderType(type);
+                provider["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString();
             }
 
             if (baseUrl is not null)
@@ -555,29 +555,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     }
 
     /// <summary>
-    /// Normalizes a provider command type to its settings value.
-    /// </summary>
-    private static string ProviderType(string type)
-    {
-        if (type.Equals("chat", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Chat";
-        }
-
-        if (type.Equals("responses", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Responses";
-        }
-
-        if (type.Equals("foundry-project", StringComparison.OrdinalIgnoreCase))
-        {
-            return "FoundryProject";
-        }
-
-        throw new ArgumentException($"Unsupported provider type '{type}'.");
-    }
-
-    /// <summary>
     /// Creates a credential object from key-value settings.
     /// </summary>
     private static JsonObject Credential(string[] values)
@@ -607,7 +584,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// </summary>
     private static JsonObject Provider(string type, string baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions)
     {
-        var provider = new JsonObject { ["Type"] = ProviderType(type), ["BaseUrl"] = baseUrl };
+        var provider = new JsonObject { ["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString(), ["BaseUrl"] = baseUrl };
         if (apiKey is not null)
         {
             provider["ApiKey"] = apiKey;
