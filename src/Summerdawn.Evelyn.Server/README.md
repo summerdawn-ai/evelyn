@@ -43,7 +43,7 @@ Summerdawn.Evelyn.Server/
 
      > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
 
-3. Configure the source connectors and the default agent provider using credentials as described in [Authorization](#authorization).
+3. Configure the source connectors and default agent provider with the  [config](#config) command, and use [login](#login-and-logout) to sign in. See [Authorization](#authorization) for provider requirements and custom credentials.
 4. Set an API key for Evelyn's hosted user-facing endpoints:
 
    ```bash
@@ -151,28 +151,118 @@ evelyn serve --settings /path/to/EvelynData/appsettings.json
 
 ### Config
 
-Use `config` to manage the Evelyn settings file:
+Use `config` to manage the settings file. This command has five subcommands: `connector`, `user`, `provider`, `agent`, and `auth`.
+
+#### Connector
+
+Use `config connector` to manage Microsoft, LinkedIn, and Apify connectors:
 
 ```bash
-# Add a provider
-evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
-
-# Add a connector
-evelyn config connector add microsoft --user-id mailbox@example.com --credential CredentialType:ClientSecretCredential "TenantId:<tenant>" "ClientId:<client>" "ClientSecret:<secret>"
-
-# Update a connector
-evelyn config connector update linkedin --access-token "<secret>" --resources Inbox --interactionMaxAge 2021-01-01T00:00:00Z
-
-# Update user settings
-evelyn config user update --email-addresses me@example.com %@example.com --names "Example User"
-
-# Set an API key for the Evelyn API and dashboard
-evelyn config auth update --mode ApiKey --api-key "<secret>"
+evelyn config connector add microsoft --user-id mailbox@example.com
+evelyn config connector list
+evelyn config connector show microsoft
+evelyn config connector update microsoft --resources Contacts Email Calendar --interaction-max-age P90D
+evelyn config connector remove microsoft
 ```
 
-Provider, agent, and connector resources support `list`, `show`, `add`, `update`, and `remove` as applicable. Agent roles also support `add` and `remove` so a no-default-settings deployment can define its own roles. Provider and connector `show` and `list` redact API keys, access tokens, and credential values.
+Connector `show` and `list` redact access tokens and credential values.
+
+##### Microsoft Credentials
+
+Normally, you do not need to specify `--credential` for a Microsoft connector.   Evelyn uses its built-in Microsoft app registration and [interactive login](#login-and-logout).
+
+If you have trouble signing in to a specific Entra tenant or a personal Microsoft account, use `--credential` to set `TenantId`:
+
+```bash
+# Specific Entra ID tenant
+evelyn config connector update microsoft --credential "TenantId:<tenant-id-or-domain>"
+
+# Microsoft personal account
+evelyn config connector update microsoft --credential TenantId:consumers
+```
+
+Only set `CredentialType`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
+
+```bash
+evelyn config connector update microsoft --credential CredentialType:ClientSecretCredential "TenantId:<tenant>" "ClientId:<client>" "ClientSecret:<secret>"
+```
+
+See [Using Custom Credentials](#using-custom-credentials) for app registration and permission requirements.
+
+#### User
+
+Use `config user` to manage the local user's identity settings:
+
+```bash
+evelyn config user show
+evelyn config user update --email-addresses me@example.com %@example.com --names "Example User"
+```
+
+Supplied identity arrays replace their current values; omitted arrays remain unchanged.
+
+#### Provider
+
+Use `config provider` to manage named agent providers:
+
+```bash
+evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
+evelyn config provider list
+evelyn config provider show Default
+evelyn config provider update Default --max-concurrent-sessions 3
+evelyn config provider remove Default
+```
+
+Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers). Provider `show` and `list` redact API keys and credential values.
+
+#### Agent
+
+Use `config agent` to manage the `Pipeline` and `Interactive` agent roles:
+
+```bash
+evelyn config agent add Pipeline --provider Default --model gpt-5.6-luna
+evelyn config agent add Interactive --provider Default --model gpt-5.6-luna --reasoning-effort Low --reasoning-output Summary
+evelyn config agent list
+evelyn config agent show Pipeline
+evelyn config agent update Pipeline --provider Default --model gpt-5.6-luna
+evelyn config agent remove Pipeline
+```
+
+Both roles have embedded defaults. Use `add` with `--provider` and `--model` when a role is not already defined in your settings file, or `update` to change an existing persisted role. Removing persisted settings restores the embedded defaults unless `--no-default-settings` is used; `add` also lets a no-default-settings deployment define its own roles.
 
 Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
+
+#### Auth
+
+Use `config auth` to manage authentication for Evelyn's hosted API and dashboard:
+
+```bash
+evelyn config auth show
+evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
+```
+
+This controls access to Evelyn, not authentication to Microsoft or other external providers. Use `--mode None` to disable user-facing API authentication.
+
+### Login and Logout
+
+Use `login` and `logout` to manage connector sign-in. Currently, only Microsoft supports these commands; configure it first as described under [Microsoft Credentials](#microsoft-credentials).
+
+```bash
+evelyn login connector Microsoft
+# For headless or remote installations.
+evelyn login connector Microsoft --device-code
+evelyn health connector Microsoft
+evelyn logout connector Microsoft
+```
+
+By default, `login` opens a browser on the same machine as Evelyn. With `--device-code`, open the printed URL on any device and enter the code. Use Ctrl+C to cancel. After signing in, use `health connector Microsoft` to check access to the configured mailbox.
+
+Evelyn reuses the saved sign-in for health checks and imports without prompting. If it asks you to sign in again, rerun `login` with the same settings.
+
+Stop running Evelyn processes before using `logout`. Logout removes the saved local sign-in, but does not delete imported data or configuration, sign you out of your browser, or revoke permissions granted to the Microsoft application.
+
+#### Token Storage
+
+Login tokens are stored encrypted in local application data, independently of your data directory, and are not portable to another machine or operating-system user. Run login and subsequent commands as the same user; sign in again when moving to another machine. Evelyn never prints tokens or stores them unencrypted. If protected storage is unavailable, login fails; headless Linux and Docker installations require a working system keyring.
 
 ### Health
 
@@ -278,13 +368,22 @@ Evelyn uses connection-specific application credentials to connect to external p
 
 ### Microsoft
 
-Create a custom Microsoft Entra app and grant Microsoft Graph **application** permissions with admin consent:
+By default, Evelyn uses its own Microsoft application registration and interactive delegated login; no custom app or client secret is needed. Configure the mailbox user ID and sign in as described in [Login and Logout](#login-and-logout); see [Microsoft Credentials](#microsoft-credentials) for tenant and personal-account settings.
 
-- `Contacts.Read` to import contacts
-- `Mail.Read` to import messages
-- `Calendars.Read` to import calendar events
+#### Custom Credentials
 
-Configure Evelyn with the mailbox user ID and an application credential, such as a service principal's tenant ID, client ID, and client secret. See Microsoft's [Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) and [app registration guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) for the provider setup details.
+If you want to use custom, single-tenant application or enable non-interactive, app-only access, register an app in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) with the following settings:
+
+| Setting | Delegated Login | Application Access |
+|---|---|---|
+| Graph permissions | `Contacts.Read`, `Mail.Read`, `Calendars.Read`; additionally `User.Read` for delegated login | Same mailbox permissions as Delegated Login |
+| Redirect URI | `http://localhost` under Mobile and desktop applications | Not required |
+| Public client flows | Enabled | Not required |
+| Certificates & secrets | Not required | Create client secret |
+
+Configure the credential type, tenant id, client id, and client secret as described in the [Microsoft Credentials](#microsoft-credentials) section.
+
+See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for details.
 
 ### LinkedIn
 
@@ -336,6 +435,14 @@ The Evelyn command-line server includes embedded default settings that provide s
 ```jsonc
 {
   "Evelyn": {
+    "Connectors": {
+      "Microsoft": {
+        "Credential": {
+          "CredentialType": "InteractiveLoginCredential",
+          "ClientId": "cfd41d5c-3902-4a98-8d74-f6a548a16270"
+        }
+      }
+    },
     "Agents": {
       "Types": {
         "Pipeline": {

@@ -46,7 +46,7 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = true, Description = "Microsoft authentication as space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+            [CliOption(Required = false, Description = "Optional credential configuration for non-standard authentication as space-separated key:value entries. Example: --credential TenantId:<tenant>.",
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Credential { get; set; } = [];
 
@@ -141,7 +141,7 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets replacement Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = false, Description = "Replace Microsoft authentication with space-separated key:value entries. Example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>.",
+            [CliOption(Required = false, Description = "Optional credential configuration for non-standard authentication as space-separated key:value entries. Example: --credential TenantId:<tenant>.",
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Credential { get; set; } = [];
 

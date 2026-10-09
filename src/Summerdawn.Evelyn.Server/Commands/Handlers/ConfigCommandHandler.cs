@@ -237,7 +237,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, string[]? resources,
         string? interactionMaxAge, CancellationToken cancellationToken)
     {
-        var connector = Connector(("UserId", userId), ("Credential", Credential(credential)));
+        var connector = Connector(("UserId", userId), ("Credential", credential.Length > 0 ? Credential(credential) : null));
         if (CreateFilter<MicrosoftImportResource>(resources, interactionMaxAge) is { } filter)
         {
             connector["Filter"] = filter;

@@ -39,6 +39,7 @@ internal static class ServiceProviderFactory
             builder.Services.AddTransient<InitCommandHandler>();
             builder.Services.AddTransient<ConfigCommandHandler>();
             builder.Services.AddTransient<HealthCommandHandler>();
+            builder.Services.AddTransient<LoginLogoutCommandHandler>();
             builder.Services.AddTransient<PipelineCommandHandler>();
             builder.Services.AddTransient<AskCommandHandler>();
         }
