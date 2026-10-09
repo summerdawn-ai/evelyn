@@ -12,6 +12,7 @@ applyTo: "tests/**/*.cs"
 - DO prefer `[Theory]` with `InlineData`, `MemberData`, or similar parameterized patterns when the same assertion shape repeats across multiple inputs. Use `[Fact]` for one-off scenarios.
 - DO add tests to an existing test project when one already covers the area. Do not create a new test project unless explicitly instructed or the surrounding code already has an established test-project pattern.
 - DO default to one test class per unit under test, name it after that unit with the `Tests` suffix, and keep it in a correspondingly named file. Use shared support files if needed.
+- DO insert new tests in the correct position alongside existing tests in a test class. Keep related tests together and follow the file's existing order; do not automatically prepend new tests to the top of the file.
 
   Example:
 
