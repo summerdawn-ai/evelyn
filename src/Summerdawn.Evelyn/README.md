@@ -50,12 +50,12 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 Owns external and cache-backed clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
 
 - `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
+- `MicrosoftAuthenticationSession` owns browser or device-code login, protected token persistence, and local logout; `InteractiveLoginCredential` supplies silent Graph tokens.
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
 - `A2AClient` sends questions to configured remote Evelyn A2A endpoints
 
 Client types are grouped in physical folders, but remain in the `Summerdawn.Evelyn.Clients` namespace.
-
 
 ### Pipeline
 
@@ -277,9 +277,9 @@ The settings in the `Connectors:Microsoft` section provide credentials for Micro
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |UserId|`string` (required)|Microsoft account user identifier|`"alice@contoso.com"`|
-|Credential|object (required)|Credential configuration with `CredentialType`; `ClientSecretCredential` additionally requires `TenantId`, `ClientId`, and `ClientSecret`|`{ "CredentialType": "ClientSecretCredential", "TenantId": "...", "ClientId": "...", "ClientSecret": "..." }`|
+|Credential|object (optional)|Custom credential settings for non-default authentication scenarios|`{ "TenantId": "contoso.com" }`|
 
-Microsoft Graph does not have a connector-level tenant setting. The nested `Credential` object exclusively controls credential tenant selection when its credential type supports one.
+If signing in to a specific tenant or personal Microsoft account fails, set `TenantId` to the tenant id or `consumers` for personal accounts.
 
 #### Connectors: LinkedIn
 
