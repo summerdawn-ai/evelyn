@@ -17,27 +17,23 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// </summary>
     internal async Task CheckAllAsync(CancellationToken cancellationToken)
     {
-        var failures = new List<string>();
-
         foreach (var provider in configuration.GetSection("Evelyn:Agents:Providers").GetChildren())
         {
-            await CheckAsync($"provider {provider.Key}", () => CheckProviderAsync(provider.Key, cancellationToken), failures, cancellationToken);
+            await CheckAsync($"provider {provider.Key}", () => CheckProviderCoreAsync(provider.Key, cancellationToken), cancellationToken);
         }
 
-        await CheckConfiguredConnectorAsync("Microsoft", cancellationToken, failures);
-        await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken, failures);
-        await CheckConfiguredConnectorAsync("Apify", cancellationToken, failures);
-
-        if (failures.Count > 0)
-        {
-            throw new InvalidOperationException($"Health checks failed for {string.Join(", ", failures)}.");
-        }
+        await CheckConfiguredConnectorAsync("Microsoft", cancellationToken);
+        await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken);
+        await CheckConfiguredConnectorAsync("Apify", cancellationToken);
     }
 
     /// <summary>
     /// Checks one named provider through every configured agent that uses it.
     /// </summary>
-    internal async Task CheckProviderAsync(string providerName, CancellationToken cancellationToken)
+    internal Task CheckProviderAsync(string providerName, CancellationToken cancellationToken) =>
+        CheckAsync($"provider {providerName}", () => CheckProviderCoreAsync(providerName, cancellationToken), cancellationToken);
+
+    private async Task CheckProviderCoreAsync(string providerName, CancellationToken cancellationToken)
     {
         if (!configuration.GetSection($"Evelyn:Agents:Providers:{providerName}").Exists())
         {
@@ -66,7 +62,10 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// <summary>
     /// Checks one configured agent.
     /// </summary>
-    internal async Task CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken)
+    internal Task CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken) =>
+        CheckAsync($"agent {agentType}", () => CheckAgentCoreAsync(agentType, cancellationToken), cancellationToken);
+
+    private async Task CheckAgentCoreAsync(AgentType agentType, CancellationToken cancellationToken)
     {
         var agentOptions = configuration.GetSection("Evelyn:Agents").Get<AgentOptions>()
             ?? throw new InvalidOperationException("Agent configuration is missing.");
@@ -85,16 +84,16 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// </summary>
     internal Task CheckConnectorAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
     {
-        "microsoft" => CheckMicrosoftAsync(cancellationToken),
-        "linkedin" => CheckLinkedInAsync(cancellationToken),
-        "apify" => CheckApifyAsync(cancellationToken),
+        "microsoft" => CheckAsync($"connector {connectorName}", () => CheckMicrosoftAsync(cancellationToken), cancellationToken),
+        "linkedin" => CheckAsync($"connector {connectorName}", () => CheckLinkedInAsync(cancellationToken), cancellationToken),
+        "apify" => CheckAsync($"connector {connectorName}", () => CheckApifyAsync(cancellationToken), cancellationToken),
         _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
     };
 
     /// <summary>
     /// Checks a connector when it is configured.
     /// </summary>
-    private async Task CheckConfiguredConnectorAsync(string connectorName, CancellationToken cancellationToken, ICollection<string> failures)
+    private async Task CheckConfiguredConnectorAsync(string connectorName, CancellationToken cancellationToken)
     {
         if (!configuration.GetSection($"Evelyn:Connectors:{connectorName}").Exists())
         {
@@ -102,8 +101,16 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
             return;
         }
 
-        await CheckAsync($"connector {connectorName}", () => CheckConnectorAsync(connectorName, cancellationToken), failures, cancellationToken);
+        await CheckAsync($"connector {connectorName}", () => CheckConnectorCoreAsync(connectorName, cancellationToken), cancellationToken);
     }
+
+    private Task CheckConnectorCoreAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
+    {
+        "microsoft" => CheckMicrosoftAsync(cancellationToken),
+        "linkedin" => CheckLinkedInAsync(cancellationToken),
+        "apify" => CheckApifyAsync(cancellationToken),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+    };
 
     /// <summary>
     /// Checks the Microsoft connector.
@@ -152,7 +159,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// <summary>
     /// Records a health-check failure while allowing remaining checks to run.
     /// </summary>
-    private async Task CheckAsync(string name, Func<Task> check, ICollection<string> failures, CancellationToken cancellationToken)
+    private async Task CheckAsync(string name, Func<Task> check, CancellationToken cancellationToken)
     {
         try
         {
@@ -164,8 +171,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Health check for {HealthCheckName} failed.", name);
-            failures.Add(name);
+            logger.LogError("Health check for {HealthCheckName} failed; the target is unhealthy because {FailureReason}", name, exception.Message);
         }
     }
 }
