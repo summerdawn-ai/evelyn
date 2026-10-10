@@ -219,9 +219,9 @@ All settings live under the `Evelyn` key.
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|DataDirectory|`string`|Base directory for `raw.db`, `derived.db`, `shared.db`, `app.db`, and local `appsettings.json`|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
+|DataDirectory|`string`|Directory for `appsettings.json` and Evelyn data|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
 
-When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime. Do not put `%LOCALAPPDATA%` in JSON — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
+When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime (`%LOCALAPPDATA%` meaning `%USERPROFILE%\AppData\Local` on Windows and `$HOME/.local/share` on Linux). Do not use literal `%LOCALAPPDATA%` — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
 
 #### Refinement
 

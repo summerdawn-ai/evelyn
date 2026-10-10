@@ -22,7 +22,7 @@ If you want to run the harness in isolation, create a separate settings file in 
 evelyn-dev convert-microsoft --arguments email
 
 # arguments plus settings and verbose
-evelyn-dev enrich-interaction --arguments "interaction-id" --settings "%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json" --verbose
+evelyn-dev enrich-interaction --arguments "interaction-id" --settings /path/to/EvelynData/appsettings.json --verbose
 
 # null placeholder to skip the optional filter while supplying a select clause
 evelyn-dev import-microsoft --arguments contacts null "id,displayName"
