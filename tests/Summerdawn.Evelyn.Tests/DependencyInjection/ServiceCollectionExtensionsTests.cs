@@ -1,5 +1,7 @@
 using Azure.Identity;
 
+using Microsoft.Identity.Client;
+
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -179,7 +181,7 @@ public sealed class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.IsType<ClientSecretCredential>(provider.GetRequiredService<TokenCredential>());
-        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<MicrosoftAuthenticationSession>());
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<MicrosoftGraphAuthenticationSession>());
     }
 
     [Theory]
@@ -222,5 +224,27 @@ public sealed class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<TokenCredential>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_MicrosoftAuthenticationUsesResolvedConnectorOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(new ConfigurationBuilder().Build());
+        services.PostConfigure<MicrosoftConnectorOptions>(options =>
+        {
+            options.UserId = "user@example.com";
+            options.Credential.CredentialType = nameof(InteractiveLoginCredential);
+            options.Credential.ClientId = "cfd41d5c-3902-4a98-8d74-f6a548a16270";
+            options.Credential.TenantId = "consumers";
+        });
+
+        using var provider = services.BuildServiceProvider();
+
+        Assert.IsType<InteractiveLoginCredential>(provider.GetRequiredService<TokenCredential>());
+        var application = provider.GetRequiredService<IPublicClientApplication>();
+        Assert.Equal("cfd41d5c-3902-4a98-8d74-f6a548a16270", application.AppConfig.ClientId);
+        Assert.Contains("/consumers", application.Authority);
     }
 }

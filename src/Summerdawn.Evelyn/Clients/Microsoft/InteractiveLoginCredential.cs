@@ -6,9 +6,9 @@ namespace Summerdawn.Evelyn.Clients;
 /// Provides delegated Microsoft Graph credentials through explicit browser or device-code login.
 /// </summary>
 /// <remarks>
-/// Leverages <see cref="MicrosoftAuthenticationSession"/> to acquire tokens silently after explicit login.
+/// Leverages <see cref="MicrosoftGraphAuthenticationSession"/> to acquire tokens silently after explicit login.
 /// </remarks>
-public sealed class InteractiveLoginCredential(MicrosoftAuthenticationSession session) : TokenCredential
+public sealed class InteractiveLoginCredential(MicrosoftGraphAuthenticationSession session) : TokenCredential
 {
     /// <inheritdoc />
     public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken) =>

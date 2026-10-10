@@ -3,18 +3,19 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Azure.Identity;
 
 using Microsoft.Identity.Client;
-using Microsoft.Identity.Client.Extensions.Msal;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Database.App;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Tests.Clients.Microsoft;
 
-public sealed class MicrosoftAuthenticationSessionTests : IDisposable
+public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
 {
     private const string ClientId = "cfd41d5c-3902-4a98-8d74-f6a548a16270";
     private const string TenantId = "11111111-1111-1111-1111-111111111111";
@@ -22,10 +23,106 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
     private const string Scopes = "https://graph.microsoft.com/User.Read https://graph.microsoft.com/Contacts.Read " +
         "https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Calendars.Read";
 
-    private readonly string directory = Path.Combine(Path.GetTempPath(), $"evelyn-auth-test-{Guid.NewGuid():N}");
+    private readonly AuthenticationDatabaseFixture database = new();
     private readonly IdentityHandler handler = new();
     private readonly HttpClient browser = new();
     private Task<HttpResponseMessage>? browserCallback;
+
+    [Fact]
+    public async Task LoginTwice_ReplacesAccountAndKeepsOneCredentialRow()
+    {
+        using var session = CreateSession();
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        var original = (await database.ReadAsync())!;
+        handler.AccountObjectId = "33333333-3333-3333-3333-333333333333";
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+
+        var saved = (await database.ReadAsync())!;
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(original.CreatedUtc, saved.CreatedUtc);
+        Assert.Equal(CredentialCategory.Connector, saved.Category);
+        Assert.Equal("Microsoft", saved.Key);
+        Assert.Equal(CredentialValueType.MsalCache, saved.Type);
+        Assert.Equal(CredentialStorageMethod.Unencrypted, saved.StorageMethod);
+        Assert.Contains("fixture-refresh-token", Encoding.UTF8.GetString(saved.Value));
+        var account = Assert.Single(await handler.LastApplication!.GetAccountsAsync());
+        Assert.Contains(handler.AccountObjectId, account.HomeAccountId.Identifier);
+
+        await using var context = database.CreateDbContext();
+        await context.Database.OpenConnectionAsync();
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT Category || ':' || Type || ':' || StorageMethod FROM Credential";
+        Assert.Equal("Connector:MsalCache:Unencrypted", await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task Login_WhenCancelled_PreservesPreviousSession()
+    {
+        using var session = CreateSession();
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        var original = (await database.ReadAsync())!;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            session.LoginAsync(_ => Task.CompletedTask, unencrypted: true, new CancellationToken(true)));
+
+        Assert.Equal(original.Value, (await database.ReadAsync())!.Value);
+        Assert.Equal("fixture-access-token", (await session.AcquireTokenAsync()).Token);
+    }
+
+    [Fact]
+    public async Task AcquireTokenAsync_ConcurrentInstances_PersistOneRefreshAndReuseItAfterRestart()
+    {
+        using (var session = CreateSession())
+        {
+            await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        }
+        await using (var context = database.CreateDbContext())
+        {
+            var credential = await context.Credentials.SingleAsync();
+            var document = JsonNode.Parse(credential.Value)!;
+            foreach (var entry in document["AccessToken"]!.AsObject())
+            {
+                entry.Value!["expires_on"] = "0";
+                entry.Value["extended_expires_on"] = "0";
+            }
+            credential.Value = Encoding.UTF8.GetBytes(document.ToJsonString());
+            await context.SaveChangesAsync();
+        }
+        handler.AccessToken = "refreshed-access-token";
+        handler.RefreshToken = "refreshed-refresh-token";
+        handler.TokenDelay = TimeSpan.FromMilliseconds(150);
+        using var first = CreateSession();
+        using var second = CreateSession();
+
+        var tokens = await Task.WhenAll(Task.Run(() => first.AcquireTokenAsync()), Task.Run(() => second.AcquireTokenAsync()));
+
+        Assert.All(tokens, token => Assert.Equal(handler.AccessToken, token.Token));
+        Assert.Equal(2, handler.TokenRequestCount);
+        Assert.Contains(handler.RefreshToken, Encoding.UTF8.GetString((await database.ReadAsync())!.Value));
+        using var restarted = CreateSession();
+        Assert.Equal(handler.AccessToken, (await restarted.AcquireTokenAsync()).Token);
+        Assert.Equal(2, handler.TokenRequestCount);
+    }
+
+    [Fact]
+    public async Task Login_WithWindowsProtection_PersistsEncryptedCacheAndReusesIt()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        using (var session = CreateSession())
+        {
+            await session.LoginAsync(_ => Task.CompletedTask);
+        }
+        var credential = (await database.ReadAsync())!;
+        Assert.Equal(CredentialStorageMethod.WindowsProtected, credential.StorageMethod);
+        Assert.DoesNotContain("fixture-refresh-token", Encoding.UTF8.GetString(credential.Value));
+        using var restarted = CreateSession();
+        Assert.Equal("fixture-access-token", (await restarted.AcquireTokenAsync()).Token);
+        await restarted.LogoutAsync();
+        Assert.Null(await database.ReadAsync());
+    }
 
     [Theory]
     [InlineData(true)]
@@ -42,12 +139,12 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
                 {
                     userCode = result.UserCode;
                     return Task.CompletedTask;
-                }, cancellation.Token);
+                }, unencrypted: true, cancellation.Token);
                 Assert.Equal("TEST-CODE", userCode);
             }
             else
             {
-                await session.LoginBrowserAsync(cancellation.Token);
+                await session.LoginBrowserAsync(unencrypted: true, cancellation.Token);
                 await CompleteBrowserCallbackAsync();
                 Assert.Equal("localhost", new Uri(handler.AuthorizationParameters["redirect_uri"]).Host);
                 Assert.Equal("S256", handler.AuthorizationParameters["code_challenge_method"]);
@@ -78,13 +175,13 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task AcquireTokenAsync_WhenBindingDoesNotMatchCachedAccount_RequiresLogin()
+    public async Task AcquireTokenAsync_WhenClientIdChanges_RequiresLogin()
     {
         using var session = CreateSession();
-        await session.LoginAsync(_ => Task.CompletedTask);
-        await File.WriteAllTextAsync(Path.Combine(directory, "test.account"), "another-account");
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        using var changedSession = CreateSession(clientId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
-        await Assert.ThrowsAsync<AuthenticationFailedException>(() => session.AcquireTokenAsync());
+        await Assert.ThrowsAsync<AuthenticationFailedException>(() => changedSession.AcquireTokenAsync());
         Assert.Equal(1, handler.TokenRequestCount);
     }
 
@@ -97,10 +194,10 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             deviceCode
-                ? session.LoginAsync(_ => Task.CompletedTask, new CancellationToken(true))
-                : session.LoginBrowserAsync(new CancellationToken(true)));
+                ? session.LoginAsync(_ => Task.CompletedTask, cancellationToken: new CancellationToken(true))
+                : session.LoginBrowserAsync(cancellationToken: new CancellationToken(true)));
 
-        Assert.False(File.Exists(Path.Combine(directory, "test.account")));
+        Assert.Null(await database.ReadAsync());
         Assert.Equal(0, handler.TokenRequestCount);
     }
 
@@ -110,24 +207,23 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
         using var session = CreateSession(invalidState: true);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
-        var exception = await Assert.ThrowsAsync<MsalClientException>(() => session.LoginBrowserAsync(cancellation.Token));
+        var exception = await Assert.ThrowsAsync<MsalClientException>(() => session.LoginBrowserAsync(cancellationToken: cancellation.Token));
         await CompleteBrowserCallbackAsync();
 
         Assert.Equal("state_mismatch", exception.ErrorCode);
-        Assert.False(File.Exists(Path.Combine(directory, "test.account")));
+        Assert.Null(await database.ReadAsync());
         Assert.Equal(0, handler.TokenRequestCount);
     }
 
-    private MicrosoftAuthenticationSession CreateSession(bool invalidState = false)
+    private MicrosoftGraphAuthenticationSession CreateSession(bool invalidState = false, string clientId = ClientId)
     {
-        var application = PublicClientApplicationBuilder.Create(ClientId)
+        var application = PublicClientApplicationBuilder.Create(clientId)
             .WithAuthority(AzureCloudInstance.AzurePublic, "common")
             .WithRedirectUri("http://localhost")
             .WithInstanceDiscovery(false)
             .WithHttpClientFactory(handler)
             .Build();
         handler.LastApplication = application;
-        var options = Options.Create(new MicrosoftAuthenticationOptions { UserId = "user@example.com", CacheDirectory = directory, CacheName = "test" });
         var browserOptions = new SystemWebViewOptions
         {
             OpenBrowserAsync = authorizationUri =>
@@ -138,13 +234,9 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
                 return Task.CompletedTask;
             },
         };
-        return new MicrosoftAuthenticationSession(application, options, () =>
-        {
-            Directory.CreateDirectory(directory);
-            // Only synthetic tokens are stored here; bypass OS keyrings to keep this unit test portable.
-            var storage = new StorageCreationPropertiesBuilder("test.cache", directory).WithUnprotectedFile().Build();
-            return MsalCacheHelper.CreateAsync(storage);
-        }, browserOptions, NullLogger<MicrosoftAuthenticationSession>.Instance);
+        return new MicrosoftGraphAuthenticationSession(application, new CredentialStore(database),
+            new CredentialProtection(_ => throw new InvalidOperationException("Unencrypted login must not access an OS keyring.")),
+            browserOptions, NullLogger<MicrosoftGraphAuthenticationSession>.Instance);
     }
 
     private async Task<HttpResponseMessage> SendBrowserCallbackAsync(bool invalidState)
@@ -193,14 +285,15 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
     {
         handler.Dispose();
         browser.Dispose();
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        database.Dispose();
     }
 
     private sealed class IdentityHandler : HttpMessageHandler, IMsalHttpClientFactory
     {
+        public string AccountObjectId { get; set; } = ObjectId;
+        public string AccessToken { get; set; } = "fixture-access-token";
+        public string RefreshToken { get; set; } = "fixture-refresh-token";
+        public TimeSpan TokenDelay { get; set; }
         public int TokenRequestCount { get; private set; }
         public IPublicClientApplication? LastApplication { get; set; }
         public Dictionary<string, string> AuthorizationParameters { get; set; } = [];
@@ -237,6 +330,7 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
             else if (path.EndsWith("/token", StringComparison.Ordinal))
             {
                 TokenRequestCount++;
+                await Task.Delay(TokenDelay, cancellationToken);
                 TokenParameters = ParseParameters(await request.Content!.ReadAsStringAsync(cancellationToken));
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 string idToken = $"{Encode(new { alg = "none" })}.{Encode(new
@@ -244,8 +338,8 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
                     aud = ClientId,
                     iss = $"https://login.microsoftonline.com/{TenantId}/v2.0",
                     tid = TenantId,
-                    oid = ObjectId,
-                    sub = ObjectId,
+                    oid = AccountObjectId,
+                    sub = AccountObjectId,
                     preferred_username = "user@example.com",
                     name = "Test User",
                     iat = now,
@@ -256,10 +350,10 @@ public sealed class MicrosoftAuthenticationSessionTests : IDisposable
                     token_type = "Bearer",
                     scope = Scopes,
                     expires_in = 3600,
-                    access_token = "fixture-access-token",
-                    refresh_token = "fixture-refresh-token",
+                    access_token = AccessToken,
+                    refresh_token = RefreshToken,
                     id_token = idToken,
-                    client_info = Encode(new { uid = ObjectId, utid = TenantId }),
+                    client_info = Encode(new { uid = AccountObjectId, utid = TenantId }),
                 };
             }
             else

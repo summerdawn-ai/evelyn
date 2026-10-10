@@ -9,6 +9,11 @@ public sealed class EvelynAppDbContext(DbContextOptions<EvelynAppDbContext> opti
     : EvelynDbContextBase(options)
 {
     /// <summary>
+    /// Gets the saved external credentials.
+    /// </summary>
+    public DbSet<CredentialEntity> Credentials => Set<CredentialEntity>();
+
+    /// <summary>
     /// Gets the approved federation grants for external callers.
     /// </summary>
     public DbSet<FederationGrantEntity> FederationGrants => Set<FederationGrantEntity>();

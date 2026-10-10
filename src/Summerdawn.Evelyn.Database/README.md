@@ -11,7 +11,7 @@ Evelyn currently uses four local SQLite databases:
 | `raw.db` | Imported Microsoft and LinkedIn source material |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
 | `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
-| `app.db` | Application state, including federation grants and known federation peer agents |
+| `app.db` | Application state, including credentials, federation grants, and known federation peer agents |
 
 The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived, shared, and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
@@ -83,12 +83,13 @@ It currently owns:
 
 `EvelynAppDbContext` exposes the application database in `app.db` through EF Core.
 
-It currently owns:
+It owns:
 
-- `FederationGrant` — one approved federation grant per external caller, with its friendly name, API key, and human-readable policy text
-- `FederationPeer` — one known federation peer agent per row, with its friendly name, API key, A2A endpoint URL, and the last known policy that peer granted
+- `Credential`
+- `FederationGrant`
+- `FederationPeer`
 
-Federation metadata is kept out of `derived.db` so credentials and grants never sit next to the personal data they protect.
+Application data is kept out of `derived.db` so credentials and grants are never queryable by agents.
 
 ### Shared Helpers
 

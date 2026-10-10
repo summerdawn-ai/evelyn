@@ -1,6 +1,4 @@
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 
 using Azure.Core;
 
@@ -26,6 +24,7 @@ using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 using Summerdawn.Evelyn.Pipeline.Import;
 using Summerdawn.Evelyn.Pipeline.Refinement;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.DependencyInjection;
 
@@ -166,7 +165,7 @@ public static class ServiceCollectionExtensions
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // Register Microsoft connector auth.
-        services.AddMicrosoftAuthentication(options.Connectors.Microsoft);
+        services.AddMicrosoftAuthentication();
 
         // --- Register the assistant and pipeline services. ---
         services.AddScoped<AssistantService>();
@@ -212,11 +211,12 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers Microsoft credentials, explicit login sessions, protected cache persistence, and Graph authentication.
     /// </summary>
-    private static void AddMicrosoftAuthentication(this IServiceCollection services, MicrosoftConnectorOptions microsoft)
+    private static void AddMicrosoftAuthentication(this IServiceCollection services)
     {
         // Share one MSAL application across explicit login and silent token acquisition, using the configured application and tenant.
         services.AddSingleton<IPublicClientApplication>(provider =>
         {
+            var microsoft = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
             if (!string.Equals(microsoft.Credential.CredentialType, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException("Microsoft login and logout require CredentialType 'InteractiveLoginCredential'.");
@@ -232,33 +232,26 @@ public static class ServiceCollectionExtensions
                 .Build();
         });
 
-        // Isolate machine-local sessions by application, tenant, and mailbox, independently of the configured data directory.
-        services.Configure<MicrosoftAuthenticationOptions>(authentication =>
-        {
-            string cacheIdentity = string.Join('\n', microsoft.Credential.ClientId, microsoft.Credential.TenantId ?? "common", microsoft.UserId?.ToUpperInvariant());
-            authentication.UserId = microsoft.UserId ?? string.Empty;
-            authentication.CacheDirectory = Path.Combine(EvelynOptions.DefaultDataDirectory, "Authentication");
-            authentication.CacheName = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cacheIdentity)));
-        });
-
-        // Keep login, logout, selected-account binding, and silent token acquisition in one shared session.
-        services.AddSingleton<MicrosoftAuthenticationSession>();
+        // Database transactions coordinate saved cache updates across independent CLI and server processes.
+        services.AddSingleton<CredentialStore>();
+        services.AddSingleton<CredentialProtection>();
+        services.AddSingleton<MicrosoftGraphAuthenticationSession>();
 
         // Supply MSAL's system-browser options for the localhost callback flow.
         services.AddSingleton<SystemWebViewOptions>();
 
-        // Defer protected cache initialization until the session needs it, using OS-backed storage without a plaintext fallback.
-        services.AddSingleton<Func<Task<MsalCacheHelper>>>(provider => () =>
+        // Windows protection operates on database bytes; Linux/macOS use their OS secret service.
+        // The keyring or Keychain holds the payload; the temporary cache path only satisfies the storage API.
+        services.AddSingleton<Func<string, Storage>>(_ => reference =>
         {
-            var authentication = provider.GetRequiredService<IOptions<MicrosoftAuthenticationOptions>>().Value;
-            Directory.CreateDirectory(authentication.CacheDirectory);
-            var storage = new StorageCreationPropertiesBuilder($"{authentication.CacheName}.cache", authentication.CacheDirectory)
-                .WithMacKeyChain("Summerdawn.Evelyn.Microsoft", authentication.CacheName)
+            string secretName = Guid.Parse(reference).ToString("N");
+            var properties = new StorageCreationPropertiesBuilder($"{secretName}.cache", Path.GetTempPath())
+                .WithMacKeyChain("Summerdawn.Evelyn.Microsoft", secretName)
                 .WithLinuxKeyring("ai.summerdawn.evelyn.microsoft", MsalCacheHelper.LinuxKeyRingDefaultCollection,
-                    "Evelyn Microsoft login", new KeyValuePair<string, string>("CacheName", authentication.CacheName),
+                    "Evelyn Microsoft login", new KeyValuePair<string, string>("CacheName", secretName),
                     new KeyValuePair<string, string>("Product", "Evelyn"))
                 .Build();
-            return MsalCacheHelper.CreateAsync(storage);
+            return Storage.Create(properties);
         });
 
         // Adapt the authenticated session to Azure's TokenCredential interface without triggering interactive login.
@@ -266,9 +259,12 @@ public static class ServiceCollectionExtensions
 
         // Use the session-backed credential when selected, while retaining configured Azure credentials such as client-secret authentication.
         services.AddSingleton<TokenCredential>(provider =>
-            string.Equals(microsoft.Credential.CredentialType, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase)
+        {
+            var credential = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value.Credential;
+            return string.Equals(credential.CredentialType, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase)
                 ? provider.GetRequiredService<InteractiveLoginCredential>()
-                : microsoft.Credential.CreateCredential());
+                : credential.CreateCredential();
+        });
 
         // Attach tokens from the selected credential to outgoing Graph requests.
         services.AddTransient<MicrosoftGraphAuthenticationHandler>();
