@@ -64,7 +64,7 @@ public sealed class PipelineBackgroundServiceTests
     }
 
     [Fact]
-    public async Task ApplicationStopping_CancelsPipelineBeforeHostedStopAsync()
+    public async Task ExecuteAsync_WhenApplicationStops_CancelsPipelineBeforeHostedStopAsync()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -92,7 +92,7 @@ public sealed class PipelineBackgroundServiceTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task RunAsync_WhenShutdownIsRequested_CancelsAndAwaitsPipeline(bool cancelCaller)
+    public async Task RunEvelynAsync_WhenShutdownIsRequested_CancelsAndAwaitsPipeline(bool cancelCaller)
     {
         using var logger = new RecordingLogger();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -130,7 +130,7 @@ public sealed class PipelineBackgroundServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RunAsync_WhenPipelineFails_PropagatesFailure(bool unexpectedCancellation)
+    public async Task RunEvelynAsync_WhenPipelineFails_PropagatesFailure(bool unexpectedCancellation)
     {
         await using var app = BuildApplication(_ => unexpectedCancellation
             ? Task.FromCanceled(new CancellationToken(canceled: true))
@@ -151,7 +151,7 @@ public sealed class PipelineBackgroundServiceTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenPipelineCompletes_StopsHostAndReturns()
+    public async Task RunEvelynAsync_WhenPipelineCompletes_StopsHostAndReturns()
     {
         await using var app = BuildApplication(_ => Task.CompletedTask);
 
@@ -161,7 +161,7 @@ public sealed class PipelineBackgroundServiceTests
     }
 
     [Fact]
-    public async Task RunAsync_WhenPipelineIgnoresCancellation_DoesNotWaitBeyondHostShutdownBudget()
+    public async Task RunEvelynAsync_WhenPipelineIgnoresCancellation_DoesNotWaitBeyondHostShutdownBudget()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

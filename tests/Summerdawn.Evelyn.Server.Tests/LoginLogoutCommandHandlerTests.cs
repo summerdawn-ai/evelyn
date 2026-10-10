@@ -11,7 +11,7 @@ public sealed class LoginLogoutCommandHandlerTests
     [InlineData("Microsoft", false)]
     [InlineData("microsoft", true)]
     [InlineData("MICROSOFT", false)]
-    public async Task Authentication_WithMicrosoft_ResolvesSessionCaseInsensitively(string connectorName, bool logout)
+    public async Task LoginAsyncAndLogoutAsync_WithMicrosoft_ResolvesSessionCaseInsensitively(string connectorName, bool logout)
     {
         var expected = new InvalidOperationException("The Microsoft session was resolved.");
         var services = new ServiceCollection();
@@ -31,7 +31,7 @@ public sealed class LoginLogoutCommandHandlerTests
     [InlineData("LinkedIn", true)]
     [InlineData("unknown", false)]
     [InlineData("unknown", true)]
-    public async Task Authentication_WithUnsupportedConnector_RejectsBeforeResolvingMicrosoftSession(string connectorName, bool logout)
+    public async Task LoginAsyncAndLogoutAsync_WithUnsupportedConnector_RejectsBeforeResolvingMicrosoftSession(string connectorName, bool logout)
     {
         using var provider = new ServiceCollection().BuildServiceProvider();
         var handler = new LoginLogoutCommandHandler(provider);

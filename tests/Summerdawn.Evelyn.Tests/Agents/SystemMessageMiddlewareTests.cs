@@ -10,7 +10,7 @@ public sealed class SystemMessageMiddlewareTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Middleware_PreservesInvocationModeAndAddsCurrentSystemMessages(bool streaming)
+    public async Task RunAsyncAndRunStreamingAsync_PreserveInvocationModeAndAddCurrentSystemMessages(bool streaming)
     {
         var inner = new MiddlewareRecordingAgent();
         int builds = 0;

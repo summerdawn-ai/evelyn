@@ -99,7 +99,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [Theory]
     [InlineData("query_database_deduplication")]
     [InlineData("query_database_attribution")]
-    public void QueryDatabaseAnonymization_PreservesToolNameAndClearsArguments(string toolName)
+    public void Anonymize_FunctionCallPreservesToolNameAndClearsArguments(string toolName)
     {
         var functionCall = new FunctionCallContent(
             "call-1",
@@ -114,7 +114,7 @@ public sealed class QueryDatabaseToolHandlerTests
     }
 
     [Fact]
-    public void QueryDatabaseAnonymization_ClearsResultPayload()
+    public void Anonymize_FunctionResultClearsPayload()
     {
         var functionResult = new FunctionResultContent("call-1", new[] { new { value = 1 } });
 

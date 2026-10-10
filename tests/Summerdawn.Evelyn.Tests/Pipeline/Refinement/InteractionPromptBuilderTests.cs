@@ -137,7 +137,7 @@ public sealed class InteractionPromptBuilderTests
     }
 
     [Fact]
-    public void ExtractRawParticipants_CalendarEvent_ReturnsAttendees()
+    public void ParticipantCandidates_CalendarEvent_ReturnsAttendees()
     {
         var rawContent = CreateCalendarRawContent();
 
