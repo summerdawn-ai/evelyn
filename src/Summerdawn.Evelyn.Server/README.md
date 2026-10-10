@@ -49,12 +49,17 @@ Summerdawn.Evelyn.Server/
    ```bash
    evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
    ```
-5. Start Evelyn:
+5. Verify your configuration:
+
+   ```bash
+   evelyn health
+   ```
+6. Start Evelyn:
 
    ```bash
    evelyn run
    ```
-6. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
+7. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
 
    ```bash
    cloudflared tunnel --url http://localhost:5002
@@ -62,7 +67,7 @@ Summerdawn.Evelyn.Server/
 
    If the server reports a different listening port, use that port in the tunnel URL.
 
-7. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
+8. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
 
 See [Usage](#usage) for all command groups and [Configuration](#configuration) for the complete settings reference.
 
