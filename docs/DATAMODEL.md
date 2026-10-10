@@ -55,6 +55,7 @@ flowchart LR
   end
 
   subgraph APP["app.db"]
+    CR["Credential"]
     FG["FederationGrant"]
     FP["FederationPeer"]
   end
@@ -300,19 +301,35 @@ This table is a shared cache lookup used during contact enrichment; it is not li
 
 ## Application Database
 
-`app.db` stores application state that governs peer-to-peer federation. It is intentionally separate from `derived.db`, so federation credentials and sharing policies do not become queryable relationship-graph data.
+`app.db` stores application state. It is intentionally separate from `derived.db`, so credentials and other non-relationship data do not become queryable relationship-graph data.
 
 ### Table List
 
 | Table | Entity | Purpose |
 | --- | --- | --- |
+| [`Credential`](../src/Summerdawn.Evelyn.Database/App/Sql/Credential.sql) | [`CredentialEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/CredentialEntity.cs) | Saved external credential with its payload format and protection method |
 | [`FederationGrant`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationGrant.sql) | [`FederationGrantEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationGrantEntity.cs) | Inbound sharing grant for a remote caller, including its API key and plain-language policy |
 | [`FederationPeer`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationPeer.sql) | [`FederationPeerEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationPeerEntity.cs) | Configured remote Evelyn peer, including its A2A endpoint, API key, and last known caller policy |
+
+### Credential Table
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- | --- |
+| `Id` | `TEXT` | Yes | Application-owned primary key |
+| `Category` | `TEXT` | Yes | Owner category enum |
+| `Key` | `TEXT` | Yes | Configured owner name |
+| `Type` | `TEXT` | Yes | Payload format enum |
+| `StorageMethod` | `TEXT` | Yes | Protection method enum |
+| `Value` | `BLOB` | Yes | Serialized payload, protected bytes, or an OS secret-store reference |
+| `CreatedUtc` | `TEXT` | Yes | Row creation timestamp |
+| `LastUpdatedUtc` | `TEXT` | Yes | Row update timestamp |
+
+`Category` and `Key` together are unique.
 
 ### Federation Grant Table
 
 | Column | SQLite Type | Required | Notes |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `Id` | `TEXT` | Yes | Application-owned primary key |
 | `Name` | `TEXT` | Yes | Friendly name for the remote caller; unique case-insensitively |
 | `ApiKey` | `TEXT` | Yes | Generated credential presented by the remote caller; unique |

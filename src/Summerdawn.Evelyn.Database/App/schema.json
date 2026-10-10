@@ -1,4 +1,5 @@
 [
+  "Sql/Credential.sql",
   "Sql/FederationGrant.sql",
   "Sql/FederationPeer.sql"
 ]

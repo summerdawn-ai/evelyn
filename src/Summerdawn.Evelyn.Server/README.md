@@ -49,12 +49,17 @@ Summerdawn.Evelyn.Server/
    ```bash
    evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
    ```
-5. Start Evelyn:
+5. Verify your configuration:
+
+   ```bash
+   evelyn health
+   ```
+6. Start Evelyn:
 
    ```bash
    evelyn run
    ```
-6. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
+7. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
 
    ```bash
    cloudflared tunnel --url http://localhost:5002
@@ -62,7 +67,7 @@ Summerdawn.Evelyn.Server/
 
    If the server reports a different listening port, use that port in the tunnel URL.
 
-7. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
+8. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
 
 See [Usage](#usage) for all command groups and [Configuration](#configuration) for the complete settings reference.
 
@@ -187,7 +192,7 @@ Only set `CredentialType`, `ClientId`, or `ClientSecret` when you want a complet
 evelyn config connector update microsoft --credential CredentialType:ClientSecretCredential "TenantId:<tenant>" "ClientId:<client>" "ClientSecret:<secret>"
 ```
 
-See [Using Custom Credentials](#using-custom-credentials) for app registration and permission requirements.
+See [Custom Credentials](#custom-credentials) for app registration and permission requirements.
 
 #### User
 
@@ -248,8 +253,10 @@ Use `login` and `logout` to manage connector sign-in. Currently, only Microsoft 
 
 ```bash
 evelyn login connector Microsoft
-# For headless or remote installations.
+# For headless or remote installations
 evelyn login connector Microsoft --device-code
+# For environments without OS-protected secret storage
+evelyn login connector Microsoft --unencrypted
 evelyn health connector Microsoft
 evelyn logout connector Microsoft
 ```
@@ -262,7 +269,9 @@ Stop running Evelyn processes before using `logout`. Logout removes the saved lo
 
 #### Token Storage
 
-Login tokens are stored encrypted in local application data, independently of your data directory, and are not portable to another machine or operating-system user. Run login and subsequent commands as the same user; sign in again when moving to another machine. Evelyn never prints tokens or stores them unencrypted. If protected storage is unavailable, login fails; headless Linux and Docker installations require a working system keyring.
+Evelyn saves login tokens in its application database, using OS-protected storage by default (DPAPI on Windows, keyring on Linux). OS-protected tokens are not portable; run login and subsequent commands as the same user, and sign in again when moving to another machine.
+
+If protected storage is unavailable (e.g. if Evelyn is running in a Docker container), use `--unencrypted` at login to store tokens in the application database unencrypted. Protect the data directory and its backups when using this option.
 
 ### Health
 

@@ -3,23 +3,24 @@ using Azure.Identity;
 using Microsoft.Identity.Client;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Tests.Clients.Microsoft;
 
-public sealed class InteractiveLoginCredentialTests
+public sealed class InteractiveLoginCredentialTests : IDisposable
 {
+    private readonly AuthenticationDatabaseFixture database = new();
+
     [Fact]
     public async Task GetTokenAsync_WithoutLogin_RequiresExplicitLoginWithoutCreatingCache()
     {
-        string directory = Path.Combine(Path.GetTempPath(), $"evelyn-auth-{Guid.NewGuid():N}");
-        var credential = CreateCredential(directory);
+        var credential = CreateCredential();
 
         var exception = await Assert.ThrowsAsync<AuthenticationFailedException>(() =>
             credential.GetTokenAsync(new TokenRequestContext(["https://graph.microsoft.com/.default"]), CancellationToken.None).AsTask());
 
         Assert.Contains("evelyn login connector Microsoft", exception.Message);
-        Assert.False(Directory.Exists(directory));
+        Assert.Null(await database.ReadAsync());
     }
 
     [Theory]
@@ -27,7 +28,7 @@ public sealed class InteractiveLoginCredentialTests
     [InlineData("https://graph.microsoft.com/Mail.Read")]
     public async Task GetTokenAsync_WithUnsupportedScope_RejectsRequest(string scope)
     {
-        var credential = CreateCredential(Path.GetTempPath());
+        var credential = CreateCredential();
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             credential.GetTokenAsync(new TokenRequestContext([scope]), CancellationToken.None).AsTask());
@@ -36,7 +37,7 @@ public sealed class InteractiveLoginCredentialTests
     [Fact]
     public async Task GetTokenAsync_WhenCancelled_PropagatesCancellation()
     {
-        var credential = CreateCredential(Path.GetTempPath());
+        var credential = CreateCredential();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             credential.GetTokenAsync(new TokenRequestContext(["https://graph.microsoft.com/.default"]), new CancellationToken(true)).AsTask());
@@ -45,18 +46,19 @@ public sealed class InteractiveLoginCredentialTests
     [Fact]
     public void GetToken_WithoutLogin_RequiresExplicitLogin()
     {
-        var credential = CreateCredential(Path.Combine(Path.GetTempPath(), $"evelyn-auth-{Guid.NewGuid():N}"));
+        var credential = CreateCredential();
 
         Assert.Throws<AuthenticationFailedException>(() =>
             credential.GetToken(new TokenRequestContext(["https://graph.microsoft.com/.default"]), CancellationToken.None));
     }
 
-    private static InteractiveLoginCredential CreateCredential(string directory)
+    private InteractiveLoginCredential CreateCredential()
     {
         var application = PublicClientApplicationBuilder.Create("cfd41d5c-3902-4a98-8d74-f6a548a16270").WithAuthority(AzureCloudInstance.AzurePublic, "common").Build();
-        var options = Options.Create(new MicrosoftAuthenticationOptions { UserId = "user@example.com", CacheDirectory = directory, CacheName = "test" });
-        return new InteractiveLoginCredential(new MicrosoftAuthenticationSession(application, options,
-            () => throw new InvalidOperationException("No cache should be initialized without an explicit login."),
-            new SystemWebViewOptions(), NullLogger<MicrosoftAuthenticationSession>.Instance));
+        return new InteractiveLoginCredential(new MicrosoftGraphAuthenticationSession(application,
+            new CredentialStore(database), new CredentialProtection(_ => throw new InvalidOperationException("No OS storage should be accessed.")),
+            new SystemWebViewOptions(), NullLogger<MicrosoftGraphAuthenticationSession>.Instance));
     }
+
+    public void Dispose() => database.Dispose();
 }

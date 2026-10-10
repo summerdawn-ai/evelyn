@@ -15,13 +15,13 @@ public sealed class LoginLogoutCommandHandlerTests
     {
         var expected = new InvalidOperationException("The Microsoft session was resolved.");
         var services = new ServiceCollection();
-        services.AddSingleton<MicrosoftAuthenticationSession>(_ => throw expected);
+        services.AddSingleton<MicrosoftGraphAuthenticationSession>(_ => throw expected);
         using var provider = services.BuildServiceProvider();
         var handler = new LoginLogoutCommandHandler(provider);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => logout
             ? handler.LogoutAsync(connectorName, CancellationToken.None)
-            : handler.LoginAsync(connectorName, deviceCode: false, CancellationToken.None));
+            : handler.LoginAsync(connectorName, deviceCode: false, unencrypted: false, CancellationToken.None));
 
         Assert.Same(expected, exception);
     }
@@ -38,6 +38,6 @@ public sealed class LoginLogoutCommandHandlerTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => logout
             ? handler.LogoutAsync(connectorName, CancellationToken.None)
-            : handler.LoginAsync(connectorName, deviceCode: true, CancellationToken.None));
+            : handler.LoginAsync(connectorName, deviceCode: true, unencrypted: false, CancellationToken.None));
     }
 }

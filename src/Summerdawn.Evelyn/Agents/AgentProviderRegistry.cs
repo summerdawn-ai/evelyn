@@ -18,7 +18,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
-internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOptions> configuredProviders, IHttpClientFactory httpClientFactory, 
+internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOptions> configuredProviders, IHttpClientFactory httpClientFactory,
     ILoggerFactory loggerFactory) : IDisposable
 {
     private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, httpClientFactory, loggerFactory);

@@ -22,7 +22,7 @@ Summerdawn.Evelyn/
 │   ├── Import/            # Raw-data acquisition workers and models
 │   ├── Conversion/        # Deterministic raw -> derived workers and processors
 │   └── Refinement/        # Interaction and contact workers, processors, builders, and models
-└── Security/              # Request-scoped federation authentication contracts
+└── Security/              # Security and authentication types
 ```
 
 ### Key Technologies
@@ -50,7 +50,7 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 Owns external and cache-backed clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
 
 - `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
-- `MicrosoftAuthenticationSession` owns browser or device-code login, protected token persistence, and local logout; `InteractiveLoginCredential` supplies silent Graph tokens.
+- `MicrosoftGraphAuthenticationSession` owns browser or device-code login and local logout; `InteractiveLoginCredential` supplies silent Graph tokens
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
 - `A2AClient` sends questions to configured remote Evelyn A2A endpoints
@@ -219,9 +219,9 @@ All settings live under the `Evelyn` key.
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|DataDirectory|`string`|Base directory for `raw.db`, `derived.db`, `shared.db`, `app.db`, and local `appsettings.json`|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
+|DataDirectory|`string`|Directory for Evelyn databases and runtime data|`"C:\Users\Alice\AppData\Local\Summerdawn.ai\Evelyn"`|
 
-When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime. Do not put `%LOCALAPPDATA%` in JSON — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
+When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime (`%LOCALAPPDATA%` meaning `%USERPROFILE%\AppData\Local` on Windows and `$HOME/.local/share` on Linux). Do not use literal `%LOCALAPPDATA%` — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
 
 #### Refinement
 
