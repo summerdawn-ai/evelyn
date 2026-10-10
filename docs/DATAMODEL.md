@@ -312,7 +312,7 @@ This table is a shared cache lookup used during contact enrichment; it is not li
 ### Federation Grant Table
 
 | Column | SQLite Type | Required | Notes |
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | `Id` | `TEXT` | Yes | Application-owned primary key |
 | `Name` | `TEXT` | Yes | Friendly name for the remote caller; unique case-insensitively |
 | `ApiKey` | `TEXT` | Yes | Generated credential presented by the remote caller; unique |
