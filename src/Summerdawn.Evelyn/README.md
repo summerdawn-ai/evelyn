@@ -40,7 +40,6 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
-- `ThrottledChatClient` wraps provider chat clients and uses the provider's optional `MaxConcurrentSessions` setting to gate normal and streaming agent calls
 - `Instructions` contains agent instructions as embedded markdown resources
 - `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
 - `Middleware` contains middleware to add context-dependent system messages to specific agent instances
@@ -134,10 +133,6 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
 {
   "Evelyn": {
     "DataDirectory": "C:\\Users\\Alice\\AppData\\Local\\Summerdawn.ai\\Evelyn",
-    // Refinement concurrency
-    "Refinement": {
-      "MaxConcurrentWorkers": 50
-    },
     // Agent type routing and provider endpoint configuration
     "Agents": {
       "Types": {
@@ -156,8 +151,7 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123",
-          "MaxConcurrentSessions": 12
+          "ApiKey": "ghp_Abc123"
         },
         "my-foundry-project": {
           "Type": "FoundryProject",
@@ -167,10 +161,13 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
             "TenantId": "mytenant.com",
             "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
             "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
-          },
-          "MaxConcurrentSessions": 12
+          }
         }
       }
+    },
+    // Pipeline settings
+    "Pipeline": {
+      "MaxConcurrentWorkers": 20
     },
     // Known user identity filters
     "User": {
@@ -223,16 +220,6 @@ All settings live under the `Evelyn` key.
 
 When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\Evelyn` at runtime (`%LOCALAPPDATA%` meaning `%USERPROFILE%\AppData\Local` on Windows and `$HOME/.local/share` on Linux). Do not use literal `%LOCALAPPDATA%` — configuration does not expand environment variables. Leave the key unset to use the built-in default or set an absolute path.
 
-#### Refinement
-
-The settings in the `Refinement` section control the bounded-concurrency behavior of the refinement pipeline:
-
-|Name|Type|Description|Example|
-|----|----|-----------|-------|
-|MaxConcurrentWorkers|`int`|Maximum number of concurrent workers allowed by each parallel refinement processor pass. Defaults to `6` as a conservative paid-key baseline for overlapping multi-second agent requests|`12`|
-
-`MaxConcurrentWorkers` is a per-processor fan-out limit, not one shared application-wide limit. Each parallel refinement processor pass can use up to this many workers, while the provider's `MaxConcurrentSessions` setting is the preferred control for limiting concurrent agent sessions across all agent types that use that provider. Workers wait at that provider-level gate until a session is available or cancellation is requested.
-
 #### Agents: Types
 
 The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Pipeline` for bounded data-processing agents and `Interactive` for the conversational assistant agent and federation agent. Each entry key is an `AgentType` enum name:
@@ -254,11 +241,20 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
 |Credential|object (required only for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
-|MaxConcurrentSessions|`int?` (optional)|Maximum number of concurrent agent sessions for this provider. Calls wait for an available session until canceled. Omit the setting for no concurrency limit|`12`|
 
 `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
-Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, set or reduce `MaxConcurrentSessions` to safely stay within the available quota.
+Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
+
+#### Pipeline
+
+The `Pipeline` section controls custom pipeline settings:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|MaxConcurrentWorkers|`int` (optional)|Maximum number of simultaneous workers per refinement pass|`50`|
+
+Setting a custom value for `MaxConcurrentWorkers` also applies to the maximum number of concurrent refinement pipeline agent requests, and can help reduce model-provider `429` responses.
 
 #### User
 

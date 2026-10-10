@@ -4,11 +4,15 @@ using System.Net;
 using System.Text;
 
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 
 using Polly.CircuitBreaker;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Database.App;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
@@ -176,6 +180,76 @@ public sealed class ChatClientFactoryTests
         Assert.True(stopwatch.Elapsed >= TimeSpan.FromSeconds(5), $"Three retries took only {stopwatch.Elapsed}.");
     }
 
+    [Fact]
+    public async Task CreateChatClient_ForAssistantAgent_RespondsWhilePipelineRequestsAreBlocked()
+    {
+        using var handler = new StarvationHandler();
+        using var appConnection = new SqliteConnection("Data Source=:memory:");
+        using var derivedConnection = new SqliteConnection("Data Source=:memory:");
+        await appConnection.OpenAsync();
+        await derivedConnection.OpenAsync();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContextFactory<EvelynAppDbContext>(options => options.UseSqlite(appConnection));
+        services.AddDbContextFactory<EvelynDerivedDbContext>(options => options.UseSqlite(derivedConnection));
+        services.Configure<RemoteOptions>(_ => { });
+        services.AddHttpClient<A2AClient>();
+        services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);
+        using var serviceProvider = services.BuildServiceProvider();
+
+        await using (var appDb = await serviceProvider.GetRequiredService<IDbContextFactory<EvelynAppDbContext>>().CreateDbContextAsync())
+        {
+            await appDb.Database.EnsureCreatedAsync();
+        }
+
+        var agentOptions = Options.Create(new AgentOptions
+        {
+            Types = new Dictionary<AgentType, AgentTypeConfig>
+            {
+                [AgentType.Interactive] = new() { Provider = "test", Model = "test-model" },
+                [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" },
+            },
+            Providers = new Dictionary<string, AgentProviderOptions>
+            {
+                ["test"] = new()
+                {
+                    Type = AgentProviderType.Chat,
+                    BaseUrl = "https://example.invalid",
+                    ApiKey = "test-key",
+                },
+            },
+        });
+        using var chatClientFactory = new ChatClientFactory(agentOptions, serviceProvider.GetRequiredService<IHttpClientFactory>(),
+            serviceProvider.GetRequiredService<ILoggerFactory>());
+        var agentFactory = new AIAgentFactory(chatClientFactory, agentOptions);
+        var pipelineAgent = await agentFactory.CreateAsync("contact-enrichment", serviceProvider);
+        var assistantAgent = await agentFactory.CreateAsync(AgentKeys.Assistant, serviceProvider);
+        using var pipelineCancellation = new CancellationTokenSource();
+        var pipelineCalls = Enumerable.Range(0, 2)
+            .Select(index => pipelineAgent.RunAsync($"Summarize contact {index}.", cancellationToken: pipelineCancellation.Token))
+            .ToArray();
+
+        try
+        {
+            await handler.PipelineCallsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var stopwatch = Stopwatch.StartNew();
+            var assistantResponse = await assistantAgent.RunAsync("Answer this dashboard question.", cancellationToken: pipelineCancellation.Token)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+            stopwatch.Stop();
+
+            Assert.Equal("OK", assistantResponse.Text);
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(5), $"The assistant response took {stopwatch.Elapsed}.");
+            Assert.All(pipelineCalls, call => Assert.False(call.IsCompleted));
+        }
+        finally
+        {
+            handler.ReleasePipelineCalls();
+            await Task.WhenAll(pipelineCalls).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
     private sealed class FastRetryTimeProvider : TimeProvider
     {
         private int retryTimerCount;
@@ -220,6 +294,39 @@ public sealed class ChatClientFactoryTests
                     : """{"id":"resp_test","object":"response","created_at":1,"status":"completed","model":"test-model","output":[{"id":"msg_test","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"OK","annotations":[]}]}]}""";
             response.Content = new StringContent(json, Encoding.UTF8, "application/json");
             return Task.FromResult(response);
+        }
+
+    }
+
+    private sealed class StarvationHandler : HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<bool> releasePipelineCalls = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int calls;
+
+        public TaskCompletionSource<bool> PipelineCallsStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void ReleasePipelineCalls() => releasePipelineCalls.TrySetResult(true);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            int call = Interlocked.Increment(ref calls);
+            if (call <= 2)
+            {
+                if (call == 2)
+                {
+                    PipelineCallsStarted.TrySetResult(true);
+                }
+
+                await releasePipelineCalls.Task.WaitAsync(cancellationToken);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"id":"chat_test","object":"chat.completion","created":1,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            };
         }
     }
 }

@@ -26,7 +26,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds one persisted provider.
     /// </summary>
-    internal Task AddProviderAsync(string path, string name, string type, string baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions,
+    internal Task AddProviderAsync(string path, string name, string type, string baseUrl, string? apiKey, string[]? credential,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var providers = Object(root, "Evelyn", "Agents", "Providers");
@@ -35,18 +35,18 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 throw new InvalidOperationException($"Provider '{name}' already exists.");
             }
 
-            providers[name] = Provider(type, baseUrl, apiKey, credential, maxConcurrentSessions);
+            providers[name] = Provider(type, baseUrl, apiKey, credential);
         }, cancellationToken);
 
     /// <summary>
     /// Updates one persisted provider.
     /// </summary>
-    internal Task UpdateProviderAsync(string path, string name, string? type, string? baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions,
+    internal Task UpdateProviderAsync(string path, string name, string? type, string? baseUrl, string? apiKey, string[]? credential,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var providers = Object(root, "Evelyn", "Agents", "Providers");
             var provider = RequiredObject(providers, name, "provider");
-            RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null, maxConcurrentSessions);
+            RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null);
             if (type is not null)
             {
                 provider["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString();
@@ -65,11 +65,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             if (credential is { Length: > 0 })
             {
                 provider["Credential"] = Credential(credential);
-            }
-
-            if (maxConcurrentSessions.HasValue)
-            {
-                provider["MaxConcurrentSessions"] = maxConcurrentSessions.Value;
             }
 
             ValidateProvider(provider);
@@ -153,6 +148,24 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         {
             throw new InvalidOperationException($"Agent '{type}' does not exist.");
         }
+    }, cancellationToken);
+
+    #endregion
+
+    #region Pipeline
+
+    /// <summary>
+    /// Shows persisted pipeline worker settings.
+    /// </summary>
+    internal Task ShowPipelineAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Pipeline"], cancellationToken);
+
+    /// <summary>
+    /// Updates the pipeline worker limit.
+    /// </summary>
+    internal Task UpdatePipelineAsync(string path, int maxConcurrentWorkers, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrentWorkers);
+        Object(root, "Evelyn", "Pipeline")["MaxConcurrentWorkers"] = maxConcurrentWorkers;
     }, cancellationToken);
 
     #endregion
@@ -582,7 +595,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Creates a provider object from supplied properties.
     /// </summary>
-    private static JsonObject Provider(string type, string baseUrl, string? apiKey, string[]? credential, int? maxConcurrentSessions)
+    private static JsonObject Provider(string type, string baseUrl, string? apiKey, string[]? credential)
     {
         var provider = new JsonObject { ["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString(), ["BaseUrl"] = baseUrl };
         if (apiKey is not null)
@@ -593,11 +606,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         if (credential is { Length: > 0 })
         {
             provider["Credential"] = Credential(credential);
-        }
-
-        if (maxConcurrentSessions.HasValue)
-        {
-            provider["MaxConcurrentSessions"] = maxConcurrentSessions.Value;
         }
 
         ValidateProvider(provider);

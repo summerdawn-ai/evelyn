@@ -14,7 +14,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", "chat", "https://openrouter.example/v1", "secret", null, 3, CancellationToken.None);
+        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", "chat", "https://openrouter.example/v1", "secret", null, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -25,8 +25,7 @@ public sealed class ConfigCommandHandlerTests
                     "OpenRouter": {
                       "Type": "Chat",
                       "BaseUrl": "https://openrouter.example/v1",
-                      "ApiKey": "secret",
-                      "MaxConcurrentSessions": 3
+                      "ApiKey": "secret"
                     }
                   }
                 }
@@ -59,7 +58,7 @@ public sealed class ConfigCommandHandlerTests
             }
             """);
 
-        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType:AzureCliCredential", "TenantId:new"], null,
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType:AzureCliCredential", "TenantId:new"],
             CancellationToken.None);
 
         AssertJsonEqual(
@@ -342,7 +341,7 @@ public sealed class ConfigCommandHandlerTests
             """;
         await using var fixture = await SettingsFixture.CreateAsync(json);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Handler.AddProviderAsync(fixture.Path, "Default", "chat", "https://other", "new", null, null,
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Handler.AddProviderAsync(fixture.Path, "Default", "chat", "https://other", "new", null,
             CancellationToken.None));
 
         Assert.Equal(Compact(json), Compact(await fixture.ReadAsync()));

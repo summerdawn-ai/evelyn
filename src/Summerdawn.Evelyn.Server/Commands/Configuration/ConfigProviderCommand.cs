@@ -63,14 +63,8 @@ internal sealed class ConfigProviderCommand
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 
-        /// <summary>
-        /// Gets or sets the maximum concurrent provider sessions.
-        /// </summary>
-        [CliOption(Required = false, Description = "Maximum number of concurrent sessions for this provider.")]
-        public int? MaxConcurrentSessions { get; set; }
-
         public Task RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, MaxConcurrentSessions, cancellationToken));
+            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one named agent provider.")]
@@ -107,14 +101,8 @@ internal sealed class ConfigProviderCommand
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 
-        /// <summary>
-        /// Gets or sets the replacement concurrency limit.
-        /// </summary>
-        [CliOption(Required = false, Description = "New maximum number of concurrent sessions for this provider.")]
-        public int? MaxConcurrentSessions { get; set; }
-
         public Task RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, MaxConcurrentSessions, cancellationToken));
+            (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one named agent provider.")]

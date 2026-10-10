@@ -12,7 +12,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// <summary>
 /// Coordinates refinement by running per-item workers in parallel scopes.
 /// </summary>
-public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options,
+public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<PipelineOptions> options,
     ILogger<RefinementService> logger) : IDisposable
 {
     private const string ProcessedStatKey = "Processed";
@@ -30,7 +30,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
 
     private readonly SemaphoreSlim interactionMutationGate = new(1, 1);
 
-    private int MaxConcurrentWorkers => Math.Max(1, options.Value.MaxConcurrentWorkers);
+    // Null must not mean unlimited concurrency: unbounded workers can overwhelm providers and local resources.
+    private int MaxConcurrentWorkers => options.Value.MaxConcurrentWorkers ?? 100;
 
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.

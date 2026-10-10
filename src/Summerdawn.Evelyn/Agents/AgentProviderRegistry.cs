@@ -51,7 +51,6 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     {
         foreach (var registration in registrations.Values)
         {
-            registration.SessionGate?.Dispose();
             registration.HttpClient.Dispose();
         }
     }
@@ -98,20 +97,14 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
                 ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
             }
 
-            if (provider.MaxConcurrentSessions is <= 0)
-            {
-                throw new InvalidOperationException($"Agent provider '{providerKey}' must set 'MaxConcurrentSessions' to a positive value when configured.");
-            }
-
             // Resolve a client for each provider with the retry policy that was defined during dependency injection.
             var httpClient = httpClientFactory.CreateClient($"agents-{providerKey}");
 
-            var sessionGate = CreateSessionGate(provider);
             registrations[providerKey] = provider.Type switch
             {
-                AgentProviderType.Chat => CreateChatRegistration(provider, sessionGate, httpClient, loggerFactory),
-                AgentProviderType.Responses => CreateResponsesRegistration(provider, sessionGate, httpClient, loggerFactory),
-                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, sessionGate, httpClient, loggerFactory),
+                AgentProviderType.Chat => CreateChatRegistration(provider, httpClient, loggerFactory),
+                AgentProviderType.Responses => CreateResponsesRegistration(provider, httpClient, loggerFactory),
+                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, httpClient, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
         }
@@ -122,28 +115,25 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate,
-        HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateChatRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
-        return new(model => CreateThrottledChatClient(client.GetChatClient(model).AsIChatClient(), sessionGate), null, httpClient, sessionGate);
+        return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
     }
 
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate,
-        HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
-        return new(model => CreateThrottledChatClient(client.GetResponsesClient().AsIChatClient(model), sessionGate), null, httpClient, sessionGate);
+        return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
     }
 
     /// <summary>
     /// Creates the registration for a Microsoft Foundry project provider.
     /// </summary>
-    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderOptions provider, SemaphoreSlim? sessionGate,
-        HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential(),
             new AIProjectClientOptions(AIProjectClientOptions.ServiceVersion.V1)
@@ -161,9 +151,9 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
         return new(
             // Foundry project endpoints require the project-scoped Responses client so the SDK
             // targets the project's model route rather than the account-level Responses route.
-            model => CreateThrottledChatClient(openAIClient.GetProjectResponsesClientForModel(model).AsIChatClient(model), sessionGate),
+            model => openAIClient.GetProjectResponsesClientForModel(model).AsIChatClient(model),
             cancellationToken => CreateFoundryProjectConversationAsync(conversationsClient, cancellationToken),
-            httpClient, sessionGate);
+            httpClient);
     }
 
     /// <summary>
@@ -185,16 +175,6 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     #endregion
 
     #region Provider Utilities
-
-    private static IChatClient CreateThrottledChatClient(IChatClient client, SemaphoreSlim? sessionGate) =>
-        sessionGate is null ? client : new ThrottledChatClient(client, sessionGate);
-
-    /// <summary>
-    /// Creates the shared concurrency gate for a provider when one is configured.
-    /// </summary>
-    private static SemaphoreSlim? CreateSessionGate(AgentProviderOptions provider) => provider.MaxConcurrentSessions is int maxConcurrentSessions
-        ? new SemaphoreSlim(maxConcurrentSessions, maxConcurrentSessions)
-        : null;
 
     /// <summary>
     /// Creates an empty Microsoft Foundry project conversation through the project-scoped SDK client.
@@ -248,7 +228,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     #region Registration Shape
 
     private sealed record AgentProviderRegistration(Func<string, IChatClient> CreateChatClient,
-        Func<CancellationToken, Task<string?>>? TryCreateConversationIdAsync, HttpClient HttpClient, SemaphoreSlim? SessionGate);
+        Func<CancellationToken, Task<string?>>? TryCreateConversationIdAsync, HttpClient HttpClient);
 
     #endregion
 }

@@ -156,7 +156,7 @@ evelyn serve --settings /path/to/EvelynData/appsettings.json
 
 ### Config
 
-Use `config` to manage the settings file. This command has five subcommands: `connector`, `user`, `provider`, `agent`, and `auth`.
+Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `pipeline`, and `auth`.
 
 #### Connector
 
@@ -213,7 +213,7 @@ Use `config provider` to manage named agent providers:
 evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
 evelyn config provider list
 evelyn config provider show Default
-evelyn config provider update Default --max-concurrent-sessions 3
+evelyn config provider update Default --base-url https://openrouter.ai/api/v1
 evelyn config provider remove Default
 ```
 
@@ -235,6 +235,15 @@ evelyn config agent remove Pipeline
 Both roles have embedded defaults. Use `add` with `--provider` and `--model` when a role is not already defined in your settings file, or `update` to change an existing persisted role. Removing persisted settings restores the embedded defaults unless `--no-default-settings` is used; `add` also lets a no-default-settings deployment define its own roles.
 
 Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
+
+#### Pipeline
+
+Use `config pipeline` to manage custom pipeline settings:
+
+```bash
+evelyn config pipeline show
+evelyn config pipeline update --max-concurrent-workers 40
+```
 
 #### Auth
 
@@ -470,6 +479,9 @@ The Evelyn command-line server includes embedded default settings that provide s
         //   (configured in other config sources)
         // }
       }
+    },
+    "Pipeline": {
+      "MaxConcurrentWorkers": 20
     }
   },
   "AllowedHosts": "*",
