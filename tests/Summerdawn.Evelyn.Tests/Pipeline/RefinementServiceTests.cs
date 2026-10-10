@@ -7,15 +7,17 @@ namespace Summerdawn.Evelyn.Tests.Pipeline;
 
 public sealed class RefinementServiceTests
 {
-    [Fact]
-    public async Task RollupContactsAsync_WithNoCandidateEvents_DoesNotProcessContactUntilCandidateIsImported()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(null)]
+    public async Task RollupContactsAsync_WithNoCandidateEvents_DoesNotProcessContactUntilCandidateIsImported(int? maxConcurrentWorkers)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"));
         var attributionProcessor = new FakeContactAttributionProcessor(_ => new ContactAttributionDecision(null, null, null));
-        await using var provider = CreateServiceProvider(fixture, attributionProcessor, new FakeContactRollupProcessor());
+        await using var provider = CreateServiceProvider(fixture, attributionProcessor, new FakeContactRollupProcessor(), maxConcurrentWorkers);
         await using var scope = provider.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<RefinementService>();
 
@@ -171,7 +173,7 @@ public sealed class RefinementServiceTests
     }
 
     private static ServiceProvider CreateServiceProvider(DerivedDatabaseFixture fixture, IContactAttributionProcessor attributionProcessor,
-        IContactRollupProcessor rollupProcessor)
+        IContactRollupProcessor rollupProcessor, int? maxConcurrentWorkers = 1)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -182,7 +184,7 @@ public sealed class RefinementServiceTests
         services.AddSingleton(attributionProcessor);
         services.AddSingleton(rollupProcessor);
         services.AddSingleton<IContactManager>(new FakeContactManager());
-        services.AddSingleton<IOptions<RefinementServiceOptions>>(Options.Create(new RefinementServiceOptions { MaxConcurrentWorkers = 1 }));
+        services.AddSingleton<IOptions<PipelineOptions>>(Options.Create(new PipelineOptions { MaxConcurrentWorkers = maxConcurrentWorkers }));
         return services.BuildServiceProvider();
     }
 

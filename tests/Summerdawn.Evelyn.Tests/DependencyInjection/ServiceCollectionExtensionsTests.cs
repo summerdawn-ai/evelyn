@@ -104,14 +104,12 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:Providers:interactive-provider:Type"] = nameof(AgentProviderType.Chat),
                     ["Evelyn:Agents:Providers:interactive-provider:BaseUrl"] = "https://interactive-provider.example",
                     ["Evelyn:Agents:Providers:interactive-provider:ApiKey"] = "test-key-1",
-                    ["Evelyn:Agents:Providers:interactive-provider:MaxConcurrentSessions"] = "2",
                     ["Evelyn:Agents:Providers:pipeline-provider:Type"] = nameof(AgentProviderType.Responses),
                     ["Evelyn:Agents:Providers:pipeline-provider:BaseUrl"] = "https://pipeline-provider.example",
                     ["Evelyn:Agents:Providers:pipeline-provider:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
                     ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Credential:CredentialType"] = nameof(DefaultAzureCredential),
-                    ["Evelyn:Agents:Providers:foundry-project-provider:MaxConcurrentSessions"] = "3",
                     ["Evelyn:Agents:Types:Interactive:Provider"] = "interactive-provider",
                     ["Evelyn:Agents:Types:Interactive:Model"] = "gpt-4.1",
                     ["Evelyn:Agents:Types:Pipeline:Provider"] = "pipeline-provider",
@@ -127,8 +125,8 @@ public sealed class ServiceCollectionExtensionsTests
 
         var chatClientFactory = provider.GetRequiredService<ChatClientFactory>();
 
-        Assert.IsType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Interactive, "gpt-4.1"));
-        Assert.IsNotType<ThrottledChatClient>(chatClientFactory.CreateChatClient(AgentType.Pipeline, "gpt-5-mini"));
+        Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Interactive, "gpt-4.1"));
+        Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Pipeline, "gpt-5-mini"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
 

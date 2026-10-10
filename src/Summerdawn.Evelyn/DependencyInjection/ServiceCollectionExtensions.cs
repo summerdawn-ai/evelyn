@@ -43,9 +43,9 @@ public static class ServiceCollectionExtensions
     {
         // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
         var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
-        services.Configure<RefinementServiceOptions>(refinementOptions =>
+        services.Configure<PipelineOptions>(pipelineOptions =>
         {
-            refinementOptions.MaxConcurrentWorkers = options.Refinement.MaxConcurrentWorkers;
+            pipelineOptions.MaxConcurrentWorkers = options.Pipeline.MaxConcurrentWorkers;
         });
         services.Configure<UserIdentityHelperOptions>(userIdentityOptions =>
         {

@@ -33,9 +33,9 @@ public class EvelynOptions
     public UserOptions User { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the refinement configuration.
+    /// Gets or sets the pipeline worker configuration.
     /// </summary>
-    public RefinementServiceOptions Refinement { get; set; } = new();
+    public PipelineOptions Pipeline { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the configured remote Evelyn A2A destination.

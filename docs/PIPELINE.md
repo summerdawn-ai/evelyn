@@ -35,7 +35,7 @@ Source versions, enrichment flags, and completion timestamps determine which wor
 
 A selected cycle runs serially: all selected imports finish first, then all corresponding conversions, then refinement in dependency order if included. Import-only execution stops after conversion; refinement-only execution runs just the refinement passes. This order ensures conversion sees completed imports and refinement sees the converted graph.
 
-Stages and workers are designed to be able to run concurrently, but the orchestrator runs stage operations one at a time for readable logs and predictable dependencies. Parallelizing them offers little benefit: refinement services already process independent work items concurrently, and their agent calls share a limited provider resource. Refinement and individual source imports can still run in separate processes against the same database files when needed.
+Stages and workers are designed to be able to run concurrently, but the orchestrator runs stage operations one at a time for readable logs and predictable dependencies. Parallelizing them offers little benefit: refinement services already process independent work items concurrently (up to a configured concurrency limit), and their agent calls share a limited provider resource. Refinement and individual source imports can still run in separate processes against the same database files when needed.
 
 An interval repeats the complete selected cycle after it finishes. An incomplete import stops that cycle before conversion; individual refinement worker errors are reported by their services without preventing later refinement passes.
 
@@ -182,7 +182,7 @@ During this stage, derived entities are updated in place. Refinement is not a si
 
 ### Error Handling
 
-Refinement workers use resilience policies with exponential backoff and jitter to recover from transient failures, and ignore retry-after headers so short hints cannot override backoff. In addition, concurrency limits can be set per provider to help avoid throttling responses and stay within a provider's request quota. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
+Refinement workers use resilience policies with exponential backoff and jitter to recover from transient failures, and ignore retry-after headers so short hints cannot override backoff. In addition, pipeline worker concurrency limits can be set to help avoid throttling responses and stay within a provider's request quota. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
 
 ### Interaction Enrichment
 
@@ -199,7 +199,7 @@ Interaction enrichment acts on one derived interaction at a time. It reloads onl
 
 ### Contact Deduplication
 
-Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are queued alphabetically by display name and processed in parallel up to `Refinement:MaxConcurrentWorkers`; the agent-provider session gate remains the global concurrency authority. Concurrent workers can rarely promote two unresolved identities for the same person before either promotion is visible. That duplicate-promotion race is accepted to avoid serializing independent long-running agent calls.
+Contact deduplication decides whether one unresolved identity should be attached to an existing contact, promoted into a new contact, deleted, or left for later. It owns identity resolution, not profile enrichment or relationship rollup, and should stay separate from both contact enrichment and contact rollup. Identities are queued alphabetically by display name and processed in parallel, since concurrent workers will very rarely promote two unresolved identities for the same person before either promotion is visible. That duplicate-promotion race is accepted to avoid serializing independent long-running agent calls.
 
 Global scheduling can still overlap with other workers, but for any specific unresolved identity the deduplication boundary should settle before interaction-derived rollup writes contact-owned relationship output. Rolling interaction evidence up onto contacts before identity assignment would force later re-enrichment and rollup repairs that should really happen once on the final owning contact.
 
