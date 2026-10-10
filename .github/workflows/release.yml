@@ -61,4 +61,4 @@ jobs:
         with:
           name: server-binaries-${{ matrix.rid }}
           path: evelyn-server-${{ matrix.rid }}.zip
-          retention-days: 1
+          retention-days: 14
