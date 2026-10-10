@@ -9,6 +9,29 @@ namespace Summerdawn.Evelyn.Tests.Agents.Middleware;
 
 public sealed class FederationSystemMessageBuilderTests
 {
+    [Fact]
+    public void BuildPeersText_ListsConfiguredPeersWithoutCredentials()
+    {
+        string prompt = FederationSystemMessageBuilder.BuildPeersText(
+        [
+            new FederationSystemMessageBuilder.FederationPeerPromptEntry("primary-instance", "Contacts approved by the owner"),
+        ]);
+
+        Assert.Contains("primary-instance", prompt);
+        Assert.Contains("Contacts approved by the owner", prompt);
+        Assert.DoesNotContain("ApiKey", prompt);
+        Assert.DoesNotContain("EndpointUrl", prompt);
+    }
+
+    [Fact]
+    public void BuildPeersText_ExplainsWhenNoPeersAreConfigured()
+    {
+        string prompt = FederationSystemMessageBuilder.BuildPeersText([]);
+
+        Assert.Contains("No external sharing peers are currently configured.", prompt);
+        Assert.Contains("Do not call ask_another_agent.", prompt);
+    }
+
     [Theory]
     [InlineData("grant-contacts", "Contacts caller", "Contacts only")]
     [InlineData("grant-interactions", "Interactions caller", "Interactions only")]

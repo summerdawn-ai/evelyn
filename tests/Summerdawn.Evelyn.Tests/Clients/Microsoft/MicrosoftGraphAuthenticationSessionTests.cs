@@ -29,7 +29,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     private Task<HttpResponseMessage>? browserCallback;
 
     [Fact]
-    public async Task LoginTwice_ReplacesAccountAndKeepsOneCredentialRow()
+    public async Task LoginAsync_Twice_ReplacesAccountAndKeepsOneCredentialRow()
     {
         using var session = CreateSession();
         await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
@@ -56,7 +56,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task Login_WhenCancelled_PreservesPreviousSession()
+    public async Task LoginAsync_WhenCancelled_PreservesPreviousSession()
     {
         using var session = CreateSession();
         await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
@@ -105,7 +105,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     }
 
     [Fact]
-    public async Task Login_WithWindowsProtection_PersistsEncryptedCacheAndReusesIt()
+    public async Task LoginAsync_WithWindowsProtection_PersistsEncryptedCacheAndReusesIt()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -127,7 +127,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Login_PersistsAccountAndTokenForAnotherInstance_ThenLogoutRequiresLogin(bool deviceCode)
+    public async Task LoginAsyncAndLoginBrowserAsync_PersistAccountAndTokenForAnotherInstance_ThenLogoutRequiresLogin(bool deviceCode)
     {
         string? userCode = null;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -188,7 +188,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Login_WhenCancelled_DoesNotBindAccount(bool deviceCode)
+    public async Task LoginAsyncAndLoginBrowserAsync_WhenCancelled_DoesNotBindAccount(bool deviceCode)
     {
         using var session = CreateSession();
 

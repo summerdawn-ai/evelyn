@@ -10,7 +10,7 @@ public sealed class ToolActivityAnonymizationMiddlewareTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Middleware_PreservesInvocationMode(bool streaming)
+    public async Task RunAsyncAndRunStreamingAsync_PreserveInvocationMode(bool streaming)
     {
         var inner = new MiddlewareRecordingAgent();
         var agent = inner.AsBuilder().Use(ToolActivityAnonymizationMiddleware.RunAsync, ToolActivityAnonymizationMiddleware.RunStreamingAsync).Build();
