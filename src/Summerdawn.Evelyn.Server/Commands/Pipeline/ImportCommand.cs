@@ -5,19 +5,19 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Imports and converts configured source data repeatedly or for one cycle on request.
 /// </summary>
-[CliCommand(Name = "import", Description = "Import and convert source data.")]
+[CliCommand(Name = "import", Description = "Import and convert source data")]
 internal sealed class ImportCommand : PipelineCommandBase
 {
     /// <summary>
     /// Gets or sets whether the command imports all matching source data without an incremental baseline.
     /// </summary>
-    [CliOption(Required = false, Description = "Run one full cycle without an incremental baseline.", Group = "PipelineSchedule")]
+    [CliOption(Required = false, Description = "Run one full cycle without an incremental baseline", Group = "PipelineSchedule")]
     public bool Full { get; set; }
 
     /// <summary>
     /// Gets or sets the connector whose data is imported.
     /// </summary>
-    [CliOption(Required = false, Description = "Connector to import. If omitted, imports all configured connectors.",
+    [CliOption(Required = false, Description = "Connector to import [default: all configured connectors]",
         AllowedValues = ["Microsoft", "LinkedIn"])]
     public string? Connector { get; set; }
 

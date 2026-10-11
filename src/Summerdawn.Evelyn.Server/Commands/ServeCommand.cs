@@ -5,13 +5,13 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Serves the Evelyn API and/or dashboard.
 /// </summary>
-[CliCommand(Name = "serve", Description = "Serve the Evelyn API and/or dashboard.")]
+[CliCommand(Name = "serve", Description = "Serve the Evelyn API and/or dashboard")]
 internal sealed class ServeCommand : ServerCommandBase
 {
     /// <summary>
     /// Gets or sets the HTTP listening port.
     /// </summary>
-    [CliOption(Required = false, Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+    [CliOption(Required = false, Description = "Port to listen on [default: start at 5002 and try subsequent ports]")]
     public int? Port { get; set; }
 
     /// <summary>
@@ -23,7 +23,7 @@ internal sealed class ServeCommand : ServerCommandBase
     /// <summary>
     /// Runs the Evelyn API.
     /// </summary>
-    [CliCommand(Name = "api", Description = "Serve only the API.")]
+    [CliCommand(Name = "api", Description = "Serve only the API")]
     internal sealed class ApiCommand() : CommandBase(ServerFeatures.Api)
     {
         public Task RunAsync(CliContext context) => RunAsync(context, null);
@@ -32,13 +32,14 @@ internal sealed class ServeCommand : ServerCommandBase
     /// <summary>
     /// Runs the Evelyn dashboard.
     /// </summary>
-    [CliCommand(Name = "dashboard", Description = "Serve only the dashboard.")]
+    [CliCommand(Name = "dashboard", Description = "Serve only the dashboard")]
     internal sealed class DashboardCommand() : CommandBase(ServerFeatures.Dashboard)
     {
         /// <summary>
         /// Gets or sets the separately hosted API base URL.
         /// </summary>
-        [CliOption(Required = true, Description = "Base URL of the API when the dashboard runs separately.", Name = "api")]
+        [CliOption(Required = true, Description = "Base URL of the API when the dashboard runs separately", Name = "api",
+            ValidationPattern = @"(?i)^https?://[^/?#\s]+(?:[/?#]\S*)?$", ValidationMessage = "Specify an absolute HTTP or HTTPS URL.")]
         public string ApiBaseUrl { get; set; } = null!;
 
         public Task RunAsync(CliContext context) => RunAsync(context, ApiBaseUrl);
@@ -52,7 +53,7 @@ internal sealed class ServeCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the HTTP listening port.
         /// </summary>
-        [CliOption(Required = false, Description = "Port to listen on. If omitted, starts at 5002 and tries subsequent ports.")]
+        [CliOption(Required = false, Description = "Port to listen on [default: start at 5002 and try subsequent ports]")]
         public int? Port { get; set; }
 
         /// <summary>

@@ -12,13 +12,13 @@ internal abstract class PipelineCommandBase : ServerCommandBase
     /// <summary>
     /// Gets or sets whether the command runs a single cycle.
     /// </summary>
-    [CliOption(Required = false, Description = "Run one cycle and exit instead of repeating.", Group = "PipelineSchedule")]
+    [CliOption(Required = false, Description = "Run one cycle and exit instead of repeating", Group = "PipelineSchedule")]
     public bool Once { get; set; }
 
     /// <summary>
     /// Gets or sets the interval between pipeline cycles.
     /// </summary>
-    [CliOption(Required = false, Description = "Interval to wait between each cycle.", Group = "PipelineSchedule",
+    [CliOption(Required = false, Description = "Interval to wait between each cycle", Group = "PipelineSchedule",
         ValidationPattern = @"(?i)^PT[1-9][0-9]*[SMH]$", ValidationMessage = "Use PT<n>S, PT<n>M, or PT<n>H.")]
     public string Interval { get; set; } = IntervalParser.DefaultValue;
 

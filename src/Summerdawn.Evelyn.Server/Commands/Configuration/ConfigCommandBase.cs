@@ -13,7 +13,7 @@ internal abstract class ConfigCommandBase : ServerCommandBase
     /// <summary>
     /// Gets or sets the single settings file to read or modify.
     /// </summary>
-    [CliOption(Required = false, Description = "Settings file to read or modify. Defaults to the local application-data appsettings.json.")]
+    [CliOption(Required = false, Description = "Settings file to read or modify [default: local application-data appsettings.json]")]
     public new string? Settings { get; set; }
 
     /// <summary>

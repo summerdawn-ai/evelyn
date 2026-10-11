@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
+using Microsoft.Extensions.AI;
+
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 
@@ -11,6 +15,15 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// </summary>
 internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 {
+    /// <summary>
+    /// Configures serialized settings document formatting.
+    /// </summary>
+    private static readonly JsonSerializerOptions ConfigJsonOptions = new()
+    {
+        Converters = { new JsonStringEnumConverter() },
+        WriteIndented = true
+    };
+
     #region Provider
 
     /// <summary>
@@ -26,7 +39,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds one persisted provider.
     /// </summary>
-    internal Task AddProviderAsync(string path, string name, string type, string baseUrl, string? apiKey, string[]? credential,
+    internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string? apiKey, string[]? credential,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var providers = Object(root, "Evelyn", "Agents", "Providers");
@@ -41,7 +54,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Updates one persisted provider.
     /// </summary>
-    internal Task UpdateProviderAsync(string path, string name, string? type, string? baseUrl, string? apiKey, string[]? credential,
+    internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl, string? apiKey, string[]? credential,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var providers = Object(root, "Evelyn", "Agents", "Providers");
@@ -49,7 +62,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null);
             if (type is not null)
             {
-                provider["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString();
+                provider["Type"] = JsonSerializer.SerializeToNode(type.Value, ConfigJsonOptions);
             }
 
             if (baseUrl is not null)
@@ -93,15 +106,17 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Shows one persisted agent.
     /// </summary>
-    internal Task ShowAgentAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Types", name], cancellationToken);
+    internal Task ShowAgentAsync(string path, AgentType agentType, CancellationToken cancellationToken) =>
+        LogSectionAsync(path, ["Evelyn", "Agents", "Types", agentType.ToString()], cancellationToken);
 
     /// <summary>
     /// Adds one persisted agent.
     /// </summary>
-    internal Task AddAgentAsync(string path, string type, string provider, string model, string? reasoningEffort, string? reasoningOutput, CancellationToken cancellationToken) =>
+    internal Task AddAgentAsync(string path, AgentType agentType, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput, CancellationToken cancellationToken) =>
         MutateAsync(path, root =>
         {
             var agents = Object(root, "Evelyn", "Agents", "Types");
+            string type = agentType.ToString();
             if (agents.ContainsKey(type))
             {
                 throw new InvalidOperationException($"Agent '{type}' already exists.");
@@ -113,9 +128,10 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Updates one persisted agent.
     /// </summary>
-    internal Task UpdateAgentAsync(string path, string type, string? provider, string? model, string? reasoningEffort, string? reasoningOutput, CancellationToken cancellationToken) =>
+    internal Task UpdateAgentAsync(string path, AgentType agentType, string? provider, string? model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput, CancellationToken cancellationToken) =>
         MutateAsync(path, root =>
         {
+            string type = agentType.ToString();
             var agent = RequiredObject(Object(root, "Evelyn", "Agents", "Types"), type, "agent");
             RequireUpdate(provider, model, reasoningEffort, reasoningOutput);
             if (provider is not null)
@@ -130,20 +146,21 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 
             if (reasoningEffort is not null)
             {
-                agent["ReasoningEffort"] = reasoningEffort;
+                agent["ReasoningEffort"] = JsonSerializer.SerializeToNode(reasoningEffort.Value, ConfigJsonOptions);
             }
 
             if (reasoningOutput is not null)
             {
-                agent["ReasoningOutput"] = reasoningOutput;
+                agent["ReasoningOutput"] = JsonSerializer.SerializeToNode(reasoningOutput.Value, ConfigJsonOptions);
             }
         }, cancellationToken);
 
     /// <summary>
     /// Removes one persisted agent.
     /// </summary>
-    internal Task RemoveAgentAsync(string path, string type, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task RemoveAgentAsync(string path, AgentType agentType, CancellationToken cancellationToken) => MutateAsync(path, root =>
     {
+        string type = agentType.ToString();
         if (!Object(root, "Evelyn", "Agents", "Types").Remove(type))
         {
             throw new InvalidOperationException($"Agent '{type}' does not exist.");
@@ -219,7 +236,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateAuthenticationAsync(string path, AuthenticationMode mode, string? apiKey, CancellationToken cancellationToken) => MutateAsync(path, root =>
     {
         var authentication = Object(root, "Authentication");
-        authentication["Mode"] = mode.ToString();
+        authentication["Mode"] = JsonSerializer.SerializeToNode(mode, ConfigJsonOptions);
         if (mode == AuthenticationMode.ApiKey)
         {
             authentication["ApiKey"] = apiKey;
@@ -329,10 +346,9 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         await MutateAsync(path, root =>
         {
             var connector = RequiredObject(Object(root, "Evelyn", "Connectors"), name, "connector");
-            if (!values.Any(value => value.Value is not null) && filterUpdates is not { Count: > 0 })
-            {
-                throw new ArgumentException("Specify at least one value to update.");
-            }
+            RequireUpdate(values.Select(value => (object?)value.Value)
+                .Append(filterUpdates is { Count: > 0 } ? filterUpdates : null)
+                .ToArray());
 
             foreach (var (propertyName, value) in values.Where(value => value.Value is not null))
             {
@@ -408,7 +424,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 throw new ArgumentException($"Resource '{resource}' is not supported for this connector.");
             }
 
-            result.Add(parsed.ToString());
+            result.Add(JsonSerializer.SerializeToNode(parsed, ConfigJsonOptions));
         }
 
         return result;
@@ -438,7 +454,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         }
 
         var configuration = redactSecrets ? RedactSecrets(node) : node?.DeepClone() ?? new JsonObject();
-        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, configuration.ToJsonString(JsonOptions));
+        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, configuration.ToJsonString(ConfigJsonOptions));
     }
 
     /// <summary>
@@ -465,7 +481,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await File.WriteAllTextAsync(temporaryPath, root.ToJsonString(JsonOptions), cancellationToken);
+            await File.WriteAllTextAsync(temporaryPath, root.ToJsonString(ConfigJsonOptions), cancellationToken);
             File.Move(temporaryPath, path, overwrite: true);
         }
         finally
@@ -476,11 +492,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             }
         }
     }
-
-    /// <summary>
-    /// Configures serialized settings document formatting.
-    /// </summary>
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>
     /// Gets or creates an object at a settings path.
@@ -576,9 +587,9 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Creates a provider object from supplied properties.
     /// </summary>
-    private static JsonObject Provider(string type, string baseUrl, string? apiKey, string[]? credential)
+    private static JsonObject Provider(AgentProviderType type, string baseUrl, string? apiKey, string[]? credential)
     {
-        var provider = new JsonObject { ["Type"] = Enum.Parse<AgentProviderType>(type, ignoreCase: true).ToString(), ["BaseUrl"] = baseUrl };
+        var provider = new JsonObject { ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions), ["BaseUrl"] = baseUrl };
         if (apiKey is not null)
         {
             provider["ApiKey"] = apiKey;
@@ -596,17 +607,17 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Creates an agent object from supplied properties.
     /// </summary>
-    private static JsonObject Agent(string provider, string model, string? reasoningEffort, string? reasoningOutput)
+    private static JsonObject Agent(string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput)
     {
         var agent = new JsonObject { ["Provider"] = provider, ["Model"] = model };
         if (reasoningEffort is not null)
         {
-            agent["ReasoningEffort"] = reasoningEffort;
+            agent["ReasoningEffort"] = JsonSerializer.SerializeToNode(reasoningEffort.Value, ConfigJsonOptions);
         }
 
         if (reasoningOutput is not null)
         {
-            agent["ReasoningOutput"] = reasoningOutput;
+            agent["ReasoningOutput"] = JsonSerializer.SerializeToNode(reasoningOutput.Value, ConfigJsonOptions);
         }
 
         return agent;
