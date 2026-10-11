@@ -2,6 +2,10 @@
 
 This document describes Evelyn's LLM agents and their model-facing capabilities. An agent is the reasoning component; callers and tool handlers own data loading, persistence, and transport.
 
+For the coding agent instructions on how to work in this repository, see [AGENTS.md](../AGENTS.md). For the use of agents in Evelyn's ingest and refinement pipeline, see [PIPELINE.md](PIPELINE.md).
+
+## Overview
+
 Agent definitions are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Each definition selects an embedded instruction resource, an agent type, runtime system messages, and model-facing tools.
 
 ## Agent Types

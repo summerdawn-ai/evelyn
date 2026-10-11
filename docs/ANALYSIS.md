@@ -1,6 +1,12 @@
-# Analysis Index
+# Analysis
 
-Historical investigations and evaluation artifacts live in [`docs/analysis`](analysis/). They record their scope and date; they are not current architecture specifications.
+This document contains an index of historical investigations made during the course of Evelyn's development.
+
+## Overview
+
+Investigation details and evaluation artifacts live in [`docs/analysis`](analysis/). They record their scope and date; they are not current architecture specifications.
+
+## Index
 
 | Date | Analysis | Status | Summary |
 | --- | --- | --- | --- |

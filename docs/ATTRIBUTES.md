@@ -1,10 +1,12 @@
 # Attributes and Notes
 
+This document describes the concept of attributes and notes in Evelyn.
+
+For the table-level schema, see [DATAMODEL.md](DATAMODEL.md). For where attributes and notes are created in the pipeline, see [PIPELINE.md](PIPELINE.md).
+
 ## Overview
 
 Evelyn keeps two complementary representations of user-relevant information. Attributes are compact, normalized facts that can be searched, filtered, compared, and recalculated. Notes preserve prose that should stay readable in roughly the form it was written or imported. The two models work together rather than replacing each other.
-
-For the table-level schema, see [DATAMODEL.md](DATAMODEL.md). For where attributes and notes are created in the pipeline, see [PIPELINE.md](PIPELINE.md).
 
 ## Attributes
 
