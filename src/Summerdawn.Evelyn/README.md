@@ -4,7 +4,7 @@ Core library containing Evelyn's assistant, pipeline, federation, agent infrastr
 
 ## Overview
 
-The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so their consumers stay transport-agnostic.
+The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and connector clients are abstracted behind interfaces so their consumers stay transport-agnostic.
 
 ### Project Structure
 
@@ -12,7 +12,7 @@ The core library separates the durable data pipeline from Evelyn's assistant and
 Summerdawn.Evelyn/
 ├── Agents/                # Agent Framework integration, embedded definitions, instructions, middleware, and tool handlers
 ├── Assistant/             # Owner-facing conversational service and result model
-├── Clients/               # Shared client contracts plus physical Microsoft, LinkedIn, and Apify folders
+├── Clients/               # Shared client contracts plus physical Microsoft and LinkedIn folders
 ├── Configuration/         # EvelynOptions and related option types
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
@@ -30,7 +30,7 @@ Summerdawn.Evelyn/
 - **.NET 10** — target framework
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
 - **Microsoft.Graph** — Microsoft Graph download client
-- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and shared database access
+- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
 
 ## Key Namespaces
 
@@ -46,12 +46,11 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 
 ### Clients
 
-Owns external and cache-backed clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
+Owns external connector clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
 
 - `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - `MicrosoftGraphAuthenticationSession` owns browser or device-code login and local logout; `InteractiveLoginCredential` supplies silent Graph tokens
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
-- `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
 - `A2AClient` sends questions to configured remote Evelyn A2A endpoints
 
 Client types are grouped in physical folders, but remain in the `Summerdawn.Evelyn.Clients` namespace.
@@ -189,11 +188,6 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
       "LinkedIn": {
         "UserId": "alice@contoso.com",
         "AccessToken": "ABC123"
-      },
-      "Apify": {
-        "BaseUrl": "https://api.apify.com/v2/acts",
-        "LinkedInProfileActor": "harvestapi~linkedin-profile-scraper",
-        "ApiKey": "apify_api_123"
       }
     },
     // The designated remote Evelyn used by `evelyn ask --remote`
@@ -285,16 +279,6 @@ The settings in the `Connectors:LinkedIn` section provide credentials for Linked
 |----|----|-----------|-------|
 |UserId|`string` (required)|LinkedIn user identifier|`"alice@contoso.com"`|
 |AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
-
-#### Connectors: Apify
-
-The settings in the `Connectors:Apify` section configure the Apify actor used for LinkedIn profile enrichment:
-
-|Name|Type|Description|Example|
-|----|----|-----------|-------|
-|BaseUrl|`string` (optional)|Apify actor API base URL. Defaults to `"https://api.apify.com/v2/acts"`|`"https://api.apify.com/v2/acts"`|
-|LinkedInProfileActor|`string` (optional)|Apify actor name for LinkedIn profile scraping. Defaults to `"harvestapi~linkedin-profile-scraper"`|`"harvestapi~linkedin-profile-scraper"`|
-|ApiKey|`string` (required)|Apify API key|`"apify_api_Abc123DefGhi456JklMno789Pqr"`|
 
 #### Remote
 

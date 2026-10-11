@@ -97,7 +97,7 @@ Produces a recognizable, privacy-safe event summary, reusable topic tags, and su
 **Instructions:** [`contact-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-enrichment-instructions.md)  
 **Tools:** None
 
-Produces the desired objective contact state from derived contact data, source-backed identities, optional raw source material, and cached public profile data. It owns canonical contact details, objective summaries, contact-enrichment attributes, and public-profile notes, not relationship history.
+Produces the desired objective contact state from derived contact data, source-backed identities, optional raw source material, and any additional available contact data. It owns canonical contact details, objective summaries, contact-enrichment attributes, and public-profile notes, not relationship history.
 
 ### Contact Deduplication
 

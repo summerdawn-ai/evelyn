@@ -13,62 +13,6 @@ namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 public sealed class ServiceCollectionExtensionsTests
 {
     [Fact]
-    public void AddEvelynServices_DoesNotRegisterApifyClientWhenApiKeyIsMissing()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Evelyn:Connectors:Apify:LinkedInProfileActor"] = "harvestapi~linkedin-profile-scraper",
-                })
-            .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddEvelynServices(configuration);
-
-        using var provider = services.BuildServiceProvider();
-
-        Assert.Null(provider.GetService<ApifyLinkedInProfileClient>());
-        Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
-    }
-
-    [Fact]
-    public void AddEvelynServices_RegistersApifyClientWhenApiKeyIsConfigured()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Evelyn:Connectors:Apify:ApiKey"] = "test-key",
-                })
-            .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddEvelynServices(configuration);
-
-        using var provider = services.BuildServiceProvider();
-
-        Assert.NotNull(provider.GetService<ApifyLinkedInProfileClient>());
-        Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
-    }
-
-    [Fact]
-    public void AddEvelynServices_UsesEvelynOptionsDefaultsWhenValuesAreUnset()
-    {
-        var configuration = new ConfigurationBuilder().Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddEvelynServices(configuration);
-
-        using var provider = services.BuildServiceProvider();
-
-        Assert.IsType<CachingLinkedInProfileClient>(provider.GetRequiredService<ILinkedInProfileClient>());
-    }
-
-    [Fact]
     public void AddEvelynServices_BindsUserIdentityHelperOptionsAndRegistersHelper()
     {
         var configuration = new ConfigurationBuilder()

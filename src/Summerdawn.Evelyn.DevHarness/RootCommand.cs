@@ -26,12 +26,6 @@ internal sealed class RootCommand
     internal sealed class CreateDerivedDatabaseCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Creates the shared database.
-    /// </summary>
-    [CliCommand(Name = "create-db-shared", Description = "Create the shared Evelyn database and fail if it already exists. Args: [path].")]
-    internal sealed class CreateSharedDatabaseCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.CreateSharedDbAsync(arguments, cancellationToken));
-
-    /// <summary>
     /// Creates the application database.
     /// </summary>
     [CliCommand(Name = "create-db-app", Description = "Create the Evelyn application database and fail if it already exists. Args: [path].")]
@@ -192,12 +186,6 @@ internal sealed class RootCommand
     /// </summary>
     [CliCommand(Name = "rollup-contact", Description = "Run contact rollup for one derived contact id. Args: <contact-id>.")]
     internal sealed class RollupContactCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken));
-
-    /// <summary>
-    /// Loads one LinkedIn profile.
-    /// </summary>
-    [CliCommand(Name = "load-linkedin-profile", Description = "Load one LinkedIn profile through the cache-backed profile client and print the result as JSON. Args: <profile-url>.")]
-    internal sealed class LoadLinkedInProfileCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.LoadLinkedInProfileAsync(arguments, cancellationToken));
 
     /// <summary>
     /// Runs a configured agent.

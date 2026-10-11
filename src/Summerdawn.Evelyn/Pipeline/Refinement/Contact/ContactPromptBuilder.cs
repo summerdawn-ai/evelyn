@@ -1,6 +1,5 @@
 using System.Text;
 
-using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 
 using static Summerdawn.Evelyn.JsonHelper;
@@ -9,7 +8,7 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Builds contact refinement prompts from the available derived contact state and source-backed profile data.
+/// Builds contact refinement prompts from the available derived contact state and source-backed records.
 /// </summary>
 public sealed class ContactPromptBuilder
 {
@@ -89,17 +88,6 @@ public sealed class ContactPromptBuilder
             builder.AppendIfPresent("Position", context.RawLinkedInConnection.Position);
             builder.AppendIfPresent("Connected on", context.RawLinkedInConnection.ConnectedOn, "yyyy-MM-dd");
             builder.AppendIfPresent("Email address", context.RawLinkedInConnection.EmailAddress);
-        }
-
-        builder.AppendLine();
-        builder.AppendLine("Public LinkedIn profile");
-        if (context.LinkedInProfile is null)
-        {
-            builder.AppendLine("No public LinkedIn profile was available.");
-        }
-        else
-        {
-            AppendProfile(builder, context.LinkedInProfile);
         }
 
         return builder.ToString().TrimEnd();
@@ -262,38 +250,6 @@ public sealed class ContactPromptBuilder
         foreach (var note in ordered)
         {
             builder.AppendLine($"- [{note.SourceKind}] {note.Type}: {Truncate(NormalizeMultiline(note.Text), 500)}");
-        }
-    }
-
-    /// <summary>
-    /// Appends the structured public-profile fields that matter for prompt construction.
-    /// </summary>
-    private static void AppendProfile(StringBuilder builder, LinkedInProfile profile)
-    {
-        builder.AppendIfPresent("Profile URL", profile.ProfileUrl);
-        builder.AppendIfPresent("Headline", profile.Headline);
-        builder.AppendIfPresent("Summary", NormalizeMultiline(profile.Summary));
-        builder.AppendIfPresent("Location", profile.Location);
-        builder.AppendIfPresent("Industry", profile.Industry);
-
-        if (profile.Positions.Count == 0)
-        {
-            builder.AppendLine("Employment history: none available.");
-            return;
-        }
-
-        builder.AppendLine("Employment history:");
-        foreach (var position in profile.Positions)
-        {
-            string role = position.Title ?? "Unspecified role";
-            string companySuffix = !string.IsNullOrWhiteSpace(position.CompanyName) &&
-                !string.Equals(position.CompanyName, position.Title, StringComparison.OrdinalIgnoreCase)
-                ? $" @ {position.CompanyName}"
-                : string.Empty;
-            string? dateRange = BuildDateRange(position.StartedOn, position.EndedOn);
-            builder.AppendLine($"- {role}{companySuffix}{(dateRange is null ? string.Empty : $" ({dateRange})")}");
-            builder.AppendIfPresent("  Description", Truncate(NormalizeMultiline(position.Description), 500));
-            builder.AppendIfPresent("  Location", position.Location);
         }
     }
 
@@ -573,19 +529,6 @@ public sealed class ContactPromptBuilder
         }
 
         return $"{startedOnUtc?.ToString("O") ?? "?"} - {endedOnUtc?.ToString("O") ?? "present"}";
-    }
-
-    /// <summary>
-    /// Formats a compact date range for one employment-history item.
-    /// </summary>
-    private static string? BuildDateRange(string? startedOn, string? endedOn)
-    {
-        if (string.IsNullOrWhiteSpace(startedOn) && string.IsNullOrWhiteSpace(endedOn))
-        {
-            return null;
-        }
-
-        return $"{startedOn ?? "?"} - {endedOn ?? "present"}";
     }
 
     /// <summary>

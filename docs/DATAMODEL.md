@@ -8,7 +8,6 @@ Evelyn stores persistent data in SQLite databases. The data is separated by sens
 
 - `raw.db` for potentially sensitive imported source material
 - `derived.db` for queryable relationship data derived from the source material
-- `shared.db` for reusable cache data
 - `app.db` for application state
 
 ### High-Level Diagram
@@ -33,10 +32,6 @@ flowchart LR
     P["Participation"]
     IN["InteractionNote"]
     IA["InteractionAttribute"]
-  end
-
-  subgraph SHARED["shared.db"]
-    LP["LinkedInProfile"]
   end
 
   subgraph APP["app.db"]
@@ -70,7 +65,7 @@ flowchart LR
 
 ## Conventions
 
-Application-owned IDs in `derived.db`, `shared.db` and `app.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
+Application-owned IDs in `derived.db` and `app.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
 
 Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals. Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
 
@@ -269,28 +264,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Stability` | `TEXT` | Yes | Enum stored as string |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
-
-## Shared Database
-
-### Table List
-
-| Table | Entity | Purpose |
-| --- | --- | --- |
-| [`LinkedInProfile`](../src/Summerdawn.Evelyn.Database/Shared/Sql/LinkedInProfile.sql) | [`LinkedInProfileEntity`](../src/Summerdawn.Evelyn.Database/Shared/Entities/LinkedInProfileEntity.cs) | Cached public LinkedIn profile payloads |
-
-### LinkedIn Profile Table
-
-#### Table-Specific Columns
-
-| Column | SQLite Type | Required | Notes |
-| --- | --- | --- | --- |
-| `Id` | `TEXT` | Yes | Primary key |
-| `LinkedInProfileUrl` | `TEXT` | Yes | Cache lookup key |
-| `SourceKind` | `TEXT` | Yes | Provider identifier |
-| `ProfileJson` | `TEXT` | Yes | Normalized cached profile JSON; may be the JSON literal `null` |
-| `RawResponseJson` | `TEXT` | Yes | Raw provider response JSON |
-
-This table is a shared cache lookup used during contact enrichment; it is not linked by foreign key from `derived.db`.
 
 ## Application Database
 

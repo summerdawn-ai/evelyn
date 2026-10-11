@@ -39,7 +39,7 @@ Summerdawn.Evelyn.Server/
    evelyn init --directory /path/to/EvelynData
    ```
 
-   `init` creates the four databases and an `appsettings.json` without overwriting existing files. When you provide `--directory`, pass that directory's `appsettings.json` to subsequent commands with `--settings`.
+   `init` creates initial databases and an `appsettings.json` without overwriting existing files. When you provide `--directory`, pass that directory's `appsettings.json` to subsequent commands with `--settings`.
 
      > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
 
@@ -160,7 +160,7 @@ Use `config` to manage the settings file. Its subcommands are `connector`, `user
 
 #### Connector
 
-Use `config connector` to manage Microsoft, LinkedIn, and Apify connectors:
+Use `config connector` to manage Microsoft and LinkedIn connectors:
 
 ```bash
 evelyn config connector add microsoft --user-id mailbox@example.com
@@ -406,10 +406,6 @@ See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-u
 ### LinkedIn
 
 Create a LinkedIn developer app with access to the Member Data Portability API and obtain the long-lived access token for the account being imported (the current workflow's "permanent token"). Evelyn expects that token in configuration and does not perform the LinkedIn authorization or token-renewal flow, so any token expiration or revocation must be handled manually.
-
-### Apify
-
-Apify is optional. If using Apify-backed LinkedIn profile enrichment, configure an Apify API key.
 
 ### Agent Providers
 

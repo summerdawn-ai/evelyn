@@ -27,7 +27,6 @@ internal sealed class InitCommandHandler(ILogger<InitCommandHandler> logger)
         var createdFiles = new List<string>();
         await CreateDatabaseIfMissingAsync(dataDirectory, "raw.db", "Summerdawn.Evelyn.Database.Raw", createdFiles, cancellationToken);
         await CreateDatabaseIfMissingAsync(dataDirectory, "derived.db", "Summerdawn.Evelyn.Database.Derived", createdFiles, cancellationToken);
-        await CreateDatabaseIfMissingAsync(dataDirectory, "shared.db", "Summerdawn.Evelyn.Database.Shared", createdFiles, cancellationToken);
         await CreateDatabaseIfMissingAsync(dataDirectory, "app.db", "Summerdawn.Evelyn.Database.App", createdFiles, cancellationToken);
 
         string settingsPath = Path.Combine(dataDirectory, "appsettings.json");

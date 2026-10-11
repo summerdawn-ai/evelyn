@@ -45,7 +45,7 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the connector to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Required = true, Description = "Connector name: Microsoft or LinkedIn.")]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckConnectorAsync(ConnectorName, cancellationToken));

@@ -1,7 +1,6 @@
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Database.Shared;
 
 namespace Summerdawn.Evelyn.Tests;
 
@@ -32,7 +31,6 @@ internal sealed class PipelineDatabaseFixture : IAsyncDisposable
         Directory.CreateDirectory(directoryPath);
         await CreateDatabaseAsync(Path.Combine(directoryPath, "raw.db"), typeof(SqliteEvelynRawRepository).Namespace!);
         await CreateDatabaseAsync(Path.Combine(directoryPath, "derived.db"), typeof(EvelynDerivedDbContext).Namespace!);
-        await CreateDatabaseAsync(Path.Combine(directoryPath, "shared.db"), typeof(EvelynSharedDbContext).Namespace!);
         return new PipelineDatabaseFixture(directoryPath);
     }
 

@@ -54,20 +54,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Creates the shared Evelyn database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateSharedDbAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? GetConfiguredDatabasePath("shared.db");
-        EnsureDatabaseDoesNotExist(path);
-        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Shared", cancellationToken);
-        Console.WriteLine($"Shared database created at: {path}");
-    }
-
-    /// <summary>
     /// Creates the Evelyn application database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -396,18 +382,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         {
             (agent as IDisposable)?.Dispose();
         }
-    }
-
-    /// <summary>
-    /// Loads one LinkedIn profile through the cache-backed profile client and prints the result as JSON.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task LoadLinkedInProfileAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var result = await services.GetRequiredService<ILinkedInProfileClient>().GetProfileAsync(GetTypedArgument<string>(arguments, 0), cancellationToken);
-
-        Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
     }
 
     /// <summary>

@@ -3,14 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Database.Shared;
 
 namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
 /// Provides read-only database totals and pending pipeline-work statistics.
 /// </summary>
-public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, EvelynSharedDbContext sharedDbContext, ILogger<StatsService> logger)
+public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, ILogger<StatsService> logger)
 {
     private static readonly IReadOnlyList<InteractionType> EnrichableInteractionTypes =
     [
@@ -24,11 +23,10 @@ public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDeriv
     /// </summary>
     public async Task<StatsResult> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Collecting database statistics for raw, derived, and shared databases.");
+        logger.LogInformation("Collecting database statistics for raw and derived databases.");
 
         var rawTables = await rawRepository.CountRowsByTableAsync(cancellationToken);
         var derivedTables = await CountRowsByTableAsync(derivedDbContext, cancellationToken);
-        var sharedTables = await CountRowsByTableAsync(sharedDbContext, cancellationToken);
 
         int interactionsNeedingEnrichment = await derivedDbContext.Interactions.CountAsync(
             interaction =>
@@ -68,7 +66,6 @@ public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDeriv
         return new StatsResult(
             rawTables,
             derivedTables,
-            sharedTables,
             interactionsNeedingEnrichment,
             contactsNeedingEnrichment,
             contactIdentitiesNeedingDeduplication,

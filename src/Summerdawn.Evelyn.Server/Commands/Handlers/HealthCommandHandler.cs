@@ -24,7 +24,6 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
 
         await CheckConfiguredConnectorAsync("Microsoft", cancellationToken);
         await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken);
-        await CheckConfiguredConnectorAsync("Apify", cancellationToken);
     }
 
     /// <summary>
@@ -86,8 +85,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     {
         "microsoft" => CheckAsync($"connector {connectorName}", () => CheckMicrosoftAsync(cancellationToken), cancellationToken),
         "linkedin" => CheckAsync($"connector {connectorName}", () => CheckLinkedInAsync(cancellationToken), cancellationToken),
-        "apify" => CheckAsync($"connector {connectorName}", () => CheckApifyAsync(cancellationToken), cancellationToken),
-        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
     };
 
     /// <summary>
@@ -110,8 +108,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     {
         "microsoft" => CheckMicrosoftAsync(cancellationToken),
         "linkedin" => CheckLinkedInAsync(cancellationToken),
-        "apify" => CheckApifyAsync(cancellationToken),
-        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
     };
 
     /// <summary>
@@ -142,20 +139,6 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
 
         await services.GetRequiredService<LinkedInDmaPageClient>().CheckHealthAsync(cancellationToken);
         logger.LogInformation("Connector LinkedIn is healthy.");
-    }
-
-    /// <summary>
-    /// Checks the Apify connector.
-    /// </summary>
-    private async Task CheckApifyAsync(CancellationToken cancellationToken)
-    {
-        if (!configuration.GetSection("Evelyn:Connectors:Apify:ApiKey").Exists())
-        {
-            throw new InvalidOperationException("The Apify connector is missing its API key.");
-        }
-
-        await services.GetRequiredService<ApifyLinkedInProfileClient>().CheckHealthAsync(cancellationToken);
-        logger.LogInformation("Connector Apify is healthy.");
     }
 
     /// <summary>

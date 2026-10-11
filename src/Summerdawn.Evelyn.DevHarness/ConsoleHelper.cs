@@ -17,7 +17,6 @@ internal static class ConsoleHelper
         {
             FormatDatabaseSection("raw", results.RawTables),
             FormatDatabaseSection("derived", results.DerivedTables),
-            FormatDatabaseSection("shared", results.SharedTables),
             FormatTasksSection(results),
             $"per:     {timestamp:O}",
         };

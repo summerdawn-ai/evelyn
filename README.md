@@ -36,7 +36,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 
 - `src`
   - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, clients, pipeline, assistant, federation, and DI registration
-  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for raw, derived, shared, and application-state databases
+  - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for all databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
   - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI developer surface

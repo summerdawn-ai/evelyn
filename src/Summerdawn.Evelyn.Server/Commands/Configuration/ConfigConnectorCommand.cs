@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Manages external data and enrichment connectors.
 /// </summary>
-[CliCommand(Name = "connector", Description = "Manage Microsoft, LinkedIn, and Apify connectors.",
+[CliCommand(Name = "connector", Description = "Manage Microsoft and LinkedIn import connectors.",
     Children = [typeof(ListCommand), typeof(ShowCommand), typeof(AddCommand), typeof(UpdateCommand), typeof(RemoveCommand)])]
 internal sealed class ConfigConnectorCommand
 {
@@ -23,13 +23,13 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to show.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Required = true, Description = "Connector name: Microsoft or LinkedIn.")]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowConnectorAsync(path, ConnectorName, cancellationToken));
     }
 
-    [CliCommand(Name = "add", Description = "Add one connector.", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand), typeof(ApifyCommand)])]
+    [CliCommand(Name = "add", Description = "Add one connector.", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand)])]
     internal sealed class AddCommand
     {
         public void Run(CliContext context) => context.ShowHelp();
@@ -99,32 +99,9 @@ internal sealed class ConfigConnectorCommand
                 handler.AddLinkedInConnectorAsync(path, UserId, AccessToken, Resources, InteractionMaxAge, cancellationToken));
         }
 
-        [CliCommand(Name = "apify", Description = "Add the Apify connector.")]
-        internal sealed class ApifyCommand : ConfigCommandBase
-        {
-            /// <summary>
-            /// Gets or sets the Apify API key.
-            /// </summary>
-            [CliOption(Required = true, Description = "Apify API key used to authenticate requests.")]
-            public string ApiKey { get; set; } = string.Empty;
-
-            /// <summary>
-            /// Gets or sets the Apify API base URL.
-            /// </summary>
-            [CliOption(Required = false, Description = "Apify API base URL; omit to use the configured default.")]
-            public string? BaseUrl { get; set; }
-
-            /// <summary>
-            /// Gets or sets the Apify LinkedIn profile actor identifier.
-            /// </summary>
-            [CliOption(Required = false, Description = "Apify actor identifier to use for LinkedIn profile lookups.")]
-            public string? LinkedInProfileActor { get; set; }
-
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.AddApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
-        }
     }
 
-    [CliCommand(Name = "update", Description = "Update one connector.", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand), typeof(ApifyCommand)])]
+    [CliCommand(Name = "update", Description = "Update one connector.", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand)])]
     internal sealed class UpdateCommand
     {
         public void Run(CliContext context) => context.ShowHelp();
@@ -194,29 +171,6 @@ internal sealed class ConfigConnectorCommand
                 handler.UpdateLinkedInConnectorAsync(path, UserId, AccessToken, Resources, InteractionMaxAge, cancellationToken));
         }
 
-        [CliCommand(Name = "apify", Description = "Update the Apify connector.")]
-        internal sealed class ApifyCommand : ConfigCommandBase
-        {
-            /// <summary>
-            /// Gets or sets the replacement Apify API key.
-            /// </summary>
-            [CliOption(Required = false, Description = "New Apify API key used to authenticate requests.")]
-            public string? ApiKey { get; set; }
-
-            /// <summary>
-            /// Gets or sets the replacement Apify API base URL.
-            /// </summary>
-            [CliOption(Required = false, Description = "New Apify API base URL.")]
-            public string? BaseUrl { get; set; }
-
-            /// <summary>
-            /// Gets or sets the replacement Apify LinkedIn profile actor identifier.
-            /// </summary>
-            [CliOption(Required = false, Description = "New Apify actor identifier for LinkedIn profile lookups.")]
-            public string? LinkedInProfileActor { get; set; }
-
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.UpdateApifyConnectorAsync(path, ApiKey, BaseUrl, LinkedInProfileActor, cancellationToken));
-        }
     }
 
     [CliCommand(Name = "remove", Description = "Remove one connector.")]
@@ -225,7 +179,7 @@ internal sealed class ConfigConnectorCommand
         /// <summary>
         /// Gets or sets the connector to remove.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Required = true, Description = "Connector name: Microsoft or LinkedIn.")]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveConnectorAsync(path, ConnectorName, cancellationToken));

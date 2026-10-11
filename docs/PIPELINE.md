@@ -206,7 +206,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 ### Contact Enrichment
 
-Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and cached public profile data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
+Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and any additional available contact data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
 
 Contact enrichment should run after contact deduplication. Deduplication can attach an unresolved identity to an existing contact or promote it to a new contact, setting `Contact.NeedsEnrichment = 1` for the resulting canonical contact. Running enrichment afterward lets the next contact-enrichment stage process contacts that deduplication has just made eligible.
 
@@ -218,8 +218,8 @@ Because this worker depends on contact-local source material rather than on enri
 - **Scope:** one derived contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and cached or live public LinkedIn profile data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
-- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the derived contact plus cached profile data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
+- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and any additional available contact data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
+- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the existing contact data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
 - **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 

@@ -291,20 +291,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         CreateFilter<LinkedInImportResource>(resources, interactionMaxAge));
 
     /// <summary>
-    /// Adds the Apify connector.
-    /// </summary>
-    internal Task AddApifyConnectorAsync(string path, string apiKey, string? baseUrl, string? linkedInProfileActor, CancellationToken cancellationToken)
-    {
-        return AddConnectorAsync(path, "Apify", Connector(("ApiKey", apiKey), ("BaseUrl", baseUrl), ("LinkedInProfileActor", linkedInProfileActor)), cancellationToken);
-    }
-
-    /// <summary>
-    /// Updates the Apify connector.
-    /// </summary>
-    internal Task UpdateApifyConnectorAsync(string path, string? apiKey, string? baseUrl, string? linkedInProfileActor, CancellationToken cancellationToken) =>
-        UpdateConnectorAsync(path, "Apify", [("ApiKey", apiKey), ("BaseUrl", baseUrl), ("LinkedInProfileActor", linkedInProfileActor)], cancellationToken);
-
-    /// <summary>
     /// Removes one persisted connector.
     /// </summary>
     internal Task RemoveConnectorAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
@@ -557,11 +543,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         if (name.Equals("linkedin", StringComparison.OrdinalIgnoreCase))
         {
             return "LinkedIn";
-        }
-
-        if (name.Equals("apify", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Apify";
         }
 
         throw new ArgumentException($"Unsupported connector '{name}'.");

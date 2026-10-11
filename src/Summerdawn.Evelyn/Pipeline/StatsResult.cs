@@ -6,7 +6,6 @@ namespace Summerdawn.Evelyn.Pipeline;
 public sealed record StatsResult(
     IReadOnlyDictionary<string, int> RawTables,
     IReadOnlyDictionary<string, int> DerivedTables,
-    IReadOnlyDictionary<string, int> SharedTables,
     int InteractionsNeedingEnrichment,
     int ContactsNeedingEnrichment,
     int ContactIdentitiesNeedingDeduplication,
