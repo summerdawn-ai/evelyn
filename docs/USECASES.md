@@ -1,6 +1,6 @@
-# Evelyn Use Cases
+# Use Cases
 
-This document collects concrete user-facing use cases and the product capabilities they depend on.
+This document collects concrete user-facing use cases for Evelyn and the product capabilities they depend on.
 
 ## Core Use Cases
 

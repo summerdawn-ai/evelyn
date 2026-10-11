@@ -1,21 +1,12 @@
 # Pipeline
 
-This document describes the Evelyn pipeline. For the LLM agents, see [AGENTS.md](AGENTS.md).
+This document describes the Evelyn data ingest and refinement pipeline.
+
+For the LLM agents used by the pipeline, see [AGENTS.md](AGENTS.md). For the date model and schema definitions of the databases used by the pipeline, see [DATAMODEL.md](DATAMODEL.md).
 
 ## Overview
 
-Sensitive source material stays local. The pipeline uses four local SQLite files:
-
-- `raw.db` — imported source data from Microsoft and LinkedIn; the source of truth for sensitive payloads
-- `derived.db` — contacts, interactions, participations, attributes, and workflow state
-- `shared.db` — reusable cache data that is not part of the main relationship graph, currently cached public LinkedIn profiles
-- `app.db` — application state for peer-to-peer federation, including inbound sharing grants and configured remote Evelyn peers
-
-The broad data flow is: source exports land in `raw.db`, conversion builds working entities in `derived.db`, refinement improves those entities, and the interactive agents read the resulting graph. Execution is organized around services that schedule scoped workers, which enables incremental updates, concurrent work, and controlled replay. Application data is independent of the graph and lives in `app.db`.
-
-## Architecture
-
-The pipeline separates scheduling, stage coordination, work execution, and transformation:
+Evelyn uses a pipeline architecture to ingest, transform, and refine data from various sources into structured data that can be consumed by interactive agents. The pipeline separates scheduling, stage coordination, work execution, and transformation:
 
 - **Orchestrator:** selects configured sources and ordered stage operations; it can repeat the selected cycle but does not process individual work items.
 - **Services:** expose stage-level operations, dispatch to workers, and coordinate eligible work. A service may run independent workers concurrently within its stage.
@@ -24,12 +15,13 @@ The pipeline separates scheduling, stage coordination, work execution, and trans
 
 Source versions, enrichment flags, and completion timestamps determine which work items need attention on a subsequent pass, so repeating a cycle does not require reprocessing every item.
 
-## Stages
+## Pipeline Stages
+
+The pipeline consists of three distinct stages:
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
 - **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
-- **Interactive:** Outside the data-processing pipeline, interactive agents read the resulting graph from `derived.db` without mutating pipeline state.
 
 ### Orchestration
 
@@ -266,7 +258,3 @@ Incremental reruns matter here. The worker should be able to see the current int
 - **Work:** skip when linked interactions still need enrichment; otherwise call the `contact-rollup` processor with current rollup state plus interaction-derived evidence, parse patch output, apply top-level changes (`History`, `Relationship`, `RelationshipStrength`) and add-only deduped `ContactRollup` attributes/notes
 - **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, added rollup-owned `ContactAttribute` rows, added rollup-owned `ContactNote` rows, and updated `Contact.LastRollupUtc`
 - **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence, including when there are no visible interactions, so unchanged snapshots are no longer eligible
-
-## Interactive Stage
-
-The assistant and federation agent read the resulting graph from `derived.db` and are not part of the mutation pipeline.

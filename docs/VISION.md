@@ -1,4 +1,8 @@
-# Evelyn — Product Vision
+# Product Vision
+
+This document describes the product vision for Evelyn.
+
+## Overview
 
 Evelyn is an ambient, agent-native relationship intelligence layer that helps people maintain continuity across personal and professional networks without turning relationships into a CRM pipeline. It passively aggregates context from sources such as LinkedIn, email, calendars, contacts, and messaging platforms, then structures that information into an enriched relationship graph and searchable interaction history.
 

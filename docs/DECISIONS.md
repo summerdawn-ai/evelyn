@@ -1,6 +1,12 @@
-# Architecture Decisions
+# Decisions
 
-This is the append-only record of durable repository-specific decisions. Add a new row at the end of the table; do not revise or reorder historical rows. When a decision supersedes an earlier one, state that explicitly in its notes.
+This dcoment contains the append-only record of durable repository-specific  decisions about Evelyn's design, architecture and technology.
+
+## Overview
+
+The following table shows important design descision made during Evelyn's development by ascending date. Decisions are only added, never revised or reordered. When a decision supersedes an earlier one, the new decision mentions this explicitly in its notes.
+
+## Timeline
 
 | Date | Area | Subarea | Decision and Notes |
 | --- | --- | --- | --- |

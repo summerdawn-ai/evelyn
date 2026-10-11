@@ -1,32 +1,17 @@
 # Data Model
 
+This document maps Evelyn's SQLite data model.
+
 ## Overview
 
-This document maps Evelyn's current SQLite data model. It is grouped by database file and uses two kinds of relationships:
+Evelyn stores persistent data in SQLite databases. The data is separated by sensitivity and purpose:
 
-- **Solid arrows** mean a real database foreign key.
-- **Dashed arrows** mean a logical or provenance reference that is resolved in code, not enforced by SQLite.
-
-The active storage layout is:
-
-- `raw.db` for imported source material
-- `derived.db` for the queryable relationship graph
+- `raw.db` for potentially sensitive imported source material
+- `derived.db` for queryable relationship data derived from the source material
 - `shared.db` for reusable cache data
 - `app.db` for application state
 
-## Conventions
-
-Application-owned IDs in `derived.db` and `shared.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
-
-Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals. Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
-
-Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
-
-Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
-
-SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
-
-## High-Level Diagram
+### High-Level Diagram
 
 ```mermaid
 flowchart LR
@@ -79,13 +64,21 @@ flowchart LR
   FP -. "configures outbound A2A queries" .-> DERIVED
 ```
 
-### How To Read The Diagram
+**Legend**
+- **Solid arrows** mean a real database foreign key.
+- **Dashed arrows** mean a logical or provenance reference that is resolved in code, not enforced by SQLite.
 
-- Use the **database file containers** to understand storage boundaries.
-- Use the **solid arrows** to trace enforced relational structure.
-- Use the **dashed arrows** to trace provenance and lookup dependencies.
-- Treat this file as the authoritative graph overview; the database project README should link here for the full table catalog.
-- `app.db` stores federation configuration and credentials separately from the relationship graph; its federation rows control remote access but do not become relationship-graph data.
+## Conventions
+
+Application-owned IDs in `derived.db`, `shared.db` and `app.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
+
+Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals. Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
+
+Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
+
+Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
+
+SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
 
 ## Raw Database
 
