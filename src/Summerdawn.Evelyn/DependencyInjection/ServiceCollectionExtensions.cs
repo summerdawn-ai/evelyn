@@ -12,6 +12,7 @@ using Microsoft.Identity.Client.Extensions.Msal;
 using Polly;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
@@ -75,6 +76,7 @@ public static class ServiceCollectionExtensions
         {
             agentOptions.Types = options.Agents.Types;
             agentOptions.Providers = options.Agents.Providers;
+            agentOptions.McpServers = options.Agents.McpServers;
         });
 
         // --- Resolve the local database files from the configured data directory. ---
@@ -100,6 +102,8 @@ public static class ServiceCollectionExtensions
 
         // --- Register the agent layer. ---
         services.AddSingleton<ChatClientFactory>();
+        services.AddHttpClient("mcp");
+        services.AddSingleton<IMcpToolRegistry, McpToolRegistry>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
         // Register a separate HTTP client with independent resilience for each configured provider.

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Health;
@@ -13,13 +14,18 @@ namespace Summerdawn.Evelyn.Server.Commands;
 internal sealed class HealthCommandHandler(IServiceProvider services, IConfiguration configuration, ILogger<HealthCommandHandler> logger)
 {
     /// <summary>
-    /// Checks every configured provider and connector.
+    /// Checks every configured provider, MCP server, and connector.
     /// </summary>
     internal async Task CheckAllAsync(CancellationToken cancellationToken)
     {
         foreach (var provider in configuration.GetSection("Evelyn:Agents:Providers").GetChildren())
         {
             await CheckAsync($"provider {provider.Key}", () => CheckProviderCoreAsync(provider.Key, cancellationToken), cancellationToken);
+        }
+
+        foreach (var server in configuration.GetSection("Evelyn:Agents:McpServers").GetChildren())
+        {
+            await CheckAsync($"MCP server {server.Key}", () => CheckMcpServerAsync(server.Key, cancellationToken), cancellationToken);
         }
 
         await CheckConfiguredConnectorAsync("Microsoft", cancellationToken);
@@ -56,6 +62,23 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
         }
 
         logger.LogInformation("Provider {ProviderName} is healthy.", providerName);
+    }
+
+    /// <summary>
+    /// Verifies fresh MCP discovery without invoking external information-gathering tools.
+    /// </summary>
+    internal async Task CheckMcpServerAsync(string name, CancellationToken cancellationToken)
+    {
+        var server = configuration.GetSection($"Evelyn:Agents:McpServers:{name}").Get<McpServerOptions>()
+            ?? throw new InvalidOperationException($"MCP server '{name}' is not configured.");
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(),
+            services.GetRequiredService<ILogger<McpToolRegistry>>());
+        foreach (string toolName in server.Tools)
+        {
+            await registry.GetToolAsync(server.BaseUrl, toolName, cancellationToken);
+        }
+
+        logger.LogInformation("MCP server {ServerName} is healthy.", name);
     }
 
     /// <summary>

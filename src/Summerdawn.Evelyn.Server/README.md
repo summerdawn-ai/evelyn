@@ -43,23 +43,39 @@ Summerdawn.Evelyn.Server/
 
      > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
 
-3. Configure the source connectors and default agent provider with the  [config](#config) command, and use [login](#login-and-logout) to sign in. See [Authorization](#authorization) for provider requirements and custom credentials.
-4. Set an API key for Evelyn's hosted user-facing endpoints:
+3. Configure the source connectors and default agent provider and login, for example:
+
+   ```bash
+   evelyn config connector add Microsoft --user-id me@example.com
+   evelyn config connector add LinkedIn --user-id me@example.com --access-token "<linkedin-permanent-token>"
+
+   evelyn login connector Microsoft
+   ```
+
+   See [Config](#config) and [Login and Logout](#login-and-logout) for details, and see [Authorization](#authorization) for provider requirements and custom credentials.
+4. Optionally configure external data-retrieval tools and start the MCP server, for example:
+
+   ```bash
+   evelyn config mcp add LinkedInProfileLoader --type Http --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   ```
+  
+   See [Configuring External Tools](#configuring-external-tools) for details.
+5. Set an API key for Evelyn's hosted user-facing endpoints:
 
    ```bash
    evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
    ```
-5. Verify your configuration:
+6. Verify your configuration:
 
    ```bash
    evelyn health
    ```
-6. Start Evelyn:
+7. Start Evelyn:
 
    ```bash
    evelyn run
    ```
-7. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
+8. Optionally install and run [cloudflared](https://github.com/cloudflare/cloudflared) in a second terminal to tunnel the local endpoint to an internet-accessible URL:
 
    ```bash
    cloudflared tunnel --url http://localhost:5002
@@ -67,7 +83,7 @@ Summerdawn.Evelyn.Server/
 
    If the server reports a different listening port, use that port in the tunnel URL.
 
-8. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
+9. Open the Dashboard at the URL printed by Evelyn, or at the URL printed by `cloudflared` when tunneling. If API-key authentication is enabled, the Dashboard prompts for the configured API key.
 
 See [Usage](#usage) for all command groups and [Configuration](#configuration) for the complete settings reference.
 
@@ -77,7 +93,7 @@ See [Usage](#usage) for all command groups and [Configuration](#configuration) f
 
 Download the platform-specific, self-contained binary for your operating system and architecture from [Evelyn's GitHub Releases](https://github.com/summerdawn-ai/evelyn/releases). Supported platforms are Windows (x64 and ARM64) and Linux (x64 and ARM64). These standalone binaries do not require a separate .NET runtime installation.
 
-### In a Docker Compose project
+### In a Docker Compose Project
 
 You can use the following sample [Docker Compose](https://docs.docker.com/compose/) files to run Evelyn in Docker.
 
@@ -156,7 +172,7 @@ evelyn serve --settings /path/to/EvelynData/appsettings.json
 
 ### Config
 
-Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `pipeline`, and `auth`.
+Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `mcp`, `pipeline`, and `auth`.
 
 #### Connector
 
@@ -172,11 +188,11 @@ evelyn config connector remove microsoft
 
 Connector `show` and `list` redact access tokens and credential values.
 
+Evelyn uses its built-in Microsoft app registration and interactive login with delegated permissions, and your LinkedIn developer account token for LinkedIn. See [Authorization](#authorization) for authorization details, and [Login and Logout](#login-and-logout) for interactive login commands.
+
 ##### Microsoft Credentials
 
-Normally, you do not need to specify `--credential` for a Microsoft connector.   Evelyn uses its built-in Microsoft app registration and [interactive login](#login-and-logout).
-
-If you have trouble signing in to a specific Entra tenant or a personal Microsoft account, use `--credential` to set `TenantId`:
+Normally, you do not need to specify `--credential` for a Microsoft connector if you are using interactive login. However, if you have trouble signing in to a specific Entra tenant or a personal Microsoft account, use `--credential` to set `TenantId`:
 
 ```bash
 # Specific Entra ID tenant
@@ -236,6 +252,25 @@ Both roles have embedded defaults. Use `add` with `--provider` and `--model` whe
 
 Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
 
+#### MCP
+
+Use `config mcp` to manage MCP servers for external tools:
+
+```bash
+# Add an MCP server and select its tools and agent types
+evelyn config mcp add LinkedInProfileLoader --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+
+# Inspect, update, or remove its configuration
+evelyn config mcp list
+evelyn config mcp show LinkedInProfileLoader
+evelyn config mcp update LinkedInProfileLoader --agents Interactive
+evelyn config mcp remove LinkedInProfileLoader
+```
+
+The `--tools` option accepts multiple names. Every listed type receives all selected tools in its eligible agents. The `--base-url` must include any MCP route, such as `/mcp`, required by your server.
+
+See [Configuring External Tools](#configuring-external-tools) for more information on setting up and managing MCP servers for external tools with Evelyn.
+
 #### Pipeline
 
 Use `config pipeline` to manage custom pipeline settings:
@@ -284,17 +319,20 @@ If protected storage is unavailable (e.g. if Evelyn is running in a Docker conta
 
 ### Health
 
-Use `health` to verify configured providers and connectors without importing or changing data:
+Use `health` to verify configured providers, connectors, and MCP servers without importing or changing data:
 
 ```bash
 # Check everything
 evelyn health
 
 # Check a specific configuration
-evelyn health provider Foundry
+evelyn health provider Default
 evelyn health connector microsoft
 evelyn health agent pipeline
+evelyn health mcp LinkedInProfileLoader
 ```
+
+All health checks open a fresh connection. MCP health checks discover all selected tools without invoking a lookup.
 
 Missing optional connectors are reported as not configured during aggregate health checks. A named health check fails when its target is absent, incomplete, or cannot authenticate.
 
@@ -380,6 +418,66 @@ Common flags for some or all commands include:
 - `--settings`: The path to any additional configuration JSON file(s) to use.
 - `--verbose` enables more detailed logging. See [Verbose Logging](#verbose-logging) for the logging configuration it applies.
 
+## Configuring External Tools
+
+External MCP tools extend Evelyn's information gathering during refinement and assistant conversations. For example, a public-profile tool can supply current professional information for a contact. No external tools are configured by default.
+
+### Connect an Existing MCP Server
+
+1. Choose the exact tool names advertised by the server and where they should be available: `Pipeline` for enrichment, `Interactive` for the assistant, or both.
+2. Register the server using the `evelyn config mcp add` command with the selected tools and agents, for example:
+
+   ```bash
+   evelyn config mcp add ExistingLinkedInProfileLoader --base-url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
+   ```
+
+   Replace the URL and tool names with those of your server. The URL must include any required MCP route.
+3. Ensure the server is running and check the connection using the `evelyn health mcp` command, for example:
+
+   ```bash
+   evelyn health mcp ExistingLinkedInProfileLoader
+   ```
+4. Try an assistant request or refinement that should use the tool and check its behavior. Evelyn passes the server's tool descriptions and schemas unchanged to the agent, so verify that they provide enough guidance for the intended use.
+
+Evelyn connects to an existing HTTP or HTTPS endpoint; it does not start the server. See [Usage](#usage) for Evelyn commands.
+
+### Create a Custom MCP Gateway with Mcpifier
+
+If the information you want to retrieve is available through an HTTP API, you can use the open-source [Mcpifier](https://github.com/summerdawn-ai/mcpifier) gateway to expose that API as MCP tools.
+
+1. Follow Mcpifier's [Tool Mapping guide](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md#tool-mapping) to create mappings and configure access to the upstream API. The [mapping reference](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier/README.md) describes the file format.
+2. Give each tool a useful description: explain what information it retrieves, when a lookup is worthwhile, and when existing information should be reused. For example:
+
+   > Get the public LinkedIn profile for a contact from their full profile URL. This tool can incur external API charges. Use it during refinement if, and only if, there is no existing public-profile information for that contact that is newer than 30 days, or when the user explicitly asks for the latest LinkedIn profile information for a specific contact. The response is JSON. Do not store or reproduce the raw JSON; summarize relevant profile details in prose.
+
+   Adapt the description to your own lookup policy and costs. For example, you might allow only explicit user requests, restrict automatic lookups to strong relationships, or set a freshness threshold.
+3. Start the gateway separately before running Evelyn. With the .NET 10 SDK, you can run Mcpifier directly from its NuGet package, for example:
+
+   ```bash
+   dnx Summerdawn.Mcpifier.Server --yes -- serve --mode http --settings path/to/appsettings.json --mappings path/to/mappings.json
+   ```
+
+   Replace the paths with your gateway settings and mappings. See Mcpifier's [server documentation](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) for installation and HTTP listener configuration. Keep the gateway running while Evelyn uses it.
+4. Register the gateway using the `evelyn config mcp add` command with the selected tools and agents, for example:
+
+   ```bash
+   evelyn config mcp add LinkedInProfileLoader --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   ```
+
+   Use the address of your running gateway, including any required MCP route. This example uses Mcpifier's default HTTP listener.
+5. Check the connection using the `evelyn health mcp` command, for example:
+
+   ```bash
+   evelyn health mcp LinkedInProfileLoader
+   ```
+6. Try an assistant request or refinement that should use the tool and check its behavior. If necessary, update the tool descriptions in the Mcpifier configuration and restart the gateway and Evelyn.
+
+See [Usage](#usage) for Evelyn commands.
+
+### Examples
+
+See the [MCP examples folder](../../tools/Mcp/README.md) for examples of MCP servers that can be used with Evelyn.
+
 ## Authorization
 
 Evelyn uses connection-specific application credentials to connect to external providers and connectors.
@@ -443,8 +541,6 @@ Setting `Evelyn:DataDirectory` to a nonstandard directory does not change where 
 ### Default Settings
 
 The server applies these embedded default settings unless default settings are disabled. They establish the normal logging levels and suppress noisy HTTP client and Polly logs:
-
-The Evelyn command-line server includes embedded default settings that provide sensible defaults for most scenarios:
 
 ```jsonc
 {

@@ -19,6 +19,7 @@ Evelyn is aimed at people who want to improve their networking and relationship 
 5. **Low-friction conversational interaction.** Users can actively enrich, query, and interact with their relationship graph through natural language rather than forms or manual CRM workflows. Casual conversational updates such as "I had coffee with Marco" or "Who do I know in London interested in AI?" become first-class interactions with Evelyn.
 6. **Proactive continuity and serendipity support.** Evelyn gently nudges users about dormant but valuable relationships, potential introductions, or people relevant to current goals, helping reduce accidental disconnection without turning networking into a sales workflow.
 7. **Trusted-circle network augmentation.** Users can optionally share selected relationship metadata with trusted friends in order to make extended networks less opaque and surface potentially useful introductions, expertise, or opportunities. Federation allows relationship intelligence to extend across trusted circles under strict policies, keeping sensitive and raw interaction data under user control.
+8. **Open extensibility.** MCP tools let users connect additional public or personal information sources to Evelyn, without requiring a built-in client for every source.
 
 ## Core Principles
 

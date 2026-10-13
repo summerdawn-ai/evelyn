@@ -11,7 +11,6 @@ namespace Summerdawn.Evelyn.Server.Tests;
 
 public sealed class ConfigCommandHandlerTests
 {
-
     #region Provider
 
     [Fact]

@@ -321,6 +321,82 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 
     #endregion
 
+    #region Mcp
+
+    /// <summary>
+    /// Lists persisted external MCP servers.
+    /// </summary>
+    internal Task ListMcpServersAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "McpServers"], cancellationToken);
+
+    /// <summary>
+    /// Shows one persisted external MCP server.
+    /// </summary>
+    internal Task ShowMcpServerAsync(string path, string name, CancellationToken cancellationToken) =>
+        LogSectionAsync(path, ["Evelyn", "Agents", "McpServers", name], cancellationToken);
+
+    /// <summary>
+    /// Adds one external MCP server configuration.
+    /// </summary>
+    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string baseUrl, string[] tools, AgentType[] agents,
+        CancellationToken cancellationToken) => MutateAsync(path, root =>
+        {
+            var servers = Object(root, "Evelyn", "Agents", "McpServers");
+            if (servers.ContainsKey(name))
+            {
+                throw new InvalidOperationException($"MCP server '{name}' already exists.");
+            }
+
+            servers[name] = McpServer(type, baseUrl, tools, agents);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Updates only supplied properties, replacing tool and agent arrays when supplied.
+    /// </summary>
+    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? baseUrl, string[]? tools, AgentType[]? agents,
+        CancellationToken cancellationToken) => MutateAsync(path, root =>
+        {
+            RequireUpdate(type, baseUrl, tools, agents);
+            var server = RequiredObject(Object(root, "Evelyn", "Agents", "McpServers"), name, "MCP server");
+            var options = server.Deserialize<McpServerOptions>(ConfigJsonOptions) ?? new McpServerOptions();
+            server["Type"] = McpServer(type ?? options.Type, baseUrl ?? options.BaseUrl, tools ?? options.Tools, agents ?? options.Agents)["Type"]!.DeepClone();
+            if (baseUrl is not null)
+            {
+                server["BaseUrl"] = baseUrl;
+            }
+
+            if (tools is not null)
+            {
+                server["Tools"] = Array(tools);
+            }
+
+            if (agents is not null)
+            {
+                server["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions);
+            }
+        }, cancellationToken);
+
+    /// <summary>
+    /// Removes one external MCP server configuration without stopping its process.
+    /// </summary>
+    internal Task RemoveMcpServerAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    {
+        if (!Object(root, "Evelyn", "Agents", "McpServers").Remove(name))
+        {
+            throw new InvalidOperationException($"MCP server '{name}' does not exist.");
+        }
+    }, cancellationToken);
+
+    private static JsonObject McpServer(McpServerType type, string baseUrl, string[] tools, AgentType[] agents) =>
+        new()
+        {
+            ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions),
+            ["BaseUrl"] = baseUrl,
+            ["Tools"] = Array(tools),
+            ["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions),
+        };
+
+    #endregion
+
     #region Helpers
 
     /// <summary>

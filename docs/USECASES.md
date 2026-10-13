@@ -13,6 +13,7 @@ This document collects concrete user-facing use cases for Evelyn and the product
 | "I need a DJ for our wedding, who should I ask for contacts?" | Contact interests; Contact strength; Agentic interpretation/fuzzy search | - Needs fuzzy matching over interests, notes, and profile hints (for example jam sessions or artist/music-producer titles).<br>- Could improve with extra enrichment sources such as public Instagram profiles. |
 | "Who do I know who's into AI?" | Contact interests | - Invest in interest extraction from interaction history and LinkedIn bios.<br>- Recent AI-themed events can provide a useful extra signal. |
 | "I'm gonna be in London next week, who could I have lunch with?" | Contact strength; Contact location | - The agent should also consider the likely usefulness of the meeting, not just strength and location. |
+| "Find out where Marco is working now" | External tools (MCP); Contact identities | - Retrieve current public profile information using a reliable LinkedIn profile URL. |
 
 ### Reminders
 
@@ -56,6 +57,6 @@ Federation lets one person's Evelyn ask another person's Evelyn a question over 
 
 ## Out-of-Scope Use Cases
 
-Evelyn does not manage calendars or contacts in external systems directly. Evelyn is read-only with respect to surrounding systems, and even then only via a local sync or local data store — never by reaching out to Microsoft, LinkedIn, or similar systems while the assistant agent handles a request.
+Evelyn does not manage calendars, contacts, or email in external systems directly - it only reads such data through local imports. External tools are meant to be used to read additional information, not to write anything back.
 
 Calendar and contact write-back would be done by another agent such as Claw, as described in the Claw use cases above.

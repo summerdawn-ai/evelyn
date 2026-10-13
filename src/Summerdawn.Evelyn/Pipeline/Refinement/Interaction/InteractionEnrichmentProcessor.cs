@@ -12,7 +12,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnrichmentProcessor> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> conversationAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationEnrichment, services));
-    private readonly Lazy<Task<AIAgent>> eventAgentLazy = new(() => factory.CreateAsync(AgentKeys.EventEnrichment, services));
+    private Lazy<Task<AIAgent>>? eventAgentLazy;
     private bool disposed;
 
     /// <summary>
@@ -29,7 +29,8 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
     /// </summary>
     public async Task<InteractionEnrichmentResult> RunAsync(InteractionType interactionType, string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
-        var agent = await GetAgentAsync(interactionType);
+        cancellationToken.ThrowIfCancellationRequested();
+        var agent = await GetAgentAsync(interactionType, cancellationToken).WaitAsync(cancellationToken);
         var response = await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken);
         var result = InteractionResponseParser.TryParseEnrichmentResponse(response.Text ?? string.Empty);
         if (result is null)
@@ -62,17 +63,19 @@ public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, ISer
     /// <summary>
     /// Resolves the source-appropriate enrichment agent for an interaction type.
     /// </summary>
-    private Task<AIAgent> GetAgentAsync(InteractionType interactionType) =>
+    private Task<AIAgent> GetAgentAsync(InteractionType interactionType, CancellationToken cancellationToken) =>
         interactionType == InteractionType.CalendarEvent
-            ? eventAgentLazy.Value
+            // Event agents may discover MCP tools; cancel this work item's construction wait, not the shared connection.
+            ? LazyInitializer.EnsureInitialized(ref eventAgentLazy,
+                () => new Lazy<Task<AIAgent>>(() => factory.CreateAsync(AgentKeys.EventEnrichment, services, cancellationToken))).Value
             : conversationAgentLazy.Value;
 
     /// <summary>
     /// Disposes a lazily created agent only when construction completed successfully.
     /// </summary>
-    private static void DisposeAgent(Lazy<Task<AIAgent>> agentLazy)
+    private static void DisposeAgent(Lazy<Task<AIAgent>>? agentLazy)
     {
-        if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
+        if (agentLazy is { IsValueCreated: true } && agentLazy.Value.IsCompletedSuccessfully)
         {
             (agentLazy.Value.Result as IDisposable)?.Dispose();
         }

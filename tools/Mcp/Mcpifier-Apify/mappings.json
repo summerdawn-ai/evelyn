@@ -1,0 +1,35 @@
+{
+  "Mcpifier": {
+    "Tools": [
+      {
+        "rest": {
+          "method": "POST",
+          "path": "run-sync-get-dataset-items",
+          "body": "{\"profileScraperMode\":\"Profile details no email ($4 per 1k)\",\"queries\":[{profileUrl}]}"
+        },
+        "mcp": {
+          "name": "get_linkedin_profile",
+          "description": "Get the public LinkedIn profile for a contact from their full profile URL. This tool can incur external API charges. Use it during refinement if, and only if, there is no existing public-profile information for that contact that is newer than 30 days, or when the user explicitly asks for the latest LinkedIn profile information for a specific contact. The response is JSON. Do not store or reproduce the raw JSON; summarize relevant profile details in prose.",
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "profileUrl"
+            ],
+            "properties": {
+              "profileUrl": {
+                "type": "string",
+                "format": "uri",
+                "description": "The full public LinkedIn profile URL, for example https://www.linkedin.com/in/example-person/."
+              }
+            }
+          },
+          "outputSchema": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    ]
+  }
+}

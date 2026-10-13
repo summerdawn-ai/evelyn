@@ -249,7 +249,8 @@ public sealed class ContactPromptBuilder
 
         foreach (var note in ordered)
         {
-            builder.AppendLine($"- [{note.SourceKind}] {note.Type}: {Truncate(NormalizeMultiline(note.Text), 500)}");
+            // Include timestamps so the agent can decide if the note needs updating.
+            builder.AppendLine($"- [{note.SourceKind}] {note.Type} / created UTC: {note.CreatedUtc:O} / last updated UTC: {note.LastUpdatedUtc:O} / {Truncate(NormalizeMultiline(note.Text), 500)}");
         }
     }
 

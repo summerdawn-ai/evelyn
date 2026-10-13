@@ -34,9 +34,40 @@ public sealed class ContactEnrichmentProcessorTests
         Assert.Empty(result.Notes);
     }
 
+    [Fact]
+    public async Task RunAsync_CancellationDuringAgentCreationCancelsDiscoveryWait()
+    {
+        var factory = new PendingAgentFactory();
+        using var processor = new ContactEnrichmentProcessor(factory, null!, new(), NullLogger<ContactEnrichmentProcessor>.Instance);
+        using var cancellation = new CancellationTokenSource();
+        var operation = processor.RunAsync("Synthetic enrichment prompt", cancellation.Token);
+        try
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.Equal(cancellation.Token, factory.CreationToken);
+        }
+        finally
+        {
+            factory.Creation.TrySetCanceled();
+        }
+    }
+
     private static ContactEnrichmentProcessor CreateProcessor(string response) =>
         new(new StubAgentFactory(new MiddlewareRecordingAgent { Response = new AgentResponse(new ChatMessage(ChatRole.Assistant, response)) }),
             null!, new(), NullLogger<ContactEnrichmentProcessor>.Instance);
+
+    private sealed class PendingAgentFactory : IAIAgentFactory
+    {
+        public TaskCompletionSource<AIAgent> Creation { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken CreationToken { get; private set; }
+
+        public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+        {
+            CreationToken = cancellationToken;
+            return Creation.Task.WaitAsync(cancellationToken);
+        }
+    }
 
     private sealed class StubAgentFactory(AIAgent agent) : IAIAgentFactory
     {

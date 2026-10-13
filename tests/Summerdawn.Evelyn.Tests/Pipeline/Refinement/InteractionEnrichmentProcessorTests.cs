@@ -71,8 +71,39 @@ public sealed class InteractionEnrichmentProcessorTests
         Assert.Same(expected, exception);
     }
 
+    [Fact]
+    public async Task RunAsync_CancellationDuringAgentCreationCancelsDiscoveryWait()
+    {
+        var factory = new PendingAgentFactory();
+        using var processor = new InteractionEnrichmentProcessor(factory, null!, new(new(), new(), new()), NullLogger<InteractionEnrichmentProcessor>.Instance);
+        using var cancellation = new CancellationTokenSource();
+        var operation = processor.RunAsync(InteractionType.CalendarEvent, "Synthetic enrichment prompt", cancellation.Token);
+        try
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => operation.WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.Equal(cancellation.Token, factory.CreationToken);
+        }
+        finally
+        {
+            factory.Creation.TrySetCanceled();
+        }
+    }
+
     private static InteractionEnrichmentProcessor CreateProcessor(AIAgent agent) =>
         new(new StubAgentFactory(agent), null!, new(new(), new(), new()), NullLogger<InteractionEnrichmentProcessor>.Instance);
+
+    private sealed class PendingAgentFactory : IAIAgentFactory
+    {
+        public TaskCompletionSource<AIAgent> Creation { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken CreationToken { get; private set; }
+
+        public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+        {
+            CreationToken = cancellationToken;
+            return Creation.Task.WaitAsync(cancellationToken);
+        }
+    }
 
     private sealed class StubAgentFactory(AIAgent agent) : IAIAgentFactory
     {

@@ -1,4 +1,10 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
 
@@ -10,6 +16,190 @@ public sealed class AIAgentFactoryTests
         foreach (var config in AIAgentFactory.AgentConfigs.Values)
         {
             Assert.All(config.Tools, tool => Assert.True(AIAgentFactory.Tools.ContainsKey(tool), $"Tool '{tool}' of agent '{config.Key}' is not registered."));
+        }
+    }
+
+    [Fact]
+    public async Task CreateAsync_MissingConfiguredToolFailsClearlyAndDoesNotRepeatSuccessfulDiscovery()
+    {
+        using var handler = new McpHandler { Available = true };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_b"));
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
+            Assert.Contains("tool_b", error.Message);
+            Assert.Contains("does not expose", error.Message);
+        }
+
+        Assert.Equal(1, handler.Discoveries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateAsync_RetriesFailedDiscoveryAndReusesSuccessfulDiscoveryDuringOutage(bool cancelDiscovery)
+    {
+        using var handler = new McpHandler { CancelDiscovery = cancelDiscovery };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_a"));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
+        Assert.True(handler.Requests > 0);
+        Assert.Equal(0, handler.Discoveries);
+
+        handler.Available = true;
+        var recovered = await factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+        Assert.NotNull(recovered);
+        Assert.Equal(1, handler.Discoveries);
+        int requestsAfterRecovery = handler.Requests;
+
+        handler.Available = false;
+        var cached = await factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+        Assert.NotNull(cached);
+        Assert.Equal(requestsAfterRecovery, handler.Requests);
+        Assert.Equal(1, handler.Discoveries);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CanceledCallerDoesNotCancelSharedDiscovery()
+    {
+        using var handler = new McpHandler { Available = true, DiscoveryGate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_a"));
+        using var cancellation = new CancellationTokenSource();
+
+        var canceled = factory.CreateAsync(AgentKeys.ContactEnrichment, services, cancellation.Token);
+        await handler.RequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var surviving = factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+        try
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            handler.DiscoveryGate.SetResult();
+        }
+
+        Assert.NotNull(await surviving.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, handler.Discoveries);
+    }
+
+    private static ServiceProvider CreateServices(McpHandler handler)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHttpClient("mcp").ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddHttpClient("agents-test");
+        return services.BuildServiceProvider();
+    }
+
+    private static ChatClientFactory CreateClientFactory(IServiceProvider services) =>
+        new(CreateOptions("tool_a"), services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance);
+
+    private static IOptions<AgentOptions> CreateOptions(string toolName) => Options.Create(new AgentOptions
+    {
+        Types = new Dictionary<AgentType, AgentTypeConfig> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
+        Providers = new Dictionary<string, AgentProviderOptions>
+        {
+            ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", ApiKey = "test-key" },
+        },
+        McpServers = new Dictionary<string, McpServerOptions>
+        {
+            ["test"] = new() { BaseUrl = "https://mcp.invalid/mcp", Tools = [toolName], Agents = [AgentType.Pipeline] },
+        },
+    });
+
+    private sealed class McpHandler : HttpMessageHandler
+    {
+        public bool Available { get; set; }
+        public bool CancelDiscovery { get; set; }
+        public TaskCompletionSource? DiscoveryGate { get; set; }
+        public TaskCompletionSource RequestStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Discoveries { get; private set; }
+        public int Requests { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            RequestStarted.TrySetResult();
+            if (DiscoveryGate is not null)
+            {
+                await DiscoveryGate.Task.WaitAsync(cancellationToken);
+            }
+
+            if (!Available)
+            {
+                if (CancelDiscovery)
+                {
+                    throw new OperationCanceledException("Simulated MCP discovery cancellation.");
+                }
+
+                throw new HttpRequestException("Simulated MCP endpoint unavailable.");
+            }
+
+            if (request.Method != HttpMethod.Post)
+            {
+                return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
+            }
+
+            var message = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!;
+            string method = message["method"]!.GetValue<string>();
+            if (message["id"] is null)
+            {
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
+
+            if (method == "server/discover")
+            {
+                // Model an initialize-capable server so the SDK negotiates its supported fallback.
+                var unsupported = new JsonObject
+                {
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = message["id"]!.DeepClone(),
+                    ["error"] = new JsonObject { ["code"] = -32601, ["message"] = "Method not found" },
+                };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(unsupported.ToJsonString(), Encoding.UTF8, "application/json"),
+                };
+            }
+
+            JsonNode result;
+            if (method == "initialize")
+            {
+                result = new JsonObject
+                {
+                    ["protocolVersion"] = message["params"]!["protocolVersion"]!.DeepClone(),
+                    ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+                    ["serverInfo"] = new JsonObject { ["name"] = "test-server", ["version"] = "1.0" },
+                };
+            }
+            else if (method == "tools/list")
+            {
+                Discoveries++;
+                result = JsonNode.Parse("""
+                    {"tools":[{"name":"tool_a","description":"Look up public contact information.","inputSchema":{"type":"object","properties":{}}}]}
+                    """)!;
+            }
+            else
+            {
+                throw new InvalidOperationException($"Unexpected test MCP method '{method}'.");
+            }
+
+            var response = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = message["id"]!.DeepClone(), ["result"] = result };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(response.ToJsonString(), Encoding.UTF8, "application/json"),
+            };
         }
     }
 }

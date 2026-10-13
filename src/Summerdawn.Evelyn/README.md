@@ -12,7 +12,7 @@ The core library separates the durable data pipeline from Evelyn's assistant and
 Summerdawn.Evelyn/
 ├── Agents/                # Agent Framework integration, embedded definitions, instructions, middleware, and tool handlers
 ├── Assistant/             # Owner-facing conversational service and result model
-├── Clients/               # Shared client contracts plus physical Microsoft and LinkedIn folders
+├── Clients/               # External Microsoft Graph and LinkedIn DMA clients
 ├── Configuration/         # EvelynOptions and related option types
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
@@ -29,6 +29,7 @@ Summerdawn.Evelyn/
 
 - **.NET 10** — target framework
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
+- **ModelContextProtocol** — SDK for calling external MCP tools
 - **Microsoft.Graph** — Microsoft Graph download client
 - **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
 
@@ -41,8 +42,9 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
 - `Instructions` contains agent instructions as embedded markdown resources
-- `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
 - `Middleware` contains middleware to add context-dependent system messages to specific agent instances
+- `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
+  - `McpToolRegistry` lazily discovers tools on configured HTTP MCP endpoints
 
 ### Clients
 
@@ -162,6 +164,15 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
             "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
           }
         }
+      },
+      // Optional MCP servers for external data-gathering tools
+      "McpServers": {
+        "LinkedInProfileLoader": {
+          "Type": "Http",
+          "BaseUrl": "http://localhost:5157",
+          "Tools": [ "get_linkedin_profile" ],
+          "Agents": [ "Pipeline", "Interactive" ]
+        }
       }
     },
     // Pipeline settings
@@ -239,6 +250,19 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
 Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
+
+#### Agents: MCP Servers
+
+The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing external data-gathering tools. Each entry key is the server's friendly name:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Type|`McpServerType`|Transport type; only `Http` is supported and is the default|`"Http"`|
+|BaseUrl|`string` (required)|Exact MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
+|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
+|Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
+
+Only listed tools are made available, even if the server advertises other tools, and Evelyn controls eligibility internally: `Pipeline` tools are made available to enrichment agents, and `Interactive` tools are made available to the owner's assistant agent (but not federation agents).
 
 #### Pipeline
 

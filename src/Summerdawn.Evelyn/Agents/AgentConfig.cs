@@ -41,6 +41,11 @@ internal sealed record AgentConfig
     public required string[] Tools { get; init; }
 
     /// <summary>
+    /// Gets whether this agent can receive external information-gathering tools assigned to its type.
+    /// </summary>
+    public bool AllowExternalTools { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether tool errors include detailed exception messages.
     /// </summary>
     public bool IncludeDetailedToolErrors { get; init; }

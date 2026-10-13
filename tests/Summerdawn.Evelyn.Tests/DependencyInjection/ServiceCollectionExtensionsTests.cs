@@ -3,6 +3,7 @@ using Azure.Identity;
 using Microsoft.Identity.Client;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
@@ -72,6 +73,35 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Interactive, "gpt-4.1"));
         Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Pipeline, "gpt-5-mini"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
+    }
+
+    [Fact]
+    public async Task AddEvelynServices_BindsMcpServerOptionsAndRegistersSingletonRegistry()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Evelyn:Agents:McpServers:ExternalContacts:Type"] = "Http",
+                    ["Evelyn:Agents:McpServers:ExternalContacts:BaseUrl"] = "https://localhost:7025",
+                    ["Evelyn:Agents:McpServers:ExternalContacts:Tools:0"] = "lookup_contact",
+                    ["Evelyn:Agents:McpServers:ExternalContacts:Agents:0"] = "Pipeline",
+                    ["Evelyn:Agents:McpServers:ExternalContacts:Agents:1"] = "Interactive",
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        await using var provider = services.BuildServiceProvider();
+
+        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentOptions>>().Value.McpServers).Value;
+        Assert.Equal(McpServerType.Http, server.Type);
+        Assert.Equal("https://localhost:7025", server.BaseUrl);
+        Assert.Equal(["lookup_contact"], server.Tools);
+        Assert.Equal([AgentType.Pipeline, AgentType.Interactive], server.Agents);
+        Assert.Same(provider.GetRequiredService<IMcpToolRegistry>(), provider.GetRequiredService<IMcpToolRegistry>());
     }
 
     [Fact]

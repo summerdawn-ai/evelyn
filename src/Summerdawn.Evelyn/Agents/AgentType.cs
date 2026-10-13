@@ -1,11 +1,8 @@
-using System.Text.Json.Serialization;
-
 namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Specifies the runtime behavior and provider configuration shared by a category of agents.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AgentType
 {
     /// <summary>

@@ -50,7 +50,7 @@ The summary and structured output should describe who this person is, not the us
 
 ## Top-Level Rules
 
-- Ground everything strictly in the supplied data. Do not invent facts, employers, titles, dates, locations, interests, or history.
+- Ground everything strictly in the supplied data and evidence returned by available tools. Do not invent facts, employers, titles, dates, locations, interests, or history.
 - Use the current derived contact, Microsoft contact identity, LinkedIn profile identity, existing attributes, and existing notes to preserve stable phrasing when the evidence is unchanged.
 - If raw Microsoft contact data or raw LinkedIn connection data is unavailable, rely on the derived contact state and any other available contact data rather than lowering detail or inventing gaps.
 - Ignore interaction-participant identities for this step; they are interaction-specific evidence, not contact-profile evidence.

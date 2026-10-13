@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// Checks the health of configured Evelyn integrations.
 /// </summary>
 [CliCommand(Name = "health", Description = "Check the health of configured Evelyn integrations",
-    Children = [typeof(ProviderCommand), typeof(ConnectorCommand), typeof(AgentCommand)])]
+    Children = [typeof(ProviderCommand), typeof(ConnectorCommand), typeof(AgentCommand), typeof(McpCommand)])]
 internal sealed class HealthCommand : ServerCommandBase
 {
     /// <summary>
@@ -64,6 +64,21 @@ internal sealed class HealthCommand : ServerCommandBase
         public AgentType AgentType { get; set; }
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));
+    }
+
+    /// <summary>
+    /// Checks one configured external MCP server.
+    /// </summary>
+    [CliCommand(Name = "mcp", Description = "Check MCP connection and selected tool discovery without invoking tools")]
+    internal sealed class McpCommand : CommandBase
+    {
+        /// <summary>
+        /// Gets or sets the configured MCP server name.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Configured MCP server name")]
+        public string Name { get; set; } = string.Empty;
+
+        public Task RunAsync(CliContext context) => RunAsync(context, (handler, token) => handler.CheckMcpServerAsync(Name, token));
     }
 
     /// <summary>

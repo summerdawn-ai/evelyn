@@ -9,6 +9,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - **Natural-language assistant** — ask about contacts and interactions in plain English; the assistant agent uses purpose-built tools against Evelyn's local data
 - **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
+- **External information sources** — connect optional MCP tools to provide additional data to Evelyn’s enrichment and assistant agents
 - **Local-first architecture** — sensitive source data stays on the machine
 - **Agent-native open-protocol access** — relationship intelligence is available through conversational interfaces and open protocols including REST, A2A, and MCP, so built-in and external agents can query Evelyn from the tools where people already work
 - **Peer-to-peer federation** — ask another person's Evelyn about the relationship context they choose to share, over a restricted A2A endpoint governed by plain-language policies
@@ -46,6 +47,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
   - [Summerdawn.Evelyn.Tests](tests/Summerdawn.Evelyn.Tests) — tests for the core library and its feature boundaries
   - [Summerdawn.Evelyn.Database.Tests](tests/Summerdawn.Evelyn.Database.Tests) — focused tests for database behavior
   - [Summerdawn.Evelyn.Server.Tests](tests/Summerdawn.Evelyn.Server.Tests) — tests for the Server CLI and its command handlers
+- `tools` — tools and MCP server examples
 
 ## Development
 
@@ -86,6 +88,8 @@ For a manual run against the checked-in sample databases, see [tests/Summerdawn.
 
 ## Packaging and Publishing
 
-The [release workflow](.github/workflows/release.yml) builds self-contained, single-file Server binaries for Windows, Linux, and macOS and uploads them as workflow artifacts. Each binary embeds the published Blazor WebAssembly dashboard and preserves its fingerprinted assets, so browsers load changed dashboard files after upgrades.
+The [release workflow](.github/workflows/release.yml) builds self-contained, single-file Server binaries for Windows and Linux and uploads them as workflow artifacts. Each binary embeds the published Blazor WebAssembly dashboard and preserves its fingerprinted assets, so browsers load changed dashboard files after upgrades.
 
 Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work, while the embedded Blazor WebAssembly payload limits the practical size reduction.
+
+Releases for macOs are currently unavailable due to issues with packaging Blazor WebAssembly.

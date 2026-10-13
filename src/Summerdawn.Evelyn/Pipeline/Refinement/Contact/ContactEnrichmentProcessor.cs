@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnrichmentProcessor> logger)
     : IContactEnrichmentProcessor, IDisposable
 {
-    private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
+    private Lazy<Task<AIAgent>>? agentLazy;
     private bool disposed;
 
     /// <summary>
@@ -27,7 +27,11 @@ public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IService
     /// </summary>
     public async Task<ContactEnrichmentResult> RunAsync(string enrichmentPrompt, CancellationToken cancellationToken = default)
     {
-        var agent = await agentLazy.Value;
+        cancellationToken.ThrowIfCancellationRequested();
+        // Use this work item's token for construction so it can stop waiting for shared MCP discovery.
+        var lazy = LazyInitializer.EnsureInitialized(ref agentLazy,
+            () => new Lazy<Task<AIAgent>>(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services, cancellationToken)));
+        var agent = await lazy.Value.WaitAsync(cancellationToken);
         var response = await agent.RunAsync(enrichmentPrompt, cancellationToken: cancellationToken);
         var result = ContactResponseParser.TryParseEnrichmentResponse(response.Text ?? string.Empty);
         if (result is null)
@@ -50,7 +54,7 @@ public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IService
         }
 
         disposed = true;
-        if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)
+        if (agentLazy is { IsValueCreated: true } && agentLazy.Value.IsCompletedSuccessfully)
         {
             (agentLazy.Value.Result as IDisposable)?.Dispose();
         }
