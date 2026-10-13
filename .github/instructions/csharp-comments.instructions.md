@@ -30,6 +30,6 @@ applyTo: "**/*.cs"
 ## Inline Comments
 
 - DO use inline comments for code blocks to explain *intent*, *rationale*, invariants, and non-obvious protocol decisions, not to restate what the code already says clearly. If a reader could reasonably ask what a block is doing, why it is there, why it is safe, or why it happens in that order, add a comment above that block.
-- DO break longer methods into commented phases, especially in service, builder, orchestration, or heuristic-heavy code.
+- DO use phase comments in longer methods when they clarify non-obvious intent or ordering.
 - DO NOT add comments that simply repeat the method name or the type of statement being executed.
 - DO judge whether code is commented appropriately by the comment density, but do not treat it as a quota. For non-trivial production files, roughly 10 percent comment lines is a useful floor, and longer methods should usually have some comment guidance at least every 10 or so lines of non-obvious code.

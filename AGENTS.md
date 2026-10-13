@@ -26,15 +26,20 @@
 
 - DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
 - DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
-- DO ensure the root `README.md`, the affected project `README.md`, and any relevant `docs/*.md` pages stay in sync with any significant code changes.
-- DO maintain `docs/DECISIONS.md` as an append-only record so its history remains trustworthy. Add each important decision as the literal final row, never reorder historical rows, and verify the diff and file tail after editing. Record why the decision was made, not just what changed. Use the columns `Date`, `Area`, `Subarea`, and `Decision and Notes`; leave `Subarea` blank when it adds no useful distinction. When a decision supersedes an earlier one, state that in its notes.
+- DO update documentation when explicitly requested or when a change makes an existing documented contract, usage instruction, or architectural description materially inaccurate. Checking related documents does not require editing them.
+- DO read the destination document in context before drafting. Match its audience, purpose, hierarchy, and level of detail; include what that reader needs, not everything learned during implementation.
+- DO prefer precise edits to existing passages. Avoid implementation narration, repeated explanations, assumed background knowledge, and unnecessary sections or emphasis. Link to authoritative external documentation rather than reproducing general setup tutorials.
+- DO keep information at the appropriate abstraction level and on the document or component that owns it. Reference an existing explanation rather than duplicating it.
+- DO keep documentation changes within scope. Report unrelated inaccuracies separately.
+- DO review documentation edits for audience fit, unnecessary detail, duplication, factual accuracy, working examples, and valid links before finishing.
+- DO maintain a record of consequential, durable design choices with non-obvious rationale in `docs/DECISIONS.md`; omit routine implementation details and development history. Add each important decision as the literal final row, never modify or reorder historical rows, and verify the diff and file tail after editing. Use the columns `Date`, `Area`, `Subarea`, and `Decision and Notes`; leave `Subarea` blank when it adds no useful distinction. Keep each decision to one or two short sentences stating the choice and why; name a rejected alternative only when it clarifies the trade-off.
 - DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
 
 ## Validation and Formatting
 
 - DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
 - DO run `dotnet build` and fix any reported code style (and other) warnings.
-- DO run `dotnet format` after the build succeeds and before submitting your changes to automatically apply code style preferences and rules to your code, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
+- DO run `dotnet format` with `--include` scoped to changed C# files after the build succeeds and before submitting your changes, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
 
 ## Scoped Rules
 
