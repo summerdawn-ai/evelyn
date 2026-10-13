@@ -128,7 +128,7 @@ Applies interaction-derived relationship-history patches and add-only contact at
 
 Tool descriptions are embedded Markdown resources stored beside the tool handlers under [`Agents/Tools/Descriptions`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions). They own tool-specific schemas, conventions, examples, and output guidance, while agent instructions contain role, behavior, and cross-capability policy. Tool results remain structured data, and the dashboard owns localized tool-activity rendering.
 
-If a tool call fails, the calling agent receives an error response and is allowed to try again. Whether the error response is generic or includes details about the failure is configurable per agent.
+If a tool call fails, the calling agent receives an error response and is allowed to try again a limited number of times. Whether the error response is generic or includes details about the failure is configurable per agent.
 
 For query tools, anonymization middleware strips raw SQL arguments and JSON result payloads before the tool calls are streamed to the client. This is a presentation convenience, not a security boundary.
 
@@ -152,7 +152,6 @@ Provides the contact-deduplication agent with the base-table schema and explicit
 
 #### Query Database Attribution
 
-**Configuration Key:** `query_database_attribution`
 **Name:** `query_database_attribution`
 **Description:** [`query-database-attribution-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-attribution-description.md)
 **Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
