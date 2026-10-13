@@ -15,7 +15,7 @@ public sealed class McpServerOptions
     /// <summary>
     /// Gets or sets the complete HTTP or HTTPS MCP endpoint, including any path.
     /// </summary>
-    public string BaseUrl { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets the exact server-defined tool names to expose.

@@ -56,7 +56,7 @@ Summerdawn.Evelyn.Server/
 4. Optionally configure external data-retrieval tools and start the MCP server, for example:
 
    ```bash
-   evelyn config mcp add LinkedInProfileLoader --type Http --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
    ```
   
    See [Configuring External Tools](#configuring-external-tools) for details.
@@ -258,7 +258,7 @@ Use `config mcp` to manage MCP servers for external tools:
 
 ```bash
 # Add an MCP server and select its tools and agent types
-evelyn config mcp add LinkedInProfileLoader --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
 
 # Inspect, update, or remove its configuration
 evelyn config mcp list
@@ -267,7 +267,7 @@ evelyn config mcp update LinkedInProfileLoader --agents Interactive
 evelyn config mcp remove LinkedInProfileLoader
 ```
 
-The `--tools` option accepts multiple names. Every listed type receives all selected tools in its eligible agents. The `--base-url` must include any MCP route, such as `/mcp`, required by your server.
+The `--tools` option accepts multiple names. Every listed type receives all selected tools in its eligible agents. The `--url` must include any MCP route, such as `/mcp`, required by your server.
 
 See [Configuring External Tools](#configuring-external-tools) for more information on setting up and managing MCP servers for external tools with Evelyn.
 
@@ -428,7 +428,7 @@ External MCP tools extend Evelyn's information gathering during refinement and a
 2. Register the server using the `evelyn config mcp add` command with the selected tools and agents, for example:
 
    ```bash
-   evelyn config mcp add ExistingLinkedInProfileLoader --base-url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add ExistingLinkedInProfileLoader --url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
    Replace the URL and tool names with those of your server. The URL must include any required MCP route.
@@ -461,7 +461,7 @@ If the information you want to retrieve is available through an HTTP API, you ca
 4. Register the gateway using the `evelyn config mcp add` command with the selected tools and agents, for example:
 
    ```bash
-   evelyn config mcp add LinkedInProfileLoader --base-url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
    Use the address of your running gateway, including any required MCP route. This example uses Mcpifier's default HTTP listener.

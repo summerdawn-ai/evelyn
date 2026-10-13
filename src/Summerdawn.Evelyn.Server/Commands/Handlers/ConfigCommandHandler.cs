@@ -337,7 +337,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds one external MCP server configuration.
     /// </summary>
-    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string baseUrl, string[] tools, AgentType[] agents,
+    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string url, string[] tools, AgentType[] agents,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var servers = Object(root, "Evelyn", "Agents", "McpServers");
@@ -346,22 +346,22 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 throw new InvalidOperationException($"MCP server '{name}' already exists.");
             }
 
-            servers[name] = McpServer(type, baseUrl, tools, agents);
+            servers[name] = McpServer(type, url, tools, agents);
         }, cancellationToken);
 
     /// <summary>
     /// Updates only supplied properties, replacing tool and agent arrays when supplied.
     /// </summary>
-    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? baseUrl, string[]? tools, AgentType[]? agents,
+    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string[]? tools, AgentType[]? agents,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
-            RequireUpdate(type, baseUrl, tools, agents);
+            RequireUpdate(type, url, tools, agents);
             var server = RequiredObject(Object(root, "Evelyn", "Agents", "McpServers"), name, "MCP server");
             var options = server.Deserialize<McpServerOptions>(ConfigJsonOptions) ?? new McpServerOptions();
-            server["Type"] = McpServer(type ?? options.Type, baseUrl ?? options.BaseUrl, tools ?? options.Tools, agents ?? options.Agents)["Type"]!.DeepClone();
-            if (baseUrl is not null)
+            server["Type"] = McpServer(type ?? options.Type, url ?? options.Url, tools ?? options.Tools, agents ?? options.Agents)["Type"]!.DeepClone();
+            if (url is not null)
             {
-                server["BaseUrl"] = baseUrl;
+                server["Url"] = url;
             }
 
             if (tools is not null)
@@ -386,11 +386,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         }
     }, cancellationToken);
 
-    private static JsonObject McpServer(McpServerType type, string baseUrl, string[] tools, AgentType[] agents) =>
+    private static JsonObject McpServer(McpServerType type, string url, string[] tools, AgentType[] agents) =>
         new()
         {
             ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions),
-            ["BaseUrl"] = baseUrl,
+            ["Url"] = url,
             ["Tools"] = Array(tools),
             ["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions),
         };

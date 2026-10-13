@@ -116,6 +116,38 @@ public sealed class ConfigCommandHandlerTests
 
     #endregion
 
+    #region MCP
+
+    [Fact]
+    public async Task AddMcpServerAsync_WritesUrlProperty()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Http, "https://mcp.example.com/mcp", ["get_profile"],
+            [AgentType.Pipeline], CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "McpServers": {
+                    "Profiles": {
+                      "Type": "Http",
+                      "Url": "https://mcp.example.com/mcp",
+                      "Tools": ["get_profile"],
+                      "Agents": ["Pipeline"]
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    #endregion
+
     #region Agent
 
     [Fact]

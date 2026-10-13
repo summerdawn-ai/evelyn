@@ -169,7 +169,7 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
       "McpServers": {
         "LinkedInProfileLoader": {
           "Type": "Http",
-          "BaseUrl": "http://localhost:5157",
+          "Url": "http://localhost:5157",
           "Tools": [ "get_linkedin_profile" ],
           "Agents": [ "Pipeline", "Interactive" ]
         }
@@ -258,7 +258,7 @@ The optional `Agents:McpServers` dictionary defines independently operated MCP s
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |Type|`McpServerType`|Transport type; only `Http` is supported and is the default|`"Http"`|
-|BaseUrl|`string` (required)|Exact MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
+|Url|`string` (required)|MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
 |Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
 |Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
 

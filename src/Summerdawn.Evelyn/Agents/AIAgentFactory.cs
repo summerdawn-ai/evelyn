@@ -86,7 +86,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTool
             {
                 foreach (string toolName in server.Tools)
                 {
-                    var tool = await mcpToolRegistry.GetToolAsync(server.BaseUrl, toolName, cancellationToken);
+                    var tool = await mcpToolRegistry.GetToolAsync(server.Url, toolName, cancellationToken);
                     if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
                     {
                         throw new InvalidOperationException($"Agent '{key}' has more than one tool named '{tool.Name}'.");

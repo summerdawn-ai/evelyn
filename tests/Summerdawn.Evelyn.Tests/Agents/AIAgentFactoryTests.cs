@@ -114,7 +114,7 @@ public sealed class AIAgentFactoryTests
         },
         McpServers = new Dictionary<string, McpServerOptions>
         {
-            ["test"] = new() { BaseUrl = "https://mcp.invalid/mcp", Tools = [toolName], Agents = [AgentType.Pipeline] },
+            ["test"] = new() { Url = "https://mcp.invalid/mcp", Tools = [toolName], Agents = [AgentType.Pipeline] },
         },
     });
 

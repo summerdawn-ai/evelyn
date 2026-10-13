@@ -20,16 +20,16 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
     private bool disposed;
 
     /// <inheritdoc />
-    public async Task<McpClientTool> GetToolAsync(string baseUrl, string toolName, CancellationToken cancellationToken = default)
+    public async Task<McpClientTool> GetToolAsync(string endpointUrl, string toolName, CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpointUri) || (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
+        if (!Uri.TryCreate(endpointUrl, UriKind.Absolute, out var endpointUri) || (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new InvalidOperationException($"MCP server endpoint '{baseUrl}' must be an absolute HTTP or HTTPS URL.");
+            throw new InvalidOperationException($"MCP server endpoint '{endpointUrl}' must be an absolute HTTP or HTTPS URL.");
         }
 
         if (string.IsNullOrWhiteSpace(toolName))
         {
-            throw new InvalidOperationException($"MCP server endpoint '{baseUrl}' must configure a tool name.");
+            throw new InvalidOperationException($"MCP server endpoint '{endpointUrl}' must configure a tool name.");
         }
 
         string endpointKey = endpointUri.AbsoluteUri;
@@ -65,7 +65,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
             throw new InvalidOperationException($"MCP endpoint '{endpointKey}' does not expose configured tool '{toolName}'.");
         }
 
-        logger.LogDebug("Resolved MCP tool {ToolName} from endpoint {BaseUrl}.", toolName, endpointKey);
+        logger.LogDebug("Resolved MCP tool {ToolName} from endpoint {EndpointUrl}.", toolName, endpointKey);
         return tool;
     }
 
@@ -128,7 +128,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
             client = await McpClient.CreateAsync(transport);
             var tools = await client.ListToolsAsync();
             var toolsByName = tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
-            logger.LogInformation("Connected to MCP endpoint {BaseUrl} and discovered {ToolCount} tool(s).", endpointUri, toolsByName.Count);
+            logger.LogInformation("Connected to MCP endpoint {EndpointUrl} and discovered {ToolCount} tool(s).", endpointUri, toolsByName.Count);
             return new McpEndpoint(client, toolsByName);
         }
         catch (Exception exception)
@@ -142,7 +142,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
                 await transport.DisposeAsync();
             }
 
-            logger.LogError(exception, "Failed to discover tools from MCP endpoint {BaseUrl}.", endpointUri);
+            logger.LogError(exception, "Failed to discover tools from MCP endpoint {EndpointUrl}.", endpointUri);
             throw;
         }
     }

@@ -83,7 +83,7 @@ public sealed class ServiceCollectionExtensionsTests
                 new Dictionary<string, string?>
                 {
                     ["Evelyn:Agents:McpServers:ExternalContacts:Type"] = "Http",
-                    ["Evelyn:Agents:McpServers:ExternalContacts:BaseUrl"] = "https://localhost:7025",
+                    ["Evelyn:Agents:McpServers:ExternalContacts:Url"] = "https://localhost:7025",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Tools:0"] = "lookup_contact",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Agents:0"] = "Pipeline",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Agents:1"] = "Interactive",
@@ -98,7 +98,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         var server = Assert.Single(provider.GetRequiredService<IOptions<AgentOptions>>().Value.McpServers).Value;
         Assert.Equal(McpServerType.Http, server.Type);
-        Assert.Equal("https://localhost:7025", server.BaseUrl);
+        Assert.Equal("https://localhost:7025", server.Url);
         Assert.Equal(["lookup_contact"], server.Tools);
         Assert.Equal([AgentType.Pipeline, AgentType.Interactive], server.Agents);
         Assert.Same(provider.GetRequiredService<IMcpToolRegistry>(), provider.GetRequiredService<IMcpToolRegistry>());

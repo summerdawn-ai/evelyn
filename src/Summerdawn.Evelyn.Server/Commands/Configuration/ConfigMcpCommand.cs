@@ -52,7 +52,7 @@ internal sealed class ConfigMcpCommand
         /// </summary>
         [CliOption(Required = true, Description = "Complete MCP endpoint, including any path",
             ValidationPattern = @"(?i)^https?://[^/?#\s]+(?:[/?#]\S*)?$", ValidationMessage = "Specify an absolute HTTP or HTTPS URL.")]
-        public string BaseUrl { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the selected server-defined tool names.
@@ -68,7 +68,7 @@ internal sealed class ConfigMcpCommand
         public AgentType[] Agents { get; set; } = [];
 
         public Task RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, token) => handler.AddMcpServerAsync(path, Name, Type, BaseUrl, Tools, Agents, token));
+            (handler, path, token) => handler.AddMcpServerAsync(path, Name, Type, Url, Tools, Agents, token));
     }
 
     [CliCommand(Name = "update", Description = "Update one MCP server")]
@@ -91,7 +91,7 @@ internal sealed class ConfigMcpCommand
         /// </summary>
         [CliOption(Required = false, Description = "Replacement MCP endpoint",
             ValidationPattern = @"(?i)^https?://[^/?#\s]+(?:[/?#]\S*)?$", ValidationMessage = "Specify an absolute HTTP or HTTPS URL.")]
-        public string? BaseUrl { get; set; }
+        public string? Url { get; set; }
 
         /// <summary>
         /// Gets or sets the selected server-defined tool names.
@@ -107,7 +107,7 @@ internal sealed class ConfigMcpCommand
         public AgentType[]? Agents { get; set; }
 
         public Task RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, token) => handler.UpdateMcpServerAsync(path, Name, Type, BaseUrl, Tools, Agents, token));
+            (handler, path, token) => handler.UpdateMcpServerAsync(path, Name, Type, Url, Tools, Agents, token));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one MCP server configuration")]
