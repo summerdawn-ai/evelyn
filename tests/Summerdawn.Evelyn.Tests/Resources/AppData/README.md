@@ -12,29 +12,30 @@ The scripts in `Scripts` contain the synthetic rows used to populate the databas
 
 ## Configuration
 
-The configuration is loaded from the `appsettings.json` file in this directory.
+Pass the `appsettings.json` file in this directory with `--settings` to configure the provider and select the fixture data directory.
 
-To add the missing configuration settings, run these commands from the repository root:
-
-```powershell
-$env:Evelyn__DataDirectory = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData"
-$env:Evelyn__Agents__Providers__FoundryProject__BaseUrl = "https://.../api/projects/default"
-$env:Evelyn__Agents__Providers__FoundryProject__Credential__TenantId = "..."
-$env:Evelyn__Agents__Providers__FoundryProject__Credential__ClientId = "..."
-$env:Evelyn__Agents__Providers__FoundryProject__Credential__ClientSecret = "..."
-```
-
-Replace the example paths and values with the real absolute paths and Foundry credentials.
-
-## Usage
-
-To use this test data with the Server or DevHarness CLI, pass the settings file with `--settings`:
+### 1. Configure the Foundry Provider
 
 ```powershell
 $settings = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json"
+evelyn config provider update Default --settings $settings --type FoundryProject --base-url "https://.../api/projects/default" --credential "CredentialType:ClientSecretCredential" "TenantId:<tenant-id>" "ClientId:<client-id>" "ClientSecret:<client-secret>"
 ```
 
-For example, start the API or run a DevHarness command:
+Replace the example path and values with the real absolute path, Foundry project endpoint, tenant ID, client ID, and client secret. The command stores the credential, including the client secret, in the specified settings file; do not commit a populated settings file.
+
+### 2. Select the Fixture Data Directory
+
+Set `Evelyn__DataDirectory` to the absolute path of this directory:
+
+```powershell
+$env:Evelyn__DataDirectory = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData"
+```
+
+Replace the example path with the real absolute path to this directory. Keep `$settings` and `Evelyn__DataDirectory` set in the same PowerShell session when running the commands below.
+
+## Usage
+
+Pass the settings file to the Server or DevHarness CLI with `--settings`:
 
 ```powershell
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings $settings
