@@ -174,6 +174,12 @@ evelyn serve --settings /path/to/EvelynData/appsettings.json
 
 Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `mcp`, `pipeline`, and `auth`.
 
+Commands read or modify one settings file: the default local application-data file, or the file selected with `--settings <path>`.
+
+On update, omitted options keep their current values, and supplied arrays replace all current values. Use `--clear-<option>` to remove a set optional value and restore any inherited default.
+
+> Note: All configuration writes (`add`, `update`, and `remove`) remove JSON comments, including commented-out sections. Updates also remove extra properties from the updated entry and its subsections because the entry is replaced using its supported options type.
+
 #### Connector
 
 Use `config connector` to manage Microsoft and LinkedIn connectors:
@@ -186,7 +192,7 @@ evelyn config connector update microsoft --resources Contacts Email Calendar --i
 evelyn config connector remove microsoft
 ```
 
-Connector `show` and `list` redact access tokens and credential values.
+Options `--resources` and `--interaction-max-age` are optional and default to all resources and all interactions, respectively. Connector `show` and `list` redact access tokens and credential values.
 
 Evelyn uses its built-in Microsoft app registration and interactive login with delegated permissions, and your LinkedIn developer account token for LinkedIn. See [Authorization](#authorization) for authorization details, and [Login and Logout](#login-and-logout) for interactive login commands.
 
@@ -219,8 +225,6 @@ evelyn config user show
 evelyn config user update --email-addresses me@example.com %@example.com --names "Example User"
 ```
 
-Supplied identity arrays replace their current values; omitted arrays remain unchanged.
-
 #### Provider
 
 Use `config provider` to manage named agent providers:
@@ -250,15 +254,13 @@ evelyn config agent remove Pipeline
 
 Both roles have embedded defaults. Use `add` with `--provider` and `--model` when a role is not already defined in your settings file, or `update` to change an existing persisted role. Removing persisted settings restores the embedded defaults unless `--no-default-settings` is used; `add` also lets a no-default-settings deployment define its own roles.
 
-Configuration mutations use the default local application-data settings file unless one `--settings <path>` argument identifies another file. Mutating commands reject more than one `--settings` value.
-
 #### MCP
 
 Use `config mcp` to manage MCP servers for external tools:
 
 ```bash
 # Add an HTTP MCP server
-evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
 
 # Add a stdio MCP server
 evelyn config mcp add LocalLookup --type Stdio --command node --args .\lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact --agents Interactive
@@ -270,7 +272,7 @@ evelyn config mcp update LinkedInProfileLoader --agents Interactive
 evelyn config mcp remove LinkedInProfileLoader
 ```
 
-For HTTP servers, `--url` must include any MCP route, such as `/mcp`, required by your server. For stdio servers, specify `--type Stdio` and `--command`; optionally provide one or more `--args` and `--env KEY=VALUE` entries. Arguments beginning with `-` must be quoted, e.g. `--args "--verbose"`.
+For HTTP servers, `--url` must include any MCP route, such as `/mcp`, required by your server. For stdio servers, `--command` is required; optionally provide one or more `--args` and `--env KEY=VALUE` entries. Arguments beginning with `-` must be quoted, e.g. `--args "--verbose"`, and `--` must be specified separately as `--args=--` to be interpreted correctly.
 
 See [Configuring External Tools](#configuring-external-tools) for more information on setting up and managing MCP servers for external tools with Evelyn.
 
@@ -281,6 +283,7 @@ Use `config pipeline` to manage custom pipeline settings:
 ```bash
 evelyn config pipeline show
 evelyn config pipeline update --max-concurrent-workers 40
+evelyn config pipeline update --clear-max-concurrent-workers
 ```
 
 #### Auth
@@ -292,7 +295,7 @@ evelyn config auth show
 evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
 ```
 
-This controls access to Evelyn, not authentication to Microsoft or other external providers. Use `--mode None` to disable user-facing API authentication.
+This controls access to Evelyn, not authentication to Microsoft or other external providers. Use `--mode None` to disable user-facing API authentication and remove the persisted key.
 
 ### Login and Logout
 
@@ -431,7 +434,7 @@ External MCP tools extend Evelyn's information gathering during refinement and a
 2. Register the server using the `evelyn config mcp add` command with the selected tools and agents, for example:
 
    ```bash
-   evelyn config mcp add ExistingLinkedInProfileLoader --url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add ExistingLinkedInProfileLoader --type Http --url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
 3. If the server is using HTTP mode, ensure that it is running.
@@ -457,7 +460,7 @@ If the information you want to retrieve is available through an HTTP API, you ca
 3. Choose HTTP for an independently hosted gateway, or configure stdio to let Evelyn launch Mcpifier. With the .NET 10 SDK, the stdio arguments can run Mcpifier directly from its NuGet package, for example:
 
    ```bash
-   evelyn config mcp add LinkedInProfileLoader --type Stdio --command dnx --args Summerdawn.Mcpifier.Server "--yes" "--" "--mode" stdio "--settings" path/to/appsettings.json "--mappings" path/to/mappings.json --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Stdio --command dnx --args=Summerdawn.Mcpifier.Server --args=--yes --args=-- --args=--mode --args=stdio --args=--settings --args=path/to/appsettings.json --args=--mappings --args=path/to/mappings.json --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
    Stdio starts the gateway as Evelyn's child process; do not start a second copy separately.
@@ -468,7 +471,7 @@ If the information you want to retrieve is available through an HTTP API, you ca
    # Do this in a separate process
    dnx Summerdawn.Mcpifier.Server --yes -- serve --mode http --settings path/to/appsettings.json --mappings path/to/mappings.json
 
-   evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
    See Mcpifier's [server documentation](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) for package execution and configuration details.
@@ -516,10 +519,10 @@ Create a LinkedIn developer app with access to the Member Data Portability API a
 
 At least one agent provider is required. Configure either:
 
-- a Foundry project endpoint and an Entra service principal with access to that project; or
+- a Foundry project endpoint and an Azure credential with access to that project; or
 - an OpenAI-compatible endpoint and its API key.
 
-Evelyn uses the service-principal credential for Foundry project authentication. See [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry) rather than duplicating the provider's general setup instructions here.
+Foundry project authentication uses the configured Azure credential, or `DefaultAzureCredential` when no custom credential is configured. See [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
 
 ## Configuration
 

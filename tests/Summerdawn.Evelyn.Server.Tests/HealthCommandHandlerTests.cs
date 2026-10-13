@@ -45,10 +45,23 @@ public sealed class HealthCommandHandlerTests
             ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = "InteractiveLoginCredential",
             ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "cfd41d5c-3902-4a98-8d74-f6a548a16270",
         }).Build();
-        using var provider = new ServiceCollection().BuildServiceProvider();
-        var handler = new HealthCommandHandler(provider, configuration, NullLogger<HealthCommandHandler>.Instance);
+        bool connectorOptionsResolved = false;
+        var services = new ServiceCollection();
+        services.AddSingleton<IOptions<MicrosoftConnectorOptions>>(_ =>
+        {
+            connectorOptionsResolved = true;
+            throw new InvalidOperationException("The unconfigured connector must not be resolved.");
+        });
+        using var provider = services.BuildServiceProvider();
+        var loggerProvider = new RecordingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
+        var handler = new HealthCommandHandler(provider, configuration, loggerFactory.CreateLogger<HealthCommandHandler>());
 
         await handler.CheckAllAsync(CancellationToken.None);
+
+        Assert.False(connectorOptionsResolved);
+        Assert.DoesNotContain(loggerProvider.Messages, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(loggerProvider.Messages, entry => entry.Level == LogLevel.Information && entry.Message == "Connector Microsoft is not configured.");
     }
 
     [Fact]

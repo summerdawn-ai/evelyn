@@ -18,7 +18,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", AgentProviderType.Chat, "https://openrouter.example/v1", "secret", null, CancellationToken.None);
+        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", AgentProviderType.Chat, "https://openrouter.example/v1", "secret", [], CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -60,14 +60,15 @@ public sealed class ConfigCommandHandlerTests
             """;
         await using var fixture = await SettingsFixture.CreateAsync(json);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.Handler.AddProviderAsync(fixture.Path, "Default", AgentProviderType.Chat, "https://other", "new", null,
-            CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<CommandValidationException>(() =>
+            fixture.Handler.AddProviderAsync(fixture.Path, "Default", AgentProviderType.Chat, "https://other", "new", [], CancellationToken.None));
 
-        Assert.Equal(Compact(json), Compact(await fixture.ReadAsync()));
+        Assert.Equal("Argument 'Default' not valid. Exists already.", exception.Message);
+        Assert.Equal(json, await fixture.ReadAsync());
     }
 
     [Fact]
-    public async Task UpdateProviderAsync_FoundryProvider_ReplacesOnlySuppliedCredential()
+    public async Task UpdateProviderAsync_ReplacesCredentialAndPreservesOmittedProviderValues()
     {
         await using var fixture = await SettingsFixture.CreateAsync(
             """
@@ -80,7 +81,9 @@ public sealed class ConfigCommandHandlerTests
                       "BaseUrl": "https://foundry.example",
                       "Credential": {
                         "CredentialType": "ClientSecretCredential",
-                        "TenantId": "old"
+                        "TenantId": "old",
+                        "ClientId": "old-client",
+                        "ClientSecret": "old-secret"
                       }
                     }
                   }
@@ -89,8 +92,8 @@ public sealed class ConfigCommandHandlerTests
             }
             """);
 
-        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType=AzureCliCredential", "TenantId=new=tenant"],
-            CancellationToken.None);
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, false,
+            ["CredentialType=AzureCliCredential", "TenantId=new=tenant"], false, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -181,37 +184,20 @@ public sealed class ConfigCommandHandlerTests
     }
 
     [Fact]
-    public async Task UpdateMcpServerAsync_ReplacesOnlySuppliedStdioSettings()
+    public async Task UpdateMcpServerAsync_ReplacesEntryAndPreservesOmittedTypedValues()
     {
-        await using var fixture = await SettingsFixture.CreateAsync(
-            """
-            {
-              "Evelyn": {
-                "Agents": {
-                  "McpServers": {
-                    "Profiles": {
-                      "Type": "Stdio",
-                      "Command": "old-command",
-                      "Args": ["old-arg"],
-                      "Env": {"OLD_KEY": "old-value"},
-                      "Tools": ["get_profile"],
-                      "Agents": ["Pipeline"]
-                    }
-                  }
-                }
-              }
-            }
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"McpServers":{"Profiles":{"Type":"Stdio","Command":"old-command","Args":["old-arg"],
+                "Env":{"OLD_KEY":"old-value"},"Tools":["get_profile"],"Agents":["Pipeline"],"Extra":"discard"}}}}}
             """);
 
-        await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Profiles", null, null, "dnx",
-            ["Summerdawn.Mcpifier.Server"], ["DOTNET_ROOT=C:\\Program Files\\dotnet"], null, null, CancellationToken.None);
+        await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Profiles", null, null, "dnx", ["Summerdawn.Mcpifier.Server"], false,
+            [@"DOTNET_ROOT=C:\Program Files\dotnet"], false, [], [], CancellationToken.None);
 
-        var server = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["McpServers"]!["Profiles"];
-        Assert.Equal("dnx", server!["Command"]!.GetValue<string>());
-        AssertJsonEqual("""["Summerdawn.Mcpifier.Server"]""", server["Args"]!.ToJsonString());
-        AssertJsonEqual("""{"DOTNET_ROOT":"C:\\Program Files\\dotnet"}""", server["Env"]!.ToJsonString());
-        Assert.Equal("Stdio", server["Type"]!.GetValue<string>());
-        Assert.Null(server["Env"]!["OLD_KEY"]);
+        AssertJsonEqual("""
+            {"Evelyn":{"Agents":{"McpServers":{"Profiles":{"Type":"Stdio","Command":"dnx","Args":["Summerdawn.Mcpifier.Server"],
+                "Env":{"DOTNET_ROOT":"C:\\Program Files\\dotnet"},"Tools":["get_profile"],"Agents":["Pipeline"]}}}}}
+            """, await fixture.ReadAsync());
     }
 
     #endregion
@@ -219,18 +205,50 @@ public sealed class ConfigCommandHandlerTests
     #region Agent
 
     [Fact]
-    public async Task AddAgentAsyncAndUpdateAgentAsync_PersistEnumNames()
+    public async Task AddAgentAsync_PersistsProviderModelAndReasoningOptions()
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
-        await fixture.Handler.AddAgentAsync(fixture.Path, AgentType.Pipeline, "Provider", "model", ReasoningEffort.Low, ReasoningOutput.Summary, CancellationToken.None);
-        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", ReasoningEffort.High, ReasoningOutput.Full, CancellationToken.None);
 
-        var updated = JsonNode.Parse(await fixture.ReadAsync())!;
-        AssertJsonEqual("""{"Provider":"Provider","Model":"replacement-model","ReasoningEffort":"High","ReasoningOutput":"Full"}""",
-            updated["Evelyn"]!["Agents"]!["Types"]!["Pipeline"]!.ToJsonString());
+        await fixture.Handler.AddAgentAsync(fixture.Path, AgentType.Pipeline, "Provider", "model", ReasoningEffort.Low, ReasoningOutput.Summary,
+            CancellationToken.None);
+
+        AssertJsonEqual("""
+            {"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}}}
+            """, await fixture.ReadAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAgentAsync_ReplacesRoleEntryAndPreservesOmittedProviderAndOtherRoles()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"Types":{
+                "Pipeline":{"Provider":"Provider","Model":"old-model","ReasoningEffort":"Low","ReasoningOutput":"Summary","Extra":"discard"},
+                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+            """);
+
+        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", ReasoningEffort.High, false,
+            ReasoningOutput.Full, false, CancellationToken.None);
+
+        AssertJsonEqual("""
+            {"Evelyn":{"Agents":{"Types":{
+                "Pipeline":{"Provider":"Provider","Model":"replacement-model","ReasoningEffort":"High","ReasoningOutput":"Full"},
+                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+            """, await fixture.ReadAsync());
+    }
+
+    [Fact]
+    public async Task RemoveAgentAsync_RemovesOnlySelectedRole()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model"},
+                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+            """);
 
         await fixture.Handler.RemoveAgentAsync(fixture.Path, AgentType.Pipeline, CancellationToken.None);
-        Assert.Null(JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["Types"]!["Pipeline"]);
+
+        AssertJsonEqual("""
+            {"Evelyn":{"Agents":{"Types":{"Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+            """, await fixture.ReadAsync());
     }
 
     #endregion
@@ -248,11 +266,12 @@ public sealed class ConfigCommandHandlerTests
 
         var entry = Assert.Single(logger.Entries);
         string configuration = Assert.IsType<string>(entry.Properties["Configuration"]);
-        Assert.Contains("Example User", configuration);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        AssertJsonEqual("""{"Names":["Example User"]}""", configuration);
     }
 
     [Fact]
-    public async Task UpdateUserAsync_ReplacesOnlySuppliedArray()
+    public async Task UpdateUserAsync_ReplacesSectionAndPreservesOmittedIdentityArrays()
     {
         await using var fixture = await SettingsFixture.CreateAsync(
             """
@@ -261,13 +280,14 @@ public sealed class ConfigCommandHandlerTests
                 "User": {
                   "EmailAddresses": ["old@example.com"],
                   "Names": ["Old"],
-                  "ProfileUrls": ["https://old.example"]
+                  "ProfileUrls": ["https://old.example"],
+                  "Extra": "discard"
                 }
               }
             }
             """);
 
-        await fixture.Handler.UpdateUserAsync(fixture.Path, ["new@example.com", "%@example.com"], null, null, CancellationToken.None);
+        await fixture.Handler.UpdateUserAsync(fixture.Path, ["new@example.com", "%@example.com"], false, [], false, [], false, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -305,36 +325,19 @@ public sealed class ConfigCommandHandlerTests
     }
 
     [Fact]
-    public async Task UpdateAuthenticationAsync_ApiKey_PersistsKeyAndPreservesOtherSettings()
+    public async Task UpdateAuthenticationAsync_ReplacesAuthenticationSectionAndPreservesUnrelatedSections()
     {
-        await using var fixture = await SettingsFixture.CreateAsync(
-            """
-            {
-              "Authentication": {
-                "Audience": "evelyn"
-              },
-              "Evelyn": {
-                "DataDirectory": "data"
-              }
-            }
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Authentication":{"Mode":"None","Audience":"discard","Extension":{"Enabled":true}},
+                "Evelyn":{"DataDirectory":"data","Extra":"preserve"},"Other":{"Enabled":true}}
             """);
 
-        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.ApiKey, "server-secret", CancellationToken.None);
+        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.ApiKey, "server-secret", false, CancellationToken.None);
 
-        AssertJsonEqual(
-            """
-            {
-              "Authentication": {
-                "Audience": "evelyn",
-                "Mode": "ApiKey",
-                "ApiKey": "server-secret"
-              },
-              "Evelyn": {
-                "DataDirectory": "data"
-              }
-            }
-            """,
-            Compact(await fixture.ReadAsync()));
+        AssertJsonEqual("""
+            {"Authentication":{"Mode":"ApiKey","ApiKey":"server-secret"},
+                "Evelyn":{"DataDirectory":"data","Extra":"preserve"},"Other":{"Enabled":true}}
+            """, await fixture.ReadAsync());
     }
 
     [Fact]
@@ -350,7 +353,7 @@ public sealed class ConfigCommandHandlerTests
             }
             """);
 
-        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.None, null, CancellationToken.None);
+        await fixture.Handler.UpdateAuthenticationAsync(fixture.Path, AuthenticationMode.None, null, false, CancellationToken.None);
 
         AssertJsonEqual("""{"Authentication":{"Mode":"None"}}""", Compact(await fixture.ReadAsync()));
     }
@@ -360,12 +363,12 @@ public sealed class ConfigCommandHandlerTests
     #region Connector
 
     [Fact]
-    public async Task AddMicrosoftConnectorAsync_WritesUserAndUntypedCredential()
+    public async Task AddMicrosoftConnectorAsync_WritesUserAndTypedCredentialSettings()
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com",
-            ["CredentialType=ClientSecretCredential", "TenantId=tenant", "ClientId=client", "ClientSecret=secret=part"], null, null, CancellationToken.None);
+        await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com", ["CredentialType=ClientSecretCredential", "TenantId=tenant", "ClientId=client",
+            "ClientSecret=secret=part"], [], null, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -401,11 +404,14 @@ public sealed class ConfigCommandHandlerTests
     }
 
     [Fact]
-    public async Task UpdateMicrosoftConnectorAsync_WithTenantOnly_PersistsOnlySuppliedCredential()
+    public async Task UpdateMicrosoftConnectorAsync_ReplacesCredentialWithoutMaterializingDefaults()
     {
-        await using var fixture = await SettingsFixture.CreateAsync("""{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com"}}}}""");
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com","Credential":{"CredentialType":"ClientSecretCredential",
+                "TenantId":"old","ClientId":"old-client","ClientSecret":"old-secret"}}}}}
+            """);
 
-        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["TenantId=consumers"], [], null, CancellationToken.None);
+        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["TenantId=consumers"], false, [], false, null, false, CancellationToken.None);
 
         AssertJsonEqual(
             """{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com","Credential":{"TenantId":"consumers"}}}}}""",
@@ -447,90 +453,142 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await Assert.ThrowsAsync<FormatException>(() =>
+        var exception = await Assert.ThrowsAsync<CommandValidationException>(() =>
             fixture.Handler.AddLinkedInConnectorAsync(fixture.Path, "linkedin-user", "access-token", ["Connections"], interactionMaxAge, CancellationToken.None));
 
+        Assert.Contains("--interaction-max-age", exception.Message);
         Assert.Equal("{}", Compact(await fixture.ReadAsync()));
     }
 
     [Fact]
-    public async Task UpdateLinkedInConnectorAsync_UpdatesFilterPropertiesIndependentlyAndSupportsReset()
+    public async Task UpdateLinkedInConnectorAsync_ResourcesUpdate_PreservesAgeAndCredentials()
     {
-        await using var fixture = await SettingsFixture.CreateAsync(
-            """
-            {
-              "Evelyn": {
-                "Connectors": {
-                  "LinkedIn": {
-                    "UserId": "linkedin-user",
-                    "Filter": {
-                      "Resources": ["Connections"],
-                      "InteractionMaxAge": "P90D"
-                    }
-                  }
-                }
-              }
-            }
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Connectors":{"LinkedIn":{"UserId":"linkedin-user","AccessToken":"token",
+                "Filter":{"Resources":["Connections"],"InteractionMaxAge":"P90D"}}}}}
             """);
 
-        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, ["Inbox"], null, CancellationToken.None);
-        var updated = JsonNode.Parse(await fixture.ReadAsync())!;
-        AssertJsonEqual("""{"Resources":["Inbox"],"InteractionMaxAge":"P90D"}""", Compact(updated["Evelyn"]!["Connectors"]!["LinkedIn"]!["Filter"]!.ToJsonString()));
+        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, ["Inbox"], false, null, false, CancellationToken.None);
 
-        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, ["All"], "None", CancellationToken.None);
-        var reset = JsonNode.Parse(await fixture.ReadAsync())!;
-        AssertJsonEqual("""{"Resources":null,"InteractionMaxAge":null}""", Compact(reset["Evelyn"]!["Connectors"]!["LinkedIn"]!["Filter"]!.ToJsonString()));
+        AssertJsonEqual("""
+            {"Evelyn":{"Connectors":{"LinkedIn":{"UserId":"linkedin-user","AccessToken":"token",
+                "Filter":{"Resources":["Inbox"],"InteractionMaxAge":"P90D"}}}}}
+            """, await fixture.ReadAsync());
+    }
+
+    [Theory]
+    [InlineData(true, false, "{\"InteractionMaxAge\":\"P90D\"}")]
+    [InlineData(false, true, "{\"Resources\":[\"Connections\"]}")]
+    [InlineData(true, true, null)]
+    public async Task UpdateLinkedInConnectorAsync_ClearFilterOverrides_PreservesUnclearedValuesAndCredentials(bool clearResources,
+        bool clearInteractionMaxAge, string? expectedFilter)
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Connectors":{"LinkedIn":{"UserId":"linkedin-user","AccessToken":"token",
+                "Filter":{"Resources":["Connections"],"InteractionMaxAge":"P90D"}}}}}
+            """);
+
+        await fixture.Handler.UpdateLinkedInConnectorAsync(fixture.Path, null, null, [], clearResources, null, clearInteractionMaxAge, CancellationToken.None);
+
+        var expected = JsonNode.Parse("""{"UserId":"linkedin-user","AccessToken":"token"}""")!;
+        if (expectedFilter is not null)
+        {
+            expected["Filter"] = JsonNode.Parse(expectedFilter);
+        }
+
+        var actual = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Connectors"]!["LinkedIn"]!;
+        AssertJsonEqual(expected.ToJsonString(), actual.ToJsonString());
     }
 
     #endregion
 
-    #region Helpers
+    [Fact]
+    public async Task UpdateProviderAsync_TypeTransition_RemovesIncompatibleAuthenticationAndUnknownProperties()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"Providers":{"Provider":{"Type":"FoundryProject","BaseUrl":"https://example.test",
+                "Credential":{"TenantId":"old"},"Extra":"discard"}},"Other":"preserve"}},"Unrelated":{"Value":true}}
+            """);
+
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Provider", AgentProviderType.Responses, null, "key", false, [], false, CancellationToken.None);
+
+        var settings = JsonNode.Parse(await fixture.ReadAsync())!;
+        var provider = settings["Evelyn"]!["Agents"]!["Providers"]!["Provider"]!;
+        Assert.Equal("Responses", provider["Type"]!.GetValue<string>());
+        Assert.Equal("key", provider["ApiKey"]!.GetValue<string>());
+        Assert.Null(provider["Credential"]);
+        Assert.Null(provider["Extra"]);
+        Assert.Equal("preserve", settings["Evelyn"]!["Agents"]!["Other"]!.GetValue<string>());
+        Assert.True(settings["Unrelated"]!["Value"]!.GetValue<bool>());
+    }
 
     [Fact]
-    public void RedactSecrets_RemovesAllCredentialDetails()
+    public async Task UpdateUserAsync_RemovesCommentsAndUnknownPropertiesButPreservesUnrelatedSettings()
     {
-        var source = JsonNode.Parse(
-            """
+        await using var fixture = await SettingsFixture.CreateAsync("""
             {
-              "ApiKey": "api-key",
-              "AccessToken": "access-token",
-              "Credential": {
-                "TenantId": "tenant",
-                "ClientSecret": "secret"
-              }
+                // Removed on any successful write, including commented-out sections.
+                // "Authentication": {"Mode":"None"},
+                "Evelyn":{"User":{"Names":["Old"],"Extra":"discard"}},
+                "Other":{"Extra":"preserve"}
             }
             """);
 
-        AssertJsonEqual(
-            """
-            {
-              "ApiKey": "***",
-              "AccessToken": "***",
-              "Credential": "***"
-            }
-            """,
-            Compact(ConfigCommandHandler.RedactSecrets(source)));
+        await fixture.Handler.UpdateUserAsync(fixture.Path, [], false, ["New"], false, [], false, CancellationToken.None);
+
+        string text = await fixture.ReadAsync();
+        Assert.DoesNotContain("//", text);
+        var settings = JsonNode.Parse(text)!;
+        Assert.Null(settings["Authentication"]);
+        AssertJsonEqual("""{"Names":["New"]}""", settings["Evelyn"]!["User"]!.ToJsonString());
+        Assert.Equal("preserve", settings["Other"]!["Extra"]!.GetValue<string>());
     }
 
-    [Theory]
-    [InlineData("apiKey")]
-    [InlineData("accesstoken")]
-    [InlineData("credential")]
-    public void RedactSecrets_SecretPropertiesWithAlternateCasing_RedactsValue(string propertyName)
+    [Fact]
+    public async Task UpdateMicrosoftConnectorAsync_ExplicitDefaultCredentialType_PreservesOverride()
     {
-        var source = new JsonObject
-        {
-            [propertyName] = "secret",
-        };
+        await using var fixture = await SettingsFixture.CreateAsync("""{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"me"}}}}""");
 
-        var redacted = ConfigCommandHandler.RedactSecrets(source).AsObject();
+        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["CredentialType=DefaultAzureCredential"], false, [], false, null, false,
+            CancellationToken.None);
 
-        Assert.Equal("***", redacted[propertyName]?.GetValue<string>());
+        Assert.Equal("DefaultAzureCredential", JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Connectors"]!["Microsoft"]!["Credential"]!["CredentialType"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task UpdateMcpServerAsync_TransportTransition_RemovesInheritedStdioFields()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"McpServers":{"Server":{"Type":"Stdio","Command":"node","Args":["script.js"],"Env":{"TOKEN":"secret"},
+                "Tools":["foo"],"Agents":["Interactive"]}}}}}
+            """);
+
+        await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Server", McpServerType.Http, "https://example.test/mcp", null, [], false, [], false, [],
+            [], CancellationToken.None);
+
+        var server = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["McpServers"]!["Server"]!;
+        AssertJsonEqual("""{"Type":"Http","Url":"https://example.test/mcp","Tools":["foo"],"Agents":["Interactive"]}""", server.ToJsonString());
+    }
+
+    [Fact]
+    public async Task UpdateProviderAsync_ModelEndpoint_RemovesIncompatibleStoredCredential()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("""
+            {"Evelyn":{"Agents":{"Providers":{"Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"old",
+                "Credential":{"TenantId":"invalid-for-chat"}}}}}}
+            """);
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Chat", null, null, "new", false, [], false, CancellationToken.None);
+        var provider = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["Providers"]!["Chat"]!;
+        Assert.Equal("new", provider["ApiKey"]!.GetValue<string>());
+        Assert.Null(provider["Credential"]);
+    }
+
+    #region Helpers
 
     private static string Compact(string json) => Compact(JsonNode.Parse(json));
     private static string Compact(JsonNode? node) => node?.ToJsonString() ?? "null";
-    private static void AssertJsonEqual(string expected, string actual) => Assert.Equal(Compact(expected), Compact(actual));
+    private static void AssertJsonEqual(string expected, string actual) =>
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)), $"Expected JSON: {expected}\nActual JSON: {actual}");
 
     private sealed class RecordingLogger : ILogger<ConfigCommandHandler>
     {

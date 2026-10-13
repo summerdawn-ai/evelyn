@@ -9,12 +9,19 @@ namespace Summerdawn.Evelyn.Server.Commands;
     Children = [typeof(ListCommand), typeof(ShowCommand), typeof(AddCommand), typeof(UpdateCommand), typeof(RemoveCommand)])]
 internal sealed class ConfigConnectorCommand
 {
+    /// <summary>
+    /// Shows configuration command help.
+    /// </summary>
     public void Run(CliContext context) => context.ShowHelp();
 
     [CliCommand(Name = "list", Description = "List configured connectors")]
     internal sealed class ListCommand : ConfigCommandBase
     {
-        public Task RunAsync(CliContext context) => RunAsync(context, static (handler, path, cancellationToken) => handler.ListConnectorsAsync(path, cancellationToken));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            static (handler, path, cancellationToken) => handler.ListConnectorsAsync(path, cancellationToken));
     }
 
     [CliCommand(Name = "show", Description = "Show one configured connector")]
@@ -26,12 +33,19 @@ internal sealed class ConfigConnectorCommand
         [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowConnectorAsync(path, ConnectorName, cancellationToken));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.ShowConnectorAsync(path, ConnectorName, cancellationToken));
     }
 
     [CliCommand(Name = "add", Description = "Add one connector", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand)])]
     internal sealed class AddCommand
     {
+        /// <summary>
+        /// Shows configuration command help.
+        /// </summary>
         public void Run(CliContext context) => context.ShowHelp();
 
         [CliCommand(Name = "microsoft", Description = "Add the Microsoft connector")]
@@ -40,30 +54,34 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the Microsoft user identifier.
             /// </summary>
-            [CliOption(Required = true, Description = "Microsoft user ID or mailbox address to connect")]
+            [CliOption(Required = true, Description = "Microsoft user ID or mailbox address to connect",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = false, Description = "Optional credential configuration for non-standard authentication as space-separated KEY=VALUE entries [example: --credential TenantId=<tenant>]",
+            [CliOption(Required = false, Description = "Optional Azure credential properties as KEY=VALUE entries [example: --credential TenantId=<tenant>]",
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Credential { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the Microsoft resources to import.
+            /// Gets or sets the filter selecting which Microsoft resources to import.
             /// </summary>
-            [CliOption(Required = false, Description = "Resources to import", AllowedValues = ["Contacts", "Email", "Calendar", "All", "None"],
+            [CliOption(Required = false, Description = "Filter the resources to import", AllowedValues = ["Contacts", "Email", "Calendar"],
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Resources { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the maximum age of imported interactions.
+            /// Gets or sets the maximum age filter for imported interactions.
             /// </summary>
-            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit")]
+            [CliOption(Required = false, Description = "Filter interactions by maximum age as an ISO 8601 duration (such as P90D) or timestamp")]
             public string? InteractionMaxAge { get; set; }
 
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
+            /// <summary>
+            /// Runs the configuration command and reports validation errors.
+            /// </summary>
+            public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
                 handler.AddMicrosoftConnectorAsync(path, UserId, Credential, Resources, InteractionMaxAge, cancellationToken));
         }
 
@@ -73,29 +91,34 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the LinkedIn user identifier.
             /// </summary>
-            [CliOption(Required = true, Description = "LinkedIn user ID to connect")]
+            [CliOption(Required = true, Description = "LinkedIn user ID to connect",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
             /// Gets or sets the LinkedIn access token.
             /// </summary>
-            [CliOption(Required = true, Description = "LinkedIn access token used to authenticate requests")]
+            [CliOption(Required = true, Description = "LinkedIn access token used to authenticate requests",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string AccessToken { get; set; } = string.Empty;
 
             /// <summary>
-            /// Gets or sets the LinkedIn resources to import.
+            /// Gets or sets the filter selecting which LinkedIn resources to import.
             /// </summary>
-            [CliOption(Required = false, Description = "Resources to import", AllowedValues = ["Connections", "Inbox", "All", "None"],
+            [CliOption(Required = false, Description = "Filter the resources to import", AllowedValues = ["Connections", "Inbox"],
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Resources { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the maximum age of imported interactions.
+            /// Gets or sets the maximum age filter for imported interactions.
             /// </summary>
-            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit")]
+            [CliOption(Required = false, Description = "Filter interactions by maximum age as an ISO 8601 duration (such as P90D) or timestamp")]
             public string? InteractionMaxAge { get; set; }
 
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
+            /// <summary>
+            /// Runs the configuration command and reports validation errors.
+            /// </summary>
+            public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
                 handler.AddLinkedInConnectorAsync(path, UserId, AccessToken, Resources, InteractionMaxAge, cancellationToken));
         }
 
@@ -104,6 +127,9 @@ internal sealed class ConfigConnectorCommand
     [CliCommand(Name = "update", Description = "Update one connector", Children = [typeof(MicrosoftCommand), typeof(LinkedInCommand)])]
     internal sealed class UpdateCommand
     {
+        /// <summary>
+        /// Shows configuration command help.
+        /// </summary>
         public void Run(CliContext context) => context.ShowHelp();
 
         [CliCommand(Name = "microsoft", Description = "Update the Microsoft connector")]
@@ -112,31 +138,55 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement Microsoft user identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "New Microsoft user ID or mailbox address to connect")]
+            [CliOption(Required = false, Description = "New Microsoft user ID or mailbox address to connect",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets replacement Microsoft authentication properties.
             /// </summary>
-            [CliOption(Required = false, Description = "Optional credential configuration for non-standard authentication as space-separated KEY=VALUE entries [example: --credential TenantId=<tenant>]",
-                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            [CliOption(Required = false, Description = "Optional Azure credential properties as KEY=VALUE entries [example: --credential TenantId=<tenant>]",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Credential")]
             public string[] Credential { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the Microsoft resources to import.
+            /// Gets or sets whether the Azure credential is cleared.
             /// </summary>
-            [CliOption(Required = false, Description = "Resources to import", AllowedValues = ["Contacts", "Email", "Calendar", "All", "None"],
-                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            [CliOption(Required = false, Description = "Clear the Azure credential", Group = "Credential")]
+            public bool ClearCredential { get; set; }
+
+            /// <summary>
+            /// Gets or sets the filter selecting which Microsoft resources to import.
+            /// </summary>
+            [CliOption(Required = false, Description = "Filter the resources to import", AllowedValues = ["Contacts", "Email", "Calendar"],
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Resources")]
             public string[] Resources { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the maximum age of imported interactions.
+            /// Gets or sets whether the resources filter is cleared.
             /// </summary>
-            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit")]
+            [CliOption(Required = false, Description = "Clear the resources filter", Group = "Resources")]
+            public bool ClearResources { get; set; }
+
+            /// <summary>
+            /// Gets or sets the maximum age filter for imported interactions.
+            /// </summary>
+            [CliOption(Required = false, Description = "Filter interactions by maximum age as an ISO 8601 duration (such as P90D) or timestamp",
+                Group = "InteractionMaxAge")]
             public string? InteractionMaxAge { get; set; }
 
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
-                handler.UpdateMicrosoftConnectorAsync(path, UserId, Credential, Resources, InteractionMaxAge, cancellationToken));
+            /// <summary>
+            /// Gets or sets whether the maximum interaction age filter is cleared.
+            /// </summary>
+            [CliOption(Required = false, Description = "Clear the maximum interaction age", Group = "InteractionMaxAge")]
+            public bool ClearInteractionMaxAge { get; set; }
+
+            /// <summary>
+            /// Runs the configuration command and reports validation errors.
+            /// </summary>
+            public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
+                handler.UpdateMicrosoftConnectorAsync(path, UserId, Credential, ClearCredential, Resources, ClearResources,
+                    InteractionMaxAge, ClearInteractionMaxAge, cancellationToken));
         }
 
         [CliCommand(Name = "linkedin", Description = "Update the LinkedIn connector")]
@@ -145,30 +195,49 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the replacement LinkedIn user identifier.
             /// </summary>
-            [CliOption(Required = false, Description = "New LinkedIn user ID to connect")]
+            [CliOption(Required = false, Description = "New LinkedIn user ID to connect",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string? UserId { get; set; }
 
             /// <summary>
             /// Gets or sets the replacement LinkedIn access token.
             /// </summary>
-            [CliOption(Required = false, Description = "New LinkedIn access token used to authenticate requests")]
+            [CliOption(Required = false, Description = "New LinkedIn access token used to authenticate requests",
+                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
             public string? AccessToken { get; set; }
 
             /// <summary>
-            /// Gets or sets the LinkedIn resources to import.
+            /// Gets or sets the filter selecting which LinkedIn resources to import.
             /// </summary>
-            [CliOption(Required = false, Description = "Resources to import", AllowedValues = ["Connections", "Inbox", "All", "None"],
-                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            [CliOption(Required = false, Description = "Filter the resources to import", AllowedValues = ["Connections", "Inbox"],
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Resources")]
             public string[] Resources { get; set; } = [];
 
             /// <summary>
-            /// Gets or sets the maximum age of imported interactions.
+            /// Gets or sets whether the resources filter is cleared.
             /// </summary>
-            [CliOption(Required = false, Description = "Maximum interaction age as an ISO 8601 duration (such as P90D) or timestamp; use None for no age limit")]
+            [CliOption(Required = false, Description = "Clear the resources filter", Group = "Resources")]
+            public bool ClearResources { get; set; }
+
+            /// <summary>
+            /// Gets or sets the maximum age filter for imported interactions.
+            /// </summary>
+            [CliOption(Required = false, Description = "Filter interactions by maximum age as an ISO 8601 duration (such as P90D) or timestamp",
+                Group = "InteractionMaxAge")]
             public string? InteractionMaxAge { get; set; }
 
-            public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
-                handler.UpdateLinkedInConnectorAsync(path, UserId, AccessToken, Resources, InteractionMaxAge, cancellationToken));
+            /// <summary>
+            /// Gets or sets whether the maximum interaction age filter is cleared.
+            /// </summary>
+            [CliOption(Required = false, Description = "Clear the maximum interaction age", Group = "InteractionMaxAge")]
+            public bool ClearInteractionMaxAge { get; set; }
+
+            /// <summary>
+            /// Runs the configuration command and reports validation errors.
+            /// </summary>
+            public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
+                handler.UpdateLinkedInConnectorAsync(path, UserId, AccessToken, Resources, ClearResources, InteractionMaxAge, ClearInteractionMaxAge,
+                    cancellationToken));
         }
 
     }
@@ -182,6 +251,10 @@ internal sealed class ConfigConnectorCommand
         [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveConnectorAsync(path, ConnectorName, cancellationToken));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.RemoveConnectorAsync(path, ConnectorName, cancellationToken));
     }
 }

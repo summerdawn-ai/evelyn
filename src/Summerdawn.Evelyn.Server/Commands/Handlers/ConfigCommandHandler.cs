@@ -1,7 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
-
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
@@ -11,213 +7,194 @@ using Summerdawn.Evelyn.Configuration;
 namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
-/// Handles persisted configuration commands.
+/// Applies and validates typed configuration changes within one settings file.
 /// </summary>
 internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 {
-    /// <summary>
-    /// Configures serialized settings document formatting.
-    /// </summary>
-    private static readonly JsonSerializerOptions ConfigJsonOptions = new()
-    {
-        Converters = { new JsonStringEnumConverter() },
-        WriteIndented = true
-    };
-
     #region Provider
 
     /// <summary>
-    /// Lists persisted providers.
+    /// Lists persisted providers with credentials redacted.
     /// </summary>
-    internal Task ListProvidersAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Providers"], cancellationToken);
+    internal Task ListProvidersAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "Agents", "Providers"], cancellationToken);
 
     /// <summary>
-    /// Shows one persisted provider.
+    /// Shows one persisted provider with credentials redacted.
     /// </summary>
-    internal Task ShowProviderAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Providers", name], cancellationToken);
+    internal Task ShowProviderAsync(string path, string name, CancellationToken cancellationToken) =>
+        ShowAsync(path, ["Evelyn", "Agents", "Providers", name], cancellationToken);
 
     /// <summary>
-    /// Adds one persisted provider.
+    /// Adds a named provider after validating its authentication options.
     /// </summary>
-    internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string? apiKey, string[]? credential,
-        CancellationToken cancellationToken) => MutateAsync(path, root =>
-        {
-            var providers = Object(root, "Evelyn", "Agents", "Providers");
-            if (providers.ContainsKey(name))
-            {
-                throw new InvalidOperationException($"Provider '{name}' already exists.");
-            }
-
-            providers[name] = Provider(type, baseUrl, apiKey, credential);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Updates one persisted provider.
-    /// </summary>
-    internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl, string? apiKey, string[]? credential,
-        CancellationToken cancellationToken) => MutateAsync(path, root =>
-        {
-            var providers = Object(root, "Evelyn", "Agents", "Providers");
-            var provider = RequiredObject(providers, name, "provider");
-            RequireUpdate(type, baseUrl, apiKey, credential is { Length: > 0 } ? credential : null);
-            if (type is not null)
-            {
-                provider["Type"] = JsonSerializer.SerializeToNode(type.Value, ConfigJsonOptions);
-            }
-
-            if (baseUrl is not null)
-            {
-                provider["BaseUrl"] = baseUrl;
-            }
-
-            if (apiKey is not null)
-            {
-                provider["ApiKey"] = apiKey;
-            }
-
-            if (credential is { Length: > 0 })
-            {
-                provider["Credential"] = Credential(credential);
-            }
-
-            ValidateProvider(provider);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Removes one persisted provider.
-    /// </summary>
-    internal Task RemoveProviderAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string? apiKey, string[] credential,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        if (!Object(root, "Evelyn", "Agents", "Providers").Remove(name))
-        {
-            throw new InvalidOperationException($"Provider '{name}' does not exist.");
-        }
+        ValidateProvider(provider: null, type, apiKey, false, credential);
+        var provider = new AgentProviderOptions { Credential = Credential([]) };
+        AddOrUpdateProvider(provider, type, baseUrl, apiKey, false, credential, false);
+        document.Add(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
+
+    /// <summary>
+    /// Validates and updates a provider using its supplied or stored type.
+    /// </summary>
+    internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
+        string[] credential, bool clearCredential, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        var provider = document.Read<AgentProviderOptions>(required: true, "Evelyn", "Agents", "Providers", name);
+        ValidateProvider(provider, type, apiKey, clearApiKey, credential);
+        AddOrUpdateProvider(provider, type, baseUrl, apiKey, clearApiKey, credential, clearCredential);
+        document.Update(provider, "Evelyn", "Agents", "Providers", name);
+    }, cancellationToken);
+
+    /// <summary>
+    /// Removes a persisted provider.
+    /// </summary>
+    internal Task RemoveProviderAsync(string path, string name, CancellationToken cancellationToken) =>
+        MutateAsync(path, document => document.Remove("Evelyn", "Agents", "Providers", name), cancellationToken);
+
+    /// <summary>
+    /// Checks authentication options against the supplied or stored provider type before mutation.
+    /// </summary>
+    private static void ValidateProvider(AgentProviderOptions? provider, AgentProviderType? type, string? apiKey, bool clearApiKey, string[] credential)
+    {
+        type ??= provider?.Type;
+        if (type == AgentProviderType.FoundryProject)
+        {
+            CommandValidationException.ThrowIf(apiKey is not null, "Option '--api-key' is not allowed if '--type' is 'FoundryProject'.");
+        }
+        else if (type is AgentProviderType.Chat or AgentProviderType.Responses)
+        {
+            CommandValidationException.ThrowIf(credential.Length > 0, $"Option '--credential' is not allowed if '--type' is '{type}'.");
+            // Switching from Foundry to a model endpoint requires an explicitly supplied API key.
+            string? existingApiKey = provider?.Type is AgentProviderType.Chat or AgentProviderType.Responses ? provider.ApiKey : null;
+            CommandValidationException.ThrowIf(clearApiKey || (apiKey ?? existingApiKey) is null,
+                $"Option '--api-key' is required if '--type' is '{type}'.");
+        }
+    }
+
+    /// <summary>
+    /// Applies provider changes while preserving omissions and removing incompatible authentication settings.
+    /// </summary>
+    private static void AddOrUpdateProvider(AgentProviderOptions provider, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
+        string[] credential, bool clearCredential)
+    {
+        // Parse before mutation; supplied credentials replace the complete subsection.
+        var replacementCredential = credential.Length > 0 ? Credential(credential) : null;
+        type ??= provider.Type;
+        provider.Type = type.Value;
+
+        // Each protocol owns one authentication mechanism. Discard settings for the other mechanism.
+        if (type == AgentProviderType.FoundryProject)
+        {
+            provider.ApiKey = string.Empty;
+        }
+        else
+        {
+            provider.Credential = Credential([]);
+        }
+
+        // Null scalars and empty arrays preserve stored values; clear flags remove explicit overrides.
+        provider.BaseUrl = baseUrl ?? provider.BaseUrl;
+        provider.ApiKey = clearApiKey ? string.Empty : apiKey ?? provider.ApiKey;
+        provider.Credential = clearCredential ? Credential([]) : replacementCredential ?? provider.Credential;
+    }
 
     #endregion
 
     #region Agent
 
     /// <summary>
-    /// Lists persisted agents.
+    /// Lists persisted agent roles.
     /// </summary>
-    internal Task ListAgentsAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "Types"], cancellationToken);
+    internal Task ListAgentsAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "Agents", "Types"], cancellationToken);
 
     /// <summary>
-    /// Shows one persisted agent.
+    /// Shows one persisted agent role.
     /// </summary>
-    internal Task ShowAgentAsync(string path, AgentType agentType, CancellationToken cancellationToken) =>
-        LogSectionAsync(path, ["Evelyn", "Agents", "Types", agentType.ToString()], cancellationToken);
+    internal Task ShowAgentAsync(string path, AgentType type, CancellationToken cancellationToken) =>
+        ShowAsync(path, ["Evelyn", "Agents", "Types", type.ToString()], cancellationToken);
 
     /// <summary>
-    /// Adds one persisted agent.
+    /// Adds a persisted agent role.
     /// </summary>
-    internal Task AddAgentAsync(string path, AgentType agentType, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput, CancellationToken cancellationToken) =>
-        MutateAsync(path, root =>
-        {
-            var agents = Object(root, "Evelyn", "Agents", "Types");
-            string type = agentType.ToString();
-            if (agents.ContainsKey(type))
-            {
-                throw new InvalidOperationException($"Agent '{type}' already exists.");
-            }
-
-            agents[type] = Agent(provider, model, reasoningEffort, reasoningOutput);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Updates one persisted agent.
-    /// </summary>
-    internal Task UpdateAgentAsync(string path, AgentType agentType, string? provider, string? model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput, CancellationToken cancellationToken) =>
-        MutateAsync(path, root =>
-        {
-            string type = agentType.ToString();
-            var agent = RequiredObject(Object(root, "Evelyn", "Agents", "Types"), type, "agent");
-            RequireUpdate(provider, model, reasoningEffort, reasoningOutput);
-            if (provider is not null)
-            {
-                agent["Provider"] = provider;
-            }
-
-            if (model is not null)
-            {
-                agent["Model"] = model;
-            }
-
-            if (reasoningEffort is not null)
-            {
-                agent["ReasoningEffort"] = JsonSerializer.SerializeToNode(reasoningEffort.Value, ConfigJsonOptions);
-            }
-
-            if (reasoningOutput is not null)
-            {
-                agent["ReasoningOutput"] = JsonSerializer.SerializeToNode(reasoningOutput.Value, ConfigJsonOptions);
-            }
-        }, cancellationToken);
-
-    /// <summary>
-    /// Removes one persisted agent.
-    /// </summary>
-    internal Task RemoveAgentAsync(string path, AgentType agentType, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task AddAgentAsync(string path, AgentType type, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        string type = agentType.ToString();
-        if (!Object(root, "Evelyn", "Agents", "Types").Remove(type))
-        {
-            throw new InvalidOperationException($"Agent '{type}' does not exist.");
-        }
+        var agent = new AgentTypeConfig();
+        AddOrUpdateAgent(agent, provider, model, reasoningEffort, false, reasoningOutput, false);
+        document.Add(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
+
+    /// <summary>
+    /// Updates an agent role and optionally removes its reasoning overrides.
+    /// </summary>
+    internal Task UpdateAgentAsync(string path, AgentType type, string? provider, string? model,
+        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        var agent = document.Read<AgentTypeConfig>(required: true, "Evelyn", "Agents", "Types", type.ToString());
+        AddOrUpdateAgent(agent, provider, model, reasoningEffort, clearReasoningEffort, reasoningOutput, clearReasoningOutput);
+        document.Update(agent, "Evelyn", "Agents", "Types", type.ToString());
+    }, cancellationToken);
+
+    /// <summary>
+    /// Applies supplied agent settings and explicit reasoning clears, retaining omitted values.
+    /// </summary>
+    private static void AddOrUpdateAgent(AgentTypeConfig agent, string? provider, string? model,
+        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput)
+    {
+        // Omitted hints keep the stored values; clear flags restore the inherited provider behavior.
+        agent.Provider = provider ?? agent.Provider;
+        agent.Model = model ?? agent.Model;
+        agent.ReasoningEffort = clearReasoningEffort ? null : reasoningEffort ?? agent.ReasoningEffort;
+        agent.ReasoningOutput = clearReasoningOutput ? null : reasoningOutput ?? agent.ReasoningOutput;
+    }
+
+    /// <summary>
+    /// Removes persisted agent role overrides.
+    /// </summary>
+    internal Task RemoveAgentAsync(string path, AgentType type, CancellationToken cancellationToken) =>
+        MutateAsync(path, document => document.Remove("Evelyn", "Agents", "Types", type.ToString()), cancellationToken);
 
     #endregion
 
-    #region Pipeline
+    #region Pipeline and User
 
     /// <summary>
-    /// Shows persisted pipeline worker settings.
+    /// Shows persisted pipeline overrides.
     /// </summary>
-    internal Task ShowPipelineAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Pipeline"], cancellationToken);
+    internal Task ShowPipelineAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "Pipeline"], cancellationToken);
 
     /// <summary>
-    /// Updates the pipeline worker limit.
+    /// Sets or removes the pipeline worker limit override.
     /// </summary>
-    internal Task UpdatePipelineAsync(string path, int maxConcurrentWorkers, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task UpdatePipelineAsync(string path, int? maxConcurrentWorkers, bool clearMaxConcurrentWorkers, CancellationToken cancellationToken) =>
+        MutateAsync(path, document =>
+        {
+            var pipeline = document.Read<PipelineOptions>(required: false, "Evelyn", "Pipeline");
+            // Omission preserves the current limit; an explicit clear restores the default.
+            pipeline.MaxConcurrentWorkers = clearMaxConcurrentWorkers ? null : maxConcurrentWorkers ?? pipeline.MaxConcurrentWorkers;
+            document.Update(pipeline, "Evelyn", "Pipeline");
+        }, cancellationToken);
+
+    /// <summary>
+    /// Shows persisted user identity settings.
+    /// </summary>
+    internal Task ShowUserAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "User"], cancellationToken);
+
+    /// <summary>
+    /// Replaces or clears supplied identity arrays while preserving the other typed values.
+    /// </summary>
+    internal Task UpdateUserAsync(string path, string[] emailAddresses, bool clearEmailAddresses, string[] names, bool clearNames,
+        string[] profileUrls, bool clearProfileUrls, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrentWorkers);
-        Object(root, "Evelyn", "Pipeline")["MaxConcurrentWorkers"] = maxConcurrentWorkers;
-    }, cancellationToken);
-
-    #endregion
-
-    #region User
-
-    /// <summary>
-    /// Shows persisted user identity values.
-    /// </summary>
-    internal Task ShowUserAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "User"], cancellationToken);
-
-    /// <summary>
-    /// Updates persisted user identity values.
-    /// </summary>
-    internal Task UpdateUserAsync(string path, string[]? emailAddresses, string[]? names, string[]? profileUrls, CancellationToken cancellationToken) => MutateAsync(path, root =>
-    {
-        RequireUpdate(
-            emailAddresses is { Length: > 0 } ? emailAddresses : null,
-            names is { Length: > 0 } ? names : null,
-            profileUrls is { Length: > 0 } ? profileUrls : null);
-        var user = Object(root, "Evelyn", "User");
-        if (emailAddresses is { Length: > 0 })
-        {
-            user["EmailAddresses"] = Array(emailAddresses);
-        }
-
-        if (names is { Length: > 0 })
-        {
-            user["Names"] = Array(names);
-        }
-
-        if (profileUrls is { Length: > 0 })
-        {
-            user["ProfileUrls"] = Array(profileUrls);
-        }
+        var user = document.Read<UserOptions>(required: false, "Evelyn", "User");
+        // Empty arrays mean omitted options; clear flags explicitly remove the corresponding overrides.
+        user.EmailAddresses = clearEmailAddresses ? [] : emailAddresses.Length > 0 ? emailAddresses : user.EmailAddresses;
+        user.Names = clearNames ? [] : names.Length > 0 ? names : user.Names;
+        user.ProfileUrls = clearProfileUrls ? [] : profileUrls.Length > 0 ? profileUrls : user.ProfileUrls;
+        document.Update(user, "Evelyn", "User");
     }, cancellationToken);
 
     #endregion
@@ -225,606 +202,343 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     #region Authentication
 
     /// <summary>
-    /// Shows the hosted API authentication settings, including any configured API key.
+    /// Shows hosted API authentication settings, including the configured API key.
     /// </summary>
-    internal Task ShowAuthenticationAsync(string path, CancellationToken cancellationToken) =>
-        LogSectionAsync(path, ["Authentication"], cancellationToken, redactSecrets: false);
+    internal Task ShowAuthenticationAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Authentication"], false, cancellationToken);
 
     /// <summary>
-    /// Updates the hosted API authentication mode and credentials.
+    /// Updates authentication against the current mode, permitting key rotation without repeating the mode.
     /// </summary>
-    internal Task UpdateAuthenticationAsync(string path, AuthenticationMode mode, string? apiKey, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task UpdateAuthenticationAsync(string path, AuthenticationMode? mode, string? apiKey, bool clearApiKey, CancellationToken cancellationToken) =>
+        MutateAsync(path, document =>
+        {
+            var authentication = document.Read<AuthenticationOptions>(required: false, "Authentication");
+            ValidateAuthentication(authentication, mode, apiKey, clearApiKey);
+            // Disabling authentication removes the key; otherwise omission permits key rotation without repeating the mode.
+            authentication.Mode = mode ?? authentication.Mode;
+            authentication.ApiKey = clearApiKey || authentication.Mode == AuthenticationMode.None ? null : apiKey ?? authentication.ApiKey;
+            document.Update(authentication, "Authentication");
+        }, cancellationToken);
+
+    /// <summary>
+    /// Checks API-key options against the supplied or stored authentication mode before mutation.
+    /// </summary>
+    private static void ValidateAuthentication(AuthenticationOptions authentication, AuthenticationMode? mode, string? apiKey, bool clearApiKey)
     {
-        var authentication = Object(root, "Authentication");
-        authentication["Mode"] = JsonSerializer.SerializeToNode(mode, ConfigJsonOptions);
-        if (mode == AuthenticationMode.ApiKey)
+        mode ??= authentication.Mode;
+        if (mode == AuthenticationMode.None)
         {
-            authentication["ApiKey"] = apiKey;
+            CommandValidationException.ThrowIf(apiKey is not null, "Option '--api-key' is not allowed if '--mode' is 'None'.");
         }
-        else
+        else if (mode == AuthenticationMode.ApiKey)
         {
-            authentication.Remove("ApiKey");
+            CommandValidationException.ThrowIf(clearApiKey || (apiKey ?? authentication.ApiKey) is null,
+                "Option '--api-key' is required if '--mode' is 'ApiKey'.");
         }
-    }, cancellationToken);
+    }
 
     #endregion
 
     #region Connector
 
     /// <summary>
-    /// Lists persisted connectors.
+    /// Lists connectors with secrets redacted.
     /// </summary>
-    internal Task ListConnectorsAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Connectors"], cancellationToken);
+    internal Task ListConnectorsAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "Connectors"], cancellationToken);
 
     /// <summary>
-    /// Shows one persisted connector.
+    /// Shows one connector with secrets redacted.
     /// </summary>
-    internal Task ShowConnectorAsync(string path, string name, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Connectors", ConnectorName(name)], cancellationToken);
+    internal Task ShowConnectorAsync(string path, string name, CancellationToken cancellationToken) =>
+        ShowAsync(path, ["Evelyn", "Connectors", ConnectorName(name)], cancellationToken);
 
     /// <summary>
-    /// Adds the Microsoft connector.
+    /// Adds a Microsoft connector with optional credential and resource overrides.
     /// </summary>
-    internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, string[]? resources,
-        string? interactionMaxAge, CancellationToken cancellationToken)
+    internal Task AddMicrosoftConnectorAsync(string path, string userId, string[] credential, string[] resources, string? interactionMaxAge,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var connector = Connector(("UserId", userId), ("Credential", credential.Length > 0 ? Credential(credential) : null));
-        if (CreateFilter<MicrosoftImportResource>(resources, interactionMaxAge) is { } filter)
-        {
-            connector["Filter"] = filter;
-        }
-
-        return AddConnectorAsync(path, "Microsoft", connector, cancellationToken);
-    }
-
-    /// <summary>
-    /// Updates the Microsoft connector.
-    /// </summary>
-    internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[]? credential, string[]? resources,
-        string? interactionMaxAge, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "Microsoft",
-        [("UserId", userId), ("Credential", credential is { Length: > 0 } ? Credential(credential) : null)], cancellationToken,
-        CreateFilter<MicrosoftImportResource>(resources, interactionMaxAge));
-
-    /// <summary>
-    /// Adds the LinkedIn connector.
-    /// </summary>
-    internal Task AddLinkedInConnectorAsync(string path, string userId, string accessToken, string[]? resources,
-        string? interactionMaxAge, CancellationToken cancellationToken)
-    {
-        var connector = Connector(("UserId", userId), ("AccessToken", accessToken));
-        if (CreateFilter<LinkedInImportResource>(resources, interactionMaxAge) is { } filter)
-        {
-            connector["Filter"] = filter;
-        }
-
-        return AddConnectorAsync(path, "LinkedIn", connector, cancellationToken);
-    }
-
-    /// <summary>
-    /// Updates the LinkedIn connector.
-    /// </summary>
-    internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, string[]? resources,
-        string? interactionMaxAge, CancellationToken cancellationToken) => UpdateConnectorAsync(path, "LinkedIn",
-        [("UserId", userId), ("AccessToken", accessToken)], cancellationToken,
-        CreateFilter<LinkedInImportResource>(resources, interactionMaxAge));
-
-    /// <summary>
-    /// Removes one persisted connector.
-    /// </summary>
-    internal Task RemoveConnectorAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
-    {
-        string connectorName = ConnectorName(name);
-        if (!Object(root, "Evelyn", "Connectors").Remove(connectorName))
-        {
-            throw new InvalidOperationException($"Connector '{connectorName}' does not exist.");
-        }
+        ValidateInteractionMaxAge(interactionMaxAge);
+        var connector = new MicrosoftConnectorOptions { Credential = Credential([]) };
+        AddOrUpdateMicrosoftConnector(connector, userId, credential, false, resources, false, interactionMaxAge, false);
+        document.Add(connector, "Evelyn", "Connectors", "Microsoft");
     }, cancellationToken);
+
+    /// <summary>
+    /// Updates a Microsoft connector, replacing supplied credentials and optionally removing overrides.
+    /// </summary>
+    internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[] credential, bool clearCredential,
+        string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        var connector = document.Read<MicrosoftConnectorOptions>(required: true, "Evelyn", "Connectors", "Microsoft");
+        ValidateInteractionMaxAge(interactionMaxAge);
+        AddOrUpdateMicrosoftConnector(connector, userId, credential, clearCredential, resources, clearResources, interactionMaxAge, clearInteractionMaxAge);
+        document.Update(connector, "Evelyn", "Connectors", "Microsoft");
+    }, cancellationToken);
+
+    /// <summary>
+    /// Applies Microsoft identity, credential, and filter changes while preserving omitted options.
+    /// </summary>
+    private static void AddOrUpdateMicrosoftConnector(MicrosoftConnectorOptions connector, string? userId, string[] credential, bool clearCredential,
+        string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
+    {
+        // Parse the replacement before mutation; an empty array keeps the current credential subsection.
+        var replacementCredential = credential.Length > 0 ? Credential(credential) : null;
+        connector.UserId = userId ?? connector.UserId;
+        connector.Credential = clearCredential ? Credential([]) : replacementCredential ?? connector.Credential;
+
+        // Clearing a filter override restores import defaults, while omission keeps the configured filter.
+        connector.Filter ??= new();
+        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<MicrosoftImportResource>(resources) : connector.Filter.Resources;
+        connector.Filter.InteractionMaxAge = clearInteractionMaxAge ? null : interactionMaxAge ?? connector.Filter.InteractionMaxAge;
+    }
+
+    /// <summary>
+    /// Adds a LinkedIn connector with optional resource and age filters.
+    /// </summary>
+    internal Task AddLinkedInConnectorAsync(string path, string userId, string accessToken, string[] resources, string? interactionMaxAge,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        ValidateInteractionMaxAge(interactionMaxAge);
+        var connector = new LinkedInConnectorOptions();
+        AddOrUpdateLinkedInConnector(connector, userId, accessToken, resources, false, interactionMaxAge, false);
+        document.Add(connector, "Evelyn", "Connectors", "LinkedIn");
+    }, cancellationToken);
+
+    /// <summary>
+    /// Updates a LinkedIn connector and optionally removes its resource and age filters.
+    /// </summary>
+    internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, string[] resources, bool clearResources,
+        string? interactionMaxAge, bool clearInteractionMaxAge, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        var connector = document.Read<LinkedInConnectorOptions>(required: true, "Evelyn", "Connectors", "LinkedIn");
+        ValidateInteractionMaxAge(interactionMaxAge);
+        AddOrUpdateLinkedInConnector(connector, userId, accessToken, resources, clearResources, interactionMaxAge, clearInteractionMaxAge);
+        document.Update(connector, "Evelyn", "Connectors", "LinkedIn");
+    }, cancellationToken);
+
+    /// <summary>
+    /// Applies LinkedIn identity and filter changes while preserving omitted options.
+    /// </summary>
+    private static void AddOrUpdateLinkedInConnector(LinkedInConnectorOptions connector, string? userId, string? accessToken,
+        string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
+    {
+        connector.UserId = userId ?? connector.UserId;
+        connector.AccessToken = accessToken ?? connector.AccessToken;
+
+        // Empty resource arrays preserve the selection; explicit clears restore unrestricted import.
+        connector.Filter ??= new();
+        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<LinkedInImportResource>(resources) : connector.Filter.Resources;
+        connector.Filter.InteractionMaxAge = clearInteractionMaxAge ? null : interactionMaxAge ?? connector.Filter.InteractionMaxAge;
+    }
+
+    /// <summary>
+    /// Removes a connector so its source is no longer imported.
+    /// </summary>
+    internal Task RemoveConnectorAsync(string path, string name, CancellationToken cancellationToken) =>
+        MutateAsync(path, document => document.Remove("Evelyn", "Connectors", ConnectorName(name)), cancellationToken);
+
+    private static string ConnectorName(string name) => name.ToLowerInvariant() switch
+    {
+        "microsoft" => "Microsoft",
+        "linkedin" => "LinkedIn",
+        _ => name,
+    };
 
     #endregion
 
-    #region Mcp
+    #region MCP
 
     /// <summary>
-    /// Lists persisted external MCP servers.
+    /// Lists external MCP servers with secrets redacted.
     /// </summary>
-    internal Task ListMcpServersAsync(string path, CancellationToken cancellationToken) => LogSectionAsync(path, ["Evelyn", "Agents", "McpServers"], cancellationToken);
+    internal Task ListMcpServersAsync(string path, CancellationToken cancellationToken) =>
+        ShowAsync(path, ["Evelyn", "Agents", "McpServers"], cancellationToken);
 
     /// <summary>
-    /// Shows one persisted external MCP server.
+    /// Shows one external MCP server with secrets redacted.
     /// </summary>
     internal Task ShowMcpServerAsync(string path, string name, CancellationToken cancellationToken) =>
-        LogSectionAsync(path, ["Evelyn", "Agents", "McpServers", name], cancellationToken);
+        ShowAsync(path, ["Evelyn", "Agents", "McpServers", name], cancellationToken);
 
     /// <summary>
-    /// Adds one external MCP server configuration.
+    /// Validates supplied MCP options before adding a complete server entry.
     /// </summary>
-    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string? url, string? command, string[] args, string[] env, string[] tools, AgentType[] agents,
-        CancellationToken cancellationToken) => MutateAsync(path, root =>
-        {
-            var servers = Object(root, "Evelyn", "Agents", "McpServers");
-            if (servers.ContainsKey(name))
-            {
-                throw new InvalidOperationException($"MCP server '{name}' already exists.");
-            }
-
-            servers[name] = McpServer(type, url, command, args, env, tools, agents);
-        }, cancellationToken);
-
-    /// <summary>
-    /// Updates only supplied properties, replacing tool and agent arrays when supplied.
-    /// </summary>
-    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string? command, string[]? args, string[]? env,
-        string[]? tools, AgentType[]? agents,
-        CancellationToken cancellationToken) => MutateAsync(path, root =>
-        {
-            RequireUpdate(type, url, command, args is { Length: > 0 } ? args : null, env is { Length: > 0 } ? env : null, tools, agents);
-            var server = RequiredObject(Object(root, "Evelyn", "Agents", "McpServers"), name, "MCP server");
-            if (type is not null)
-            {
-                server["Type"] = JsonSerializer.SerializeToNode(type.Value, ConfigJsonOptions);
-            }
-
-            if (url is not null)
-            {
-                server["Url"] = url;
-            }
-
-            if (command is not null)
-            {
-                server["Command"] = command;
-            }
-
-            if (args is { Length: > 0 })
-            {
-                server["Args"] = Array(args);
-            }
-
-            if (env is { Length: > 0 })
-            {
-                server["Env"] = Environment(env);
-            }
-
-            if (tools is not null)
-            {
-                server["Tools"] = Array(tools);
-            }
-
-            if (agents is not null)
-            {
-                server["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions);
-            }
-        }, cancellationToken);
-
-    /// <summary>
-    /// Removes one external MCP server configuration without stopping its process.
-    /// </summary>
-    internal Task RemoveMcpServerAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, root =>
+    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string? url, string? command, string[] args, string[] env,
+        string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        if (!Object(root, "Evelyn", "Agents", "McpServers").Remove(name))
-        {
-            throw new InvalidOperationException($"MCP server '{name}' does not exist.");
-        }
+        ValidateMcpServer(server: null, type, url, command, args, false, env, false);
+        var server = new McpServerOptions();
+        AddOrUpdateMcpServer(server, type, url, command, args, false, env, false, tools, agents);
+        document.Add(server, "Evelyn", "Agents", "McpServers", name);
     }, cancellationToken);
 
-    private static JsonObject McpServer(McpServerType type, string? url, string? command, string[] args, string[] env, string[] tools, AgentType[] agents)
+    /// <summary>
+    /// Uses the stored transport and required values to validate an update before changing the entry.
+    /// </summary>
+    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
+        string[] env, bool clearEnv, string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var server = new JsonObject
-        {
-            ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions),
-        };
+        var server = document.Read<McpServerOptions>(required: true, "Evelyn", "Agents", "McpServers", name);
+        ValidateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv);
+        AddOrUpdateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv, tools, agents);
+        document.Update(server, "Evelyn", "Agents", "McpServers", name);
+    }, cancellationToken);
 
-        if (url is not null)
+    /// <summary>
+    /// Checks transport-dependent CLI options against supplied and, for updates, stored required values.
+    /// </summary>
+    private static void ValidateMcpServer(McpServerOptions? server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
+        string[] env, bool clearEnv)
+    {
+        type ??= server?.Type;
+        if (type == McpServerType.Http)
         {
-            server["Url"] = url;
+            CommandValidationException.ThrowIf(command is not null, "Option '--command' is not allowed if '--type' is 'Http'.");
+            CommandValidationException.ThrowIf(args.Length > 0, "Option '--args' is not allowed if '--type' is 'Http'.");
+            CommandValidationException.ThrowIf(env.Length > 0, "Option '--env' is not allowed if '--type' is 'Http'.");
+            CommandValidationException.ThrowIf(clearArgs, "Option '--clear-args' is not allowed if '--type' is 'Http'.");
+            CommandValidationException.ThrowIf(clearEnv, "Option '--clear-env' is not allowed if '--type' is 'Http'.");
+            CommandValidationException.ThrowIf((url ?? server?.Url) is null, "Option '--url' is required if '--type' is 'Http'.");
         }
-
-        if (command is not null)
+        else if (type == McpServerType.Stdio)
         {
-            server["Command"] = command;
+            CommandValidationException.ThrowIf(url is not null, "Option '--url' is not allowed if '--type' is 'Stdio'.");
+            CommandValidationException.ThrowIf((command ?? server?.Command) is null,
+                "Option '--command' is required if '--type' is 'Stdio'.");
         }
-
-        if (args.Length > 0)
-        {
-            server["Args"] = Array(args);
-        }
-
-        if (env.Length > 0)
-        {
-            server["Env"] = Environment(env);
-        }
-
-        server["Tools"] = Array(tools);
-        server["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions);
-        return server;
     }
+
+    /// <summary>
+    /// Applies validated supplied values, retaining omissions and removing settings for the other transport.
+    /// </summary>
+    private static void AddOrUpdateMcpServer(McpServerOptions server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
+        string[] env, bool clearEnv, string[] tools, AgentType[] agents)
+    {
+        // Parse before mutation so malformed environment entries cannot partially change the candidate.
+        var environment = env.Length > 0 ? KeyValues(env, "env", true) : null;
+        // Keep the stored transport when --type is omitted.
+        type ??= server.Type;
+        server.Type = type.Value;
+
+        // Remove settings for the other transport before applying the validated changes.
+        if (type == McpServerType.Http)
+        {
+            server.Command = null;
+            server.Args = [];
+            server.Env = new(StringComparer.OrdinalIgnoreCase);
+        }
+        else
+        {
+            server.Url = null;
+        }
+
+        // Null scalar values and empty arrays mean omitted options, so retain their stored values.
+        // Clear flags explicitly remove overrides and take precedence over omission.
+        server.Url = url ?? server.Url;
+        server.Command = command ?? server.Command;
+        server.Args = clearArgs ? [] : args.Length > 0 ? args : server.Args;
+        server.Env = clearEnv ? new(StringComparer.OrdinalIgnoreCase) : environment ?? server.Env;
+        server.Tools = tools.Length > 0 ? tools : server.Tools;
+        server.Agents = agents.Length > 0 ? agents : server.Agents;
+    }
+
+    /// <summary>
+    /// Removes the named MCP entry, reporting a missing target through the document.
+    /// </summary>
+    internal Task RemoveMcpServerAsync(string path, string name, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        document.Remove("Evelyn", "Agents", "McpServers", name);
+    }, cancellationToken);
 
     #endregion
 
-    #region Helpers
-
     /// <summary>
-    /// Adds one named connector object.
+    /// Loads and saves once, writing only after the typed candidate passes validation.
     /// </summary>
-    private async Task AddConnectorAsync(string path, string name, JsonObject connector, CancellationToken cancellationToken) => await MutateAsync(path, root =>
+    private async Task MutateAsync(string path, Action<ConfigSettingsDocument> mutate, CancellationToken cancellationToken)
     {
-        var connectors = Object(root, "Evelyn", "Connectors");
-        if (connectors.ContainsKey(name))
-        {
-            throw new InvalidOperationException($"Connector '{name}' already exists.");
-        }
-
-        connectors[name] = connector;
-    }, cancellationToken);
-
-    /// <summary>
-    /// Updates supplied properties on one named connector object.
-    /// </summary>
-    private async Task UpdateConnectorAsync(string path, string name, (string Name, JsonNode? Value)[] values, CancellationToken cancellationToken,
-        JsonObject? filterUpdates = null)
-    {
-        await MutateAsync(path, root =>
-        {
-            var connector = RequiredObject(Object(root, "Evelyn", "Connectors"), name, "connector");
-            RequireUpdate(values.Select(value => (object?)value.Value)
-                .Append(filterUpdates is { Count: > 0 } ? filterUpdates : null)
-                .ToArray());
-
-            foreach (var (propertyName, value) in values.Where(value => value.Value is not null))
-            {
-                connector[propertyName] = value;
-            }
-
-            if (filterUpdates is not null)
-            {
-                var filter = Object(connector, "Filter");
-                foreach (var (propertyName, value) in filterUpdates)
-                {
-                    filter[propertyName] = value?.DeepClone();
-                }
-            }
-        }, cancellationToken);
-    }
-
-    private static JsonObject? CreateFilter<TResource>(string[]? resources, string? interactionMaxAge)
-        where TResource : struct, Enum
-    {
-        if (resources is not { Length: > 0 } && interactionMaxAge is null)
-        {
-            return null;
-        }
-
-        JsonObject filter = [];
-        if (resources is { Length: > 0 })
-        {
-            filter["Resources"] = ParseResources<TResource>(resources);
-        }
-
-        if (interactionMaxAge is not null)
-        {
-            if (string.Equals(interactionMaxAge, "None", StringComparison.OrdinalIgnoreCase))
-            {
-                filter["InteractionMaxAge"] = null;
-            }
-            else
-            {
-                ImportFilterHelper.ValidateInteractionMaxAge(interactionMaxAge);
-                filter["InteractionMaxAge"] = interactionMaxAge;
-            }
-        }
-
-        return filter;
-    }
-
-    private static JsonArray? ParseResources<TResource>(string[] resources)
-        where TResource : struct, Enum
-    {
-        if (resources.Length == 1 && string.Equals(resources[0], "All", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        if (resources.Length == 1 && string.Equals(resources[0], "None", StringComparison.OrdinalIgnoreCase))
-        {
-            return [];
-        }
-
-        if (resources.Length == 0 || resources.Any(resource =>
-                string.Equals(resource, "All", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(resource, "None", StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new ArgumentException("Use All or None by itself, or specify one or more resource names.");
-        }
-
-        JsonArray result = [];
-        foreach (string resource in resources.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if (!Enum.TryParse(resource, ignoreCase: true, out TResource parsed) || !Enum.IsDefined(parsed))
-            {
-                throw new ArgumentException($"Resource '{resource}' is not supported for this connector.");
-            }
-
-            result.Add(JsonSerializer.SerializeToNode(parsed, ConfigJsonOptions));
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Loads, changes, and saves a settings document.
-    /// </summary>
-    private async Task MutateAsync(string path, Action<JsonObject> mutate, CancellationToken cancellationToken)
-    {
-        var root = await LoadAsync(path, cancellationToken);
-        mutate(root);
-        await SaveAsync(path, root, cancellationToken);
+        var document = await ConfigSettingsDocument.LoadAsync(path, cancellationToken);
+        mutate(document);
+        await document.SaveAsync(path, cancellationToken);
         logger.LogInformation("Updated Evelyn configuration in {SettingsPath}.", path);
     }
 
+    private Task ShowAsync(string path, string[] sections, CancellationToken cancellationToken) => LogSectionAsync(path, sections, true, cancellationToken);
+
     /// <summary>
-    /// Logs a redacted settings section.
+    /// Reads and displays a persisted settings section without rewriting the file.
     /// </summary>
-    private async Task LogSectionAsync(string path, string[] sections, CancellationToken cancellationToken, bool redactSecrets = true)
+    private async Task LogSectionAsync(string path, string[] sections, bool redactSecrets, CancellationToken cancellationToken)
     {
-        var root = await LoadAsync(path, cancellationToken);
-        JsonNode? node = root;
-        foreach (string section in sections)
+        var document = await ConfigSettingsDocument.LoadAsync(path, cancellationToken);
+        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, document.Format(redactSecrets, sections));
+    }
+
+    #region Configuration Values
+
+    /// <summary>
+    /// Parses KEY=VALUE entries at the first equals sign, preserving equals signs in values.
+    /// </summary>
+    private static Dictionary<string, string?> KeyValues(string[] values, string option, bool allowEmpty = false)
+    {
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (string value in values)
         {
-            node = node?[section];
+            int separator = value.IndexOf('=');
+            if (separator <= 0 || string.IsNullOrWhiteSpace(value[..separator]) || (!allowEmpty && separator == value.Length - 1))
+            {
+                throw new CommandValidationException($"--{option} entries must use KEY=VALUE format.");
+            }
+
+            if (!result.TryAdd(value[..separator], value[(separator + 1)..]))
+            {
+                throw new CommandValidationException($"--{option} contains duplicate key '{value[..separator]}'.");
+            }
         }
 
-        var configuration = redactSecrets ? RedactSecrets(node) : node?.DeepClone() ?? new JsonObject();
-        logger.LogInformation("Configuration in {SettingsPath}: {Configuration}.", path, configuration.ToJsonString(ConfigJsonOptions));
+        return result;
     }
 
     /// <summary>
-    /// Loads a settings document from disk.
+    /// Parses a replacement Azure credential subsection using the supported typed properties.
     /// </summary>
-    private static async Task<JsonObject> LoadAsync(string path, CancellationToken cancellationToken)
+    private static AzureCredentialOptions Credential(string[] values)
     {
-        if (!File.Exists(path))
+        var result = new AzureCredentialOptions { CredentialType = null! };
+        foreach (var (key, value) in KeyValues(values, "credential"))
         {
-            return [];
+            switch (key.ToLowerInvariant())
+            {
+                case "credentialtype": result.CredentialType = value!; break;
+                case "tenantid": result.TenantId = value; break;
+                case "clientid": result.ClientId = value; break;
+                case "clientsecret": result.ClientSecret = value; break;
+                default: throw new CommandValidationException($"Unknown credential property '{key}'.");
+            }
         }
 
-        await using var stream = File.OpenRead(path);
-        return (await JsonNode.ParseAsync(stream, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }, cancellationToken: cancellationToken) as JsonObject)
-            ?? throw new InvalidOperationException($"Settings file '{path}' must contain a JSON object.");
+        return result;
     }
 
     /// <summary>
-    /// Saves a settings document through a temporary sibling file.
+    /// Parses explicit resource names; an omitted selection imports all resources.
     /// </summary>
-    private static async Task SaveAsync(string path, JsonObject root, CancellationToken cancellationToken)
+    private static T[]? Resources<T>(string[] values) where T : struct, Enum => values.Length == 0 ? null
+        : values.Distinct(StringComparer.OrdinalIgnoreCase).Select(value => Enum.Parse<T>(value, ignoreCase: true)).ToArray();
+
+    /// <summary>
+    /// Checks interaction-age syntax without making a remote request.
+    /// </summary>
+    private static void ValidateInteractionMaxAge(string? value)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
-        string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await File.WriteAllTextAsync(temporaryPath, root.ToJsonString(ConfigJsonOptions), cancellationToken);
-            File.Move(temporaryPath, path, overwrite: true);
+            ImportFilterHelper.ValidateInteractionMaxAge(value);
         }
-        finally
+        catch (FormatException)
         {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets or creates an object at a settings path.
-    /// </summary>
-    private static JsonObject Object(JsonObject root, params string[] path)
-    {
-        var current = root;
-        foreach (string part in path)
-        {
-            current = current[part] as JsonObject ?? (current[part] = new JsonObject()).AsObject();
-        }
-
-        return current;
-    }
-
-    /// <summary>
-    /// Gets a required named object.
-    /// </summary>
-    private static JsonObject RequiredObject(JsonObject root, string name, string kind) =>
-        root[name] as JsonObject ?? throw new InvalidOperationException($"{kind[..1].ToUpperInvariant()}{kind[1..]} '{name}' does not exist.");
-
-    /// <summary>
-    /// Creates a JSON array from string values.
-    /// </summary>
-    private static JsonArray Array(IEnumerable<string> values)
-    {
-        JsonArray result = [];
-        foreach (string value in values)
-        {
-            result.Add(value);
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Creates a connector object from supplied properties.
-    /// </summary>
-    private static JsonObject Connector(params (string Name, object? Value)[] values)
-    {
-        JsonObject result = [];
-        foreach (var (name, value) in values.Where(value => value.Value is not null))
-        {
-            result[name] = JsonSerializer.SerializeToNode(value);
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Normalizes a connector command name to its settings key.
-    /// </summary>
-    private static string ConnectorName(string name)
-    {
-        if (name.Equals("microsoft", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Microsoft";
-        }
-
-        if (name.Equals("linkedin", StringComparison.OrdinalIgnoreCase))
-        {
-            return "LinkedIn";
-        }
-
-        throw new ArgumentException($"Unsupported connector '{name}'.");
-    }
-
-    /// <summary>
-    /// Creates a credential object from key-value settings.
-    /// </summary>
-    private static JsonObject Credential(string[] values) => KeyValueObject(values, "Credential", allowEmptyValue: false);
-
-    private static JsonObject Environment(string[] values) => KeyValueObject(values, "Env", allowEmptyValue: true);
-
-    private static JsonObject KeyValueObject(string[] values, string optionName, bool allowEmptyValue)
-    {
-        if (values.Length == 0)
-        {
-            throw new ArgumentException($"Specify at least one --{optionName.ToLowerInvariant()} value.");
-        }
-
-        var properties = new JsonObject();
-        foreach (string value in values)
-        {
-            int index = value.IndexOf('=');
-            if (index <= 0 || (!allowEmptyValue && index == value.Length - 1))
-            {
-                throw new ArgumentException($"{optionName} entry '{value}' must use KEY=VALUE format.");
-            }
-
-            string key = value[..index];
-            if (properties.ContainsKey(key))
-            {
-                throw new ArgumentException($"{optionName} contains duplicate key '{key}'.");
-            }
-
-            properties[key] = value[(index + 1)..];
-        }
-
-        return properties;
-    }
-
-    /// <summary>
-    /// Creates a provider object from supplied properties.
-    /// </summary>
-    private static JsonObject Provider(AgentProviderType type, string baseUrl, string? apiKey, string[]? credential)
-    {
-        var provider = new JsonObject { ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions), ["BaseUrl"] = baseUrl };
-        if (apiKey is not null)
-        {
-            provider["ApiKey"] = apiKey;
-        }
-
-        if (credential is { Length: > 0 })
-        {
-            provider["Credential"] = Credential(credential);
-        }
-
-        ValidateProvider(provider);
-        return provider;
-    }
-
-    /// <summary>
-    /// Creates an agent object from supplied properties.
-    /// </summary>
-    private static JsonObject Agent(string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput)
-    {
-        var agent = new JsonObject { ["Provider"] = provider, ["Model"] = model };
-        if (reasoningEffort is not null)
-        {
-            agent["ReasoningEffort"] = JsonSerializer.SerializeToNode(reasoningEffort.Value, ConfigJsonOptions);
-        }
-
-        if (reasoningOutput is not null)
-        {
-            agent["ReasoningOutput"] = JsonSerializer.SerializeToNode(reasoningOutput.Value, ConfigJsonOptions);
-        }
-
-        return agent;
-    }
-
-    /// <summary>
-    /// Validates required provider properties for its type.
-    /// </summary>
-    private static void ValidateProvider(JsonObject provider)
-    {
-        string? type = provider["Type"]?.GetValue<string>();
-        if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(provider["BaseUrl"]?.GetValue<string>()))
-        {
-            throw new ArgumentException("Provider type and base URL are required.");
-        }
-
-        if (type is "Chat" or "Responses")
-        {
-            if (string.IsNullOrWhiteSpace(provider["ApiKey"]?.GetValue<string>()))
-            {
-                throw new ArgumentException($"Provider type '{type}' requires an API key.");
-            }
-        }
-        else if (type == "FoundryProject")
-        {
-            if (provider["Credential"] is not JsonObject)
-            {
-                throw new ArgumentException("Provider type 'FoundryProject' requires --credential values.");
-            }
-        }
-    }
-
-    /// <summary>
-    /// Requires at least one supplied update value.
-    /// </summary>
-    private static void RequireUpdate(params object?[] values)
-    {
-        if (!values.Any(value => value is not null))
-        {
-            throw new ArgumentException("Specify at least one value to update.");
-        }
-    }
-
-    /// <summary>
-    /// Creates a copy of a JSON value with secret values redacted.
-    /// </summary>
-    internal static JsonNode RedactSecrets(JsonNode? node)
-    {
-        var clone = node?.DeepClone() ?? new JsonObject();
-
-        RedactNode(clone);
-
-        return clone;
-    }
-
-    private static void RedactNode(JsonNode value)
-    {
-        if (value is JsonObject obj)
-        {
-            foreach (var (key, child) in obj.ToArray())
-            {
-                if (key.Equals("ApiKey", StringComparison.OrdinalIgnoreCase)
-                    || key.Equals("AccessToken", StringComparison.OrdinalIgnoreCase)
-                    || key.Equals("Credential", StringComparison.OrdinalIgnoreCase))
-                {
-                    obj[key] = "***";
-                }
-                else if (child is not null)
-                {
-                    RedactNode(child);
-                }
-            }
-        }
-        else if (value is JsonArray array)
-        {
-            foreach (var item in array.Where(item => item is not null))
-            {
-                RedactNode(item!);
-            }
+            throw new CommandValidationException("Specify a positive ISO 8601 duration or a timestamp with a time-zone offset for --interaction-max-age.");
         }
     }
 

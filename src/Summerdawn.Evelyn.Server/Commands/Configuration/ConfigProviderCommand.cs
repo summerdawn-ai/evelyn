@@ -1,10 +1,6 @@
-using System.CommandLine.Parsing;
-
 using DotMake.CommandLine;
 
 using Summerdawn.Evelyn.Configuration;
-
-using static Summerdawn.Evelyn.Server.CommandValidator;
 
 namespace Summerdawn.Evelyn.Server.Commands;
 
@@ -15,12 +11,19 @@ namespace Summerdawn.Evelyn.Server.Commands;
     Children = [typeof(ListCommand), typeof(ShowCommand), typeof(AddCommand), typeof(UpdateCommand), typeof(RemoveCommand)])]
 internal sealed class ConfigProviderCommand
 {
+    /// <summary>
+    /// Shows configuration command help.
+    /// </summary>
     public void Run(CliContext context) => context.ShowHelp();
 
     [CliCommand(Name = "list", Description = "List configured agent providers")]
     internal sealed class ListCommand : ConfigCommandBase
     {
-        public Task RunAsync(CliContext context) => RunAsync(context, static (handler, path, cancellationToken) => handler.ListProvidersAsync(path, cancellationToken));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            static (handler, path, cancellationToken) => handler.ListProvidersAsync(path, cancellationToken));
     }
 
     [CliCommand(Name = "show", Description = "Show one configured agent provider")]
@@ -32,7 +35,11 @@ internal sealed class ConfigProviderCommand
         [CliArgument(Required = true, Description = "Configured provider name")]
         public string ProviderName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.ShowProviderAsync(path, ProviderName, cancellationToken));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.ShowProviderAsync(path, ProviderName, cancellationToken));
     }
 
     [CliCommand(Name = "add", Description = "Add one named agent provider")]
@@ -60,30 +67,23 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets the API key for chat or responses providers.
         /// </summary>
-        [CliOption(Required = false, Description = "API key required for Chat or Responses providers")]
+        [CliOption(Required = false, Description = "API key required for Chat or Responses providers",
+            ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
         public string? ApiKey { get; set; }
 
         /// <summary>
         /// Gets or sets credential properties for a Foundry project provider.
         /// </summary>
-        [CliOption(Required = false, Description = "Credential properties required for FoundryProject as space-separated KEY=VALUE entries [example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
+        [CliOption(Required = false, Description = "Azure credential properties for FoundryProject as KEY=VALUE entries "
+            + "[example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 
-        public Task<int> RunAsync(CliContext context) => ValidateAndRun(context, Validate, RunAfterValidateAsync);
-
-        private async Task<int> RunAfterValidateAsync(CliContext context)
-        {
-            await RunAsync(context,
-                (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
-            return 0;
-        }
-
-        private static void Validate(CommandResult result)
-        {
-            var type = result.GetValue<AgentProviderType>("--type");
-            ValidateProviderRequirements(result, type);
-        }
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one named agent provider")]
@@ -111,27 +111,36 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets the replacement API key.
         /// </summary>
-        [CliOption(Required = false, Description = "Replacement API key required when changing to Chat or Responses")]
+        [CliOption(Required = false, Description = "Replacement API key required when changing to Chat or Responses",
+            ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.", Group = "ApiKey")]
         public string? ApiKey { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the API key is cleared.
+        /// </summary>
+        [CliOption(Required = false, Description = "Clear the API key", Group = "ApiKey")]
+        public bool ClearApiKey { get; set; }
 
         /// <summary>
         /// Gets or sets replacement Foundry credential properties.
         /// </summary>
-        [CliOption(Required = false, Description = "Replacement credential properties required when changing to FoundryProject as space-separated KEY=VALUE entries [example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
-            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+        [CliOption(Required = false, Description = "Azure credential properties for FoundryProject as KEY=VALUE entries "
+            + "[example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Credential")]
         public string[] Credential { get; set; } = [];
 
-        public Task<int> RunAsync(CliContext context) => ValidateAndRun(context, Validate, RunAfterValidateAsync);
+        /// <summary>
+        /// Gets or sets whether the Azure credential is cleared.
+        /// </summary>
+        [CliOption(Required = false, Description = "Clear the Azure credential", Group = "Credential")]
+        public bool ClearCredential { get; set; }
 
-        private async Task<int> RunAfterValidateAsync(CliContext context)
-        {
-            await RunAsync(context,
-                (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
-            return 0;
-        }
-
-        private static void Validate(CommandResult result) =>
-            ValidateProviderRequirements(result, result.GetValue<AgentProviderType?>("--type"));
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, ClearApiKey,
+                Credential, ClearCredential, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one named agent provider")]
@@ -143,19 +152,10 @@ internal sealed class ConfigProviderCommand
         [CliArgument(Required = true, Description = "Configured provider name")]
         public string ProviderName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) => handler.RemoveProviderAsync(path, ProviderName, cancellationToken));
-    }
-
-    private static void ValidateProviderRequirements(CommandResult result, AgentProviderType? type)
-    {
-        if (type is AgentProviderType.Chat or AgentProviderType.Responses
-            && string.IsNullOrWhiteSpace(result.GetValue<string>("--api-key")))
-        {
-            result.AddError($"Specify --api-key when --type is {type}.");
-        }
-        else if (type == AgentProviderType.FoundryProject && result.GetValue<string[]>("--credential") is not { Length: > 0 })
-        {
-            result.AddError("Specify at least one --credential value when --type is FoundryProject.");
-        }
+        /// <summary>
+        /// Runs the configuration command and reports validation errors.
+        /// </summary>
+        public Task<int> RunAsync(CliContext context) => RunAsync(context,
+            (handler, path, cancellationToken) => handler.RemoveProviderAsync(path, ProviderName, cancellationToken));
     }
 }
