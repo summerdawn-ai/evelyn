@@ -14,9 +14,4 @@ public class ConnectorsOptions
     /// Gets or sets the LinkedIn connector configuration.
     /// </summary>
     public LinkedInConnectorOptions LinkedIn { get; set; } = new();
-
-    /// <summary>
-    /// Gets or sets the Apify connector configuration.
-    /// </summary>
-    public ApifyConnectorOptions Apify { get; set; } = new();
 }

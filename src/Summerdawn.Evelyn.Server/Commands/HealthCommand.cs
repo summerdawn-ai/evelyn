@@ -8,8 +8,8 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Checks the health of configured Evelyn integrations.
 /// </summary>
-[CliCommand(Name = "health", Description = "Check the health of configured Evelyn integrations.",
-    Children = [typeof(ProviderCommand), typeof(ConnectorCommand), typeof(AgentCommand)])]
+[CliCommand(Name = "health", Description = "Check the health of configured Evelyn integrations",
+    Children = [typeof(ProviderCommand), typeof(ConnectorCommand), typeof(AgentCommand), typeof(McpCommand)])]
 internal sealed class HealthCommand : ServerCommandBase
 {
     /// <summary>
@@ -24,13 +24,13 @@ internal sealed class HealthCommand : ServerCommandBase
     /// <summary>
     /// Checks one configured agent provider.
     /// </summary>
-    [CliCommand(Name = "provider", Description = "Check one configured agent provider.")]
+    [CliCommand(Name = "provider", Description = "Check one configured agent provider")]
     internal sealed class ProviderCommand : CommandBase
     {
         /// <summary>
         /// Gets or sets the configured provider to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Configured provider name.")]
+        [CliArgument(Required = true, Description = "Configured provider name")]
         public string ProviderName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckProviderAsync(ProviderName, cancellationToken));
@@ -39,13 +39,13 @@ internal sealed class HealthCommand : ServerCommandBase
     /// <summary>
     /// Checks one configured connector.
     /// </summary>
-    [CliCommand(Name = "connector", Description = "Check one configured connector.")]
+    [CliCommand(Name = "connector", Description = "Check one configured connector")]
     internal sealed class ConnectorCommand : CommandBase
     {
         /// <summary>
         /// Gets or sets the connector to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Connector name: Microsoft, LinkedIn, or Apify.")]
+        [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckConnectorAsync(ConnectorName, cancellationToken));
@@ -54,16 +54,31 @@ internal sealed class HealthCommand : ServerCommandBase
     /// <summary>
     /// Checks one configured agent.
     /// </summary>
-    [CliCommand(Name = "agent", Description = "Check one configured agent.")]
+    [CliCommand(Name = "agent", Description = "Check one configured agent")]
     internal sealed class AgentCommand : CommandBase
     {
         /// <summary>
         /// Gets or sets the agent type to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent type: Pipeline or Interactive.")]
+        [CliArgument(Required = true, Description = "Agent type", AllowedValues = ["Pipeline", "Interactive"])]
         public AgentType AgentType { get; set; }
 
         public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));
+    }
+
+    /// <summary>
+    /// Checks one configured external MCP server.
+    /// </summary>
+    [CliCommand(Name = "mcp", Description = "Check MCP connection and selected tool discovery without invoking tools")]
+    internal sealed class McpCommand : CommandBase
+    {
+        /// <summary>
+        /// Gets or sets the configured MCP server name.
+        /// </summary>
+        [CliArgument(Required = true, Description = "Configured MCP server name")]
+        public string Name { get; set; } = string.Empty;
+
+        public Task RunAsync(CliContext context) => RunAsync(context, (handler, token) => handler.CheckMcpServerAsync(Name, token));
     }
 
     /// <summary>

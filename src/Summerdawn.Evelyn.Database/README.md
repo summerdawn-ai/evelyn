@@ -1,19 +1,18 @@
 # Summerdawn.Evelyn.Database
 
-SQLite persistence layer for Evelyn, containing the raw import repository, the EF Core models for the derived and shared databases, and the shared manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
+SQLite persistence layer for Evelyn, containing the raw import repository, EF Core models for the derived and application databases, and manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
 
 ## Overview
 
-Evelyn currently uses four local SQLite databases:
+Evelyn currently uses three local SQLite databases:
 
 | File | Purpose |
 |---|---|
 | `raw.db` | Imported Microsoft and LinkedIn source material |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
-| `shared.db` | Shared cache data, currently public LinkedIn profile payloads |
 | `app.db` | Application state, including credentials, federation grants, and known federation peer agents |
 
-The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived, shared, and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynSharedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
 For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
@@ -25,14 +24,13 @@ Summerdawn.Evelyn.Database/
 │   ├── Records/  # raw record types
 │   └── Sql/      # manifest-driven raw schema SQL
 ├── Derived/     # EF Core derived entities, DbContext, and source SQL files
-├── Shared/     # EF Core shared-cache entities, DbContext, and source SQL files
 └── App/        # EF Core application-state entities, DbContext, and source SQL files
 ```
 
 ### Key Technologies
 
 - **.NET 10** — target framework
-- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and shared models
+- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and application models
 - **Microsoft.EntityFrameworkCore.Sqlite** — EF Core SQLite provider
 - **Microsoft.Data.Sqlite** — raw SQLite access and low-level connection handling
 
@@ -71,14 +69,6 @@ Participations are stored canonically against `ContactIdentity`, not directly ag
 
 The current global identity-type preference order is `MicrosoftContactId`, `LinkedInProfileUrl`, `EmailAddress`, `InteractionParticipant`, then `InteractionMention`. Interaction participants are separate identities so historical participant names remain stable even when imported source-contact identities later change.
 
-### Shared Model
-
-`EvelynSharedDbContext` exposes the cache-backed shared database in `shared.db` through EF Core.
-
-It currently owns:
-
-- `LinkedInProfile`
-
 ### Application Model
 
 `EvelynAppDbContext` exposes the application database in `app.db` through EF Core.
@@ -101,7 +91,7 @@ Those audit properties are modeled as `DateTime` in C#, while SQLite continues t
 
 It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 
-Application-owned IDs in the derived and shared databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
+Application-owned IDs in the derived and application databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
 
 Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also use `SourceReference` as the stable source lookup key and optional `SourceVersion` as the deterministic-conversion freshness marker.
 
@@ -131,14 +121,6 @@ Database-specific behavior is covered by the dedicated [Summerdawn.Evelyn.Databa
 3. Expose the set on `EvelynDerivedDbContext`.
 4. Update `Derived\schema.json`.
 5. Update `Derived\migrations.json` only when you are explicitly asked to add a production migration.
-
-### Shared Tables
-
-1. Add a `.sql` file under `Shared\Sql\`.
-2. Add or update the matching entity type under `Shared\Entities\`.
-3. Expose the set on `EvelynSharedDbContext`.
-4. Update `Shared\schema.json`.
-5. Update `Shared\migrations.json` only when you are explicitly asked to add a production migration.
 
 ### Application Tables
 

@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -24,7 +23,7 @@ public sealed class ContactEnrichmentWorkerTests
             {
                 Contacts = [new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null)],
             },
-            new FakeLinkedInProfileClient(null), new ThrowingContactEnrichmentProcessor(), NullLogger<ContactEnrichmentWorker>.Instance);
+            new ThrowingContactEnrichmentProcessor(), NullLogger<ContactEnrichmentWorker>.Instance);
 
         var result = await worker.RunAsync("contact-1");
         var contact = await fixture.LoadContactAsync("contact-1");
@@ -65,7 +64,6 @@ public sealed class ContactEnrichmentWorkerTests
                     new LinkedInConnectionRecord("https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp", "AI Recruiter", DateOnly.Parse("2024-03-04"), null),
                 ],
             },
-            new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(
                 new ContactEnrichmentResult(
                     new ContactEnrichmentContactDetails("Alice Example", "Alice", "Example", "Example Corp", "AI Recruiter"),
@@ -107,6 +105,27 @@ public sealed class ContactEnrichmentWorkerTests
     }
 
     [Fact]
+    public async Task RunAsync_WithLinkedInIdentityAndNoRawRecord_StillRunsEnrichment()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            CreateContact("contact-1", "Alice Example", summary: null, needsEnrichment: true),
+            CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example", DataSourceKind.LinkedInConnection));
+        await using var dbContext = fixture.CreateDbContext();
+        var processor = new FakeContactEnrichmentProcessor(
+            new ContactEnrichmentResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], []));
+        var worker = new ContactEnrichmentWorker(dbContext, new ConversionWorkerTestSupport.FakeRawRepository(), processor, NullLogger<ContactEnrichmentWorker>.Instance);
+
+        var result = await worker.RunAsync("contact-1");
+
+        Assert.Equal(ContactEnrichmentWorker.ContactWorkStatus.Enriched, result.Status);
+        Assert.NotNull(processor.LastContext);
+        Assert.Null(processor.LastContext.RawLinkedInConnection);
+        Assert.Equal("https://www.linkedin.com/in/alice-example",
+            Assert.Single(processor.LastContext.Contact.Identities).Value);
+    }
+
+    [Fact]
     public async Task RunAsync_WithEmptyDesiredState_ClearsContactEnrichmentRowsWithoutTouchingDisplayName()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
@@ -126,7 +145,6 @@ public sealed class ContactEnrichmentWorkerTests
                     new MicrosoftContactRecord("microsoft-1", "Alice Example", "Alice", "Example", null, null, null, null, null, null, null, null, null, null, null),
                 ],
             },
-            new FakeLinkedInProfileClient(null),
             new FakeContactEnrichmentProcessor(new ContactEnrichmentResult(new ContactEnrichmentContactDetails(null, null, null, null, null), null, [], [])),
             NullLogger<ContactEnrichmentWorker>.Instance);
 
@@ -197,14 +215,15 @@ public sealed class ContactEnrichmentWorkerTests
             SourceEvidence = "seed",
         };
 
-    private sealed class FakeLinkedInProfileClient(LinkedInProfileResult? result) : ILinkedInProfileClient
-    {
-        public Task<LinkedInProfileResult?> GetProfileAsync(string profileUrl, CancellationToken cancellationToken = default) => Task.FromResult(result);
-    }
-
     private sealed class FakeContactEnrichmentProcessor(ContactEnrichmentResult result) : IContactEnrichmentProcessor
     {
-        public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default) => Task.FromResult(result);
+        public ContactEnrichmentContext? LastContext { get; private set; }
+
+        public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default)
+        {
+            LastContext = context;
+            return Task.FromResult(result);
+        }
     }
 
     private sealed class ThrowingContactEnrichmentProcessor : IContactEnrichmentProcessor

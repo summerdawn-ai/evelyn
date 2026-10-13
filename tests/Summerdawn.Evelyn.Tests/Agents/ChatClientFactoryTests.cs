@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Polly.CircuitBreaker;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.App;
@@ -222,7 +223,8 @@ public sealed class ChatClientFactoryTests
         });
         using var chatClientFactory = new ChatClientFactory(agentOptions, serviceProvider.GetRequiredService<IHttpClientFactory>(),
             serviceProvider.GetRequiredService<ILoggerFactory>());
-        var agentFactory = new AIAgentFactory(chatClientFactory, agentOptions);
+        await using var registry = new McpToolRegistry(serviceProvider.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var agentFactory = new AIAgentFactory(chatClientFactory, registry, agentOptions);
         var pipelineAgent = await agentFactory.CreateAsync("contact-enrichment", serviceProvider);
         var assistantAgent = await agentFactory.CreateAsync(AgentKeys.Assistant, serviceProvider);
         using var pipelineCancellation = new CancellationTokenSource();

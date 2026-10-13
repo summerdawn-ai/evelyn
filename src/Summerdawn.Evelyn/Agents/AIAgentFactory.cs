@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -12,18 +13,17 @@ namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Creates configured <see cref="AIAgent"/> instances.
-/// Agent definitions (key, type, description, instructions, tools) are loaded from the
-/// embedded <c>agents.json</c> resource. Runtime provider/model selection comes from
-/// <c>Evelyn:Agents:Types</c>. Tool implementations are registered in code and composed per
-/// agent via the JSON config, allowing multiple agents to share the same tools.
 /// </summary>
 /// <remarks>
 /// Configured prompt additions are loaded immediately before an agent run and passed as system
 /// messages. This keeps application and request data current without rebuilding long-lived agents.
 /// </remarks>
-public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions<AgentOptions> agentOptions) : IAIAgentFactory
+public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpToolRegistry mcpToolRegistry, IOptions<AgentOptions> agentOptions) : IAIAgentFactory
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions AgentsJsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     /// <summary>
     /// Dictionary of available tool factories keyed by tool name.
@@ -58,7 +58,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
     internal static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
 
     /// <inheritdoc/>
-    public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
+    public async Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
         if (!AgentConfigs.TryGetValue(key, out var config))
         {
@@ -76,7 +76,26 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
         // Resolve the (singleton) tools for the agent based on its configuration.
         var tools = config.Tools
             .Select(toolKey => Tools[toolKey](scopedServices))
-            .ToArray();
+            .Cast<AITool>()
+            .ToList();
+
+        // Add tools from configured MCP servers only when external tools are enabled for this agent.
+        if (config.AllowExternalTools)
+        {
+            foreach (var server in agentOptions.Value.McpServers.Values.Where(server => server.Agents.Contains(config.Type)))
+            {
+                foreach (string toolName in server.Tools)
+                {
+                    var tool = await mcpToolRegistry.GetToolAsync(server, toolName, cancellationToken);
+                    if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
+                    {
+                        throw new InvalidOperationException($"Agent '{key}' has more than one tool named '{tool.Name}'.");
+                    }
+
+                    tools.Add(tool);
+                }
+            }
+        }
 
         var typeConfig = agentOptions.Value.Types[config.Type];
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
@@ -130,7 +149,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
             .Use(runFunc: ToolActivityAnonymizationMiddleware.RunAsync, runStreamingFunc: ToolActivityAnonymizationMiddleware.RunStreamingAsync)
             .Build(scopedServices);
 
-        return Task.FromResult(agent);
+        return agent;
     }
 
     private static string ResolveInstructions(AgentConfig config)
@@ -151,7 +170,7 @@ public sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IOptions
     private static IReadOnlyDictionary<string, AgentConfig> LoadAgentConfigs()
     {
         string json = AgentResourceLoader.Load("agents.json");
-        var file = JsonSerializer.Deserialize<AgentsFileConfig>(json, JsonOptions)
+        var file = JsonSerializer.Deserialize<AgentsFileConfig>(json, AgentsJsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize agents.json.");
         return file.Agents.ToDictionary(a => a.Key, StringComparer.OrdinalIgnoreCase);
     }

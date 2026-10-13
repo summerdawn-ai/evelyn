@@ -12,13 +12,13 @@ using Microsoft.Identity.Client.Extensions.Msal;
 using Polly;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
-using Summerdawn.Evelyn.Database.Shared;
 using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Conversion;
@@ -76,54 +76,34 @@ public static class ServiceCollectionExtensions
         {
             agentOptions.Types = options.Agents.Types;
             agentOptions.Providers = options.Agents.Providers;
+            agentOptions.McpServers = options.Agents.McpServers;
         });
 
         // --- Resolve the local database files from the configured data directory. ---
         string dataDirectory = options.DataDirectory;
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
-        string sharedDatabasePath = Path.Combine(dataDirectory, "shared.db");
         string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
-        string? apifyApiKey = options.Connectors.Apify.ApiKey;
-        string apifyActor = options.Connectors.Apify.LinkedInProfileActor;
-        string apifyBaseUrl = options.Connectors.Apify.BaseUrl;
         string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
 
-        // --- Register database access and cache-backed profile lookup. ---
+        // --- Register database access. ---
         services.AddDbContextFactory<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(derivedDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
         services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));
-        services.AddDbContext<EvelynSharedDbContext>((_, optionsBuilder) => optionsBuilder
-            .UseSqlite(BuildSqliteConnectionString(sharedDatabasePath),
-                sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         // Application state lives outside the relationship graph so grants and peers stay separate from personal data.
         services.AddDbContextFactory<EvelynAppDbContext>((_, optionsBuilder) => optionsBuilder
             .UseSqlite(BuildSqliteConnectionString(appDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
-        // Register the live Apify client only when credentials are present; the cache wrapper is always available.
-        if (!string.IsNullOrWhiteSpace(apifyApiKey))
-        {
-            services.AddHttpClient<ApifyLinkedInProfileClient>(client =>
-                {
-                    client.BaseAddress = new Uri($"{apifyBaseUrl.TrimEnd('/')}/{apifyActor}/", UriKind.Absolute);
-                    client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                })
-                .AddHttpMessageHandler(() => new ApifyTokenHandler(apifyApiKey))
-                .AddStandardResilienceHandler();
-        }
-
-        services.AddScoped<ILinkedInProfileClient>(serviceProvider =>
-            new CachingLinkedInProfileClient(serviceProvider.GetRequiredService<EvelynSharedDbContext>(),
-                innerClient: serviceProvider.GetService<ApifyLinkedInProfileClient>()));
-
         // --- Register the agent layer. ---
         services.AddSingleton<ChatClientFactory>();
+        services.AddHttpClient("mcp");
+        services.AddSingleton<IMcpToolRegistry, McpToolRegistry>();
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
         // Register a separate HTTP client with independent resilience for each configured provider.

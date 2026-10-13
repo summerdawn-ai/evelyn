@@ -6,7 +6,8 @@
       "Description": "Answers questions and manages the user's relationship intelligence",
       "InstructionsFile": "Instructions/assistant-instructions.md",
       "SystemMessages": [ "federation_peers" ],
-      "Tools": [ "query_database", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ]
+      "Tools": [ "query_database", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ],
+      "AllowExternalTools": true
     },
     {
       "Key": "federation",
@@ -15,20 +16,6 @@
       "InstructionsFile": "Instructions/federation-instructions.md",
       "SystemMessages": [ "federation_grant" ],
       "Tools": [ "query_database_federation" ]
-    },
-    {
-      "Key": "conversation-enrichment",
-      "Type": "Pipeline",
-      "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
-      "InstructionsFile": "Instructions/conversation-enrichment-instructions.md",
-      "Tools": []
-    },
-    {
-      "Key": "event-enrichment",
-      "Type": "Pipeline",
-      "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
-      "InstructionsFile": "Instructions/event-enrichment-instructions.md",
-      "Tools": []
     },
     {
       "Key": "privacy-filter",
@@ -52,11 +39,27 @@
       "Tools": []
     },
     {
+      "Key": "conversation-enrichment",
+      "Type": "Pipeline",
+      "Description": "Summarises email and LinkedIn conversations and extracts reusable topic tags",
+      "InstructionsFile": "Instructions/conversation-enrichment-instructions.md",
+      "Tools": []
+    },
+    {
+      "Key": "event-enrichment",
+      "Type": "Pipeline",
+      "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
+      "InstructionsFile": "Instructions/event-enrichment-instructions.md",
+      "Tools": [],
+      "AllowExternalTools": true
+    },
+    {
       "Key": "contact-enrichment",
       "Type": "Pipeline",
       "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "InstructionsFile": "Instructions/contact-enrichment-instructions.md",
-      "Tools": []
+      "Tools": [],
+      "AllowExternalTools": true
     },
     {
       "Key": "contact-deduplication",

@@ -14,25 +14,25 @@ internal abstract class ArgumentsCommandBase(Func<CommandHandler, string[], Canc
     /// <summary>
     /// Gets or sets the raw arguments passed to the development command.
     /// </summary>
-    [CliOption(Required = false, Description = "Pass command values after --arguments in the order shown in the command's Args description.", AllowMultipleArgumentsPerToken = true)]
+    [CliOption(Required = false, Description = "Pass command values after --arguments in the order shown in the command's Args description", AllowMultipleArgumentsPerToken = true)]
     public string[] Arguments { get; set; } = [];
 
     /// <summary>
     /// Gets or sets additional settings files to load.
     /// </summary>
-    [CliOption(Required = false, Description = "Additional settings files.", AllowMultipleArgumentsPerToken = true)]
+    [CliOption(Required = false, Description = "Additional settings files", AllowMultipleArgumentsPerToken = true)]
     public string[] Settings { get; set; } = [];
 
     /// <summary>
     /// Gets or sets whether embedded default settings are skipped.
     /// </summary>
-    [CliOption(Required = false, Description = "Skip loading embedded default settings.")]
+    [CliOption(Required = false, Description = "Skip loading embedded default settings")]
     public bool NoDefaultSettings { get; set; }
 
     /// <summary>
     /// Gets or sets whether verbose logging is enabled.
     /// </summary>
-    [CliOption(Required = false, Description = "Enable verbose logging.")]
+    [CliOption(Required = false, Description = "Enable verbose logging")]
     public bool Verbose { get; set; }
 
     /// <summary>

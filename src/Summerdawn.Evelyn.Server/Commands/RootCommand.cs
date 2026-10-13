@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// Defines the user-facing Evelyn command hierarchy.
 /// </summary>
 [CliCommand(
-    Description = "Run and operate Evelyn.",
+    Description = "Run and operate Evelyn",
     ShortFormAutoGenerate = CliNameAutoGenerate.None,
     Children = [typeof(InitCommand), typeof(ConfigCommand), typeof(LoginCommand), typeof(LogoutCommand), typeof(HealthCommand), typeof(ImportCommand),
         typeof(RefineCommand), typeof(ServeCommand), typeof(RunCommand), typeof(AskCommand)])]

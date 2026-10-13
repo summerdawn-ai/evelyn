@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -10,7 +9,7 @@ public sealed class ContactPromptBuilderTests
     private readonly ContactPromptBuilder builder = new();
 
     [Fact]
-    public void BuildEnrichmentPrompt_WithNotesAndProfile_IncludesBothSources()
+    public void BuildEnrichmentPrompt_WithNotesAndLinkedInIdentity_IncludesSourcesWithoutProfilePayload()
     {
         var context = new ContactEnrichmentContext(
             new ContactEntity
@@ -107,24 +106,14 @@ public sealed class ContactPromptBuilderTests
                 DateTime.ParseAsUtc("2025-02-03T00:00:00Z")),
             new LinkedInConnectionRecord(
                 "https://www.linkedin.com/in/alice-example", "Alice", "Example", "Alice Example", "Example Corp",
-                "Founder", DateOnly.Parse("2024-03-04"), "alice@linkedin.example"),
-            new LinkedInProfile(
-                "https://www.linkedin.com/in/alice-example",
-                "Founder at Example Corp",
-                "Building developer tools for applied AI teams.",
-                "Zurich, Switzerland",
-                "Software",
-                [
-                    new LinkedInPosition("Example Corp", "Founder", "Building AI tooling for software teams.", "Zurich", "2022-01", null),
-                ]));
+                "Founder", DateOnly.Parse("2024-03-04"), "alice@linkedin.example"));
 
         string prompt = builder.BuildEnrichmentPrompt(context);
 
         Assert.Contains("Personal notes: Met through the local AI meetup. Interested in applied ML tooling.", prompt);
-        Assert.Contains("Headline: Founder at Example Corp", prompt);
-        Assert.Contains("Employment history:", prompt);
-        Assert.Contains("2022-01 - present", prompt);
-        Assert.Contains("Building AI tooling for software teams.", prompt);
+        Assert.Contains("LinkedIn profile URLs: https://www.linkedin.com/in/alice-example", prompt);
+        Assert.DoesNotContain("Public LinkedIn profile", prompt);
+        Assert.DoesNotContain("Founder at Example Corp", prompt);
         Assert.Contains("Current attributes", prompt);
         Assert.Contains("[ContactEnrichment] Topic / interested-in / Applied ML / Durable", prompt);
         Assert.Contains("Source-backed identities", prompt);

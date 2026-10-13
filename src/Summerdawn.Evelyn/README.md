@@ -4,7 +4,7 @@ Core library containing Evelyn's assistant, pipeline, federation, agent infrastr
 
 ## Overview
 
-The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and all external clients (Microsoft, LinkedIn, Apify) are abstracted behind interfaces so their consumers stay transport-agnostic.
+The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and connector clients are abstracted behind interfaces so their consumers stay transport-agnostic.
 
 ### Project Structure
 
@@ -12,7 +12,7 @@ The core library separates the durable data pipeline from Evelyn's assistant and
 Summerdawn.Evelyn/
 ├── Agents/                # Agent Framework integration, embedded definitions, instructions, middleware, and tool handlers
 ├── Assistant/             # Owner-facing conversational service and result model
-├── Clients/               # Shared client contracts plus physical Microsoft, LinkedIn, and Apify folders
+├── Clients/               # External Microsoft Graph and LinkedIn DMA clients
 ├── Configuration/         # EvelynOptions and related option types
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
@@ -29,8 +29,9 @@ Summerdawn.Evelyn/
 
 - **.NET 10** — target framework
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
+- **ModelContextProtocol** — SDK for calling external MCP tools
 - **Microsoft.Graph** — Microsoft Graph download client
-- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and shared database access
+- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
 
 ## Key Namespaces
 
@@ -41,17 +42,17 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - `AIAgentFactory` loads embedded `agents.json` definitions, resolves each agent's configured type through `Evelyn:Agents:Types`, and creates named agents
 - `ChatClientFactory` resolves agent types to named providers and models, creating concrete chat clients for chat-completions, Responses, or credential-based Foundry Project providers
 - `Instructions` contains agent instructions as embedded markdown resources
-- `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
 - `Middleware` contains middleware to add context-dependent system messages to specific agent instances
+- `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
+  - `McpToolRegistry` lazily discovers tools on configured MCP servers
 
 ### Clients
 
-Owns external and cache-backed clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
+Owns external connector clients. Pipeline-facing clients use interfaces so stages stay transport-agnostic; the A2A transport is shared directly by CLI and federation services.
 
 - `MicrosoftGraphPageClient` streams Microsoft Graph pages using continuation-token paging; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - `MicrosoftGraphAuthenticationSession` owns browser or device-code login and local logout; `InteractiveLoginCredential` supplies silent Graph tokens
 - `LinkedInDmaPageClient` streams LinkedIn Member Data Portability API pages using offset-cursor paging; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
-- `ILinkedInProfileClient` abstracts public LinkedIn profile lookups; `CachingLinkedInProfileClient` is the default implementation that checks `shared.db` before calling the live connector; `ApifyLinkedInProfileClient` and `LinkdApiLinkedInProfileClient` are the concrete live implementations
 - `A2AClient` sends questions to configured remote Evelyn A2A endpoints
 
 Client types are grouped in physical folders, but remain in the `Summerdawn.Evelyn.Clients` namespace.
@@ -163,6 +164,15 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
             "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
           }
         }
+      },
+      // Optional MCP servers for external data-gathering tools
+      "McpServers": {
+        "LinkedInProfileLoader": {
+          "Type": "Http",
+          "Url": "http://localhost:5157",
+          "Tools": [ "get_linkedin_profile" ],
+          "Agents": [ "Pipeline", "Interactive" ]
+        }
       }
     },
     // Pipeline settings
@@ -189,11 +199,6 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
       "LinkedIn": {
         "UserId": "alice@contoso.com",
         "AccessToken": "ABC123"
-      },
-      "Apify": {
-        "BaseUrl": "https://api.apify.com/v2/acts",
-        "LinkedInProfileActor": "harvestapi~linkedin-profile-scraper",
-        "ApiKey": "apify_api_123"
       }
     },
     // The designated remote Evelyn used by `evelyn ask --remote`
@@ -246,6 +251,22 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 
 Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
 
+#### Agents: MCP Servers
+
+The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing external data-gathering tools. Each entry key is the server's friendly name:
+
+|Name|Type|Description|Example|
+|----|----|-----------|-------|
+|Type|`McpServerType`|Transport type: `Http` or `Stdio`; defaults to `Http`|`"Http"`|
+|Url|`string` (required for `Http`)|MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
+|Command|`string` (required for `Stdio`)|Executable used to launch the stdio MCP server|`"dnx"`|
+|Args|`string[]` (optional for `Stdio`)|Argument tokens passed to the executable|`["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"]`|
+|Env|`object` (optional for `Stdio`)|Explicit child-process environment values, merged with the SDK's standard runtime-variable allowlist|`{ "LOOKUP_API_KEY": "..." }`|
+|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
+|Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
+
+Only listed tools are made available, even if the server advertises other tools, and Evelyn controls eligibility internally: `Pipeline` tools are made available to enrichment agents, and `Interactive` tools are made available to the owner's assistant agent (but not federation agents).
+
 #### Pipeline
 
 The `Pipeline` section controls custom pipeline settings:
@@ -285,16 +306,6 @@ The settings in the `Connectors:LinkedIn` section provide credentials for Linked
 |----|----|-----------|-------|
 |UserId|`string` (required)|LinkedIn user identifier|`"alice@contoso.com"`|
 |AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
-
-#### Connectors: Apify
-
-The settings in the `Connectors:Apify` section configure the Apify actor used for LinkedIn profile enrichment:
-
-|Name|Type|Description|Example|
-|----|----|-----------|-------|
-|BaseUrl|`string` (optional)|Apify actor API base URL. Defaults to `"https://api.apify.com/v2/acts"`|`"https://api.apify.com/v2/acts"`|
-|LinkedInProfileActor|`string` (optional)|Apify actor name for LinkedIn profile scraping. Defaults to `"harvestapi~linkedin-profile-scraper"`|`"harvestapi~linkedin-profile-scraper"`|
-|ApiKey|`string` (required)|Apify API key|`"apify_api_Abc123DefGhi456JklMno789Pqr"`|
 
 #### Remote
 

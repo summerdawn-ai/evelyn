@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -11,7 +10,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, ILinkedInProfileClient linkedInProfileClient, IContactEnrichmentProcessor contactEnrichmentProcessor,
+public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
     private const string AttributeSourceEvidence = "Inferred by contact enrichment from source-backed contact profile data.";
@@ -35,7 +34,7 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
 
         try
         {
-            // Gather all raw/profile material first so we can cheaply skip contacts with no meaningful source input.
+            // Gather source material first so we can cheaply skip contacts with no meaningful input.
             var context = await BuildContactContextAsync(contact, rawRepository, cancellationToken);
             if (!HasContactSourceMaterial(context))
             {
@@ -64,20 +63,18 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     }
 
     /// <summary>
-    /// Loads the raw and public-profile sources that feed one contact-enrichment prompt.
+    /// Loads the raw source records that feed one contact-enrichment prompt.
     /// </summary>
     private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
-        // Resolve the raw-source keys from derived identities before fetching any external context.
+        // Resolve the raw-source keys from derived identities before loading source records.
         string? microsoftContactId = GetIdentityValue(contact, ContactIdentityType.MicrosoftContactId);
         string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 
         var rawMicrosoftContact = microsoftContactId is null ? null : await rawRepository.LoadContactAsync(microsoftContactId, cancellationToken);
         var rawLinkedInConnection = linkedInProfileUrl is null ? null : await rawRepository.LoadLinkedInConnectionAsync(linkedInProfileUrl, cancellationToken);
-        var linkedInPublicProfile = linkedInProfileUrl is null ? null : (await linkedInProfileClient.GetProfileAsync(linkedInProfileUrl, cancellationToken))?.Profile;
 
-        // Keep all source material in one prompt context so the processor does not need to perform more I/O.
-        return new ContactEnrichmentContext(contact, rawMicrosoftContact, rawLinkedInConnection, linkedInPublicProfile);
+        return new ContactEnrichmentContext(contact, rawMicrosoftContact, rawLinkedInConnection);
     }
 
     /// <summary>
@@ -86,7 +83,8 @@ public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IE
     private static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
         context.RawMicrosoftContact is not null ||
         context.RawLinkedInConnection is not null ||
-        context.LinkedInProfile is not null;
+        context.Contact.Identities.Any(identity =>
+            identity.Type == ContactIdentityType.LinkedInProfileUrl && !string.IsNullOrWhiteSpace(identity.Value));
 
     /// <summary>
     /// Reads one identity value from a contact aggregate.

@@ -28,21 +28,6 @@ public sealed class ClientHealthExtensionsTests
         await client.CheckHealthAsync();
     }
 
-    [Fact]
-    public async Task CheckHealthAsync_Apify_RequestsTheAuthenticatedAccountEndpoint()
-    {
-        var handler = new RecordingHttpMessageHandler(HttpStatusCode.OK, "{}");
-        var httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://api.apify.com/v2/actors/example/", UriKind.Absolute),
-        };
-        var client = new ApifyLinkedInProfileClient(httpClient, NullLogger<ApifyLinkedInProfileClient>.Instance);
-
-        await client.CheckHealthAsync();
-
-        Assert.Equal("https://api.apify.com/v2/users/me", handler.RequestUri?.AbsoluteUri);
-    }
-
     private sealed class RecordingHttpMessageHandler(HttpStatusCode statusCode, string content) : HttpMessageHandler
     {
         internal Uri? RequestUri { get; private set; }

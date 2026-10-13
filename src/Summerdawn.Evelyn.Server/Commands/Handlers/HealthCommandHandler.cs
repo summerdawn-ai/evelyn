@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Health;
@@ -13,7 +14,7 @@ namespace Summerdawn.Evelyn.Server.Commands;
 internal sealed class HealthCommandHandler(IServiceProvider services, IConfiguration configuration, ILogger<HealthCommandHandler> logger)
 {
     /// <summary>
-    /// Checks every configured provider and connector.
+    /// Checks every configured provider, MCP server, and connector.
     /// </summary>
     internal async Task CheckAllAsync(CancellationToken cancellationToken)
     {
@@ -22,9 +23,13 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
             await CheckAsync($"provider {provider.Key}", () => CheckProviderCoreAsync(provider.Key, cancellationToken), cancellationToken);
         }
 
+        foreach (var server in configuration.GetSection("Evelyn:Agents:McpServers").GetChildren())
+        {
+            await CheckAsync($"MCP server {server.Key}", () => CheckMcpServerAsync(server.Key, cancellationToken), cancellationToken);
+        }
+
         await CheckConfiguredConnectorAsync("Microsoft", cancellationToken);
         await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken);
-        await CheckConfiguredConnectorAsync("Apify", cancellationToken);
     }
 
     /// <summary>
@@ -60,6 +65,23 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     }
 
     /// <summary>
+    /// Verifies fresh MCP discovery without invoking external information-gathering tools.
+    /// </summary>
+    internal async Task CheckMcpServerAsync(string name, CancellationToken cancellationToken)
+    {
+        var server = configuration.GetSection($"Evelyn:Agents:McpServers:{name}").Get<McpServerOptions>()
+            ?? throw new InvalidOperationException($"MCP server '{name}' is not configured.");
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(),
+            services.GetRequiredService<ILogger<McpToolRegistry>>());
+        foreach (string toolName in server.Tools)
+        {
+            await registry.GetToolAsync(server, toolName, cancellationToken);
+        }
+
+        logger.LogInformation("MCP server {ServerName} is healthy.", name);
+    }
+
+    /// <summary>
     /// Checks one configured agent.
     /// </summary>
     internal Task CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken) =>
@@ -86,8 +108,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     {
         "microsoft" => CheckAsync($"connector {connectorName}", () => CheckMicrosoftAsync(cancellationToken), cancellationToken),
         "linkedin" => CheckAsync($"connector {connectorName}", () => CheckLinkedInAsync(cancellationToken), cancellationToken),
-        "apify" => CheckAsync($"connector {connectorName}", () => CheckApifyAsync(cancellationToken), cancellationToken),
-        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
     };
 
     /// <summary>
@@ -110,8 +131,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     {
         "microsoft" => CheckMicrosoftAsync(cancellationToken),
         "linkedin" => CheckLinkedInAsync(cancellationToken),
-        "apify" => CheckApifyAsync(cancellationToken),
-        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft, LinkedIn, and Apify.", nameof(connectorName)),
+        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
     };
 
     /// <summary>
@@ -142,20 +162,6 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
 
         await services.GetRequiredService<LinkedInDmaPageClient>().CheckHealthAsync(cancellationToken);
         logger.LogInformation("Connector LinkedIn is healthy.");
-    }
-
-    /// <summary>
-    /// Checks the Apify connector.
-    /// </summary>
-    private async Task CheckApifyAsync(CancellationToken cancellationToken)
-    {
-        if (!configuration.GetSection("Evelyn:Connectors:Apify:ApiKey").Exists())
-        {
-            throw new InvalidOperationException("The Apify connector is missing its API key.");
-        }
-
-        await services.GetRequiredService<ApifyLinkedInProfileClient>().CheckHealthAsync(cancellationToken);
-        logger.LogInformation("Connector Apify is healthy.");
     }
 
     /// <summary>
