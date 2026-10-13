@@ -44,7 +44,7 @@ The agent layer is infrastructure, not workflow orchestration. See [docs/AGENTS.
 - `Instructions` contains agent instructions as embedded markdown resources
 - `Middleware` contains middleware to add context-dependent system messages to specific agent instances
 - `Tools` contains agent tool definitions, handlers, and model-facing tool descriptions as embedded markdown resources
-  - `McpToolRegistry` lazily discovers tools on configured HTTP MCP endpoints
+  - `McpToolRegistry` lazily discovers tools on configured MCP servers
 
 ### Clients
 
@@ -257,8 +257,11 @@ The optional `Agents:McpServers` dictionary defines independently operated MCP s
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|Type|`McpServerType`|Transport type; only `Http` is supported and is the default|`"Http"`|
-|Url|`string` (required)|MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
+|Type|`McpServerType`|Transport type: `Http` or `Stdio`; defaults to `Http`|`"Http"`|
+|Url|`string` (required for `Http`)|MCP endpoint URL, including any endpoint path; both HTTP and HTTPS are supported|`"http://localhost:5157"`|
+|Command|`string` (required for `Stdio`)|Executable used to launch the stdio MCP server|`"dnx"`|
+|Args|`string[]` (optional for `Stdio`)|Argument tokens passed to the executable|`["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"]`|
+|Env|`object` (optional for `Stdio`)|Explicit child-process environment values, merged with the SDK's standard runtime-variable allowlist|`{ "LOOKUP_API_KEY": "..." }`|
 |Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
 |Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
 

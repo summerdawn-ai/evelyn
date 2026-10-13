@@ -196,16 +196,16 @@ Normally, you do not need to specify `--credential` for a Microsoft connector if
 
 ```bash
 # Specific Entra ID tenant
-evelyn config connector update microsoft --credential "TenantId:<tenant-id-or-domain>"
+evelyn config connector update microsoft --credential "TenantId=<tenant-id-or-domain>"
 
 # Microsoft personal account
-evelyn config connector update microsoft --credential TenantId:consumers
+evelyn config connector update microsoft --credential TenantId=consumers
 ```
 
 Only set `CredentialType`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
 
 ```bash
-evelyn config connector update microsoft --credential CredentialType:ClientSecretCredential "TenantId:<tenant>" "ClientId:<client>" "ClientSecret:<secret>"
+evelyn config connector update microsoft --credential CredentialType=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>" "ClientSecret=<secret>"
 ```
 
 See [Custom Credentials](#custom-credentials) for app registration and permission requirements.
@@ -233,7 +233,7 @@ evelyn config provider update Default --base-url https://openrouter.ai/api/v1
 evelyn config provider remove Default
 ```
 
-Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers). Provider `show` and `list` redact API keys and credential values.
+Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers) in `KEY=VALUE` format. Provider `show` and `list` redact API keys and credential values.
 
 #### Agent
 
@@ -257,17 +257,20 @@ Configuration mutations use the default local application-data settings file unl
 Use `config mcp` to manage MCP servers for external tools:
 
 ```bash
-# Add an MCP server and select its tools and agent types
+# Add an HTTP MCP server
 evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
 
-# Inspect, update, or remove its configuration
+# Add a stdio MCP server
+evelyn config mcp add LocalLookup --type Stdio --command node --args .\lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact --agents Interactive
+
+# Inspect, update, or remove MCP servers
 evelyn config mcp list
 evelyn config mcp show LinkedInProfileLoader
 evelyn config mcp update LinkedInProfileLoader --agents Interactive
 evelyn config mcp remove LinkedInProfileLoader
 ```
 
-The `--tools` option accepts multiple names. Every listed type receives all selected tools in its eligible agents. The `--url` must include any MCP route, such as `/mcp`, required by your server.
+For HTTP servers, `--url` must include any MCP route, such as `/mcp`, required by your server. For stdio servers, specify `--type Stdio` and `--command`; optionally provide one or more `--args` and `--env KEY=VALUE` entries. Arguments beginning with `-` must be quoted, e.g. `--args "--verbose"`.
 
 See [Configuring External Tools](#configuring-external-tools) for more information on setting up and managing MCP servers for external tools with Evelyn.
 
@@ -431,15 +434,15 @@ External MCP tools extend Evelyn's information gathering during refinement and a
    evelyn config mcp add ExistingLinkedInProfileLoader --url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
-   Replace the URL and tool names with those of your server. The URL must include any required MCP route.
-3. Ensure the server is running and check the connection using the `evelyn health mcp` command, for example:
+3. If the server is using HTTP mode, ensure that it is running.
+4. Check the connection using the `evelyn health mcp` command, for example:
 
    ```bash
    evelyn health mcp ExistingLinkedInProfileLoader
    ```
-4. Try an assistant request or refinement that should use the tool and check its behavior. Evelyn passes the server's tool descriptions and schemas unchanged to the agent, so verify that they provide enough guidance for the intended use.
+5. Try an assistant request or refinement that should use the tool and check its behavior. Evelyn passes the server's tool descriptions and schemas unchanged to the agent, so verify that they provide enough guidance for the intended use.
 
-Evelyn connects to an existing HTTP or HTTPS endpoint; it does not start the server. See [Usage](#usage) for Evelyn commands.
+For HTTP, Evelyn connects to an existing endpoint and does not start the server. For stdio, Evelyn launches and owns the configured child process for the MCP connection lifetime. See [Usage](#usage) for details on any commands.
 
 ### Create a Custom MCP Gateway with Mcpifier
 
@@ -451,28 +454,32 @@ If the information you want to retrieve is available through an HTTP API, you ca
    > Get the public LinkedIn profile for a contact from their full profile URL. This tool can incur external API charges. Use it during refinement if, and only if, there is no existing public-profile information for that contact that is newer than 30 days, or when the user explicitly asks for the latest LinkedIn profile information for a specific contact. The response is JSON. Do not store or reproduce the raw JSON; summarize relevant profile details in prose.
 
    Adapt the description to your own lookup policy and costs. For example, you might allow only explicit user requests, restrict automatic lookups to strong relationships, or set a freshness threshold.
-3. Start the gateway separately before running Evelyn. With the .NET 10 SDK, you can run Mcpifier directly from its NuGet package, for example:
+3. Choose HTTP for an independently hosted gateway, or configure stdio to let Evelyn launch Mcpifier. With the .NET 10 SDK, the stdio arguments can run Mcpifier directly from its NuGet package, for example:
 
    ```bash
-   dnx Summerdawn.Mcpifier.Server --yes -- serve --mode http --settings path/to/appsettings.json --mappings path/to/mappings.json
+   evelyn config mcp add LinkedInProfileLoader --type Stdio --command dnx --args Summerdawn.Mcpifier.Server "--yes" "--" "--mode" stdio "--settings" path/to/appsettings.json "--mappings" path/to/mappings.json --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
-   Replace the paths with your gateway settings and mappings. See Mcpifier's [server documentation](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) for installation and HTTP listener configuration. Keep the gateway running while Evelyn uses it.
-4. Register the gateway using the `evelyn config mcp add` command with the selected tools and agents, for example:
+   Stdio starts the gateway as Evelyn's child process; do not start a second copy separately.
+   
+   To run Mcpifier separately over HTTP instead, start the gateway and register its URL, for example:
 
    ```bash
+   # Do this in a separate process
+   dnx Summerdawn.Mcpifier.Server --yes -- serve --mode http --settings path/to/appsettings.json --mappings path/to/mappings.json
+
    evelyn config mcp add LinkedInProfileLoader --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
    ```
 
-   Use the address of your running gateway, including any required MCP route. This example uses Mcpifier's default HTTP listener.
-5. Check the connection using the `evelyn health mcp` command, for example:
+   See Mcpifier's [server documentation](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) for package execution and configuration details.
+4. Check the connection using the `evelyn health mcp` command, for example:
 
    ```bash
    evelyn health mcp LinkedInProfileLoader
    ```
-6. Try an assistant request or refinement that should use the tool and check its behavior. If necessary, update the tool descriptions in the Mcpifier configuration and restart the gateway and Evelyn.
+5. Try an assistant request or refinement that should use the tool and check its behavior. If necessary, update the tool descriptions in the Mcpifier configuration and restart the gateway and Evelyn.
 
-See [Usage](#usage) for Evelyn commands.
+See [Usage](#usage) for details on any commands.
 
 ### Examples
 

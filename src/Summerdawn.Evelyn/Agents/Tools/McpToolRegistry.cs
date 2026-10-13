@@ -1,16 +1,21 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 using ModelContextProtocol.Client;
+
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 
 /// <summary>
-/// Shares lazy HTTP MCP discovery and retains server-defined tools for the application lifetime.
+/// Shares lazy MCP connections and retains server-defined tools for the application lifetime.
 /// </summary>
-/// <param name="httpClientFactory">Creates the HTTP client used by the MCP transport.</param>
+/// <param name="httpClientFactory">Creates the HTTP client used by HTTP transports.</param>
 /// <param name="logger">Records discovery and connection failures.</param>
 /// <remarks>
-/// Successful discovery is reused for each endpoint until disposal. Failed discovery is removed so
+/// Successful discovery is reused for each server configuration until disposal. Failed discovery is removed so
 /// a later request can retry, while a configured name missing from successful discovery remains a configuration error.
 /// </remarks>
 public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogger<McpToolRegistry> logger) : IMcpToolRegistry, IDisposable, IAsyncDisposable
@@ -20,19 +25,9 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
     private bool disposed;
 
     /// <inheritdoc />
-    public async Task<McpClientTool> GetToolAsync(string endpointUrl, string toolName, CancellationToken cancellationToken = default)
+    public async Task<McpClientTool> GetToolAsync(McpServerOptions server, string toolName, CancellationToken cancellationToken = default)
     {
-        if (!Uri.TryCreate(endpointUrl, UriKind.Absolute, out var endpointUri) || (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new InvalidOperationException($"MCP server endpoint '{endpointUrl}' must be an absolute HTTP or HTTPS URL.");
-        }
-
-        if (string.IsNullOrWhiteSpace(toolName))
-        {
-            throw new InvalidOperationException($"MCP server endpoint '{endpointUrl}' must configure a tool name.");
-        }
-
-        string endpointKey = endpointUri.AbsoluteUri;
+        string endpointKey = GetEndpointKey(server);
         Lazy<Task<McpEndpoint>> endpointTask;
         Task<McpEndpoint> initialization;
         // Shutdown and initialization share a gate so disposal observes every started connection.
@@ -40,32 +35,32 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             endpointTask = endpoints.GetOrAdd(endpointKey,
-                _ => new Lazy<Task<McpEndpoint>>(() => ConnectAsync(endpointUri), LazyThreadSafetyMode.ExecutionAndPublication));
-            // Lazy shares one discovery task across agents requesting the same endpoint.
+                _ => new Lazy<Task<McpEndpoint>>(() => ConnectAsync(server), LazyThreadSafetyMode.ExecutionAndPublication));
+            // Lazy shares one discovery task across agents requesting the same server configuration.
             initialization = endpointTask.Value;
         }
 
         McpEndpoint endpoint;
         try
         {
-            // Cancel this caller’s wait without canceling discovery shared by other agents.
+            // Cancel this caller's wait without canceling discovery shared by other agents.
             endpoint = await initialization.WaitAsync(cancellationToken);
         }
         catch when (initialization.IsFaulted || initialization.IsCanceled)
         {
             // Retry failed or canceled discovery later; cancellation of only a caller's wait leaves shared discovery intact.
-            // Remove only this failed attempt; a newer retry for the endpoint must remain cached.
+            // Remove only this failed attempt; a newer retry for the server must remain cached.
             endpoints.TryRemove(new KeyValuePair<string, Lazy<Task<McpEndpoint>>>(endpointKey, endpointTask));
             throw;
         }
 
-        // Keep successful discovery cached so an incorrect configured name remains a clear error.
         if (!endpoint.Tools.TryGetValue(toolName, out var tool))
         {
-            throw new InvalidOperationException($"MCP endpoint '{endpointKey}' does not expose configured tool '{toolName}'.");
+            logger.LogError("MCP server {Server} does not expose configured tool {ToolName}.", endpoint.DisplayName, toolName);
+            throw new InvalidOperationException($"MCP server '{endpoint.DisplayName}' does not expose configured tool '{toolName}'.");
         }
 
-        logger.LogDebug("Resolved MCP tool {ToolName} from endpoint {EndpointUrl}.", toolName, endpointKey);
+        logger.LogDebug("Resolved MCP tool {ToolName} from server {Server}.", toolName, endpoint.DisplayName);
         return tool;
     }
 
@@ -117,19 +112,25 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
         }
     }
 
-    private async Task<McpEndpoint> ConnectAsync(Uri endpointUri)
+    private async Task<McpEndpoint> ConnectAsync(McpServerOptions server)
     {
-        var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = endpointUri },
-            httpClientFactory.CreateClient("mcp"), ownsHttpClient: true);
+        var transport = server.Type switch
+        {
+            McpServerType.Http => CreateHttpTransport(server),
+            McpServerType.Stdio => CreateStdioTransport(server),
+            _ => throw new InvalidOperationException($"MCP server has unsupported transport type '{server.Type}'."),
+        };
+
+        string displayName = server.Type == McpServerType.Http ? server.Url! : $"stdio:{server.Command}";
         McpClient? client = null;
         try
         {
-            // The SDK negotiates the transport; list tools once and retain their SDK wrappers.
+            // The SDK negotiates the selected transport; list tools once and retain their wrappers.
             client = await McpClient.CreateAsync(transport);
             var tools = await client.ListToolsAsync();
             var toolsByName = tools.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
-            logger.LogInformation("Connected to MCP endpoint {EndpointUrl} and discovered {ToolCount} tool(s).", endpointUri, toolsByName.Count);
-            return new McpEndpoint(client, toolsByName);
+            logger.LogInformation("Connected to MCP server {Server} and discovered {ToolCount} tool(s).", displayName, toolsByName.Count);
+            return new McpEndpoint(client, toolsByName, displayName);
         }
         catch (Exception exception)
         {
@@ -137,15 +138,82 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
             {
                 await client.DisposeAsync();
             }
-            else
+            else if (transport is IAsyncDisposable asyncDisposable)
             {
-                await transport.DisposeAsync();
+                await asyncDisposable.DisposeAsync();
+            }
+            else if (transport is IDisposable disposable)
+            {
+                disposable.Dispose();
             }
 
-            logger.LogError(exception, "Failed to discover tools from MCP endpoint {EndpointUrl}.", endpointUri);
+            logger.LogError(exception, "Failed to connect to or discover tools from MCP server {Server}.", displayName);
             throw;
         }
     }
 
-    private sealed record McpEndpoint(McpClient Client, IReadOnlyDictionary<string, McpClientTool> Tools);
+    private IClientTransport CreateHttpTransport(McpServerOptions server)
+    {
+        if (!Uri.TryCreate(server.Url, UriKind.Absolute, out var endpointUri) ||
+            (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new InvalidOperationException($"MCP server URL '{server.Url}' must be an absolute HTTP or HTTPS URL.");
+        }
+
+        return new HttpClientTransport(new HttpClientTransportOptions { Endpoint = endpointUri },
+            httpClientFactory.CreateClient("mcp"), ownsHttpClient: true);
+    }
+
+    private static IClientTransport CreateStdioTransport(McpServerOptions server)
+    {
+        if (string.IsNullOrWhiteSpace(server.Command))
+        {
+            throw new InvalidOperationException("A stdio MCP server must configure a command.");
+        }
+
+        var environment = StdioClientTransportOptions.GetDefaultEnvironmentVariables();
+        foreach (var entry in server.Env)
+        {
+            environment[entry.Key] = entry.Value;
+        }
+
+        return new StdioClientTransport(new StdioClientTransportOptions
+        {
+            Command = server.Command,
+            Arguments = server.Args,
+            InheritEnvironmentVariables = false,
+            EnvironmentVariables = environment,
+            Name = $"stdio:{server.Command}",
+        });
+    }
+
+    private static string GetEndpointKey(McpServerOptions server)
+    {
+        if (server.Type == McpServerType.Http)
+        {
+            if (string.IsNullOrWhiteSpace(server.Url))
+            {
+                throw new InvalidOperationException("An HTTP MCP server must configure a URL.");
+            }
+
+            return $"http:{server.Url}";
+        }
+
+        if (server.Type != McpServerType.Stdio)
+        {
+            throw new InvalidOperationException($"MCP server has unsupported transport type '{server.Type}'.");
+        }
+
+        string configuration = JsonSerializer.Serialize(new
+        {
+            server.Type,
+            server.Command,
+            server.Args,
+            Env = server.Env.OrderBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase),
+        });
+        string fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(configuration)));
+        return $"stdio:{fingerprint}";
+    }
+
+    private sealed record McpEndpoint(McpClient Client, IReadOnlyDictionary<string, McpClientTool> Tools, string DisplayName);
 }

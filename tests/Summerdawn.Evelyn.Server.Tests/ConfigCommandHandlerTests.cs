@@ -89,7 +89,7 @@ public sealed class ConfigCommandHandlerTests
             }
             """);
 
-        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType:AzureCliCredential", "TenantId:new"],
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, ["CredentialType=AzureCliCredential", "TenantId=new=tenant"],
             CancellationToken.None);
 
         AssertJsonEqual(
@@ -103,7 +103,7 @@ public sealed class ConfigCommandHandlerTests
                       "BaseUrl": "https://foundry.example",
                       "Credential": {
                         "CredentialType": "AzureCliCredential",
-                        "TenantId": "new"
+                        "TenantId": "new=tenant"
                       }
                     }
                   }
@@ -123,7 +123,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Http, "https://mcp.example.com/mcp", ["get_profile"],
+        await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Http, "https://mcp.example.com/mcp", null, [], [], ["get_profile"],
             [AgentType.Pipeline], CancellationToken.None);
 
         AssertJsonEqual(
@@ -144,6 +144,74 @@ public sealed class ConfigCommandHandlerTests
             }
             """,
             Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task AddMcpServerAsync_StdioServer_WritesCommandArgumentsAndEnvironment()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync("{}");
+
+        await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Stdio, null, "dnx",
+            ["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"], ["DOTNET_ROOT=C:\\Program Files\\dotnet", "TEST_VALUE=one=two"], ["get_profile"],
+            [AgentType.Pipeline], CancellationToken.None);
+
+        AssertJsonEqual(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "McpServers": {
+                    "Profiles": {
+                      "Type": "Stdio",
+                      "Command": "dnx",
+                      "Args": ["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"],
+                      "Env": {
+                        "DOTNET_ROOT": "C:\\Program Files\\dotnet",
+                        "TEST_VALUE": "one=two"
+                      },
+                      "Tools": ["get_profile"],
+                      "Agents": ["Pipeline"]
+                    }
+                  }
+                }
+              }
+            }
+            """,
+            Compact(await fixture.ReadAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateMcpServerAsync_ReplacesOnlySuppliedStdioSettings()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """
+            {
+              "Evelyn": {
+                "Agents": {
+                  "McpServers": {
+                    "Profiles": {
+                      "Type": "Stdio",
+                      "Command": "old-command",
+                      "Args": ["old-arg"],
+                      "Env": {"OLD_KEY": "old-value"},
+                      "Tools": ["get_profile"],
+                      "Agents": ["Pipeline"]
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Profiles", null, null, "dnx",
+            ["Summerdawn.Mcpifier.Server"], ["DOTNET_ROOT=C:\\Program Files\\dotnet"], null, null, CancellationToken.None);
+
+        var server = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["McpServers"]!["Profiles"];
+        Assert.Equal("dnx", server!["Command"]!.GetValue<string>());
+        AssertJsonEqual("""["Summerdawn.Mcpifier.Server"]""", server["Args"]!.ToJsonString());
+        AssertJsonEqual("""{"DOTNET_ROOT":"C:\\Program Files\\dotnet"}""", server["Env"]!.ToJsonString());
+        Assert.Equal("Stdio", server["Type"]!.GetValue<string>());
+        Assert.Null(server["Env"]!["OLD_KEY"]);
     }
 
     #endregion
@@ -297,7 +365,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
         await fixture.Handler.AddMicrosoftConnectorAsync(fixture.Path, "mailbox@example.com",
-            ["CredentialType:ClientSecretCredential", "TenantId:tenant", "ClientId:client", "ClientSecret:secret"], null, null, CancellationToken.None);
+            ["CredentialType=ClientSecretCredential", "TenantId=tenant", "ClientId=client", "ClientSecret=secret=part"], null, null, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -310,7 +378,7 @@ public sealed class ConfigCommandHandlerTests
                       "CredentialType": "ClientSecretCredential",
                       "TenantId": "tenant",
                       "ClientId": "client",
-                      "ClientSecret": "secret"
+                      "ClientSecret": "secret=part"
                     }
                   }
                 }
@@ -337,7 +405,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("""{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com"}}}}""");
 
-        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["TenantId:consumers"], [], null, CancellationToken.None);
+        await fixture.Handler.UpdateMicrosoftConnectorAsync(fixture.Path, null, ["TenantId=consumers"], [], null, CancellationToken.None);
 
         AssertJsonEqual(
             """{"Evelyn":{"Connectors":{"Microsoft":{"UserId":"mailbox@example.com","Credential":{"TenantId":"consumers"}}}}}""",

@@ -337,7 +337,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds one external MCP server configuration.
     /// </summary>
-    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string url, string[] tools, AgentType[] agents,
+    internal Task AddMcpServerAsync(string path, string name, McpServerType type, string? url, string? command, string[] args, string[] env, string[] tools, AgentType[] agents,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
             var servers = Object(root, "Evelyn", "Agents", "McpServers");
@@ -346,22 +346,41 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 throw new InvalidOperationException($"MCP server '{name}' already exists.");
             }
 
-            servers[name] = McpServer(type, url, tools, agents);
+            servers[name] = McpServer(type, url, command, args, env, tools, agents);
         }, cancellationToken);
 
     /// <summary>
     /// Updates only supplied properties, replacing tool and agent arrays when supplied.
     /// </summary>
-    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string[]? tools, AgentType[]? agents,
+    internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string? command, string[]? args, string[]? env,
+        string[]? tools, AgentType[]? agents,
         CancellationToken cancellationToken) => MutateAsync(path, root =>
         {
-            RequireUpdate(type, url, tools, agents);
+            RequireUpdate(type, url, command, args is { Length: > 0 } ? args : null, env is { Length: > 0 } ? env : null, tools, agents);
             var server = RequiredObject(Object(root, "Evelyn", "Agents", "McpServers"), name, "MCP server");
-            var options = server.Deserialize<McpServerOptions>(ConfigJsonOptions) ?? new McpServerOptions();
-            server["Type"] = McpServer(type ?? options.Type, url ?? options.Url, tools ?? options.Tools, agents ?? options.Agents)["Type"]!.DeepClone();
+            if (type is not null)
+            {
+                server["Type"] = JsonSerializer.SerializeToNode(type.Value, ConfigJsonOptions);
+            }
+
             if (url is not null)
             {
                 server["Url"] = url;
+            }
+
+            if (command is not null)
+            {
+                server["Command"] = command;
+            }
+
+            if (args is { Length: > 0 })
+            {
+                server["Args"] = Array(args);
+            }
+
+            if (env is { Length: > 0 })
+            {
+                server["Env"] = Environment(env);
             }
 
             if (tools is not null)
@@ -386,14 +405,37 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         }
     }, cancellationToken);
 
-    private static JsonObject McpServer(McpServerType type, string url, string[] tools, AgentType[] agents) =>
-        new()
+    private static JsonObject McpServer(McpServerType type, string? url, string? command, string[] args, string[] env, string[] tools, AgentType[] agents)
+    {
+        var server = new JsonObject
         {
             ["Type"] = JsonSerializer.SerializeToNode(type, ConfigJsonOptions),
-            ["Url"] = url,
-            ["Tools"] = Array(tools),
-            ["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions),
         };
+
+        if (url is not null)
+        {
+            server["Url"] = url;
+        }
+
+        if (command is not null)
+        {
+            server["Command"] = command;
+        }
+
+        if (args.Length > 0)
+        {
+            server["Args"] = Array(args);
+        }
+
+        if (env.Length > 0)
+        {
+            server["Env"] = Environment(env);
+        }
+
+        server["Tools"] = Array(tools);
+        server["Agents"] = JsonSerializer.SerializeToNode(agents, ConfigJsonOptions);
+        return server;
+    }
 
     #endregion
 
@@ -638,26 +680,36 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Creates a credential object from key-value settings.
     /// </summary>
-    private static JsonObject Credential(string[] values)
+    private static JsonObject Credential(string[] values) => KeyValueObject(values, "Credential", allowEmptyValue: false);
+
+    private static JsonObject Environment(string[] values) => KeyValueObject(values, "Env", allowEmptyValue: true);
+
+    private static JsonObject KeyValueObject(string[] values, string optionName, bool allowEmptyValue)
     {
         if (values.Length == 0)
         {
-            throw new ArgumentException("Specify at least one --credential value.");
+            throw new ArgumentException($"Specify at least one --{optionName.ToLowerInvariant()} value.");
         }
 
-        var credential = new JsonObject();
+        var properties = new JsonObject();
         foreach (string value in values)
         {
-            int index = value.IndexOf(':');
-            if (index <= 0 || index == value.Length - 1)
+            int index = value.IndexOf('=');
+            if (index <= 0 || (!allowEmptyValue && index == value.Length - 1))
             {
-                throw new ArgumentException($"Credential '{value}' must use key:value format.");
+                throw new ArgumentException($"{optionName} entry '{value}' must use KEY=VALUE format.");
             }
 
-            credential[value[..index]] = value[(index + 1)..];
+            string key = value[..index];
+            if (properties.ContainsKey(key))
+            {
+                throw new ArgumentException($"{optionName} contains duplicate key '{key}'.");
+            }
+
+            properties[key] = value[(index + 1)..];
         }
 
-        return credential;
+        return properties;
     }
 
     /// <summary>

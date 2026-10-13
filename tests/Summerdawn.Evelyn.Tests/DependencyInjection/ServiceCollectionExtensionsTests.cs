@@ -105,6 +105,36 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public async Task AddEvelynServices_BindsStdioMcpServerOptions()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Type"] = "Stdio",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Command"] = "dnx",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Args:0"] = "Summerdawn.Mcpifier.Server",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Args:1"] = "--yes",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Env:DOTNET_ROOT"] = "C:\\Program Files\\dotnet",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Tools:0"] = "get_linkedin_profile",
+                    ["Evelyn:Agents:McpServers:ProfileLoader:Agents:0"] = nameof(AgentType.Pipeline),
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+
+        await using var provider = services.BuildServiceProvider();
+
+        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentOptions>>().Value.McpServers).Value;
+        Assert.Equal(McpServerType.Stdio, server.Type);
+        Assert.Equal("dnx", server.Command);
+        Assert.Equal(["Summerdawn.Mcpifier.Server", "--yes"], server.Args);
+        Assert.Equal("C:\\Program Files\\dotnet", server.Env["DOTNET_ROOT"]);
+    }
+
+    [Fact]
     public void AddEvelynServices_RegistersConfiguredRawRepository()
     {
         var configuration = new ConfigurationBuilder().Build();

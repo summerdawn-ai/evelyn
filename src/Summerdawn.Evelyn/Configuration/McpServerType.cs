@@ -8,5 +8,10 @@ public enum McpServerType
     /// <summary>
     /// Indicates an HTTP-based MCP transport.
     /// </summary>
-    Http
+    Http,
+
+    /// <summary>
+    /// Indicates a standard input/output MCP transport launched as a child process.
+    /// </summary>
+    Stdio
 }

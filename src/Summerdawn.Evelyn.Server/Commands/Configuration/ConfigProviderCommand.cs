@@ -66,7 +66,7 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets credential properties for a Foundry project provider.
         /// </summary>
-        [CliOption(Required = false, Description = "Credential properties required for FoundryProject as space-separated key:value entries [example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>]",
+        [CliOption(Required = false, Description = "Credential properties required for FoundryProject as space-separated KEY=VALUE entries [example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 
@@ -117,7 +117,7 @@ internal sealed class ConfigProviderCommand
         /// <summary>
         /// Gets or sets replacement Foundry credential properties.
         /// </summary>
-        [CliOption(Required = false, Description = "Replacement credential properties required when changing to FoundryProject as space-separated key:value entries [example: --credential CredentialType:ClientSecretCredential TenantId:<tenant> ClientId:<client> ClientSecret:<secret>]",
+        [CliOption(Required = false, Description = "Replacement credential properties required when changing to FoundryProject as space-separated KEY=VALUE entries [example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 

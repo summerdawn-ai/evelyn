@@ -75,7 +75,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
             services.GetRequiredService<ILogger<McpToolRegistry>>());
         foreach (string toolName in server.Tools)
         {
-            await registry.GetToolAsync(server.Url, toolName, cancellationToken);
+            await registry.GetToolAsync(server, toolName, cancellationToken);
         }
 
         logger.LogInformation("MCP server {ServerName} is healthy.", name);
