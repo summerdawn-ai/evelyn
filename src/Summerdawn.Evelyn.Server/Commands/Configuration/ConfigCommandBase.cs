@@ -29,13 +29,21 @@ internal abstract class ConfigCommandBase : ServerCommandBase
     /// <summary>
     /// Builds the configuration command handler.
     /// </summary>
-    protected async Task RunAsync(CliContext context, Func<ConfigCommandHandler, string, CancellationToken, Task> action)
+    protected async Task<int> RunAsync(CliContext context, Func<ConfigCommandHandler, string, CancellationToken, Task> action)
     {
         string settingsPath = GetSettingsPath();
         await using var provider = ServiceProviderFactory.Build(
             Settings is null ? [] : [Settings],
             NoDefaultSettings,
             Verbose);
-        await action(provider.GetRequiredService<ConfigCommandHandler>(), settingsPath, context.CancellationToken);
+        try
+        {
+            await action(provider.GetRequiredService<ConfigCommandHandler>(), settingsPath, context.CancellationToken);
+            return 0;
+        }
+        catch (CommandValidationException exception)
+        {
+            return context.ReportValidationError(exception);
+        }
     }
 }
