@@ -11,7 +11,6 @@ using Polly.CircuitBreaker;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.DependencyInjection;
@@ -43,19 +42,19 @@ public sealed class ChatClientFactoryTests
                 options.Retry.Delay = TimeSpan.FromMilliseconds(1);
             });
         using var provider = services.BuildServiceProvider();
-        using var factory = new ChatClientFactory(Options.Create(new AgentOptions
+        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
-            Types = new Dictionary<AgentType, AgentTypeConfig>
+            Types = new Dictionary<AgentType, AgentTypeDefinition>
             {
                 [AgentType.Pipeline] = new() { Provider = "first", Model = "test-model" },
                 [AgentType.Interactive] = new() { Provider = "second", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderOptions>
+            Providers = new Dictionary<string, AgentProviderDefinition>
             {
                 ["first"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", ApiKey = "test-key" },
                 ["second"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", ApiKey = "test-key" },
             },
-        }), provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance);
+        }));
         using var first = factory.CreateChatClient(AgentType.Pipeline, "test-model");
         using var second = factory.CreateChatClient(AgentType.Interactive, "test-model");
         ChatMessage[] messages = [new(ChatRole.User, "Synthetic question")];
@@ -85,11 +84,11 @@ public sealed class ChatClientFactoryTests
                 options.Retry.Delay = TimeSpan.FromMilliseconds(1);
             });
         using var provider = services.BuildServiceProvider();
-        using var factory = new ChatClientFactory(Options.Create(new AgentOptions
+        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
-            Types = new Dictionary<AgentType, AgentTypeConfig> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
-            Providers = new Dictionary<string, AgentProviderOptions> { ["test"] = new() { Type = type, BaseUrl = "https://example.invalid", ApiKey = "test-key" } },
-        }), provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance);
+            Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
+            Providers = new Dictionary<string, AgentProviderDefinition> { ["test"] = new() { Type = type, BaseUrl = "https://example.invalid", ApiKey = "test-key" } },
+        }));
         using var client = factory.CreateChatClient(AgentType.Pipeline, "test-model");
 
         var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Synthetic question")]);
@@ -194,7 +193,7 @@ public sealed class ChatClientFactoryTests
         services.AddLogging();
         services.AddDbContextFactory<EvelynAppDbContext>(options => options.UseSqlite(appConnection));
         services.AddDbContextFactory<EvelynDerivedDbContext>(options => options.UseSqlite(derivedConnection));
-        services.Configure<RemoteOptions>(_ => { });
+        services.Configure<A2AClientOptions>(_ => { });
         services.AddHttpClient<A2AClient>();
         services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);
         using var serviceProvider = services.BuildServiceProvider();
@@ -204,14 +203,14 @@ public sealed class ChatClientFactoryTests
             await appDb.Database.EnsureCreatedAsync();
         }
 
-        var agentOptions = Options.Create(new AgentOptions
+        var agentOptions = Options.Create(new AgentFactoryOptions
         {
-            Types = new Dictionary<AgentType, AgentTypeConfig>
+            Types = new Dictionary<AgentType, AgentTypeDefinition>
             {
                 [AgentType.Interactive] = new() { Provider = "test", Model = "test-model" },
                 [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderOptions>
+            Providers = new Dictionary<string, AgentProviderDefinition>
             {
                 ["test"] = new()
                 {
@@ -221,8 +220,8 @@ public sealed class ChatClientFactoryTests
                 },
             },
         });
-        using var chatClientFactory = new ChatClientFactory(agentOptions, serviceProvider.GetRequiredService<IHttpClientFactory>(),
-            serviceProvider.GetRequiredService<ILoggerFactory>());
+        using var chatClientFactory = new ChatClientFactory(serviceProvider.GetRequiredService<IHttpClientFactory>(),
+            serviceProvider.GetRequiredService<ILoggerFactory>(), agentOptions);
         await using var registry = new McpToolRegistry(serviceProvider.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
         var agentFactory = new AIAgentFactory(chatClientFactory, registry, agentOptions);
         var pipelineAgent = await agentFactory.CreateAsync("contact-enrichment", serviceProvider);

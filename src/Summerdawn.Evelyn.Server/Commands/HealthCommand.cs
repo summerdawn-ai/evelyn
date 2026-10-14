@@ -15,10 +15,10 @@ internal sealed class HealthCommand : ServerCommandBase
     /// <summary>
     /// Checks all configured integrations.
     /// </summary>
-    public async Task RunAsync(CliContext context)
+    public async Task<int> RunAsync(CliContext context)
     {
         await using var provider = ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose);
-        await provider.GetRequiredService<HealthCommandHandler>().CheckAllAsync(context.CancellationToken);
+        return await provider.GetRequiredService<HealthCommandHandler>().CheckAllAsync(context.CancellationToken);
     }
 
     /// <summary>
@@ -33,7 +33,7 @@ internal sealed class HealthCommand : ServerCommandBase
         [CliArgument(Required = true, Description = "Configured provider name")]
         public string ProviderName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckProviderAsync(ProviderName, cancellationToken));
+        public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckProviderAsync(ProviderName, cancellationToken));
     }
 
     /// <summary>
@@ -48,7 +48,7 @@ internal sealed class HealthCommand : ServerCommandBase
         [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckConnectorAsync(ConnectorName, cancellationToken));
+        public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckConnectorAsync(ConnectorName, cancellationToken));
     }
 
     /// <summary>
@@ -63,7 +63,7 @@ internal sealed class HealthCommand : ServerCommandBase
         [CliArgument(Required = true, Description = "Agent type", AllowedValues = ["Pipeline", "Interactive"])]
         public AgentType AgentType { get; set; }
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));
+        public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ internal sealed class HealthCommand : ServerCommandBase
         [CliArgument(Required = true, Description = "Configured MCP server name")]
         public string Name { get; set; } = string.Empty;
 
-        public Task RunAsync(CliContext context) => RunAsync(context, (handler, token) => handler.CheckMcpServerAsync(Name, token));
+        public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, token) => handler.CheckMcpServerAsync(Name, token));
     }
 
     /// <summary>
@@ -89,10 +89,10 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Builds command services and executes one health action.
         /// </summary>
-        protected async Task RunAsync(CliContext context, Func<HealthCommandHandler, CancellationToken, Task> action)
+        protected async Task<int> RunAsync(CliContext context, Func<HealthCommandHandler, CancellationToken, Task<int>> action)
         {
             await using var provider = ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose);
-            await action(provider.GetRequiredService<HealthCommandHandler>(), context.CancellationToken);
+            return await action(provider.GetRequiredService<HealthCommandHandler>(), context.CancellationToken);
         }
     }
 }

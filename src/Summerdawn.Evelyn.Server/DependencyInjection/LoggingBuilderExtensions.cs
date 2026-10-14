@@ -24,7 +24,7 @@ internal static class LoggingBuilderExtensions
 
         // Allow an explicit log directory; otherwise keep logs under Evelyn's data directory.
         string outputDirectory = configuration["Logging:File:OutputDirectory"]
-            ?? Path.Combine(configuration["Evelyn:DataDirectory"] ?? EvelynOptions.DefaultDataDirectory, "Logs");
+            ?? Path.Combine(configuration["Evelyn:DataDirectory"] ?? EvelynSection.DefaultDataDirectory, "Logs");
 
         // Give each host run a distinct filename while allowing the provider to split oversized files.
         // Karambolo enforces MaxFileSize only for paths containing a <counter> placeholder; it increments the counter to continue in a new file when the size limit is reached.

@@ -1,9 +1,9 @@
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents the root configuration shape for Evelyn.
+/// Represents the root configuration section for Evelyn.
 /// </summary>
-public class EvelynOptions
+public sealed class EvelynSection
 {
     /// <summary>
     /// Gets the default local data directory for Evelyn.
@@ -20,25 +20,20 @@ public class EvelynOptions
     /// <summary>
     /// Gets or sets the agent configuration.
     /// </summary>
-    public AgentOptions Agents { get; set; } = new();
+    public AgentsSection Agents { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the connector configuration.
     /// </summary>
-    public ConnectorsOptions Connectors { get; set; } = new();
+    public ConnectorsSection Connectors { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the known user-identity configuration.
     /// </summary>
-    public UserOptions User { get; set; } = new();
+    public UserIdentityDefinition User { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the pipeline worker configuration.
     /// </summary>
-    public PipelineOptions Pipeline { get; set; } = new();
-
-    /// <summary>
-    /// Gets or sets the configured remote Evelyn A2A destination.
-    /// </summary>
-    public RemoteOptions Remote { get; set; } = new();
+    public PipelineSection Pipeline { get; set; } = new();
 }

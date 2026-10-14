@@ -1,11 +1,11 @@
 using Microsoft.Extensions.AI;
 
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
-/// Represents the runtime provider and model selection for one agent type.
+/// Represents the configured provider and model selection for one agent type.
 /// </summary>
-public class AgentTypeConfig
+public sealed class AgentTypeDefinition
 {
     /// <summary>
     /// Gets or sets the provider key to use for this agent type.

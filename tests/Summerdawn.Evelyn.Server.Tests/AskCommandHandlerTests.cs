@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Server.Commands;
 
 namespace Summerdawn.Evelyn.Server.Tests;
@@ -17,7 +16,7 @@ public sealed class AskCommandHandlerTests
     {
         using var services = new ServiceCollection()
             .AddSingleton(new A2AClient(new HttpClient(new A2AResponseHandler()),
-                Options.Create(new RemoteOptions { Endpoint = "https://remote.example/api/a2a" })))
+                Options.Create(new A2AClientOptions { Endpoint = "https://remote.example/api/a2a" })))
             .BuildServiceProvider();
         var logger = new RecordingLogger();
         var handler = new AskCommandHandler(services, logger);

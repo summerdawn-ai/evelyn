@@ -1,11 +1,9 @@
-using Summerdawn.Evelyn.Clients;
-
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
 /// Represents resource selection and interaction-age settings for a Microsoft connector.
 /// </summary>
-public sealed class MicrosoftConnectorFilterOptions
+public sealed class MicrosoftConnectorFilterDefinition
 {
     /// <summary>
     /// Gets or sets the Microsoft resources to import; <see langword="null"/> selects all resources.

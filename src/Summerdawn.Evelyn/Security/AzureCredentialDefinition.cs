@@ -1,11 +1,11 @@
 using Azure.Identity;
 
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
-/// Represents Azure Identity credential configuration.
+/// Represents the type and authentication parameters used to construct an Azure Identity credential.
 /// </summary>
-public class AzureCredentialOptions
+public sealed class AzureCredentialDefinition
 {
     /// <summary>
     /// Gets or sets the Azure Identity credential type.

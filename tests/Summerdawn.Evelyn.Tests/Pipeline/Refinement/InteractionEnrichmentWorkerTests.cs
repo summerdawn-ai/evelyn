@@ -4,7 +4,6 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 using Summerdawn.Evelyn.Tests.Agents;
@@ -29,7 +28,7 @@ public sealed class InteractionEnrichmentWorkerTests
                 Options.Create(
                     new UserIdentityHelperOptions
                     {
-                        User = new UserOptions
+                        User = new UserIdentityDefinition
                         {
                             Names = ["Alice Example"],
                         },
@@ -148,7 +147,7 @@ public sealed class InteractionEnrichmentWorkerTests
         Options.Create(
             new UserIdentityHelperOptions
             {
-                User = new UserOptions
+                User = new UserIdentityDefinition
                 {
                     Names = ["Alice Example"],
                 },

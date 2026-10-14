@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
 /// Specifies the authentication mode for an HTTP endpoint.

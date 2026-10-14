@@ -1,9 +1,11 @@
-namespace Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Security;
+
+namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
-/// Represents the configured remote Evelyn A2A destination.
+/// Represents the default endpoint and authentication options for the A2A client.
 /// </summary>
-public sealed class RemoteOptions
+public sealed class A2AClientOptions
 {
     /// <summary>
     /// Gets or sets the exact A2A endpoint URL.

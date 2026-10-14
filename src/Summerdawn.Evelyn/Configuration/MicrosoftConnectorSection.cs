@@ -1,9 +1,12 @@
+using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Security;
+
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents configuration options for Microsoft connectors.
+/// Represents the Microsoft connector configuration section.
 /// </summary>
-public class MicrosoftConnectorOptions
+public sealed class MicrosoftConnectorSection
 {
     /// <summary>
     /// Gets or sets the Microsoft account user identifier.
@@ -13,10 +16,10 @@ public class MicrosoftConnectorOptions
     /// <summary>
     /// Gets or sets the Microsoft Graph credential configuration.
     /// </summary>
-    public AzureCredentialOptions Credential { get; set; } = new();
+    public AzureCredentialDefinition Credential { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.
     /// </summary>
-    public MicrosoftConnectorFilterOptions Filter { get; set; } = new();
+    public MicrosoftConnectorFilterDefinition Filter { get; set; } = new();
 }

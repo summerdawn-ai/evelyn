@@ -1,8 +1,11 @@
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
+using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Server.Commands;
 
@@ -31,7 +34,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         ValidateProvider(provider: null, type, apiKey, false, credential);
-        var provider = new AgentProviderOptions { Credential = Credential([]) };
+        var provider = new AgentProviderDefinition { Credential = Credential([]) };
         AddOrUpdateProvider(provider, type, baseUrl, apiKey, false, credential, false);
         document.Add(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
@@ -42,7 +45,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
         string[] credential, bool clearCredential, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var provider = document.Read<AgentProviderOptions>(required: true, "Evelyn", "Agents", "Providers", name);
+        var provider = document.Read<AgentProviderDefinition>(required: true, "Evelyn", "Agents", "Providers", name);
         ValidateProvider(provider, type, apiKey, clearApiKey, credential);
         AddOrUpdateProvider(provider, type, baseUrl, apiKey, clearApiKey, credential, clearCredential);
         document.Update(provider, "Evelyn", "Agents", "Providers", name);
@@ -57,7 +60,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Checks authentication options against the supplied or stored provider type before mutation.
     /// </summary>
-    private static void ValidateProvider(AgentProviderOptions? provider, AgentProviderType? type, string? apiKey, bool clearApiKey, string[] credential)
+    private static void ValidateProvider(AgentProviderDefinition? provider, AgentProviderType? type, string? apiKey, bool clearApiKey, string[] credential)
     {
         type ??= provider?.Type;
         if (type == AgentProviderType.FoundryProject)
@@ -77,7 +80,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies provider changes while preserving omissions and removing incompatible authentication settings.
     /// </summary>
-    private static void AddOrUpdateProvider(AgentProviderOptions provider, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
+    private static void AddOrUpdateProvider(AgentProviderDefinition provider, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
         string[] credential, bool clearCredential)
     {
         // Parse before mutation; supplied credentials replace the complete subsection.
@@ -122,7 +125,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task AddAgentAsync(string path, AgentType type, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput,
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var agent = new AgentTypeConfig();
+        var agent = new AgentTypeDefinition();
         AddOrUpdateAgent(agent, provider, model, reasoningEffort, false, reasoningOutput, false);
         document.Add(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
@@ -133,7 +136,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateAgentAsync(string path, AgentType type, string? provider, string? model,
         ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var agent = document.Read<AgentTypeConfig>(required: true, "Evelyn", "Agents", "Types", type.ToString());
+        var agent = document.Read<AgentTypeDefinition>(required: true, "Evelyn", "Agents", "Types", type.ToString());
         AddOrUpdateAgent(agent, provider, model, reasoningEffort, clearReasoningEffort, reasoningOutput, clearReasoningOutput);
         document.Update(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
@@ -141,7 +144,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies supplied agent settings and explicit reasoning clears, retaining omitted values.
     /// </summary>
-    private static void AddOrUpdateAgent(AgentTypeConfig agent, string? provider, string? model,
+    private static void AddOrUpdateAgent(AgentTypeDefinition agent, string? provider, string? model,
         ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput)
     {
         // Omitted hints keep the stored values; clear flags restore the inherited provider behavior.
@@ -172,7 +175,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdatePipelineAsync(string path, int? maxConcurrentWorkers, bool clearMaxConcurrentWorkers, CancellationToken cancellationToken) =>
         MutateAsync(path, document =>
         {
-            var pipeline = document.Read<PipelineOptions>(required: false, "Evelyn", "Pipeline");
+            var pipeline = document.Read<PipelineSection>(required: false, "Evelyn", "Pipeline");
             // Omission preserves the current limit; an explicit clear restores the default.
             pipeline.MaxConcurrentWorkers = clearMaxConcurrentWorkers ? null : maxConcurrentWorkers ?? pipeline.MaxConcurrentWorkers;
             document.Update(pipeline, "Evelyn", "Pipeline");
@@ -189,7 +192,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateUserAsync(string path, string[] emailAddresses, bool clearEmailAddresses, string[] names, bool clearNames,
         string[] profileUrls, bool clearProfileUrls, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var user = document.Read<UserOptions>(required: false, "Evelyn", "User");
+        var user = document.Read<UserIdentityDefinition>(required: false, "Evelyn", "User");
         // Empty arrays mean omitted options; clear flags explicitly remove the corresponding overrides.
         user.EmailAddresses = clearEmailAddresses ? [] : emailAddresses.Length > 0 ? emailAddresses : user.EmailAddresses;
         user.Names = clearNames ? [] : names.Length > 0 ? names : user.Names;
@@ -212,7 +215,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateAuthenticationAsync(string path, AuthenticationMode? mode, string? apiKey, bool clearApiKey, CancellationToken cancellationToken) =>
         MutateAsync(path, document =>
         {
-            var authentication = document.Read<AuthenticationOptions>(required: false, "Authentication");
+            var authentication = document.Read<AuthenticationSection>(required: false, "Authentication");
             ValidateAuthentication(authentication, mode, apiKey, clearApiKey);
             // Disabling authentication removes the key; otherwise omission permits key rotation without repeating the mode.
             authentication.Mode = mode ?? authentication.Mode;
@@ -223,7 +226,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Checks API-key options against the supplied or stored authentication mode before mutation.
     /// </summary>
-    private static void ValidateAuthentication(AuthenticationOptions authentication, AuthenticationMode? mode, string? apiKey, bool clearApiKey)
+    private static void ValidateAuthentication(AuthenticationSection authentication, AuthenticationMode? mode, string? apiKey, bool clearApiKey)
     {
         mode ??= authentication.Mode;
         if (mode == AuthenticationMode.None)
@@ -259,7 +262,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         ValidateInteractionMaxAge(interactionMaxAge);
-        var connector = new MicrosoftConnectorOptions { Credential = Credential([]) };
+        var connector = new MicrosoftConnectorSection { Credential = Credential([]) };
         AddOrUpdateMicrosoftConnector(connector, userId, credential, false, resources, false, interactionMaxAge, false);
         document.Add(connector, "Evelyn", "Connectors", "Microsoft");
     }, cancellationToken);
@@ -270,7 +273,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateMicrosoftConnectorAsync(string path, string? userId, string[] credential, bool clearCredential,
         string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var connector = document.Read<MicrosoftConnectorOptions>(required: true, "Evelyn", "Connectors", "Microsoft");
+        var connector = document.Read<MicrosoftConnectorSection>(required: true, "Evelyn", "Connectors", "Microsoft");
         ValidateInteractionMaxAge(interactionMaxAge);
         AddOrUpdateMicrosoftConnector(connector, userId, credential, clearCredential, resources, clearResources, interactionMaxAge, clearInteractionMaxAge);
         document.Update(connector, "Evelyn", "Connectors", "Microsoft");
@@ -279,7 +282,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies Microsoft identity, credential, and filter changes while preserving omitted options.
     /// </summary>
-    private static void AddOrUpdateMicrosoftConnector(MicrosoftConnectorOptions connector, string? userId, string[] credential, bool clearCredential,
+    private static void AddOrUpdateMicrosoftConnector(MicrosoftConnectorSection connector, string? userId, string[] credential, bool clearCredential,
         string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
     {
         // Parse the replacement before mutation; an empty array keeps the current credential subsection.
@@ -300,7 +303,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         ValidateInteractionMaxAge(interactionMaxAge);
-        var connector = new LinkedInConnectorOptions();
+        var connector = new LinkedInConnectorSection();
         AddOrUpdateLinkedInConnector(connector, userId, accessToken, resources, false, interactionMaxAge, false);
         document.Add(connector, "Evelyn", "Connectors", "LinkedIn");
     }, cancellationToken);
@@ -311,7 +314,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateLinkedInConnectorAsync(string path, string? userId, string? accessToken, string[] resources, bool clearResources,
         string? interactionMaxAge, bool clearInteractionMaxAge, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var connector = document.Read<LinkedInConnectorOptions>(required: true, "Evelyn", "Connectors", "LinkedIn");
+        var connector = document.Read<LinkedInConnectorSection>(required: true, "Evelyn", "Connectors", "LinkedIn");
         ValidateInteractionMaxAge(interactionMaxAge);
         AddOrUpdateLinkedInConnector(connector, userId, accessToken, resources, clearResources, interactionMaxAge, clearInteractionMaxAge);
         document.Update(connector, "Evelyn", "Connectors", "LinkedIn");
@@ -320,7 +323,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies LinkedIn identity and filter changes while preserving omitted options.
     /// </summary>
-    private static void AddOrUpdateLinkedInConnector(LinkedInConnectorOptions connector, string? userId, string? accessToken,
+    private static void AddOrUpdateLinkedInConnector(LinkedInConnectorSection connector, string? userId, string? accessToken,
         string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
     {
         connector.UserId = userId ?? connector.UserId;
@@ -368,7 +371,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         ValidateMcpServer(server: null, type, url, command, args, false, env, false);
-        var server = new McpServerOptions();
+        var server = new McpServerDefinition();
         AddOrUpdateMcpServer(server, type, url, command, args, false, env, false, tools, agents);
         document.Add(server, "Evelyn", "Agents", "McpServers", name);
     }, cancellationToken);
@@ -379,7 +382,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
         string[] env, bool clearEnv, string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var server = document.Read<McpServerOptions>(required: true, "Evelyn", "Agents", "McpServers", name);
+        var server = document.Read<McpServerDefinition>(required: true, "Evelyn", "Agents", "McpServers", name);
         ValidateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv);
         AddOrUpdateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv, tools, agents);
         document.Update(server, "Evelyn", "Agents", "McpServers", name);
@@ -388,7 +391,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Checks transport-dependent CLI options against supplied and, for updates, stored required values.
     /// </summary>
-    private static void ValidateMcpServer(McpServerOptions? server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
+    private static void ValidateMcpServer(McpServerDefinition? server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
         string[] env, bool clearEnv)
     {
         type ??= server?.Type;
@@ -412,7 +415,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies validated supplied values, retaining omissions and removing settings for the other transport.
     /// </summary>
-    private static void AddOrUpdateMcpServer(McpServerOptions server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
+    private static void AddOrUpdateMcpServer(McpServerDefinition server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
         string[] env, bool clearEnv, string[] tools, AgentType[] agents)
     {
         // Parse before mutation so malformed environment entries cannot partially change the candidate.
@@ -503,9 +506,9 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Parses a replacement Azure credential subsection using the supported typed properties.
     /// </summary>
-    private static AzureCredentialOptions Credential(string[] values)
+    private static AzureCredentialDefinition Credential(string[] values)
     {
-        var result = new AzureCredentialOptions { CredentialType = null! };
+        var result = new AzureCredentialDefinition { CredentialType = null! };
         foreach (var (key, value) in KeyValues(values, "credential"))
         {
             switch (key.ToLowerInvariant())

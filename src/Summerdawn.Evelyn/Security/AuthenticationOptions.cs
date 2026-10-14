@@ -1,7 +1,7 @@
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
-/// Represents authentication settings for an HTTP endpoint.
+/// Represents authentication options for an HTTP client.
 /// </summary>
 public sealed class AuthenticationOptions
 {

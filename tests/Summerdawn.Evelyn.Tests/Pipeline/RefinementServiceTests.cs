@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Refinement;

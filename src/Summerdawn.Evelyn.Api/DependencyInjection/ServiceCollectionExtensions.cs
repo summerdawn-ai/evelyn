@@ -5,9 +5,9 @@ using Microsoft.Agents.AI.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Api.DependencyInjection;
@@ -28,7 +28,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddEvelynApi(this IServiceCollection services, IConfiguration configuration)
     {
         // Load authentication settings from configuration.
-        var authenticationOptions = configuration.GetSection("Authentication").Get<AuthenticationOptions>() ?? new AuthenticationOptions();
+        var authenticationOptions = configuration.GetSection("Authentication").Get<AuthenticationSection>() ?? new AuthenticationSection();
         if (authenticationOptions.Mode == AuthenticationMode.ApiKey && string.IsNullOrWhiteSpace(authenticationOptions.ApiKey))
         {
             throw new InvalidOperationException("Authentication:ApiKey must be configured when Authentication:Mode is ApiKey.");

@@ -1,9 +1,9 @@
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Represents configured user identities that should be filtered from self-owned data.
+/// Represents the configured user identities that should be filtered from self-owned data.
 /// </summary>
-public class UserOptions
+public sealed class UserIdentityDefinition
 {
     /// <summary>
     /// Gets or sets the known user email addresses or simple wildcard patterns.

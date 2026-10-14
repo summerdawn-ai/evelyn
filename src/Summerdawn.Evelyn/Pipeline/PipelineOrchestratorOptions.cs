@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Clients;
 
 namespace Summerdawn.Evelyn.Pipeline;
 
@@ -20,10 +20,10 @@ public sealed class PipelineOrchestratorOptions
     /// <summary>
     /// Gets or sets the Microsoft import filter.
     /// </summary>
-    public MicrosoftConnectorFilterOptions MicrosoftFilter { get; set; } = new();
+    public MicrosoftConnectorFilterDefinition MicrosoftFilter { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the LinkedIn import filter.
     /// </summary>
-    public LinkedInConnectorFilterOptions LinkedInFilter { get; set; } = new();
+    public LinkedInConnectorFilterDefinition LinkedInFilter { get; set; } = new();
 }

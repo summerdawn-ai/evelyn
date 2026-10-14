@@ -1,9 +1,11 @@
+using Summerdawn.Evelyn.Clients;
+
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents configuration options for LinkedIn connectors.
+/// Represents the LinkedIn connector configuration section.
 /// </summary>
-public class LinkedInConnectorOptions
+public sealed class LinkedInConnectorSection
 {
     /// <summary>
     /// Gets or sets the LinkedIn user identifier.
@@ -18,5 +20,5 @@ public class LinkedInConnectorOptions
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.
     /// </summary>
-    public LinkedInConnectorFilterOptions Filter { get; set; } = new();
+    public LinkedInConnectorFilterDefinition Filter { get; set; } = new();
 }

@@ -1,11 +1,9 @@
-using Summerdawn.Evelyn.Agents;
-
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Agents.Tools;
 
 /// <summary>
 /// Represents one external MCP server and the agent types allowed to use its selected tools.
 /// </summary>
-public sealed class McpServerOptions
+public sealed class McpServerDefinition
 {
     /// <summary>
     /// Gets or sets the transport type.

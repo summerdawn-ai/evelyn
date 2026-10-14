@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
@@ -75,7 +74,7 @@ public sealed class LinkedInConversationConversionProcessorTests
             Options.Create(
                 new UserIdentityHelperOptions
                 {
-                    User = new UserOptions
+                    User = new UserIdentityDefinition
                     {
                         Names = ["Björn%"],
                     },

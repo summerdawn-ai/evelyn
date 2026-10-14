@@ -591,7 +591,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var options = services.GetRequiredService<IConfiguration>()
             .GetSection("Evelyn")
-            .Get<EvelynOptions>() ?? new EvelynOptions();
+            .Get<EvelynSection>() ?? new EvelynSection();
         return Path.Combine(options.DataDirectory, fileName);
     }
 }

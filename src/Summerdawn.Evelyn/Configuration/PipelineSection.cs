@@ -1,9 +1,9 @@
 namespace Summerdawn.Evelyn.Configuration;
 
 /// <summary>
-/// Represents bounded-concurrency settings for refinement.
+/// Represents the pipeline configuration section.
 /// </summary>
-public sealed class PipelineOptions
+public sealed class PipelineSection
 {
     /// <summary>
     /// Gets or sets the maximum number of concurrent refinement workers.

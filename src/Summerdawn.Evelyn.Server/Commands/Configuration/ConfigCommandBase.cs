@@ -23,7 +23,7 @@ internal abstract class ConfigCommandBase : ServerCommandBase
     {
         return Settings is not null
             ? Path.GetFullPath(Settings)
-            : Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json");
+            : Path.Combine(EvelynSection.DefaultDataDirectory, "appsettings.json");
     }
 
     /// <summary>

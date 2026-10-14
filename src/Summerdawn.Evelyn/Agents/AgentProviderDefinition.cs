@@ -1,12 +1,13 @@
-namespace Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Security;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
-/// Represents one named agent provider configuration.
+/// Represents the endpoint and authentication definition for one named agent provider.
 /// </summary>
-public class AgentProviderOptions
+public sealed class AgentProviderDefinition
 {
     /// <summary>
-    /// Specifies the endpoint protocol to use for this provider.
+    /// Gets or sets the endpoint protocol to use for this provider.
     /// </summary>
     public AgentProviderType Type { get; set; }
 
@@ -26,6 +27,6 @@ public class AgentProviderOptions
     /// <summary>
     /// Gets or sets the Azure credential configuration for Foundry project providers.
     /// </summary>
-    public AzureCredentialOptions Credential { get; set; } = new();
+    public AzureCredentialDefinition Credential { get; set; } = new();
 
 }

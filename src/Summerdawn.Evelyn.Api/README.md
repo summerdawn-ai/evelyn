@@ -15,6 +15,7 @@ The API loads configuration, registers Evelyn services, and exposes four complem
 
 ```text
 Summerdawn.Evelyn.Api/
+├── Configuration/ # Configuration sections and extensions
 ├── Controllers/   # REST resource controllers
 ├── Models/        # API DTOs and model mapping
 ├── Protocols/     # AG-UI, A2A, and MCP support
@@ -272,6 +273,8 @@ General Evelyn settings live under the `Evelyn` key and are documented in the co
 ### Configuration Reference
 
 #### Authentication
+
+The public `AuthenticationSection` in this project's `Configuration` namespace represents the root `Authentication` section read during API composition.
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|

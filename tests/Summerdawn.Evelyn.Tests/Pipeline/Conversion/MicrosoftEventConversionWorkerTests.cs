@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Conversion;
@@ -164,7 +163,7 @@ public sealed class MicrosoftEventConversionWorkerTests
             Options.Create(
                 new UserIdentityHelperOptions
                 {
-                    User = new UserOptions
+                    User = new UserIdentityDefinition
                     {
                         Names = ["Björn%"],
                         EmailAddresses = ["maverick@elemental.ch"],

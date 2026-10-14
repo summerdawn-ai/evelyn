@@ -8,6 +8,7 @@ using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.DependencyInjection;
+using Summerdawn.Evelyn.Pipeline;
 
 namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 
@@ -37,6 +38,59 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Equal(["Björn%"], options.User.Names);
         Assert.Equal(["https://www.linkedin.com/in/singularitopian"], options.User.ProfileUrls);
         Assert.IsType<UserIdentityHelper>(provider.GetRequiredService<IUserIdentityHelper>());
+    }
+
+    [Fact]
+    public void AddEvelynServices_BindsPublicSectionAndFeatureOptions()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Evelyn:Agents:Providers:Foundry:Type"] = "FoundryProject",
+            ["Evelyn:Agents:Providers:Foundry:BaseUrl"] = "https://foundry.example/api/projects/default",
+            ["Evelyn:Agents:Providers:Foundry:Credential:CredentialType"] = "AzureCliCredential",
+            ["Evelyn:Agents:Providers:Foundry:Credential:TenantId"] = "tenant",
+            ["Evelyn:Agents:Types:Interactive:Provider"] = "Foundry",
+            ["Evelyn:Agents:Types:Interactive:Model"] = "model",
+            ["Evelyn:Connectors:Microsoft:UserId"] = "owner@example.com",
+            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = "DefaultAzureCredential",
+            ["Evelyn:Connectors:Microsoft:Filter:Resources:0"] = "Email",
+            ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = "P1Y",
+            ["Evelyn:Connectors:LinkedIn:UserId"] = "owner",
+            ["Evelyn:Connectors:LinkedIn:AccessToken"] = "token",
+            ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = "P6M",
+            ["Evelyn:Pipeline:MaxConcurrentWorkers"] = "7",
+        }).Build();
+
+        var section = configuration.GetSection("Evelyn").Get<EvelynSection>()!;
+        Assert.Equal(AgentProviderType.FoundryProject, section.Agents.Providers["Foundry"].Type);
+        Assert.Equal("AzureCliCredential", section.Agents.Providers["Foundry"].Credential.CredentialType);
+        Assert.Equal("tenant", section.Agents.Providers["Foundry"].Credential.TenantId);
+        Assert.Equal("model", section.Agents.Types[AgentType.Interactive].Model);
+        Assert.Equal([MicrosoftImportResource.Email], section.Connectors.Microsoft.Filter.Resources);
+        Assert.Equal("P1Y", section.Connectors.Microsoft.Filter.InteractionMaxAge);
+        Assert.Equal("P6M", section.Connectors.LinkedIn.Filter.InteractionMaxAge);
+        Assert.Equal(7, section.Pipeline.MaxConcurrentWorkers);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddEvelynServices(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var agents = provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
+        Assert.Equal(section.Agents.Providers["Foundry"].Credential.TenantId, agents.Providers["Foundry"].Credential.TenantId);
+        Assert.Equal(section.Agents.Types[AgentType.Interactive].Model, agents.Types[AgentType.Interactive].Model);
+        var microsoft = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
+        Assert.Equal(section.Connectors.Microsoft.Filter.Resources, microsoft.Filter.Resources);
+        Assert.Equal(section.Connectors.Microsoft.Filter.InteractionMaxAge, microsoft.Filter.InteractionMaxAge);
+        var linkedIn = provider.GetRequiredService<IOptions<LinkedInConnectorOptions>>().Value;
+        Assert.Equal(section.Connectors.LinkedIn.Filter.InteractionMaxAge, linkedIn.Filter.InteractionMaxAge);
+        var pipeline = provider.GetRequiredService<IOptions<PipelineOptions>>().Value;
+        Assert.Equal(section.Pipeline.MaxConcurrentWorkers, pipeline.MaxConcurrentWorkers);
+        var orchestrator = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value;
+        Assert.True(orchestrator.RunMicrosoft);
+        Assert.True(orchestrator.RunLinkedIn);
+        Assert.Equal(microsoft.Filter.InteractionMaxAge, orchestrator.MicrosoftFilter.InteractionMaxAge);
+        Assert.Equal(linkedIn.Filter.InteractionMaxAge, orchestrator.LinkedInFilter.InteractionMaxAge);
     }
 
     [Fact]
@@ -96,7 +150,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentOptions>>().Value.McpServers).Value;
+        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.McpServers).Value;
         Assert.Equal(McpServerType.Http, server.Type);
         Assert.Equal("https://localhost:7025", server.Url);
         Assert.Equal(["lookup_contact"], server.Tools);
@@ -127,7 +181,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentOptions>>().Value.McpServers).Value;
+        var server = Assert.Single(provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.McpServers).Value;
         Assert.Equal(McpServerType.Stdio, server.Type);
         Assert.Equal("dnx", server.Command);
         Assert.Equal(["Summerdawn.Mcpifier.Server", "--yes"], server.Args);
