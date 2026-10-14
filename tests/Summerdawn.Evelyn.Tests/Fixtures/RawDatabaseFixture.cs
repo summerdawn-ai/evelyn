@@ -3,16 +3,14 @@ using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class RawDatabaseFixture : IAsyncDisposable
+internal sealed class RawDatabaseFixture : DatabaseFixtureBase
 {
     private RawDatabaseFixture(string directoryPath, SqliteEvelynRawRepository repository, SqliteEvelynRawRepositoryForImport importRepository)
+        : base(directoryPath)
     {
-        DirectoryPath = directoryPath;
         Repository = repository;
         ImportRepository = importRepository;
     }
-
-    public string DirectoryPath { get; }
 
     public SqliteEvelynRawRepository Repository { get; }
 
@@ -20,7 +18,7 @@ internal sealed class RawDatabaseFixture : IAsyncDisposable
 
     public static async Task<RawDatabaseFixture> CreateAsync()
     {
-        string directory = Path.Combine(Path.GetTempPath(), $"evelyn-raw-tests-{Guid.NewGuid():N}");
+        string directory = CreateDirectory("evelyn-raw-tests");
         Directory.CreateDirectory(directory);
 
         var repo = new SqliteEvelynRawRepository(Path.Combine(directory, "raw.db"));
@@ -35,13 +33,4 @@ internal sealed class RawDatabaseFixture : IAsyncDisposable
         return await Repository.LoadRunAsync(runId) ?? throw new InvalidOperationException($"Run {runId} was not found.");
     }
 
-    public ValueTask DisposeAsync()
-    {
-        if (Directory.Exists(DirectoryPath))
-        {
-            Directory.Delete(DirectoryPath, recursive: true);
-        }
-
-        return ValueTask.CompletedTask;
-    }
 }

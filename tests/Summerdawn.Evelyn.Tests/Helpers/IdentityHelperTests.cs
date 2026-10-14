@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Tests.Helpers;
+namespace Summerdawn.Evelyn.Tests;
 
 public sealed class IdentityHelperTests
 {

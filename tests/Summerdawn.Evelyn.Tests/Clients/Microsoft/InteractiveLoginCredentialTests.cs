@@ -5,7 +5,7 @@ using Microsoft.Identity.Client;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Security;
 
-namespace Summerdawn.Evelyn.Tests.Clients.Microsoft;
+namespace Summerdawn.Evelyn.Tests.Clients;
 
 public sealed class InteractiveLoginCredentialTests : IDisposable
 {

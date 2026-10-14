@@ -33,3 +33,7 @@ applyTo: "tests/**/*.cs"
       }
   }
   ```
+
+## Fixtures and Test Support
+
+- DO keep helpers, fakes, mocks, and fixtures private and nested when specific to one test class. Extract shared fixture or support files when multiple test classes need the same setup; a substantial integration fixture may warrant a separate file, but do not extract solely to shorten a test class.

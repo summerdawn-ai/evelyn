@@ -1,7 +1,7 @@
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
-namespace Summerdawn.Evelyn.Tests.Pipeline.Conversion;
+namespace Summerdawn.Evelyn.Tests;
 
 internal static class ConversionWorkerTestSupport
 {
@@ -89,5 +89,4 @@ internal static class ConversionWorkerTestSupport
             return Task.FromResult(rows);
         }
     }
-
 }

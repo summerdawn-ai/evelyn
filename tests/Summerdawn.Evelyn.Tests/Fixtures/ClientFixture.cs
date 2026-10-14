@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text;
 
-namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
+namespace Summerdawn.Evelyn.Tests;
 
-internal static class ImportTestSupport
+internal static class ClientFixture
 {
     public static HttpMessageHandler CreateSequenceHandler(params (HttpStatusCode StatusCode, string Content)[] responses) =>
         new SequenceHandler(responses);

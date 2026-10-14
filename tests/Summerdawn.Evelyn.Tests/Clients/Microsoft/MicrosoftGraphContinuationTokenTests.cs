@@ -1,4 +1,6 @@
-namespace Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Clients;
+
+namespace Summerdawn.Evelyn.Tests.Clients;
 
 public sealed class MicrosoftGraphContinuationTokenTests
 {
