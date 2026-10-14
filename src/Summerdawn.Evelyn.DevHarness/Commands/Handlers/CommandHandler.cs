@@ -13,7 +13,7 @@ using Summerdawn.Evelyn.Pipeline;
 
 using static Summerdawn.Evelyn.DevHarness.ConsoleHelper;
 
-namespace Summerdawn.Evelyn.DevHarness;
+namespace Summerdawn.Evelyn.DevHarness.Commands;
 
 /// <summary>
 /// Executes Evelyn dev harness commands.

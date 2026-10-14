@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
+using Summerdawn.Evelyn.DevHarness.Commands;
 
 namespace Summerdawn.Evelyn.DevHarness.DependencyInjection;
 

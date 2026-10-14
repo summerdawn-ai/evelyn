@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.DevHarness.DependencyInjection;
 
-namespace Summerdawn.Evelyn.DevHarness;
+namespace Summerdawn.Evelyn.DevHarness.Commands;
 
 /// <summary>
 /// Binds shared DevHarness options and forwards raw arguments to a command action.
