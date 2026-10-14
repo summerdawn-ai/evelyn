@@ -15,7 +15,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, "2024-06-01T12:00:00Z")),
                 (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
 
@@ -37,7 +37,7 @@ public sealed class LinkedInImportWorkerTests
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var fromTimestampUtc = await SeedCompletedRunAsync(fixture, LinkedInImportResource.Inbox);
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1,
                     fromTimestampUtc.AddHours(-1).ToString("O"), fromTimestampUtc.AddHours(1).ToString("O"))),
                 (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, 2,
@@ -62,7 +62,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         const string newest = "2026-05-20T12:00:00Z";
-        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, newest)),
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, null, "2026-05-18T12:00:00Z")),
             (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
@@ -72,7 +72,7 @@ public sealed class LinkedInImportWorkerTests
         Assert.NotNull(firstDetails);
         Assert.Equal(new DateTime(2026, 5, 20, 12, 0, 0, DateTimeKind.Utc), firstDetails.MaxSourceTimestampUtc);
 
-        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(3, null, newest, "2026-05-19T12:00:00Z")),
             (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var secondRun = await fixture.LoadRunAsync(await secondWorker.RunAsync(LinkedInImportResource.Inbox));
@@ -88,7 +88,7 @@ public sealed class LinkedInImportWorkerTests
     public async Task ImportLinkedInFullAsync_AppliesFilterInUtc()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var handler = ImportTestSupport.CreateSequenceHandler(
+        var handler = ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1,
                 "2024-06-01T11:59:59Z", "2024-06-01T12:00:00Z", "2024-06-01T13:00:00Z")),
             (HttpStatusCode.NotFound, """{"message":"no data found"}"""));
@@ -108,7 +108,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null,
                     ("https://www.linkedin.com/in/older", "31 May 2024"),
                     ("https://www.linkedin.com/in/matching", "01 Jun 2024"),
@@ -125,7 +125,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var baselineUtc = await SeedCompletedRunAsync(fixture, LinkedInImportResource.Inbox);
-        var handler = ImportTestSupport.CreateSequenceHandler(
+        var handler = ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1,
                 baselineUtc.AddHours(-1).ToString("O"),
                 baselineUtc.AddHours(1).ToString("O"),
@@ -146,7 +146,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.NotFound, """{"message":"no data found"}""")));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             worker.RunFullAsync(LinkedInImportResource.Connections, "sentAtUtc ge 2024-06-01T00:00:00Z"));
@@ -157,7 +157,7 @@ public sealed class LinkedInImportWorkerTests
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.NotFound, """{"message":"no data found"}""")));
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.NotFound, """{"message":"no data found"}""")));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             worker.RunFullAsync(LinkedInImportResource.Connections, "ConnectedOn ge 2024-06-01"));
@@ -174,7 +174,7 @@ public sealed class LinkedInImportWorkerTests
         string newerDate = fromTimestampUtc.AddDays(1).ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         string oldestDate = fromTimestampUtc.AddDays(-2).ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(
                     "https://api.linkedin.com/rest/memberSnapshotData?q=criteria&domain=CONNECTIONS&start=1",
                     ("https://www.linkedin.com/in/older", olderDate),
@@ -201,7 +201,7 @@ public sealed class LinkedInImportWorkerTests
     public async Task RunAsync_ConnectionsRetainsEntireMaximumSourceDate()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null, ("https://www.linkedin.com/in/first", "20 May 2026"))),
             (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var firstRun = await fixture.LoadRunAsync(await firstWorker.RunFullAsync(LinkedInImportResource.Connections));
@@ -210,7 +210,7 @@ public sealed class LinkedInImportWorkerTests
         Assert.NotNull(firstDetails);
         Assert.Equal(new DateTime(2026, 5, 20, 0, 0, 0, DateTimeKind.Utc), firstDetails.MaxSourceTimestampUtc);
 
-        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var secondWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInConnectionsPageWithRows(null,
                 ("https://www.linkedin.com/in/second", "20 May 2026"),
                 ("https://www.linkedin.com/in/older", "19 May 2026"))),
@@ -229,7 +229,7 @@ public sealed class LinkedInImportWorkerTests
         // Create an isolated raw database and a page sequence with one successful payload.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInConnectionsPage("https://www.linkedin.com/in/alice")),
                 (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
 
@@ -248,7 +248,7 @@ public sealed class LinkedInImportWorkerTests
         // Arrange a successful first page followed by a fault so we can inspect the saved checkpoint.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInConnectionsPage("https://www.linkedin.com/in/alice", "https://www.linkedin.com/in/alice?page=1")),
                 (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")));
 
@@ -270,7 +270,7 @@ public sealed class LinkedInImportWorkerTests
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var baselineUtc = await SeedCompletedRunAsync(fixture, LinkedInImportResource.Inbox);
         var firstWorker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, baselineUtc.AddHours(-3).ToString("O"))),
                 (HttpStatusCode.InternalServerError, "{\"message\":\"boom\"}")));
 
@@ -288,7 +288,7 @@ public sealed class LinkedInImportWorkerTests
 
         // Resume at the saved cursor and retain only the message newer than the persisted baseline.
         var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, 2,
                     baselineUtc.AddHours(-1).ToString("O"), baselineUtc.AddHours(1).ToString("O"))),
                 (HttpStatusCode.NotFound, "{\"message\":\"no data found\"}")));
@@ -314,7 +314,7 @@ public sealed class LinkedInImportWorkerTests
         var baselineUtc = await SeedCompletedRunAsync(fixture, LinkedInImportResource.Inbox);
         var firstTimestamp = baselineUtc.AddHours(1);
         var secondTimestamp = baselineUtc.AddHours(2);
-        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, 1, firstTimestamp.ToString("O"))),
             (HttpStatusCode.InternalServerError, """{"message":"boom"}""")));
 
@@ -327,7 +327,7 @@ public sealed class LinkedInImportWorkerTests
         Assert.Equal(baselineUtc, firstDetails.IncrementalBaselineUtc);
         Assert.Equal(firstTimestamp, firstDetails.MaxSourceTimestampUtc);
 
-        var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(1, null, secondTimestamp.ToString("O"))),
             (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var resumed = await fixture.LoadRunAsync(await resumeWorker.ResumeAsync(LinkedInImportResource.Inbox, resumeRunId: runId));
@@ -341,7 +341,7 @@ public sealed class LinkedInImportWorkerTests
     private static async Task<DateTime> SeedCompletedRunAsync(RawDatabaseFixture fixture, LinkedInImportResource resource)
     {
         var worker = CreateLinkedInWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"elements":[],"paging":{"links":[]}}""")));
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"elements":[],"paging":{"links":[]}}""")));
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(resource));
         Assert.Equal("Completed", run.State);
         var details = JsonSerializer.Deserialize<LinkedInImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });

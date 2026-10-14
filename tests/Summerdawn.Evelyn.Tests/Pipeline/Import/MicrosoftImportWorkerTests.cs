@@ -16,7 +16,7 @@ public sealed class MicrosoftImportWorkerTests
         var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
         const string filter = "displayName eq 'Alice'";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
             out var recorder);
 
         var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
@@ -40,7 +40,7 @@ public sealed class MicrosoftImportWorkerTests
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         const string filter = "displayName eq 'Alice'";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
         var runId = await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
 
@@ -62,7 +62,7 @@ public sealed class MicrosoftImportWorkerTests
         var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
         const string filter = "displayName eq 'Alice' or displayName eq 'Bob'";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
         await worker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
 
@@ -86,7 +86,7 @@ public sealed class MicrosoftImportWorkerTests
                 ["value"] = new[] { new { id, lastModifiedDateTime = timestamp.ToString("O") } },
                 ["@odata.nextLink"] = next,
             });
-        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler(
+        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, CreatePage("newest", newestUtc, page2)),
             (HttpStatusCode.OK, CreatePage("older", olderUtc))), out _);
 
@@ -96,7 +96,7 @@ public sealed class MicrosoftImportWorkerTests
         Assert.Equal(newestUtc, firstDetails.MaxSourceTimestampUtc);
 
         var emptyWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
         var emptyRun = await fixture.LoadRunAsync(await emptyWorker.RunAsync(resource));
         var emptyDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(emptyRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
@@ -113,7 +113,7 @@ public sealed class MicrosoftImportWorkerTests
         var fromTimestampUtc = await SeedCompletedCalendarRunAsync(fixture);
         var eventStartUtc = DateTime.UtcNow.AddDays(-5);
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK,
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK,
                 CreateCalendarPage("old-future-event", eventStartUtc, fromTimestampUtc.AddYears(-1)))),
             out var recorder);
 
@@ -139,7 +139,7 @@ public sealed class MicrosoftImportWorkerTests
         var endUtc = baselineUtc.AddDays(1);
         string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {endUtc:O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK,
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK,
                 CreateCalendarPage("old-future-event", startUtc.AddDays(1), baselineUtc.AddYears(-1)))), out var recorder);
 
         var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, filter: filter);
@@ -164,7 +164,7 @@ public sealed class MicrosoftImportWorkerTests
         var baselineUtc = await SeedCompletedCalendarRunAsync(fixture);
         string filter = $"startAtUtc gt {baselineUtc.AddDays(-365):O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
         var runId = await worker.RunAsync(MicrosoftImportResource.Calendar, filter: filter);
 
@@ -183,7 +183,7 @@ public sealed class MicrosoftImportWorkerTests
     {
         // Build an isolated raw database and a single successful Graph page.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out _);
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out _);
 
         var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts);
 
@@ -201,7 +201,7 @@ public sealed class MicrosoftImportWorkerTests
         // Arrange a successful first page followed by a fault on the next page.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
@@ -221,7 +221,7 @@ public sealed class MicrosoftImportWorkerTests
         // Keep the same fault pattern and inspect the persisted checkpoint payload.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
@@ -244,7 +244,7 @@ public sealed class MicrosoftImportWorkerTests
         const string filter = "displayName eq 'Alice'";
         const string select = "id,displayName";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))),
             out var recorder);
 
         var runId = await worker.RunFullAsync(MicrosoftImportResource.Contacts, filter: filter, select: select);
@@ -272,7 +272,7 @@ public sealed class MicrosoftImportWorkerTests
         var endUtc = DateTime.ParseAsUtc("2026-01-15T23:59:59Z");
         string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {endUtc:O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateCalendarPage("event-1", startUtc, endUtc))),
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateCalendarPage("event-1", startUtc, endUtc))),
             out var recorder);
 
         var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
@@ -321,7 +321,7 @@ public sealed class MicrosoftImportWorkerTests
         var startUtc = DateTime.UtcNow.AddDays(-10);
         string filter = $"startAtUtc gt {startUtc:O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
         var runId = await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
 
@@ -376,7 +376,7 @@ public sealed class MicrosoftImportWorkerTests
         // Force a calendar nextLink so the worker persists the composite token rather than a plain URL.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("event-1", "https://graph.microsoft.com/v1.0/users/user@example.com/calendar/calendarView?page=2")),
                 (HttpStatusCode.InternalServerError, "{\"error\":{\"message\":\"boom\"}}")), out _);
 
@@ -400,7 +400,7 @@ public sealed class MicrosoftImportWorkerTests
         // Seed a faulted run so resume has a persisted token to continue from.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler(
+            ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
@@ -415,7 +415,7 @@ public sealed class MicrosoftImportWorkerTests
 
         // Resume from the saved checkpoint and verify the worker finishes the remaining page.
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
 
         var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftImportResource.Contacts, resumeRunId: runId);
 
@@ -438,7 +438,7 @@ public sealed class MicrosoftImportWorkerTests
         var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
         const string filter = "displayName eq 'Alice'";
         var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
 
         var runId = await firstWorker.RunAsync(MicrosoftImportResource.Contacts, filter: filter);
 
@@ -447,7 +447,7 @@ public sealed class MicrosoftImportWorkerTests
         Assert.Equal("Faulted", faultedRun.State);
 
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out var recorder);
         var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftImportResource.Contacts, resumeRunId: runId);
 
         Assert.Equal(runId, resumedRunId);
@@ -471,7 +471,7 @@ public sealed class MicrosoftImportWorkerTests
         var startUtc = DateTime.UtcNow.AddDays(-5);
         string filter = $"startAtUtc gt {startUtc:O}";
         var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
         var runId = await firstWorker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter);
         var faultedRun = await fixture.LoadRunAsync(runId);
         Assert.Equal("Faulted", faultedRun.State);
@@ -488,7 +488,7 @@ public sealed class MicrosoftImportWorkerTests
         }
 
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
         await resumeWorker.ResumeAsync(MicrosoftImportResource.Calendar, resumeRunId: runId);
 
         string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
@@ -507,7 +507,7 @@ public sealed class MicrosoftImportWorkerTests
     private static async Task<DateTime> SeedCompletedContactsRunAsync(RawDatabaseFixture fixture)
     {
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftImportResource.Contacts));
         Assert.Equal("Completed", run.State);
         var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
@@ -522,7 +522,7 @@ public sealed class MicrosoftImportWorkerTests
         var startUtc = DateTime.UtcNow.AddDays(-1);
         string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {startUtc.AddDays(1):O}";
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ImportTestSupport.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftImportResource.Calendar, filter: filter));
         Assert.Equal("Completed", run.State);
         return run.CreatedAtUtc;
@@ -587,7 +587,7 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     private static HttpMessageHandler CreateEmptyCalendarPages(int pageCount) =>
-        ImportTestSupport.CreateSequenceHandler(Enumerable.Repeat((HttpStatusCode.OK, """{"value":[]}"""), pageCount).ToArray());
+        ClientFixture.CreateSequenceHandler(Enumerable.Repeat((HttpStatusCode.OK, """{"value":[]}"""), pageCount).ToArray());
 
     private sealed class RequestRecorder
     {

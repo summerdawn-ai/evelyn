@@ -13,7 +13,7 @@ using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.App;
 using Summerdawn.Evelyn.Security;
 
-namespace Summerdawn.Evelyn.Tests.Clients.Microsoft;
+namespace Summerdawn.Evelyn.Tests.Clients;
 
 public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
 {

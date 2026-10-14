@@ -1,17 +1,16 @@
 using Summerdawn.Evelyn.Database;
 using Summerdawn.Evelyn.Database.App;
 
-namespace Summerdawn.Evelyn.Tests.Clients.Microsoft;
+namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class AuthenticationDatabaseFixture : IDbContextFactory<EvelynAppDbContext>, IDisposable
+internal sealed class AuthenticationDatabaseFixture : DatabaseFixtureBase, IDbContextFactory<EvelynAppDbContext>, IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), $"evelyn-auth-test-{Guid.NewGuid():N}");
     private readonly DbContextOptions<EvelynAppDbContext> options;
 
     public AuthenticationDatabaseFixture()
+        : base(CreateDirectory("evelyn-auth-test"))
     {
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "app.db");
+        string path = Path.Combine(DirectoryPath, "app.db");
         ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.App").GetAwaiter().GetResult();
         options = new DbContextOptionsBuilder<EvelynAppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
     }
@@ -24,5 +23,5 @@ internal sealed class AuthenticationDatabaseFixture : IDbContextFactory<EvelynAp
         return await context.Credentials.SingleOrDefaultAsync();
     }
 
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public void Dispose() => base.DisposeAsync().GetAwaiter().GetResult();
 }

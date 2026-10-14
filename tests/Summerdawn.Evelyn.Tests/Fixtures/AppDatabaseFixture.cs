@@ -3,14 +3,13 @@ using Summerdawn.Evelyn.Database.App;
 
 namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class AppDatabaseFixture : IAsyncDisposable
+internal sealed class AppDatabaseFixture : DatabaseFixtureBase
 {
-    private readonly string directoryPath;
     private readonly string databasePath;
 
     private AppDatabaseFixture(string directoryPath, string databasePath)
+        : base(directoryPath)
     {
-        this.directoryPath = directoryPath;
         this.databasePath = databasePath;
     }
 
@@ -36,7 +35,7 @@ internal sealed class AppDatabaseFixture : IAsyncDisposable
 
     public static async Task<AppDatabaseFixture> CreateAsync()
     {
-        string directoryPath = Path.Combine(Path.GetTempPath(), $"evelyn-tests-{Guid.NewGuid():N}");
+        string directoryPath = CreateDirectory("evelyn-tests");
         string databasePath = Path.Combine(directoryPath, "app.db");
         Directory.CreateDirectory(directoryPath);
 
@@ -46,22 +45,4 @@ internal sealed class AppDatabaseFixture : IAsyncDisposable
         return new AppDatabaseFixture(directoryPath, databasePath);
     }
 
-    public ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (Directory.Exists(directoryPath))
-            {
-                Directory.Delete(directoryPath, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-
-        return ValueTask.CompletedTask;
-    }
 }
