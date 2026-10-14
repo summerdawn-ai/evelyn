@@ -1,6 +1,6 @@
 using DotMake.CommandLine;
 
-namespace Summerdawn.Evelyn.DevHarness;
+namespace Summerdawn.Evelyn.DevHarness.Commands;
 
 /// <summary>
 /// Defines the root command and flat development-only command surface for Evelyn.

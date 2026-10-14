@@ -1,5 +1,7 @@
 using DotMake.CommandLine;
 
+using Summerdawn.Evelyn.DevHarness.Commands;
+
 namespace Summerdawn.Evelyn.DevHarness;
 
 /// <summary>

@@ -11,6 +11,17 @@ An intentionally thin command-line harness that exposes Evelyn's pipeline and ag
 - **.NET 10** — target framework
 - **DotMake.CommandLine** — attribute-based command-line parsing and invocation
 
+## Project Structure
+
+```text
+Summerdawn.Evelyn.DevHarness/
+├── Commands/            # commands
+│   └── Handlers/        # command execution
+├── DependencyInjection/ # configuration, logging, and service-provider setup
+├── Helpers/             # console output formatting
+└── Program.cs           # application entry point
+```
+
 ## Usage
 
 All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--no-default-settings] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--no-default-settings`, and `--verbose`.
