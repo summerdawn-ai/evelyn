@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// </summary>
 /// <param name="errorCode">The error code supplied by the provider.</param>
 /// <param name="message">The error message supplied by the provider.</param>
-public sealed class ClientStreamingException(string errorCode, string message) : Exception(message)
+internal sealed class ClientStreamingException(string errorCode, string message) : Exception(message)
 {
     /// <summary>
     /// Gets the error code supplied by the provider.

@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Dashboard.Services;
 /// <summary>
 /// Sends dashboard queries to the Evelyn API.
 /// </summary>
-public sealed class EvelynApiClient(HttpClient httpClient)
+internal sealed class EvelynApiClient(HttpClient httpClient)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {

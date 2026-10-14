@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Adds the LinkedIn DMA bearer token and required headers to each outgoing request.
 /// </summary>
-public sealed class LinkedInDmaAuthenticationHandler(string accessToken) : DelegatingHandler
+internal sealed class LinkedInDmaAuthenticationHandler(string accessToken) : DelegatingHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Rolls one contact up from interaction-derived evidence inside its own scoped service graph.
 /// </summary>
-public sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
+internal sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
 {
     private const string AttributeSourceEvidence = "Inferred by contact rollup from visible interaction history.";
 

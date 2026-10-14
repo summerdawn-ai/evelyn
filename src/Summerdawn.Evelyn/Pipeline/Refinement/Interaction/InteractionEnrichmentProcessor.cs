@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Calls the interaction enrichment agent and parses the structured result.
 /// </summary>
-public sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnrichmentProcessor> logger) : IDisposable
+internal sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionEnrichmentProcessor> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> conversationAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationEnrichment, services));
     private Lazy<Task<AIAgent>>? eventAgentLazy;

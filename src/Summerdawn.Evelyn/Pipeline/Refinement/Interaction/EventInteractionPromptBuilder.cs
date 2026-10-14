@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Builds prompts and participants for calendar-event enrichment.
 /// </summary>
-public sealed class EventInteractionPromptBuilder
+internal sealed class EventInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for a calendar event.

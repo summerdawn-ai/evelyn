@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Authenticates callers with the configured API key.
 /// </summary>
-public sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<ApiKeyAuthenticationOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+internal sealed class ApiKeyAuthenticationHandler(IOptionsMonitor<ApiKeyAuthenticationOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<ApiKeyAuthenticationOptions>(options, logger, encoder)
 {
     /// <inheritdoc />

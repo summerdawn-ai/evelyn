@@ -11,7 +11,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Authenticates federation callers with API keys registered in the application database.
 /// </summary>
-public sealed class FederationApiKeyAuthenticationHandler(IFederationGrantProvider federationGrantProvider, IOptionsMonitor<ApiKeyAuthenticationOptions> options,
+internal sealed class FederationApiKeyAuthenticationHandler(IFederationGrantProvider federationGrantProvider, IOptionsMonitor<ApiKeyAuthenticationOptions> options,
   ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<ApiKeyAuthenticationOptions>(options, logger, encoder)
 {
     /// <inheritdoc />

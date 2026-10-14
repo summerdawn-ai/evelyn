@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Applies deterministic, provider-aware conversion filters before participant identities are created.
 /// </summary>
-public sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : IInteractionFilter
+internal sealed class InteractionFilter(IUserIdentityHelper userIdentityHelper) : IInteractionFilter
 {
     private const int LargeAudienceEmailThreshold = 20;
     private static readonly string[] TransactionalEmailSubjectMarkers =

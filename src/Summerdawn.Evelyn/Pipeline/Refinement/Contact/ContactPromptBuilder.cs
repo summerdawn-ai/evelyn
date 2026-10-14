@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Builds contact refinement prompts from the available derived contact state and source-backed records.
 /// </summary>
-public sealed class ContactPromptBuilder
+internal sealed class ContactPromptBuilder
 {
     /// <summary>
     /// Builds the full prompt for one contact-enrichment agent call.

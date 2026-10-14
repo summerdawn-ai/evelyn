@@ -1,9 +1,10 @@
 ---
-description: "Use when creating, moving, renaming, or refactoring C# types and folders."
+description: "Use when creating, moving, renaming, or refactoring C# types, files, and folders, or deciding member visibility."
 applyTo: "**/*.cs"
 ---
 
-# C# Files
+# C# Types and Files
 
+- DO default types to `internal` and their caller-facing members to `public`, keeping implementation details `private`. Use `public` types for intentional supported APIs, cross-assembly contracts, extension points, or framework requirements, and `internal` members for assembly-only access; use `InternalsVisibleTo` where test projects need access to internal types or members.
 - DO keep each top-level C# type in its own file, name the file after the top-level type it contains, use StyleCop-style curly-brace file names for generic types such as `MyType{T}.cs` or `MyType{T1,T2}.cs`, and use nested types for tightly-coupled detail types when that avoids cluttering the folder with implementation-detail files.
 - DO group a set of related files in a separate non-namespace subfolder if they would otherwise be mixed into a broader folder and become hard to navigate by name.

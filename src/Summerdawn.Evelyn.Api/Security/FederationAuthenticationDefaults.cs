@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Defines values shared by federation authentication components.
 /// </summary>
-public static class FederationAuthenticationDefaults
+internal static class FederationAuthenticationDefaults
 {
     /// <summary>
     /// Identifies the claim that carries the authenticated federation grant identifier.

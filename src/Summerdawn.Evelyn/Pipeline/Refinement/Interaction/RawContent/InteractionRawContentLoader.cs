@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Loads the raw source material needed to enrich one interaction from the raw database boundary.
 /// </summary>
-public sealed class InteractionRawContentLoader(IEvelynRawRepository rawRepository, IUserIdentityHelper userIdentityHelper) : IInteractionRawContentLoader
+internal sealed class InteractionRawContentLoader(IEvelynRawRepository rawRepository, IUserIdentityHelper userIdentityHelper) : IInteractionRawContentLoader
 {
     /// <inheritdoc />
     public async Task<InteractionRawContent> LoadAsync(ParsedSourceReference sourceReference, CancellationToken cancellationToken = default)

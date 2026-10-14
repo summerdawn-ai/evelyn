@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Defines the authentication schemes exposed by the Evelyn API.
 /// </summary>
-public static class EvelynAuthenticationSchemes
+internal static class EvelynAuthenticationSchemes
 {
     /// <summary>
     /// Identifies API-key authentication for Evelyn users and administrators.

@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Provides canonical display-name keys and overlap checks for identity comparison.
 /// </summary>
-public static class IdentityHelper
+internal static class IdentityHelper
 {
     /// <summary>
     /// Builds the normalized key used for comparing display names.

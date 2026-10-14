@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Runs the privacy gate first and, when the interaction survives, the source-appropriate importance gate for a single interaction.
 /// </summary>
-public sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilteringProcessor> logger) : IDisposable
+internal sealed class InteractionFilteringProcessor(IAIAgentFactory factory, IServiceProvider services, InteractionPromptBuilder promptBuilder, ILogger<InteractionFilteringProcessor> logger) : IDisposable
 {
     private readonly Lazy<Task<AIAgent>> privacyAgentLazy = new(() => factory.CreateAsync(AgentKeys.PrivacyFilter, services));
     private readonly Lazy<Task<AIAgent>> conversationImportanceAgentLazy = new(() => factory.CreateAsync(AgentKeys.ConversationImportanceFilter, services));

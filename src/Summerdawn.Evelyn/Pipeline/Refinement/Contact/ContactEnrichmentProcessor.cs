@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Calls the contact-enrichment agent and parses the structured result.
 /// </summary>
-public sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnrichmentProcessor> logger)
+internal sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactEnrichmentProcessor> logger)
     : IContactEnrichmentProcessor, IDisposable
 {
     private Lazy<Task<AIAgent>>? agentLazy;

@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Runs the refinement pipeline for one interaction: reloads raw context, filters privacy and relevance, resolves participants, and persists enrichment output.
 /// </summary>
-public sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, IUserIdentityHelper userIdentityHelper, ILogger<InteractionEnrichmentWorker> logger)
+internal sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbContext, IInteractionRawContentLoader rawContentLoader, InteractionFilteringProcessor filteringProcessor, InteractionEnrichmentProcessor interactionEnrichmentProcessor, IContactManager contactManager, IUserIdentityHelper userIdentityHelper, ILogger<InteractionEnrichmentWorker> logger)
 {
     /// <summary>
     /// Processes one interaction work item and returns whether it was enriched, filtered, skipped, or failed.

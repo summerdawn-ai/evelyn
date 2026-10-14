@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Provides interaction-thread helpers for subject and duration shaping.
 /// </summary>
-public static class InteractionHelper
+internal static class InteractionHelper
 {
     /// <summary>
     /// Picks the dominant cleaned subject line across a thread-like set of source records.

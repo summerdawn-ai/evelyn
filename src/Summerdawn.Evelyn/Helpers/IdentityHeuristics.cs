@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Provides heuristics for classifying likely identity-like values.
 /// </summary>
-public static class IdentityHeuristics
+internal static class IdentityHeuristics
 {
     /// <summary>
     /// Determines whether the supplied text looks like an email address rather than a person name.

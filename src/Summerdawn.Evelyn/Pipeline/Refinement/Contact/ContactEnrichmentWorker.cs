@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-public sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
+internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
     private const string AttributeSourceEvidence = "Inferred by contact enrichment from source-backed contact profile data.";

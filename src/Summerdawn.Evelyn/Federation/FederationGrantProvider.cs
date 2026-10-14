@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Federation;
 /// <summary>
 /// Loads approved federation grants from the application database.
 /// </summary>
-public sealed class FederationGrantProvider(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IFederationContextAccessor? federationContextAccessor,
+internal sealed class FederationGrantProvider(IDbContextFactory<EvelynAppDbContext> dbContextFactory, IFederationContextAccessor? federationContextAccessor,
     ILogger<FederationGrantProvider> logger) : IFederationGrantProvider
 {
     /// <inheritdoc />

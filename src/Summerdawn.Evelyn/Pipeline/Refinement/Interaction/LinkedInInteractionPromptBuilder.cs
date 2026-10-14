@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Builds prompts and participants for LinkedIn-conversation enrichment.
 /// </summary>
-public sealed class LinkedInInteractionPromptBuilder
+internal sealed class LinkedInInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for a LinkedIn conversation.

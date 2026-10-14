@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Defines authorization policies exposed by the Evelyn API.
 /// </summary>
-public static class EvelynAuthorizationPolicies
+internal static class EvelynAuthorizationPolicies
 {
     /// <summary>
     /// Identifies the policy for authenticating Evelyn users.

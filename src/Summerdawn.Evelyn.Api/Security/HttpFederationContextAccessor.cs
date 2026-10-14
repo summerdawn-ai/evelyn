@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Provides the authenticated federation context from the current HTTP request.
 /// </summary>
-public sealed class HttpFederationContextAccessor(IHttpContextAccessor httpContextAccessor) : IFederationContextAccessor
+internal sealed class HttpFederationContextAccessor(IHttpContextAccessor httpContextAccessor) : IFederationContextAccessor
 {
     /// <inheritdoc />
     public FederationContext? FederationContext

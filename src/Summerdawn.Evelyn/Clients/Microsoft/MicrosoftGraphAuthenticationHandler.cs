@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <summary>
 /// Adds Microsoft Graph bearer tokens to outgoing HTTP requests.
 /// </summary>
-public sealed class MicrosoftGraphAuthenticationHandler(TokenCredential credential) : DelegatingHandler
+internal sealed class MicrosoftGraphAuthenticationHandler(TokenCredential credential) : DelegatingHandler
 {
     private const string GraphScope = "https://graph.microsoft.com/.default";
 
