@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Api.Security;
 /// <summary>
 /// Configures API-key authentication.
 /// </summary>
-public sealed class ApiKeyAuthenticationOptions : AuthenticationSchemeOptions
+internal sealed class ApiKeyAuthenticationOptions : AuthenticationSchemeOptions
 {
     /// <summary>
     /// Gets or sets the HTTP header that carries the API key.

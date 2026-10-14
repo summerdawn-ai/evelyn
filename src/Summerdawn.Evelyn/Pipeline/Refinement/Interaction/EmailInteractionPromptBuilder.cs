@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Builds prompts and participants for email-conversation enrichment.
 /// </summary>
-public sealed class EmailInteractionPromptBuilder
+internal sealed class EmailInteractionPromptBuilder
 {
     /// <summary>
     /// Builds the compact filter prompt for an email conversation.

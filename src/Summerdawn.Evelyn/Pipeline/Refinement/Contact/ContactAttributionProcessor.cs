@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Calls the contact-attribution agent and parses the structured result.
 /// </summary>
-public sealed class ContactAttributionProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactAttributionProcessor> logger)
+internal sealed class ContactAttributionProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactAttributionProcessor> logger)
     : IContactAttributionProcessor, IDisposable
 {
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.ContactAttribution, services));

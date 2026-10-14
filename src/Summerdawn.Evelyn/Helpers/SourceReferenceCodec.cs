@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Encodes and parses canonical source references for deterministic derived rows.
 /// </summary>
-public static class SourceReferenceCodec
+internal static class SourceReferenceCodec
 {
     /// <summary>
     /// Builds the source reference for one Microsoft contact-backed contact aggregate.

@@ -6,14 +6,14 @@ namespace Summerdawn.Evelyn.Pipeline.Conversion;
 /// <summary>
 /// Plans how email conversation windows should merge against existing derived windows.
 /// </summary>
-public static class MicrosoftEmailConversationExtender
+internal static class MicrosoftEmailConversationExtender
 {
     private static readonly TimeSpan DefaultMaximumGap = TimeSpan.FromDays(7);
 
     /// <summary>
     /// Represents one persisted email conversation window in the current planning set.
     /// </summary>
-    public sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
+    internal sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
     {
         /// <summary>
         /// Gets the derived interaction id for the existing window.

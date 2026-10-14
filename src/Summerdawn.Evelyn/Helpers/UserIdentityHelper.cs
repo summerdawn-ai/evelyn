@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Matches configured user email and name patterns against candidate values.
 /// </summary>
-public sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> options) : IUserIdentityHelper
+internal sealed class UserIdentityHelper(IOptions<UserIdentityHelperOptions> options) : IUserIdentityHelper
 {
     private readonly string[] userEmailPatterns = GetPatterns(options.Value.User.EmailAddresses);
     private readonly string[] userNamePatterns = GetPatterns(options.Value.User.Names);

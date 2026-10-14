@@ -21,6 +21,8 @@
 - DO start small and compose. A type should own one primary responsibility and one main reason to change. Prefer extracting collaborators early instead of letting orchestration, transport, mapping, formatting, validation, and persistence logic accumulate in one type.
 - DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
 - DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
+- DO make types and members `internal` by default. Use `public` only for a deliberate supported API, a cross-assembly contract, an extension point, or a surface required by a framework or executable entry point; a public repository does not make every implementation type part of its API.
+- DO model configuration read and consumed only during dependency-injection composition as configuration sections/shapes, not runtime options. Name injected settings `*Options`, register them through the Options pattern, and keep them with the owning feature; if the same data needs both roles, use separate types rather than making one model ambiguously serve both.
 
 ## Documentation
 

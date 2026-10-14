@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Dashboard.DependencyInjection;
 /// <summary>
 /// Configures the client-side host for the Evelyn dashboard.
 /// </summary>
-public static class WebAssemblyHostBuilderExtensions
+internal static class WebAssemblyHostBuilderExtensions
 {
     /// <summary>
     /// Adds the dashboard root components and API client services.

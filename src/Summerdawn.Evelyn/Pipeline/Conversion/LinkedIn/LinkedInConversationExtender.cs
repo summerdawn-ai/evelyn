@@ -5,14 +5,14 @@ namespace Summerdawn.Evelyn.Pipeline.Conversion;
 /// <summary>
 /// Plans how LinkedIn conversation windows should merge against existing derived windows.
 /// </summary>
-public static class LinkedInConversationExtender
+internal static class LinkedInConversationExtender
 {
     private static readonly TimeSpan DefaultMaximumGap = TimeSpan.FromDays(7);
 
     /// <summary>
     /// Represents one persisted LinkedIn conversation window in the current planning set.
     /// </summary>
-    public sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
+    internal sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
     {
         /// <summary>
         /// Gets the derived interaction id for the existing window.

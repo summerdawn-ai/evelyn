@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Infers and persists one likely first calendar-event participation for a contact when deterministic guardrails allow it.
 /// </summary>
-public sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, IContactAttributionProcessor attributionProcessor, ILogger<ContactAttributionWorker> logger)
+internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, IContactAttributionProcessor attributionProcessor, ILogger<ContactAttributionWorker> logger)
 {
     private const int AttributionWindowDays = 7;
     private const double DefaultAttributionConfidence = 0.75;

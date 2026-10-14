@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <remarks>
 /// Leverages <see cref="MicrosoftGraphAuthenticationSession"/> to acquire tokens silently after explicit login.
 /// </remarks>
-public sealed class InteractiveLoginCredential(MicrosoftGraphAuthenticationSession session) : TokenCredential
+internal sealed class InteractiveLoginCredential(MicrosoftGraphAuthenticationSession session) : TokenCredential
 {
     /// <inheritdoc />
     public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken) =>

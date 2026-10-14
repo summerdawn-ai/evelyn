@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Database;
 /// materializes stored UTC values as <see cref="DateTimeKind.Unspecified"/>, which <see cref="DateTime.ToUniversalTime"/>
 /// would otherwise treat as local time.
 /// </remarks>
-public sealed class UtcDateTimeConverter()
+internal sealed class UtcDateTimeConverter()
     : ValueConverter<DateTime, DateTime>(
         value => NormalizeUtc(value),
         value => NormalizeUtc(value))

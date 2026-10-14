@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Routes interaction prompt-building work to the source-specific enrich builders.
 /// </summary>
-public sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder emailBuilder, LinkedInInteractionPromptBuilder linkedInBuilder, EventInteractionPromptBuilder eventBuilder)
+internal sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder emailBuilder, LinkedInInteractionPromptBuilder linkedInBuilder, EventInteractionPromptBuilder eventBuilder)
 {
     private readonly IReadOnlyDictionary<InteractionType, Func<InteractionEntity, InteractionRawContent, string>> filterPromptBuilders =
             new Dictionary<InteractionType, Func<InteractionEntity, InteractionRawContent, string>>

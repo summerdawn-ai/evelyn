@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Serializes interaction-identity lookup and creation against the derived store.
 /// </summary>
-public sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
+internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
 

@@ -7,7 +7,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Deduplicates one unresolved identity by skipping unstable interaction evidence and then applying an agent-backed attach/promote/delete decision.
 /// </summary>
-public sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext, IContactDeduplicationProcessor deduplicationProcessor, ILogger<ContactDeduplicationWorker> logger)
+internal sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContext, IContactDeduplicationProcessor deduplicationProcessor, ILogger<ContactDeduplicationWorker> logger)
 {
     /// <summary>
     /// Loads, reviews, and mutates one contact-deduplication work item.

@@ -3,7 +3,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Decides when deterministic source-backed rows should be replaced or backfilled.
 /// </summary>
-public static class SourceVersionDecider
+internal static class SourceVersionDecider
 {
     /// <summary>
     /// Determines whether the existing row should be replaced from the incoming deterministic source snapshot.
