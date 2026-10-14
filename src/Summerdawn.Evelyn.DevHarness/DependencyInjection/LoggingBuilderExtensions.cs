@@ -32,7 +32,7 @@ internal static class LoggingBuilderExtensions
         logging.AddConfiguration(configuration.GetSection("Logging"));
 
         string outputDirectory = configuration["Logging:File:OutputDirectory"]
-            ?? Path.Combine(configuration["Evelyn:DataDirectory"] ?? EvelynOptions.DefaultDataDirectory, "Logs");
+            ?? Path.Combine(configuration["Evelyn:DataDirectory"] ?? EvelynSection.DefaultDataDirectory, "Logs");
         string defaultLogFilePath = $"evelyn-{DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture).Replace(':', '-')}.log";
 
         // File logging is opt-in; an absent or invalid level leaves only console logging enabled.

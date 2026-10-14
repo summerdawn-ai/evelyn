@@ -34,7 +34,7 @@ public static class ConfigurationBuilderExtensions
         {
             // Host builders already add environment variables; keep settings files below that source.
             int? environmentVariablesPosition = configurationBuilder.GetEnvironmentVariablesPosition();
-            configurationBuilder.AddJsonFile(Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json"), optional: true, environmentVariablesPosition);
+            configurationBuilder.AddJsonFile(Path.Combine(EvelynSection.DefaultDataDirectory, "appsettings.json"), optional: true, environmentVariablesPosition);
         }
 
         if (settingsFileNames.Length > 0)

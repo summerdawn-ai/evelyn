@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests;
@@ -11,7 +10,7 @@ public sealed class ContactManagerTests
         Options.Create(
             new UserIdentityHelperOptions
             {
-                User = new UserOptions
+                User = new UserIdentityDefinition
                 {
                     ProfileUrls = ["https://www.linkedin.com/in/singularitopian"],
                 },

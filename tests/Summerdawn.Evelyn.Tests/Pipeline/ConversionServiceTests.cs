@@ -1,5 +1,4 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline;

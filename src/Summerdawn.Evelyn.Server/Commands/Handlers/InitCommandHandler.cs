@@ -20,7 +20,7 @@ internal sealed class InitCommandHandler(ILogger<InitCommandHandler> logger)
     /// </summary>
     internal async Task InitializeAsync(string? directory, CancellationToken cancellationToken)
     {
-        string dataDirectory = Path.GetFullPath(directory ?? EvelynOptions.DefaultDataDirectory);
+        string dataDirectory = Path.GetFullPath(directory ?? EvelynSection.DefaultDataDirectory);
         logger.LogDebug("Starting Evelyn initialization in {DataDirectory}.", dataDirectory);
         Directory.CreateDirectory(dataDirectory);
 

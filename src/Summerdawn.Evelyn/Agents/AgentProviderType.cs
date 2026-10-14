@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Agents;
 
 /// <summary>
 /// Specifies the supported runtime agent provider endpoint types.

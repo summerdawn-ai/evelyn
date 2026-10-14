@@ -1,5 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
-
 namespace Summerdawn.Evelyn;
 
 /// <summary>

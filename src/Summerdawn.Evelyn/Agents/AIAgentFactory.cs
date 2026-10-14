@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents.Middleware;
 using Summerdawn.Evelyn.Agents.Tools;
-using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Agents;
 
@@ -18,7 +17,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// Configured prompt additions are loaded immediately before an agent run and passed as system
 /// messages. This keeps application and request data current without rebuilding long-lived agents.
 /// </remarks>
-internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpToolRegistry mcpToolRegistry, IOptions<AgentOptions> agentOptions) : IAIAgentFactory
+internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpToolRegistry mcpToolRegistry, IOptions<AgentFactoryOptions> agentOptions) : IAIAgentFactory
 {
     private static readonly JsonSerializerOptions AgentsJsonOptions = new(JsonSerializerDefaults.Web)
     {

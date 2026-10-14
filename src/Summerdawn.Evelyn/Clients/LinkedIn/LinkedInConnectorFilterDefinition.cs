@@ -1,11 +1,9 @@
-using Summerdawn.Evelyn.Clients;
-
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
 /// Represents resource selection and interaction-age settings for a LinkedIn connector.
 /// </summary>
-public sealed class LinkedInConnectorFilterOptions
+public sealed class LinkedInConnectorFilterDefinition
 {
     /// <summary>
     /// Gets or sets the LinkedIn resources to import; <see langword="null"/> selects all resources.

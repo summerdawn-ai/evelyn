@@ -1,6 +1,5 @@
 using ModelContextProtocol.Client;
 
-using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 
@@ -16,5 +15,13 @@ public interface IMcpToolRegistry
     /// <param name="toolName">The exact MCP tool name to resolve.</param>
     /// <param name="cancellationToken">Cancels the caller's wait for tool discovery.</param>
     /// <returns>The server-defined tool, ready for agent registration.</returns>
-    public Task<McpClientTool> GetToolAsync(McpServerOptions server, string toolName, CancellationToken cancellationToken = default);
+    public Task<McpClientTool> GetToolAsync(McpServerDefinition server, string toolName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Discovers the names of all tools exposed by a configured MCP server without invoking them.
+    /// </summary>
+    /// <param name="server">The MCP server configuration.</param>
+    /// <param name="cancellationToken">Cancels the caller's wait for tool discovery.</param>
+    /// <returns>The exact server-defined tool names.</returns>
+    public Task<IReadOnlyCollection<string>> GetToolNamesAsync(McpServerDefinition server, CancellationToken cancellationToken = default);
 }

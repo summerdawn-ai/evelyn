@@ -1,12 +1,14 @@
 using Azure.Identity;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using ModelContextProtocol.Client;
+
+using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Server.Commands;
 
 namespace Summerdawn.Evelyn.Server.Tests;
@@ -14,96 +16,112 @@ namespace Summerdawn.Evelyn.Server.Tests;
 public sealed class HealthCommandHandlerTests
 {
     [Fact]
-    public async Task CheckConnectorAsync_MicrosoftAuthenticationFailure_LogsUnhealthyWithReasonWithoutThrowing()
-    {
-        using var fixture = CreateFixture();
-
-        await fixture.Handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
-
-        Assert.Equal(
-            "Health check for connector Microsoft failed: Invalid client secret.",
-            Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
-    }
-
-    [Fact]
-    public async Task CheckAllAsync_MicrosoftAuthenticationFailure_LogsUnhealthyWithoutThrowingAggregateFailure()
+    public async Task CheckConnectorAsync_MicrosoftAuthenticationFailure_ReturnsFailureAndLogsReason()
     {
         using var fixture = CreateFixture(includeMicrosoftSettings: true);
 
-        await fixture.Handler.CheckAllAsync(CancellationToken.None);
+        int exitCode = await fixture.Handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
 
+        Assert.Equal(1, exitCode);
         Assert.Equal(
-            "Health check for connector Microsoft failed: Invalid client secret.",
+            "Health check for connector Microsoft failed. Invalid client secret.",
             Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
     }
 
     [Fact]
-    public async Task CheckAllAsync_WithMicrosoftCredentialDefaultsAndNoMailbox_SkipsConnector()
+    public async Task CheckAllAsync_MicrosoftAuthenticationFailure_ReturnsFailureAndLogsReason()
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = "InteractiveLoginCredential",
-            ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "cfd41d5c-3902-4a98-8d74-f6a548a16270",
-        }).Build();
-        bool connectorOptionsResolved = false;
-        var services = new ServiceCollection();
-        services.AddSingleton<IOptions<MicrosoftConnectorOptions>>(_ =>
-        {
-            connectorOptionsResolved = true;
-            throw new InvalidOperationException("The unconfigured connector must not be resolved.");
-        });
+        using var fixture = CreateFixture(includeMicrosoftSettings: true);
+
+        int exitCode = await fixture.Handler.CheckAllAsync(CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "Health check for connector Microsoft failed. Invalid client secret.",
+            Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
+    }
+
+    [Fact]
+    public async Task CheckAllAsync_WithoutSourceConnectors_ReturnsFailureAndWarnsForOptionalConnectors()
+    {
+        var services = CreateServices();
         using var provider = services.BuildServiceProvider();
         var loggerProvider = new RecordingLoggerProvider();
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
-        var handler = new HealthCommandHandler(provider, configuration, loggerFactory.CreateLogger<HealthCommandHandler>());
+        var handler = CreateHandler(provider, loggerFactory);
 
-        await handler.CheckAllAsync(CancellationToken.None);
+        int exitCode = await handler.CheckAllAsync(CancellationToken.None);
 
-        Assert.False(connectorOptionsResolved);
-        Assert.DoesNotContain(loggerProvider.Messages, entry => entry.Level == LogLevel.Error);
-        Assert.Contains(loggerProvider.Messages, entry => entry.Level == LogLevel.Information && entry.Message == "Connector Microsoft is not configured.");
+        Assert.Equal(1, exitCode);
+        Assert.Equal(2, loggerProvider.Messages.Count(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("is not configured.")));
+        Assert.Contains(loggerProvider.Messages, entry => entry.Level == LogLevel.Error && entry.Message == "No source connectors are configured.");
     }
 
     [Fact]
     public async Task CheckConnectorAsync_WithNoMicrosoftMailbox_LogsUnhealthyWithoutThrowing()
     {
-        var configuration = new ConfigurationBuilder().Build();
-        var services = new ServiceCollection();
-        services.Configure<MicrosoftConnectorOptions>(configuration.GetSection("Evelyn:Connectors:Microsoft"));
+        var services = CreateServices(microsoft: new MicrosoftConnectorOptions());
         using var provider = services.BuildServiceProvider();
         var loggerProvider = new RecordingLoggerProvider();
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
-        var handler = new HealthCommandHandler(provider, configuration, loggerFactory.CreateLogger<HealthCommandHandler>());
+        var handler = CreateHandler(provider, loggerFactory);
 
-        await handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
+        int exitCode = await handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
 
+        Assert.Equal(1, exitCode);
         Assert.Equal(
-            "Health check for connector Microsoft failed: The Microsoft connector is missing its user ID.",
+            "Health check for connector Microsoft failed. The Microsoft connector is missing its user ID.",
             Assert.Single(loggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
     }
 
-    private static HealthCheckFixture CreateFixture(bool includeMicrosoftSettings = false)
+    [Fact]
+    public async Task CheckMcpServerAsync_DiscoversConfiguredToolsWithoutInvokingThem()
     {
-        var services = new ServiceCollection()
-            .AddSingleton<IOptions<MicrosoftConnectorOptions>>(Options.Create(new MicrosoftConnectorOptions { UserId = "user@example.com" }))
+        var server = new McpServerDefinition { Tools = ["profile"] };
+        var registry = new RecordingMcpToolRegistry(["profile"]);
+        var agents = new AgentFactoryOptions
+        {
+            McpServers = new Dictionary<string, McpServerDefinition> { ["profile-server"] = server },
+        };
+        using var services = CreateServices(agents: agents).AddSingleton<IMcpToolRegistry>(registry).BuildServiceProvider();
+        var loggerProvider = new RecordingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
+        var handler = CreateHandler(services, loggerFactory);
+
+        int exitCode = await handler.CheckMcpServerAsync("profile-server", CancellationToken.None);
+
+        Assert.Equal(0, exitCode);
+        Assert.True(registry.DiscoveryRequested);
+        Assert.Equal(0, registry.ToolRequests);
+    }
+
+    private static HealthCheckFixture CreateFixture(bool includeMicrosoftSettings = true)
+    {
+        var services = CreateServices(microsoft: new MicrosoftConnectorOptions { UserId = includeMicrosoftSettings ? "user@example.com" : null })
             .AddSingleton(new MicrosoftGraphPageClient(
                 new HttpClient(new ThrowingHttpMessageHandler(new AuthenticationFailedException("Invalid client secret."))),
-                NullLogger<MicrosoftGraphPageClient>.Instance))
-            .BuildServiceProvider();
-        var configurationBuilder = new ConfigurationBuilder();
-        if (includeMicrosoftSettings)
-        {
-            configurationBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Evelyn:Connectors:Microsoft:UserId"] = "user@example.com",
-            });
-        }
-
+                NullLogger<MicrosoftGraphPageClient>.Instance));
+        var provider = services.BuildServiceProvider();
         var loggerProvider = new RecordingLoggerProvider();
         var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
-        var handler = new HealthCommandHandler(services, configurationBuilder.Build(), loggerFactory.CreateLogger<HealthCommandHandler>());
-        return new HealthCheckFixture(handler, services, loggerProvider, loggerFactory);
+        var handler = CreateHandler(provider, loggerFactory);
+        return new HealthCheckFixture(handler, provider, loggerProvider, loggerFactory);
     }
+
+    private static ServiceCollection CreateServices(MicrosoftConnectorOptions? microsoft = null, AgentFactoryOptions? agents = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IOptions<AgentFactoryOptions>>(Options.Create(agents ?? new AgentFactoryOptions()));
+        services.AddSingleton<IOptions<MicrosoftConnectorOptions>>(Options.Create(microsoft ?? new MicrosoftConnectorOptions()));
+        services.AddSingleton<IOptions<LinkedInConnectorOptions>>(Options.Create(new LinkedInConnectorOptions()));
+        return services;
+    }
+
+    private static HealthCommandHandler CreateHandler(ServiceProvider services, ILoggerFactory loggerFactory) =>
+        new(services, services.GetRequiredService<IOptions<AgentFactoryOptions>>(),
+            services.GetRequiredService<IOptions<MicrosoftConnectorOptions>>(),
+            services.GetRequiredService<IOptions<LinkedInConnectorOptions>>(),
+            loggerFactory.CreateLogger<HealthCommandHandler>());
 
     private sealed class HealthCheckFixture : IDisposable
     {
@@ -133,6 +151,24 @@ public sealed class HealthCommandHandlerTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromException<HttpResponseMessage>(exception);
+    }
+
+    private sealed class RecordingMcpToolRegistry(IReadOnlyCollection<string> toolNames) : IMcpToolRegistry
+    {
+        internal bool DiscoveryRequested { get; private set; }
+        internal int ToolRequests { get; private set; }
+
+        public Task<McpClientTool> GetToolAsync(McpServerDefinition server, string toolName, CancellationToken cancellationToken = default)
+        {
+            ToolRequests++;
+            throw new NotSupportedException("Health checks must not invoke MCP tools.");
+        }
+
+        public Task<IReadOnlyCollection<string>> GetToolNamesAsync(McpServerDefinition server, CancellationToken cancellationToken = default)
+        {
+            DiscoveryRequested = true;
+            return Task.FromResult(toolNames);
+        }
     }
 
     private sealed class RecordingLoggerProvider : ILoggerProvider

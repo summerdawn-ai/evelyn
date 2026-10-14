@@ -8,7 +8,7 @@ using Microsoft.Extensions.AI;
 
 using OpenAI;
 
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Agents;
 
@@ -18,7 +18,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
-internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOptions> configuredProviders, IHttpClientFactory httpClientFactory,
+internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
     ILoggerFactory loggerFactory) : IDisposable
 {
     private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, httpClientFactory, loggerFactory);
@@ -78,7 +78,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Builds the provider registrations from configuration.
     /// </summary>
-    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderOptions> configuredProviders,
+    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderDefinition> configuredProviders,
         IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory)
     {
         if (configuredProviders.Count == 0)
@@ -115,7 +115,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateChatRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
@@ -124,7 +124,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
@@ -133,7 +133,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the registration for a Microsoft Foundry project provider.
     /// </summary>
-    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential(),
             new AIProjectClientOptions(AIProjectClientOptions.ServiceVersion.V1)
@@ -159,7 +159,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderOpt
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(AgentProviderOptions provider, HttpClient httpClient, ILoggerFactory loggerFactory) =>
+    private static OpenAIClient CreateOpenAIClient(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory) =>
         new(new ApiKeyCredential(provider.ApiKey),
             new OpenAIClientOptions
             {

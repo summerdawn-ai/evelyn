@@ -1,5 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
-
 namespace Summerdawn.Evelyn.Tests;
 
 public sealed class UserIdentityHelperTests
@@ -8,7 +6,7 @@ public sealed class UserIdentityHelperTests
         Options.Create(
             new UserIdentityHelperOptions
             {
-                User = new UserOptions
+                User = new UserIdentityDefinition
                 {
                     EmailAddresses =
                     [
@@ -110,7 +108,7 @@ public sealed class UserIdentityHelperTests
             Options.Create(
                 new UserIdentityHelperOptions
                 {
-                    User = new UserOptions
+                    User = new UserIdentityDefinition
                     {
                         EmailAddresses = ["bj%jarisch@%"],
                     },

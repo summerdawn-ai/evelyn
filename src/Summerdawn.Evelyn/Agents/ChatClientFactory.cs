@@ -1,14 +1,12 @@
 using Microsoft.Extensions.AI;
 
-using Summerdawn.Evelyn.Configuration;
-
 namespace Summerdawn.Evelyn.Agents;
 
 
 /// <summary>
 /// Creates runtime chat clients from configured agent types and named providers.
 /// </summary>
-public sealed class ChatClientFactory(IOptions<AgentOptions> options, IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory) : IDisposable
+public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, IOptions<AgentFactoryOptions> options) : IDisposable
 {
     private readonly IReadOnlyDictionary<AgentType, string> agentProviders = options.Value.Types
         .ToDictionary(pair => pair.Key, pair => pair.Value.Provider);

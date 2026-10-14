@@ -79,7 +79,7 @@ public sealed class ConfigurationBuilderExtensionsTests
     [Fact]
     public void AddEvelynSettings_UsesApplicationDataOnlyWithoutExplicitSettings()
     {
-        string applicationDataSettingsPath = Path.Combine(EvelynOptions.DefaultDataDirectory, "appsettings.json");
+        string applicationDataSettingsPath = Path.Combine(EvelynSection.DefaultDataDirectory, "appsettings.json");
         string explicitSettingsPath = Path.GetTempFileName();
 
         try

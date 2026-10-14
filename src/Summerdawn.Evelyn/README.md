@@ -13,7 +13,7 @@ Summerdawn.Evelyn/
 ├── Agents/                # Agent Framework integration, embedded definitions, instructions, middleware, and tool handlers
 ├── Assistant/             # Owner-facing conversational service and result model
 ├── Clients/               # External Microsoft Graph and LinkedIn DMA clients
-├── Configuration/         # EvelynOptions and related option types
+├── Configuration/         # Configuration sections and extensions
 ├── DependencyInjection/   # AddEvelynServices and related setup
 ├── Federation/            # Federation context, grants, peer validation, models, and administration service
 ├── Health/                # Connector and provider health-check extensions
@@ -128,7 +128,7 @@ Host projects reference this library for Evelyn's assistant, federation, pipelin
 
 ## Configuration
 
-Evelyn's configuration maps to the `EvelynOptions` class and is structured as follows:
+Evelyn's configuration is read through the public `EvelynSection` class at composition time. Sections live in `Configuration`; agent and credential definitions and runtime options live with their owning features. The JSON layout is structured as follows:
 
 ```jsonc
 {
@@ -213,7 +213,7 @@ Evelyn's configuration maps to the `EvelynOptions` class and is structured as fo
 }
 ```
 
-All settings live under the `Evelyn` key.
+All settings below live under the `Evelyn` key. `EvelynSection` describes the locally composed services; hosts bind `Evelyn:Remote` separately to `A2AClientOptions`.
 
 ### Configuration Reference
 

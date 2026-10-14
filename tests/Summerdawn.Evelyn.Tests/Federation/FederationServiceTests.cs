@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Federation;
 
 namespace Summerdawn.Evelyn.Tests.Federation;
@@ -146,7 +145,7 @@ public sealed class FederationServiceTests
 
     private static FederationService CreateService(AppDatabaseFixture fixture, HttpMessageHandler? handler = null) =>
         new(fixture.CreateDbContextFactory(),
-            new A2AClient(new HttpClient(handler ?? new StubHttpMessageHandler()), Options.Create(new RemoteOptions())),
+            new A2AClient(new HttpClient(handler ?? new StubHttpMessageHandler()), Options.Create(new A2AClientOptions())),
             NullLogger<FederationService>.Instance);
 
     private static StringContent CreateJsonContent(string content) =>

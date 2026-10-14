@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests;
@@ -10,7 +9,7 @@ public sealed class InteractionFilterTests
             Options.Create(
                 new UserIdentityHelperOptions
                 {
-                    User = new UserOptions
+                    User = new UserIdentityDefinition
                     {
                         EmailAddresses =
                         [

@@ -41,52 +41,52 @@ public static class ServiceCollectionExtensions
     /// <returns>The same service collection so additional services can be chained.</returns>
     public static IServiceCollection AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
-        // --- Bind Evelyn configuration once so option defaults remain the single source of truth. ---
-        var options = configuration.GetSection("Evelyn").Get<EvelynOptions>() ?? new EvelynOptions();
+        // --- Bind section-shaped configuration once, then map it to the runtime options consumed by services. ---
+        var settings = configuration.GetSection("Evelyn").Get<EvelynSection>() ?? new EvelynSection();
         services.Configure<PipelineOptions>(pipelineOptions =>
         {
-            pipelineOptions.MaxConcurrentWorkers = options.Pipeline.MaxConcurrentWorkers;
+            pipelineOptions.MaxConcurrentWorkers = settings.Pipeline.MaxConcurrentWorkers;
         });
         services.Configure<UserIdentityHelperOptions>(userIdentityOptions =>
         {
-            userIdentityOptions.User = options.User;
+            userIdentityOptions.User = settings.User;
         });
         services.Configure<LinkedInConnectorOptions>(linkedInOptions =>
         {
-            linkedInOptions.UserId = options.Connectors.LinkedIn.UserId;
-            linkedInOptions.AccessToken = options.Connectors.LinkedIn.AccessToken;
-            linkedInOptions.Filter = options.Connectors.LinkedIn.Filter;
+            linkedInOptions.UserId = settings.Connectors.LinkedIn.UserId;
+            linkedInOptions.AccessToken = settings.Connectors.LinkedIn.AccessToken;
+            linkedInOptions.Filter = settings.Connectors.LinkedIn.Filter;
         });
         services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
         {
-            microsoftOptions.UserId = options.Connectors.Microsoft.UserId;
-            microsoftOptions.Credential = options.Connectors.Microsoft.Credential;
-            microsoftOptions.Filter = options.Connectors.Microsoft.Filter;
+            microsoftOptions.UserId = settings.Connectors.Microsoft.UserId;
+            microsoftOptions.Credential = settings.Connectors.Microsoft.Credential;
+            microsoftOptions.Filter = settings.Connectors.Microsoft.Filter;
         });
         services.Configure<PipelineOrchestratorOptions>(pipelineOptions =>
         {
-            pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.UserId)
-                && !string.IsNullOrWhiteSpace(options.Connectors.Microsoft.Credential.CredentialType);
-            pipelineOptions.MicrosoftFilter = options.Connectors.Microsoft.Filter;
-            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.UserId)
-                && !string.IsNullOrWhiteSpace(options.Connectors.LinkedIn.AccessToken);
-            pipelineOptions.LinkedInFilter = options.Connectors.LinkedIn.Filter;
+            pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.UserId)
+                && !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.Credential.CredentialType);
+            pipelineOptions.MicrosoftFilter = settings.Connectors.Microsoft.Filter;
+            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.UserId)
+                && !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.AccessToken);
+            pipelineOptions.LinkedInFilter = settings.Connectors.LinkedIn.Filter;
         });
-        services.Configure<AgentOptions>(agentOptions =>
+        services.Configure<AgentFactoryOptions>(agentOptions =>
         {
-            agentOptions.Types = options.Agents.Types;
-            agentOptions.Providers = options.Agents.Providers;
-            agentOptions.McpServers = options.Agents.McpServers;
+            agentOptions.Types = settings.Agents.Types;
+            agentOptions.Providers = settings.Agents.Providers;
+            agentOptions.McpServers = settings.Agents.McpServers;
         });
 
         // --- Resolve the local database files from the configured data directory. ---
-        string dataDirectory = options.DataDirectory;
+        string dataDirectory = settings.DataDirectory;
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
         string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
-        // --- Pull the remaining runtime settings from the bound Evelyn options object. ---
-        string? linkedInAccessToken = options.Connectors.LinkedIn.AccessToken;
+        // --- Pull the remaining runtime settings from the bound Evelyn section. ---
+        string? linkedInAccessToken = settings.Connectors.LinkedIn.AccessToken;
 
         // --- Register database access. ---
         services.AddDbContextFactory<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
@@ -107,7 +107,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
 
         // Register a separate HTTP client with independent resilience for each configured provider.
-        foreach (string providerKey in options.Agents.Providers.Keys)
+        foreach (string providerKey in settings.Agents.Providers.Keys)
         {
             services.AddHttpClient($"agents-{providerKey}", client => client.Timeout = Timeout.InfiniteTimeSpan)
                 .AddResilienceHandler("provider", ConfigureProviderResilienceHandler);

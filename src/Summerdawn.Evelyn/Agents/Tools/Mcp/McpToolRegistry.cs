@@ -5,7 +5,6 @@ using System.Text.Json;
 
 using ModelContextProtocol.Client;
 
-using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 
@@ -25,35 +24,9 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
     private bool disposed;
 
     /// <inheritdoc />
-    public async Task<McpClientTool> GetToolAsync(McpServerOptions server, string toolName, CancellationToken cancellationToken = default)
+    public async Task<McpClientTool> GetToolAsync(McpServerDefinition server, string toolName, CancellationToken cancellationToken = default)
     {
-        string endpointKey = GetEndpointKey(server);
-        Lazy<Task<McpEndpoint>> endpointTask;
-        Task<McpEndpoint> initialization;
-        // Shutdown and initialization share a gate so disposal observes every started connection.
-        lock (lifetimeGate)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            endpointTask = endpoints.GetOrAdd(endpointKey,
-                _ => new Lazy<Task<McpEndpoint>>(() => ConnectAsync(server), LazyThreadSafetyMode.ExecutionAndPublication));
-            // Lazy shares one discovery task across agents requesting the same server configuration.
-            initialization = endpointTask.Value;
-        }
-
-        McpEndpoint endpoint;
-        try
-        {
-            // Cancel this caller's wait without canceling discovery shared by other agents.
-            endpoint = await initialization.WaitAsync(cancellationToken);
-        }
-        catch when (initialization.IsFaulted || initialization.IsCanceled)
-        {
-            // Retry failed or canceled discovery later; cancellation of only a caller's wait leaves shared discovery intact.
-            // Remove only this failed attempt; a newer retry for the server must remain cached.
-            endpoints.TryRemove(new KeyValuePair<string, Lazy<Task<McpEndpoint>>>(endpointKey, endpointTask));
-            throw;
-        }
-
+        var endpoint = await GetEndpointAsync(server, cancellationToken);
         if (!endpoint.Tools.TryGetValue(toolName, out var tool))
         {
             logger.LogError("MCP server {Server} does not expose configured tool {ToolName}.", endpoint.DisplayName, toolName);
@@ -62,6 +35,13 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
 
         logger.LogDebug("Resolved MCP tool {ToolName} from server {Server}.", toolName, endpoint.DisplayName);
         return tool;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyCollection<string>> GetToolNamesAsync(McpServerDefinition server, CancellationToken cancellationToken = default)
+    {
+        var endpoint = await GetEndpointAsync(server, cancellationToken);
+        return endpoint.Tools.Keys.ToArray();
     }
 
     /// <inheritdoc />
@@ -112,7 +92,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
         }
     }
 
-    private async Task<McpEndpoint> ConnectAsync(McpServerOptions server)
+    private async Task<McpEndpoint> ConnectAsync(McpServerDefinition server)
     {
         var transport = server.Type switch
         {
@@ -152,7 +132,36 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
         }
     }
 
-    private IClientTransport CreateHttpTransport(McpServerOptions server)
+    private async Task<McpEndpoint> GetEndpointAsync(McpServerDefinition server, CancellationToken cancellationToken)
+    {
+        string endpointKey = GetEndpointKey(server);
+        Lazy<Task<McpEndpoint>> endpointTask;
+        Task<McpEndpoint> initialization;
+        // Shutdown and initialization share a gate so disposal observes every started connection.
+        lock (lifetimeGate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            endpointTask = endpoints.GetOrAdd(endpointKey,
+                _ => new Lazy<Task<McpEndpoint>>(() => ConnectAsync(server), LazyThreadSafetyMode.ExecutionAndPublication));
+            // Lazy shares one discovery task across agents requesting the same server configuration.
+            initialization = endpointTask.Value;
+        }
+
+        try
+        {
+            // Cancel this caller's wait without canceling discovery shared by other agents.
+            return await initialization.WaitAsync(cancellationToken);
+        }
+        catch when (initialization.IsFaulted || initialization.IsCanceled)
+        {
+            // Retry failed or canceled discovery later; cancellation of only a caller's wait leaves shared discovery intact.
+            // Remove only this failed attempt; a newer retry for the server must remain cached.
+            endpoints.TryRemove(new KeyValuePair<string, Lazy<Task<McpEndpoint>>>(endpointKey, endpointTask));
+            throw;
+        }
+    }
+
+    private IClientTransport CreateHttpTransport(McpServerDefinition server)
     {
         if (!Uri.TryCreate(server.Url, UriKind.Absolute, out var endpointUri) ||
             (endpointUri.Scheme != Uri.UriSchemeHttp && endpointUri.Scheme != Uri.UriSchemeHttps))
@@ -164,7 +173,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
             httpClientFactory.CreateClient("mcp"), ownsHttpClient: true);
     }
 
-    private static IClientTransport CreateStdioTransport(McpServerOptions server)
+    private static IClientTransport CreateStdioTransport(McpServerDefinition server)
     {
         if (string.IsNullOrWhiteSpace(server.Command))
         {
@@ -187,7 +196,7 @@ public sealed class McpToolRegistry(IHttpClientFactory httpClientFactory, ILogge
         });
     }
 
-    private static string GetEndpointKey(McpServerOptions server)
+    private static string GetEndpointKey(McpServerDefinition server)
     {
         if (server.Type == McpServerType.Http)
         {

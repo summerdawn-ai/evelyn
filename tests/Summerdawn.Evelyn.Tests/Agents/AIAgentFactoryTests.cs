@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
-using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
 
@@ -103,16 +102,16 @@ public sealed class AIAgentFactoryTests
     }
 
     private static ChatClientFactory CreateClientFactory(IServiceProvider services) =>
-        new(CreateOptions("tool_a"), services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance);
+        new(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, CreateOptions("tool_a"));
 
-    private static IOptions<AgentOptions> CreateOptions(string toolName) => Options.Create(new AgentOptions
+    private static IOptions<AgentFactoryOptions> CreateOptions(string toolName) => Options.Create(new AgentFactoryOptions
     {
-        Types = new Dictionary<AgentType, AgentTypeConfig> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
-        Providers = new Dictionary<string, AgentProviderOptions>
+        Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
+        Providers = new Dictionary<string, AgentProviderDefinition>
         {
             ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", ApiKey = "test-key" },
         },
-        McpServers = new Dictionary<string, McpServerOptions>
+        McpServers = new Dictionary<string, McpServerDefinition>
         {
             ["test"] = new() { Url = "https://mcp.invalid/mcp", Tools = [toolName], Agents = [AgentType.Pipeline] },
         },

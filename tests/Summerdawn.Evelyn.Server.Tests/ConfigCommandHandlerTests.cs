@@ -4,7 +4,8 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Agents.Tools;
+using Summerdawn.Evelyn.Security;
 using Summerdawn.Evelyn.Server.Commands;
 
 namespace Summerdawn.Evelyn.Server.Tests;

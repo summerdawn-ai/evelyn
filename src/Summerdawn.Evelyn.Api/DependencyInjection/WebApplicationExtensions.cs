@@ -4,11 +4,12 @@ using A2A.AspNetCore;
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.Middleware;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Federation;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Api.DependencyInjection;
 
@@ -37,7 +38,7 @@ public static class WebApplicationExtensions
     /// <returns>The same application so additional endpoints can be chained.</returns>
     public static WebApplication MapEvelynApi(this WebApplication app)
     {
-        bool userAuthenticationEnabled = app.Configuration.GetSection("Authentication").Get<AuthenticationOptions>()?.Mode == AuthenticationMode.ApiKey;
+        bool userAuthenticationEnabled = app.Configuration.GetSection("Authentication").Get<AuthenticationSection>()?.Mode == AuthenticationMode.ApiKey;
 
         // Enable authentication, authorization, and rate limiting.
         app.UseCors();

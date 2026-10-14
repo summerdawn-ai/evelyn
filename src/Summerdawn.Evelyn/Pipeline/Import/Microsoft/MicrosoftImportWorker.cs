@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Import;

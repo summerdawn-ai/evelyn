@@ -1,7 +1,7 @@
 using DotMake.CommandLine;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Agents.Tools;
 
 namespace Summerdawn.Evelyn.Server.Commands;
 

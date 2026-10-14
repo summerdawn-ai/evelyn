@@ -1,4 +1,3 @@
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -11,7 +10,7 @@ public sealed class InteractionPromptBuilderTests
         Options.Create(
             new UserIdentityHelperOptions
             {
-                User = new UserOptions
+                User = new UserIdentityDefinition
                 {
                     EmailAddresses = ["maverick@elemental.ch"],
                     Names = ["Bjorn Jarisch"],

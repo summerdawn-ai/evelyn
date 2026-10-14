@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Health;
 
 namespace Summerdawn.Evelyn.Server.Commands;
@@ -11,44 +10,73 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// <summary>
 /// Handles live health checks for configured Evelyn integrations.
 /// </summary>
-internal sealed class HealthCommandHandler(IServiceProvider services, IConfiguration configuration, ILogger<HealthCommandHandler> logger)
+internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<AgentFactoryOptions> agentOptions,
+    IOptions<MicrosoftConnectorOptions> microsoftOptions, IOptions<LinkedInConnectorOptions> linkedInOptions,
+    ILogger<HealthCommandHandler> logger)
 {
     /// <summary>
     /// Checks every configured provider, MCP server, and connector.
     /// </summary>
-    internal async Task CheckAllAsync(CancellationToken cancellationToken)
+    internal async Task<int> CheckAllAsync(CancellationToken cancellationToken)
     {
-        foreach (var provider in configuration.GetSection("Evelyn:Agents:Providers").GetChildren())
+        var settings = agentOptions.Value;
+        int exitCode = 0;
+        foreach (string providerName in settings.Providers.Keys)
         {
-            await CheckAsync($"provider {provider.Key}", () => CheckProviderCoreAsync(provider.Key, cancellationToken), cancellationToken);
+            exitCode |= await CheckAsync($"provider {providerName}", () => CheckProviderCoreAsync(providerName, cancellationToken), cancellationToken);
         }
 
-        foreach (var server in configuration.GetSection("Evelyn:Agents:McpServers").GetChildren())
+        foreach (string serverName in settings.McpServers.Keys)
         {
-            await CheckAsync($"MCP server {server.Key}", () => CheckMcpServerAsync(server.Key, cancellationToken), cancellationToken);
+            exitCode |= await CheckAsync($"MCP server {serverName}", () => CheckMcpServerCoreAsync(serverName, cancellationToken), cancellationToken);
         }
 
-        await CheckConfiguredConnectorAsync("Microsoft", cancellationToken);
-        await CheckConfiguredConnectorAsync("LinkedIn", cancellationToken);
+        bool hasConfiguredConnector = false;
+        if (IsMicrosoftConfigured(microsoftOptions.Value))
+        {
+            hasConfiguredConnector = true;
+            exitCode |= await CheckAsync("connector Microsoft", () => CheckMicrosoftAsync(cancellationToken), cancellationToken);
+        }
+        else
+        {
+            logger.LogWarning("Connector {ConnectorName} is not configured.", "Microsoft");
+        }
+
+        if (IsLinkedInConfigured(linkedInOptions.Value))
+        {
+            hasConfiguredConnector = true;
+            exitCode |= await CheckAsync("connector LinkedIn", () => CheckLinkedInAsync(cancellationToken), cancellationToken);
+        }
+        else
+        {
+            logger.LogWarning("Connector {ConnectorName} is not configured.", "LinkedIn");
+        }
+
+        if (!hasConfiguredConnector)
+        {
+            logger.LogError("No source connectors are configured.");
+            exitCode = 1;
+        }
+
+        return exitCode;
     }
 
     /// <summary>
     /// Checks one named provider through every configured agent that uses it.
     /// </summary>
-    internal Task CheckProviderAsync(string providerName, CancellationToken cancellationToken) =>
+    internal Task<int> CheckProviderAsync(string providerName, CancellationToken cancellationToken) =>
         CheckAsync($"provider {providerName}", () => CheckProviderCoreAsync(providerName, cancellationToken), cancellationToken);
 
     private async Task CheckProviderCoreAsync(string providerName, CancellationToken cancellationToken)
     {
-        if (!configuration.GetSection($"Evelyn:Agents:Providers:{providerName}").Exists())
+        var settings = agentOptions.Value;
+        if (!settings.Providers.ContainsKey(providerName))
         {
             throw new InvalidOperationException($"The provider '{providerName}' is not configured.");
         }
 
         var factory = services.GetRequiredService<ChatClientFactory>();
-        var agentOptions = configuration.GetSection("Evelyn:Agents").Get<AgentOptions>()
-            ?? throw new InvalidOperationException("Agent configuration is missing.");
-        var agentTypes = agentOptions.Types
+        var agentTypes = settings.Types
             .Where(pair => string.Equals(pair.Value.Provider, providerName, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         if (agentTypes.Length == 0)
@@ -67,15 +95,26 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// <summary>
     /// Verifies fresh MCP discovery without invoking external information-gathering tools.
     /// </summary>
-    internal async Task CheckMcpServerAsync(string name, CancellationToken cancellationToken)
+    internal Task<int> CheckMcpServerAsync(string name, CancellationToken cancellationToken) =>
+        CheckAsync($"MCP server {name}", () => CheckMcpServerCoreAsync(name, cancellationToken), cancellationToken);
+
+    private async Task CheckMcpServerCoreAsync(string name, CancellationToken cancellationToken)
     {
-        var server = configuration.GetSection($"Evelyn:Agents:McpServers:{name}").Get<McpServerOptions>()
-            ?? throw new InvalidOperationException($"MCP server '{name}' is not configured.");
-        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(),
-            services.GetRequiredService<ILogger<McpToolRegistry>>());
+        var servers = agentOptions.Value.McpServers;
+        if (!servers.TryGetValue(name, out var server))
+        {
+            throw new InvalidOperationException($"MCP server '{name}' is not configured.");
+        }
+
+        var registry = services.GetRequiredService<IMcpToolRegistry>();
+        var availableTools = await registry.GetToolNamesAsync(server, cancellationToken);
+        var availableToolNames = new HashSet<string>(availableTools, StringComparer.Ordinal);
         foreach (string toolName in server.Tools)
         {
-            await registry.GetToolAsync(server, toolName, cancellationToken);
+            if (!availableToolNames.Contains(toolName))
+            {
+                throw new InvalidOperationException($"MCP server '{name}' does not expose configured tool '{toolName}'.");
+            }
         }
 
         logger.LogInformation("MCP server {ServerName} is healthy.", name);
@@ -84,14 +123,12 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// <summary>
     /// Checks one configured agent.
     /// </summary>
-    internal Task CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken) =>
+    internal Task<int> CheckAgentAsync(AgentType agentType, CancellationToken cancellationToken) =>
         CheckAsync($"agent {agentType}", () => CheckAgentCoreAsync(agentType, cancellationToken), cancellationToken);
 
     private async Task CheckAgentCoreAsync(AgentType agentType, CancellationToken cancellationToken)
     {
-        var agentOptions = configuration.GetSection("Evelyn:Agents").Get<AgentOptions>()
-            ?? throw new InvalidOperationException("Agent configuration is missing.");
-        if (!agentOptions.Types.TryGetValue(agentType, out var typeConfig))
+        if (!agentOptions.Value.Types.TryGetValue(agentType, out var typeConfig))
         {
             throw new ArgumentException($"No agent type defined for key '{agentType}'.", nameof(agentType));
         }
@@ -104,33 +141,10 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// <summary>
     /// Checks one connector identified by its command-line name.
     /// </summary>
-    internal Task CheckConnectorAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
+    internal Task<int> CheckConnectorAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
     {
         "microsoft" => CheckAsync($"connector {connectorName}", () => CheckMicrosoftAsync(cancellationToken), cancellationToken),
         "linkedin" => CheckAsync($"connector {connectorName}", () => CheckLinkedInAsync(cancellationToken), cancellationToken),
-        _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
-    };
-
-    /// <summary>
-    /// Checks a connector when it is configured.
-    /// </summary>
-    private async Task CheckConfiguredConnectorAsync(string connectorName, CancellationToken cancellationToken)
-    {
-        var connector = configuration.GetSection($"Evelyn:Connectors:{connectorName}");
-        if (!connector.Exists()
-            || (connectorName == "Microsoft" && string.IsNullOrWhiteSpace(connector["UserId"])))
-        {
-            logger.LogInformation("Connector {ConnectorName} is not configured.", connectorName);
-            return;
-        }
-
-        await CheckAsync($"connector {connectorName}", () => CheckConnectorCoreAsync(connectorName, cancellationToken), cancellationToken);
-    }
-
-    private Task CheckConnectorCoreAsync(string connectorName, CancellationToken cancellationToken) => connectorName.ToLowerInvariant() switch
-    {
-        "microsoft" => CheckMicrosoftAsync(cancellationToken),
-        "linkedin" => CheckLinkedInAsync(cancellationToken),
         _ => throw new ArgumentException($"Unsupported connector '{connectorName}'. Supported connectors are Microsoft and LinkedIn.", nameof(connectorName)),
     };
 
@@ -139,7 +153,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// </summary>
     private async Task CheckMicrosoftAsync(CancellationToken cancellationToken)
     {
-        var options = services.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
+        var options = microsoftOptions.Value;
         if (string.IsNullOrWhiteSpace(options.UserId))
         {
             throw new InvalidOperationException("The Microsoft connector is missing its user ID.");
@@ -154,7 +168,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
     /// </summary>
     private async Task CheckLinkedInAsync(CancellationToken cancellationToken)
     {
-        var options = services.GetRequiredService<IOptions<LinkedInConnectorOptions>>().Value;
+        var options = linkedInOptions.Value;
         if (string.IsNullOrWhiteSpace(options.AccessToken))
         {
             throw new InvalidOperationException("The LinkedIn connector is missing its access token.");
@@ -164,14 +178,21 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
         logger.LogInformation("Connector LinkedIn is healthy.");
     }
 
+    private static bool IsMicrosoftConfigured(MicrosoftConnectorOptions options) =>
+        !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.Credential.CredentialType);
+
+    private static bool IsLinkedInConfigured(LinkedInConnectorOptions options) =>
+        !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.AccessToken);
+
     /// <summary>
     /// Records a health-check failure while allowing remaining checks to run.
     /// </summary>
-    private async Task CheckAsync(string name, Func<Task> check, CancellationToken cancellationToken)
+    private async Task<int> CheckAsync(string name, Func<Task> check, CancellationToken cancellationToken)
     {
         try
         {
             await check();
+            return 0;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -179,7 +200,8 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IConfigura
         }
         catch (Exception exception)
         {
-            logger.LogError("Health check for {HealthCheckName} failed: {FailureReason}", name, exception.Message);
+            logger.LogError(exception, "Health check for {HealthCheckName} failed. {FailureReason}", name, exception.Message);
+            return 1;
         }
     }
 }

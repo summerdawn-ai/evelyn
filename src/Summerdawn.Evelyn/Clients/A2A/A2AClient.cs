@@ -1,27 +1,26 @@
 using System.Text.Json;
 
-using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Federation;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
 /// Sends non-streaming questions to A2A endpoints.
 /// </summary>
-public sealed class A2AClient(HttpClient httpClient, IOptions<RemoteOptions> remoteOptions)
+public sealed class A2AClient(HttpClient httpClient, IOptions<A2AClientOptions> options)
 {
     /// <summary>
     /// Sends a question to the configured remote Evelyn A2A endpoint.
     /// </summary>
     public Task<A2AAskResult> AskAsync(string question, string? conversationId, CancellationToken cancellationToken)
     {
-        var options = remoteOptions.Value;
-        string endpointUrl = RequireConfiguredEndpoint(options.Endpoint);
-        string? apiKey = options.Authentication.Mode switch
+        string endpointUrl = RequireConfiguredEndpoint(options.Value.Endpoint);
+        string? apiKey = options.Value.Authentication.Mode switch
         {
             AuthenticationMode.None => null,
-            AuthenticationMode.ApiKey => RequireApiKey(options.Authentication.ApiKey),
-            _ => throw new InvalidOperationException($"Unsupported Evelyn remote authentication mode '{options.Authentication.Mode}'."),
+            AuthenticationMode.ApiKey => RequireApiKey(options.Value.Authentication.ApiKey),
+            _ => throw new InvalidOperationException($"Unsupported Evelyn remote authentication mode '{options.Value.Authentication.Mode}'."),
         };
 
         return AskAsync(endpointUrl, apiKey, question, conversationId, cancellationToken);

@@ -65,11 +65,14 @@ Summerdawn.Evelyn.Server/
    ```bash
    evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
    ```
-6. Verify your configuration:
+6. Verify your configuration before starting Evelyn:
 
    ```bash
    evelyn health
    ```
+
+   If you use explicit settings files or command options, pass the same values to `health` and the command you start next.
+
 7. Start Evelyn:
 
    ```bash
@@ -97,7 +100,7 @@ Download the platform-specific, self-contained binary for your operating system 
 
 You can use the following sample [Docker Compose](https://docs.docker.com/compose/) files to run Evelyn in Docker.
 
-They assume that the Evelyn binary is in `./bin` and data files in `./data` in the Docker Compose project folder, and require you to have Evelyn initialized and configured beforehand.
+They assume that the Evelyn binary is in `./bin` and data files in `./data` in the Docker Compose project folder, and require you to have Evelyn initialized and configured beforehand. A one-shot health service runs with the same settings as Evelyn; the long-running service starts only after that preflight succeeds.
 
 #### Evelyn without Cloudflared
 
@@ -105,6 +108,19 @@ They assume that the Evelyn binary is in `./bin` and data files in `./data` in t
 name: evelyn
 
 services:
+  evelyn-health:
+    image: mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
+    platform: linux/amd64
+    restart: "no"
+    network_mode: host
+    entrypoint: ["/evelyn/bin/evelyn"]
+    command: ["health", "--settings", "/evelyn/data/appsettings.json"]
+    environment:
+      Evelyn__DataDirectory: /evelyn/data
+    volumes:
+      - ./bin:/evelyn/bin:ro
+      - ./data:/evelyn/data
+
   evelyn:
     image: mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
     platform: linux/amd64
@@ -114,6 +130,9 @@ services:
     network_mode: host
     entrypoint: ["/evelyn/bin/evelyn"]
     command: ["run", "--port", "5002", "--settings", "/evelyn/data/appsettings.json"]
+    depends_on:
+      evelyn-health:
+        condition: service_completed_successfully
     environment:
       Evelyn__DataDirectory: /evelyn/data
     volumes:
@@ -127,6 +146,18 @@ services:
 name: evelyn
 
 services:
+  evelyn-health:
+    image: mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
+    platform: linux/amd64
+    restart: "no"
+    entrypoint: ["/evelyn/bin/evelyn"]
+    command: ["health", "--settings", "/evelyn/data/appsettings.json"]
+    environment:
+      Evelyn__DataDirectory: /evelyn/data
+    volumes:
+      - ./bin:/evelyn/bin:ro
+      - ./data:/evelyn/data
+
   evelyn:
     image: mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
     platform: linux/amd64
@@ -135,6 +166,9 @@ services:
     restart: unless-stopped
     entrypoint: ["/evelyn/bin/evelyn"]
     command: ["run", "--port", "5002", "--settings", "/evelyn/data/appsettings.json"]
+    depends_on:
+      evelyn-health:
+        condition: service_completed_successfully
     environment:
       Evelyn__DataDirectory: /evelyn/data
     volumes:
@@ -338,9 +372,9 @@ evelyn health agent pipeline
 evelyn health mcp LinkedInProfileLoader
 ```
 
-All health checks open a fresh connection. MCP health checks discover all selected tools without invoking a lookup.
+Health checks verify each target without importing or changing data. MCP checks verify server reachability and selected-tool availability without calling tools.
 
-Missing optional connectors are reported as not configured during aggregate health checks. A named health check fails when its target is absent, incomplete, or cannot authenticate.
+Missing optional connectors are reported as warnings during aggregate health checks. Aggregate health returns a failure exit code if any configured check fails or if neither source connector is configured. A named health check fails when its target is absent, incomplete, or cannot authenticate.
 
 ### Pipeline
 

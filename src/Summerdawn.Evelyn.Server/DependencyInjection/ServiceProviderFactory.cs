@@ -47,7 +47,7 @@ internal static class ServiceProviderFactory
         if (features.HasFlag(Features.A2A))
         {
             // Register A2A HTTP client.
-            builder.Services.Configure<RemoteOptions>(builder.Configuration.GetSection("Evelyn:Remote"));
+            builder.Services.Configure<A2AClientOptions>(builder.Configuration.GetSection("Evelyn:Remote"));
             builder.Services.AddHttpClient<A2AClient>();
 
             // Register command handler.

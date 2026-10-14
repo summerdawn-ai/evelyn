@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Configuration;
+namespace Summerdawn.Evelyn.Agents.Tools;
 
 /// <summary>
 /// Specifies the transport used to connect to an external MCP server.
