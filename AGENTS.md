@@ -21,7 +21,6 @@
 - DO start small and compose. A type should own one primary responsibility and one main reason to change. Prefer extracting collaborators early instead of letting orchestration, transport, mapping, formatting, validation, and persistence logic accumulate in one type.
 - DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
 - DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
-- DO make types and members `internal` by default. Use `public` only for a deliberate supported API, a cross-assembly contract, an extension point, or a surface required by a framework or executable entry point; a public repository does not make every implementation type part of its API.
 - DO model configuration read and consumed only during dependency-injection composition as configuration sections/shapes, not runtime options. Name injected settings `*Options`, register them through the Options pattern, and keep them with the owning feature; if the same data needs both roles, use separate types rather than making one model ambiguously serve both.
 
 ## Documentation
@@ -51,7 +50,7 @@ Read the instructions in these files if, based on the description, they are rele
 | --- | --- | --- |
 | [.github/instructions/csharp-style.instructions.md](.github/instructions/csharp-style.instructions.md) | Use when writing or editing C# code and C# style guidance matters. | `**/*.cs` |
 | [.github/instructions/csharp-comments.instructions.md](.github/instructions/csharp-comments.instructions.md) | Use when writing or editing C# code and XML documentation or inline comments matter. | `**/*.cs` |
-| [.github/instructions/csharp-files.instructions.md](.github/instructions/csharp-files.instructions.md) | Use when creating, moving, renaming, or refactoring C# types and folders. | `**/*.cs` |
+| [.github/instructions/csharp-types.instructions.md](.github/instructions/csharp-types.instructions.md) | Use when creating, moving, renaming, or refactoring C# types, files, and folders, or deciding member visibility. | `**/*.cs` |
 | [.github/instructions/dependency-injection.instructions.md](.github/instructions/dependency-injection.instructions.md) | Use when composing services, registering dependencies, or wiring configuration in C# code. | `**/*.cs` |
 | [.github/instructions/logging.instructions.md](.github/instructions/logging.instructions.md) | Use when adding or adjusting logging in code. | - |
 | [.github/instructions/tests.instructions.md](.github/instructions/tests.instructions.md) | Use when writing or changing automated tests. | `tests/**/*.cs` |
