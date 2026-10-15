@@ -61,12 +61,12 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync(ConfigSettings, async path =>
         {
-            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "lookup_contact", "web_search");
+            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "Lookup_Contact", "web_search");
 
             Assert.Equal(0, exitCode);
             Assert.Empty(error);
             var settings = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
-            AssertJsonEqual("""["lookup_contact","web_search"]""",
+            AssertJsonEqual("""["Lookup_Contact","web_search"]""",
                 settings["Evelyn"]!["Agents"]!["Types"]!["Interactive"]!["AllowedTools"]!.ToJsonString());
         });
     }

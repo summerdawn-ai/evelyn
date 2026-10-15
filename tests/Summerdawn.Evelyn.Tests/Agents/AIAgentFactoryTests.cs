@@ -34,6 +34,38 @@ public sealed class AIAgentFactoryTests
     }
 
     [Fact]
+    public async Task CreateAsync_McpToolSelection_IsCaseSensitive()
+    {
+        using var handler = new McpHandler { Available = true };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_a", ["TOOL_A"]));
+
+        var agent = await factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+
+        Assert.NotNull(agent);
+        Assert.Equal(0, handler.Requests);
+    }
+
+    [Fact]
+    public async Task CreateAsync_UsesMcpToolsSelectedWhenFactoryWasConstructed()
+    {
+        using var handler = new McpHandler { Available = true };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var options = CreateOptions("tool_a");
+        var factory = new AIAgentFactory(clientFactory, registry, options);
+        options.Value.Types[AgentType.Pipeline].AllowedTools = [];
+
+        var agent = await factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+
+        Assert.NotNull(agent);
+        Assert.True(handler.Requests > 0);
+    }
+
+    [Fact]
     public async Task CreateAsync_AgentDoesNotAllowMcpTools_SkipsDiscovery()
     {
         using var handler = new McpHandler { Available = true };

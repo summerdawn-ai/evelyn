@@ -56,6 +56,9 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
     // Loaded once from the embedded agents.json at class initialization.
     internal static readonly IReadOnlyDictionary<string, AgentConfig> AgentConfigs = LoadAgentConfigs();
 
+    private readonly IReadOnlyDictionary<AgentType, (McpServerDefinition Server, string ToolName)[]> allowedMcpToolsByType =
+        BuildAllowedMcpTools(agentOptions.Value);
+
     /// <inheritdoc/>
     public async Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
@@ -82,18 +85,15 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
         var typeConfig = agentOptions.Value.Types[config.Type];
         if (config.AllowMcpTools)
         {
-            foreach (var server in agentOptions.Value.McpServers.Values)
+            foreach (var (server, toolName) in allowedMcpToolsByType[config.Type])
             {
-                foreach (string toolName in server.Tools.Where(typeConfig.AllowedTools.Contains))
+                var tool = await mcpToolRegistry.GetToolAsync(server, toolName, cancellationToken);
+                if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
                 {
-                    var tool = await mcpToolRegistry.GetToolAsync(server, toolName, cancellationToken);
-                    if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
-                    {
-                        throw new InvalidOperationException($"Agent '{key}' has more than one tool named '{tool.Name}'.");
-                    }
-
-                    tools.Add(tool);
+                    throw new InvalidOperationException($"Agent '{key}' has more than one tool named '{tool.Name}'.");
                 }
+
+                tools.Add(tool);
             }
         }
 
@@ -165,6 +165,15 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
 
         throw new InvalidOperationException($"Agent '{config.Key}' must specify either 'Instructions' or 'InstructionsFile' in agents.json.");
     }
+
+    private static IReadOnlyDictionary<AgentType, (McpServerDefinition Server, string ToolName)[]> BuildAllowedMcpTools(AgentFactoryOptions options) =>
+        options.Types.ToDictionary(
+            type => type.Key,
+            type => options.McpServers.Values
+                .SelectMany(server => server.Tools
+                    .Where(toolName => type.Value.AllowedTools.Contains(toolName, StringComparer.Ordinal))
+                    .Select(toolName => (Server: server, ToolName: toolName)))
+                .ToArray());
 
     private static IReadOnlyDictionary<string, AgentConfig> LoadAgentConfigs()
     {
