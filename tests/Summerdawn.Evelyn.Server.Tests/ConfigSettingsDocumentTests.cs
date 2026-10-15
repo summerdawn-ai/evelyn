@@ -26,7 +26,7 @@ public sealed class ConfigSettingsDocumentTests
 
         var exception = Assert.Throws<CommandValidationException>(() => document.Add(new JsonObject(), "Providers", "Existing"));
 
-        Assert.Equal("Argument 'Existing' not valid. Exists already.", exception.Message);
+        Assert.Equal("Argument 'Existing' is invalid. Exists already.", exception.Message);
         Assert.True(JsonNode.DeepEquals(before, root));
     }
 

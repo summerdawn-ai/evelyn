@@ -491,12 +491,12 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             int separator = value.IndexOf('=');
             if (separator <= 0 || string.IsNullOrWhiteSpace(value[..separator]) || (!allowEmpty && separator == value.Length - 1))
             {
-                throw new CommandValidationException($"--{option} entries must use KEY=VALUE format.");
+                throw new CommandValidationException($"Option '--{option}' is invalid. Entries must use KEY=VALUE format.");
             }
 
             if (!result.TryAdd(value[..separator], value[(separator + 1)..]))
             {
-                throw new CommandValidationException($"--{option} contains duplicate key '{value[..separator]}'.");
+                throw new CommandValidationException($"Option '--{option}' is invalid. Duplicate key '{value[..separator]}'.");
             }
         }
 
@@ -517,7 +517,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 case "tenantid": result.TenantId = value; break;
                 case "clientid": result.ClientId = value; break;
                 case "clientsecret": result.ClientSecret = value; break;
-                default: throw new CommandValidationException($"Unknown credential property '{key}'.");
+                default: throw new CommandValidationException($"Option '--credential' is invalid. Unknown property '{key}'.");
             }
         }
 
@@ -541,7 +541,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         }
         catch (FormatException)
         {
-            throw new CommandValidationException("Specify a positive ISO 8601 duration or a timestamp with a time-zone offset for --interaction-max-age.");
+            throw new CommandValidationException("Option '--interaction-max-age' is invalid. Specify a positive ISO 8601 duration or a timestamp with a time-zone offset.");
         }
     }
 
