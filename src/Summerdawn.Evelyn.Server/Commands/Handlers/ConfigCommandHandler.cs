@@ -123,10 +123,10 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Adds a persisted agent role.
     /// </summary>
     internal Task AddAgentAsync(string path, AgentType type, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput,
-        CancellationToken cancellationToken) => MutateAsync(path, document =>
+        string[] tools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var agent = new AgentTypeDefinition();
-        AddOrUpdateAgent(agent, provider, model, reasoningEffort, false, reasoningOutput, false);
+        AddOrUpdateAgent(agent, provider, model, reasoningEffort, false, reasoningOutput, false, tools, false);
         document.Add(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
 
@@ -134,10 +134,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Updates an agent role and optionally removes its reasoning overrides.
     /// </summary>
     internal Task UpdateAgentAsync(string path, AgentType type, string? provider, string? model,
-        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, CancellationToken cancellationToken) => MutateAsync(path, document =>
+        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, string[] allowedTools, bool clearAllowedTools,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var agent = document.Read<AgentTypeDefinition>(required: true, "Evelyn", "Agents", "Types", type.ToString());
-        AddOrUpdateAgent(agent, provider, model, reasoningEffort, clearReasoningEffort, reasoningOutput, clearReasoningOutput);
+        AddOrUpdateAgent(agent, provider, model, reasoningEffort, clearReasoningEffort, reasoningOutput, clearReasoningOutput, allowedTools, clearAllowedTools);
         document.Update(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
 
@@ -145,13 +146,14 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Applies supplied agent settings and explicit reasoning clears, retaining omitted values.
     /// </summary>
     private static void AddOrUpdateAgent(AgentTypeDefinition agent, string? provider, string? model,
-        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput)
+        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, string[] allowedTools, bool clearAllowedTools)
     {
         // Omitted hints keep the stored values; clear flags restore the inherited provider behavior.
         agent.Provider = provider ?? agent.Provider;
         agent.Model = model ?? agent.Model;
         agent.ReasoningEffort = clearReasoningEffort ? null : reasoningEffort ?? agent.ReasoningEffort;
         agent.ReasoningOutput = clearReasoningOutput ? null : reasoningOutput ?? agent.ReasoningOutput;
+        agent.AllowedTools = clearAllowedTools ? [] : allowedTools.Length > 0 ? allowedTools : agent.AllowedTools;
     }
 
     /// <summary>
@@ -353,13 +355,13 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     #region MCP
 
     /// <summary>
-    /// Lists external MCP servers with secrets redacted.
+    /// Lists configured MCP servers with secrets redacted.
     /// </summary>
     internal Task ListMcpServersAsync(string path, CancellationToken cancellationToken) =>
         ShowAsync(path, ["Evelyn", "Agents", "McpServers"], cancellationToken);
 
     /// <summary>
-    /// Shows one external MCP server with secrets redacted.
+    /// Shows one configured MCP server with secrets redacted.
     /// </summary>
     internal Task ShowMcpServerAsync(string path, string name, CancellationToken cancellationToken) =>
         ShowAsync(path, ["Evelyn", "Agents", "McpServers", name], cancellationToken);
@@ -368,11 +370,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Validates supplied MCP options before adding a complete server entry.
     /// </summary>
     internal Task AddMcpServerAsync(string path, string name, McpServerType type, string? url, string? command, string[] args, string[] env,
-        string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
+        string[] tools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         ValidateMcpServer(server: null, type, url, command, args, false, env, false);
         var server = new McpServerDefinition();
-        AddOrUpdateMcpServer(server, type, url, command, args, false, env, false, tools, agents);
+        AddOrUpdateMcpServer(server, type, url, command, args, false, env, false, tools);
         document.Add(server, "Evelyn", "Agents", "McpServers", name);
     }, cancellationToken);
 
@@ -380,11 +382,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Uses the stored transport and required values to validate an update before changing the entry.
     /// </summary>
     internal Task UpdateMcpServerAsync(string path, string name, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
-        string[] env, bool clearEnv, string[] tools, AgentType[] agents, CancellationToken cancellationToken) => MutateAsync(path, document =>
+        string[] env, bool clearEnv, string[] tools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var server = document.Read<McpServerDefinition>(required: true, "Evelyn", "Agents", "McpServers", name);
         ValidateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv);
-        AddOrUpdateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv, tools, agents);
+        AddOrUpdateMcpServer(server, type, url, command, args, clearArgs, env, clearEnv, tools);
         document.Update(server, "Evelyn", "Agents", "McpServers", name);
     }, cancellationToken);
 
@@ -416,7 +418,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Applies validated supplied values, retaining omissions and removing settings for the other transport.
     /// </summary>
     private static void AddOrUpdateMcpServer(McpServerDefinition server, McpServerType? type, string? url, string? command, string[] args, bool clearArgs,
-        string[] env, bool clearEnv, string[] tools, AgentType[] agents)
+        string[] env, bool clearEnv, string[] tools)
     {
         // Parse before mutation so malformed environment entries cannot partially change the candidate.
         var environment = env.Length > 0 ? KeyValues(env, "env", true) : null;
@@ -443,7 +445,6 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         server.Args = clearArgs ? [] : args.Length > 0 ? args : server.Args;
         server.Env = clearEnv ? new(StringComparer.OrdinalIgnoreCase) : environment ?? server.Env;
         server.Tools = tools.Length > 0 ? tools : server.Tools;
-        server.Agents = agents.Length > 0 ? agents : server.Agents;
     }
 
     /// <summary>

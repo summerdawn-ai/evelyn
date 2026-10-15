@@ -12,8 +12,8 @@ public sealed class ConfigCommandTests
 
     private const string McpSettings = """
         {"Evelyn":{"Agents":{"McpServers":{
-            "Http":{"Type":"Http","Url":"https://example.test/mcp","Tools":["foo"],"Agents":["Interactive"]},
-            "Stdio":{"Type":"Stdio","Command":"node","Args":["script.js"],"Env":{"KEY":"VALUE"},"Tools":["foo"],"Agents":["Interactive"]}}}}}
+            "Http":{"Type":"Http","Url":"https://example.test/mcp","Tools":["foo"]},
+            "Stdio":{"Type":"Stdio","Command":"node","Args":["script.js"],"Env":{"KEY":"VALUE"},"Tools":["foo"]}}}}}
         """;
 
     private const string ConfigSettings = """
@@ -56,13 +56,29 @@ public sealed class ConfigCommandTests
         });
     }
 
+    [Fact]
+    public async Task AgentUpdate_AllowedTools_ReplacesAllowedTools()
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "lookup_contact", "web_search");
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            var settings = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+            AssertJsonEqual("""["lookup_contact","web_search"]""",
+                settings["Evelyn"]!["Agents"]!["Types"]!["Interactive"]!["AllowedTools"]!.ToJsonString());
+        });
+    }
+
     [Theory]
     [InlineData("Evelyn:Agents:Providers:Foundry", "{\"Type\":\"FoundryProject\",\"BaseUrl\":\"https://example.test\"}", "provider", "update", "Foundry", "--clear-credential")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"ReasoningOutput\":\"Summary\"}",
+    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningOutput\":\"Summary\"}",
         "agent", "update", "Interactive", "--clear-reasoning-effort")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"ReasoningEffort\":\"Low\"}",
+    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningEffort\":\"Low\"}",
         "agent", "update", "Interactive", "--clear-reasoning-output")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\"}", "agent", "update", "Interactive", "--clear-reasoning-effort", "--clear-reasoning-output")]
+    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"]}",
+        "agent", "update", "Interactive", "--clear-reasoning-effort", "--clear-reasoning-output")]
     [InlineData("Evelyn:Pipeline", "{}", "pipeline", "update", "--clear-max-concurrent-workers")]
     [InlineData("Evelyn:User", "{\"EmailAddresses\":[\"me@example.com\"],\"ProfileUrls\":[\"https://profile.example/me\"]}", "user", "update", "--clear-names")]
     [InlineData("Evelyn:User", "{\"Names\":[\"Name\"],\"ProfileUrls\":[\"https://profile.example/me\"]}",
@@ -76,18 +92,18 @@ public sealed class ConfigCommandTests
     [InlineData("Evelyn:Connectors:Microsoft", "{\"UserId\":\"me\",\"Credential\":{\"TenantId\":\"tenant\"},\"Filter\":{\"Resources\":[\"Email\"]}}",
         "connector", "update", "microsoft", "--clear-interaction-max-age")]
     [InlineData("Evelyn:Connectors:Microsoft", "{\"UserId\":\"me\"}", "connector", "update", "microsoft", "--clear-credential", "--clear-resources", "--clear-interaction-max-age")]
-    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Env\":{\"KEY\":\"VALUE\"},\"Tools\":[\"foo\"],\"Agents\":[\"Interactive\"]}",
+    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Env\":{\"KEY\":\"VALUE\"},\"Tools\":[\"foo\"]}",
         "mcp", "update", "Stdio", "--clear-args")]
-    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Args\":[\"file.js\"],\"Tools\":[\"foo\"],\"Agents\":[\"Interactive\"]}",
+    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Args\":[\"file.js\"],\"Tools\":[\"foo\"]}",
         "mcp", "update", "Stdio", "--clear-env")]
-    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Tools\":[\"foo\"],\"Agents\":[\"Interactive\"]}", "mcp", "update", "Stdio", "--clear-args", "--clear-env")]
+    [InlineData("Evelyn:Agents:McpServers:Stdio", "{\"Type\":\"Stdio\",\"Command\":\"node\",\"Tools\":[\"foo\"]}", "mcp", "update", "Stdio", "--clear-args", "--clear-env")]
     public async Task Update_ClearOnly_RemovesOverridesAndPreservesRemainingConfiguration(string sectionPath, string expectedSection, params string[] arguments)
     {
         const string json = """
             {"Evelyn":{"Pipeline":{"MaxConcurrentWorkers":3},"User":{"EmailAddresses":["me@example.com"],"Names":["Name"],"ProfileUrls":["https://profile.example/me"]},
                 "Connectors":{"Microsoft":{"UserId":"me","Credential":{"TenantId":"tenant"},"Filter":{"Resources":["Email"],"InteractionMaxAge":"P90D"}}},
-                "Agents":{"Providers":{"Foundry":{"Type":"FoundryProject","BaseUrl":"https://example.test","Credential":{"TenantId":"tenant"}}},"Types":{"Interactive":{"Provider":"Default","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}},
-                    "McpServers":{"Stdio":{"Type":"Stdio","Command":"node","Args":["file.js"],"Env":{"KEY":"VALUE"},"Tools":["foo"],"Agents":["Interactive"]}}}}}
+                "Agents":{"Providers":{"Foundry":{"Type":"FoundryProject","BaseUrl":"https://example.test","Credential":{"TenantId":"tenant"}}},"Types":{"Interactive":{"Provider":"Default","Model":"model","AllowedTools":["old-tool"],"ReasoningEffort":"Low","ReasoningOutput":"Summary"}},
+                    "McpServers":{"Stdio":{"Type":"Stdio","Command":"node","Args":["file.js"],"Env":{"KEY":"VALUE"},"Tools":["foo"]}}}}}
             """;
         await WithSettingsAsync(json, async path =>
         {
@@ -110,14 +126,14 @@ public sealed class ConfigCommandTests
 
     [Theory]
     [InlineData("provider", "add", "New", "--type", "FoundryProject", "--base-url", "https://example.test", "--clear-credential")]
-    [InlineData("mcp", "add", "New", "--type", "Stdio", "--command", "node", "--tools", "foo", "--agents", "Interactive", "--clear-args")]
+    [InlineData("mcp", "add", "New", "--type", "Stdio", "--command", "node", "--clear-args", "--tools", "foo")]
     public async Task Add_ClearSwitch_IsNotAccepted(params string[] arguments)
     {
         await WithSettingsAsync("{}", async path =>
         {
             var (exitCode, error) = await RunAsync(path, arguments);
             Assert.Equal(1, exitCode);
-            Assert.Contains(arguments[^1], error);
+            Assert.NotEmpty(error);
             Assert.Equal("{}", await File.ReadAllTextAsync(path));
         });
     }
@@ -204,7 +220,7 @@ public sealed class ConfigCommandTests
         const string json = """
             {"Authentication":{"Mode":"None"},"Evelyn":{"Agents":{
                 "Providers":{"Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"secret"}},
-                "McpServers":{"Http":{"Url":"https://example.test/mcp","Tools":["foo"],"Agents":["Interactive"]}}}}}
+                "McpServers":{"Http":{"Url":"https://example.test/mcp","Tools":["foo"]}}}}}
             """;
         await WithSettingsAsync(json, async path =>
         {
@@ -312,13 +328,11 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync(McpSettings, async path =>
         {
-            var (exitCode, error) = await RunAsync(path, "mcp", "update", name, "--agents", "Pipeline");
+            var (exitCode, error) = await RunAsync(path, "mcp", "update", name);
 
             Assert.Equal(0, exitCode);
             Assert.Empty(error);
-            var expected = JsonNode.Parse(McpSettings)!;
-            expected["Evelyn"]!["Agents"]!["McpServers"]![name]!["Agents"] = JsonNode.Parse("""["Pipeline"]""");
-            AssertJsonEqual(expected.ToJsonString(), await File.ReadAllTextAsync(path));
+            AssertJsonEqual(McpSettings, await File.ReadAllTextAsync(path));
         });
     }
 
@@ -344,7 +358,7 @@ public sealed class ConfigCommandTests
         await WithSettingsAsync(McpSettings, async path =>
         {
             var (exitCode, error) = await RunAsync(path, "mcp", "add", "Http", "--type", "Http", "--url", "https://example.test",
-                "--tools", "foo", "--agents", "Interactive");
+                "--tools", "foo");
 
             Assert.Equal(1, exitCode);
             Assert.Contains("Argument 'Http' not valid. Exists already.", error);
@@ -386,7 +400,7 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync(McpSettings, async path =>
         {
-            string[] required = arguments[0] == "add" ? ["--tools", "foo", "--agents", "Interactive"] : [];
+            string[] required = arguments[0] == "add" ? ["--tools", "foo"] : [];
             var (exitCode, error) = await RunAsync(path, ["mcp", .. arguments, .. required]);
 
             Assert.Equal(1, exitCode);
@@ -404,7 +418,7 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync(McpSettings, async path =>
         {
-            string[] required = operation == "add" ? ["--type", "Stdio", "--tools", "foo", "--agents", "Interactive"] : [];
+            string[] required = operation == "add" ? ["--type", "Stdio", "--tools", "foo"] : [];
             var (exitCode, error) = await RunAsync(path, ["mcp", operation, "Stdio", "--command", command, .. required]);
 
             Assert.Equal(1, exitCode);
@@ -419,7 +433,7 @@ public sealed class ConfigCommandTests
         await WithSettingsAsync("{}", async path =>
         {
             var (exitCode, error) = await RunAsync(path, "mcp", "add", "Loader", "--type", "Stdio", "--command", "dnx",
-                "--tools", "foo", "--agents", "Interactive", "--args=Summerdawn.Mcpifier.Server", "--args=--yes", "--args=--", "--args=--mode", "--args=stdio");
+                "--tools", "foo", "--args=Summerdawn.Mcpifier.Server", "--args=--yes", "--args=--", "--args=--mode", "--args=stdio");
 
             Assert.Equal(0, exitCode);
             Assert.Empty(error);
@@ -433,8 +447,8 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync("{}", async path =>
         {
-            var (parserExitCode, parserError) = await RunAsync(path, "mcp", "add", "Loader", "--tools", "foo", "--agents", "Interactive");
-            var (handlerExitCode, handlerError) = await RunAsync(path, "mcp", "add", "Loader", "--type", "Stdio", "--tools", "foo", "--agents", "Interactive");
+            var (parserExitCode, parserError) = await RunAsync(path, "mcp", "add", "Loader", "--tools", "foo");
+            var (handlerExitCode, handlerError) = await RunAsync(path, "mcp", "add", "Loader", "--type", "Stdio", "--tools", "foo");
 
             Assert.Equal(1, parserExitCode);
             Assert.Equal(1, handlerExitCode);

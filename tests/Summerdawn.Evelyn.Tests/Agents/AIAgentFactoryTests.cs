@@ -19,6 +19,36 @@ public sealed class AIAgentFactoryTests
     }
 
     [Fact]
+    public async Task CreateAsync_TypeDoesNotAllowMcpTool_SkipsDiscovery()
+    {
+        using var handler = new McpHandler { Available = true };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_a", []));
+
+        var agent = await factory.CreateAsync(AgentKeys.ContactEnrichment, services);
+
+        Assert.NotNull(agent);
+        Assert.Equal(0, handler.Requests);
+    }
+
+    [Fact]
+    public async Task CreateAsync_AgentDoesNotAllowMcpTools_SkipsDiscovery()
+    {
+        using var handler = new McpHandler { Available = true };
+        await using var services = CreateServices(handler);
+        using var clientFactory = CreateClientFactory(services);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, CreateOptions("tool_a"));
+
+        var agent = await factory.CreateAsync(AgentKeys.PrivacyFilter, services);
+
+        Assert.NotNull(agent);
+        Assert.Equal(0, handler.Requests);
+    }
+
+    [Fact]
     public async Task CreateAsync_MissingConfiguredToolFailsClearlyAndDoesNotRepeatSuccessfulDiscovery()
     {
         using var handler = new McpHandler { Available = true };
@@ -104,16 +134,20 @@ public sealed class AIAgentFactoryTests
     private static ChatClientFactory CreateClientFactory(IServiceProvider services) =>
         new(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, CreateOptions("tool_a"));
 
-    private static IOptions<AgentFactoryOptions> CreateOptions(string toolName) => Options.Create(new AgentFactoryOptions
+    private static IOptions<AgentFactoryOptions> CreateOptions(string toolName, string[]? allowedTools = null) => Options.Create(new AgentFactoryOptions
     {
-        Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
+        Types = new Dictionary<AgentType, AgentTypeDefinition>
+        {
+            [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
+            [AgentType.Interactive] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
+        },
         Providers = new Dictionary<string, AgentProviderDefinition>
         {
             ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", ApiKey = "test-key" },
         },
         McpServers = new Dictionary<string, McpServerDefinition>
         {
-            ["test"] = new() { Url = "https://mcp.invalid/mcp", Tools = [toolName], Agents = [AgentType.Pipeline] },
+            ["test"] = new() { Url = "https://mcp.invalid/mcp", Tools = [toolName] },
         },
     });
 

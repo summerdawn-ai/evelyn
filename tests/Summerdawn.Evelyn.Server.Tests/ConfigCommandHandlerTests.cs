@@ -128,7 +128,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
         await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Http, "https://mcp.example.com/mcp", null, [], [], ["get_profile"],
-            [AgentType.Pipeline], CancellationToken.None);
+            CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -139,8 +139,7 @@ public sealed class ConfigCommandHandlerTests
                     "Profiles": {
                       "Type": "Http",
                       "Url": "https://mcp.example.com/mcp",
-                      "Tools": ["get_profile"],
-                      "Agents": ["Pipeline"]
+                      "Tools": ["get_profile"]
                     }
                   }
                 }
@@ -157,7 +156,7 @@ public sealed class ConfigCommandHandlerTests
 
         await fixture.Handler.AddMcpServerAsync(fixture.Path, "Profiles", McpServerType.Stdio, null, "dnx",
             ["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"], ["DOTNET_ROOT=C:\\Program Files\\dotnet", "TEST_VALUE=one=two"], ["get_profile"],
-            [AgentType.Pipeline], CancellationToken.None);
+            CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -173,8 +172,7 @@ public sealed class ConfigCommandHandlerTests
                         "DOTNET_ROOT": "C:\\Program Files\\dotnet",
                         "TEST_VALUE": "one=two"
                       },
-                      "Tools": ["get_profile"],
-                      "Agents": ["Pipeline"]
+                      "Tools": ["get_profile"]
                     }
                   }
                 }
@@ -189,15 +187,15 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("""
             {"Evelyn":{"Agents":{"McpServers":{"Profiles":{"Type":"Stdio","Command":"old-command","Args":["old-arg"],
-                "Env":{"OLD_KEY":"old-value"},"Tools":["get_profile"],"Agents":["Pipeline"],"Extra":"discard"}}}}}
+                "Env":{"OLD_KEY":"old-value"},"Tools":["get_profile"],"Extra":"discard"}}}}}
             """);
 
         await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Profiles", null, null, "dnx", ["Summerdawn.Mcpifier.Server"], false,
-            [@"DOTNET_ROOT=C:\Program Files\dotnet"], false, [], [], CancellationToken.None);
+            [@"DOTNET_ROOT=C:\Program Files\dotnet"], false, [], CancellationToken.None);
 
         AssertJsonEqual("""
             {"Evelyn":{"Agents":{"McpServers":{"Profiles":{"Type":"Stdio","Command":"dnx","Args":["Summerdawn.Mcpifier.Server"],
-                "Env":{"DOTNET_ROOT":"C:\\Program Files\\dotnet"},"Tools":["get_profile"],"Agents":["Pipeline"]}}}}}
+                "Env":{"DOTNET_ROOT":"C:\\Program Files\\dotnet"},"Tools":["get_profile"]}}}}}
             """, await fixture.ReadAsync());
     }
 
@@ -211,10 +209,10 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
         await fixture.Handler.AddAgentAsync(fixture.Path, AgentType.Pipeline, "Provider", "model", ReasoningEffort.Low, ReasoningOutput.Summary,
-            CancellationToken.None);
+            ["web_search", "get_profile"], CancellationToken.None);
 
         AssertJsonEqual("""
-            {"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}}}
+            {"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model","AllowedTools":["web_search","get_profile"],"ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}}}
             """, await fixture.ReadAsync());
     }
 
@@ -223,18 +221,32 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("""
             {"Evelyn":{"Agents":{"Types":{
-                "Pipeline":{"Provider":"Provider","Model":"old-model","ReasoningEffort":"Low","ReasoningOutput":"Summary","Extra":"discard"},
+                "Pipeline":{"Provider":"Provider","Model":"old-model","AllowedTools":["old"],"ReasoningEffort":"Low","ReasoningOutput":"Summary","Extra":"discard"},
                 "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
             """);
 
         await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", ReasoningEffort.High, false,
-            ReasoningOutput.Full, false, CancellationToken.None);
+            ReasoningOutput.Full, false, ["new", "tool"], false, CancellationToken.None);
 
         AssertJsonEqual("""
             {"Evelyn":{"Agents":{"Types":{
-                "Pipeline":{"Provider":"Provider","Model":"replacement-model","ReasoningEffort":"High","ReasoningOutput":"Full"},
+                "Pipeline":{"Provider":"Provider","Model":"replacement-model","AllowedTools":["new","tool"],"ReasoningEffort":"High","ReasoningOutput":"Full"},
                 "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
             """, await fixture.ReadAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAgentAsync_ClearsAllowedTools()
+    {
+        await using var fixture = await SettingsFixture.CreateAsync(
+            """{"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model","AllowedTools":["one","two"]}}}}}""");
+
+        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, null, null, false, null, false, [], true,
+            CancellationToken.None);
+
+        AssertJsonEqual(
+            """{"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model"}}}}}""",
+            await fixture.ReadAsync());
     }
 
     [Fact]
@@ -561,14 +573,14 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("""
             {"Evelyn":{"Agents":{"McpServers":{"Server":{"Type":"Stdio","Command":"node","Args":["script.js"],"Env":{"TOKEN":"secret"},
-                "Tools":["foo"],"Agents":["Interactive"]}}}}}
+                "Tools":["foo"]}}}}}
             """);
 
         await fixture.Handler.UpdateMcpServerAsync(fixture.Path, "Server", McpServerType.Http, "https://example.test/mcp", null, [], false, [], false, [],
-            [], CancellationToken.None);
+            CancellationToken.None);
 
         var server = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["McpServers"]!["Server"]!;
-        AssertJsonEqual("""{"Type":"Http","Url":"https://example.test/mcp","Tools":["foo"],"Agents":["Interactive"]}""", server.ToJsonString());
+        AssertJsonEqual("""{"Type":"Http","Url":"https://example.test/mcp","Tools":["foo"]}""", server.ToJsonString());
     }
 
     [Fact]

@@ -67,7 +67,7 @@ internal sealed class HealthCommand : ServerCommandBase
     }
 
     /// <summary>
-    /// Checks one configured external MCP server.
+    /// Checks one configured MCP server.
     /// </summary>
     [CliCommand(Name = "mcp", Description = "Check MCP connection and selected tool discovery without invoking tools")]
     internal sealed class McpCommand : CommandBase

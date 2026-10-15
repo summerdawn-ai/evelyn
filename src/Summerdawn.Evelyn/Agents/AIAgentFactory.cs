@@ -78,12 +78,13 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             .Cast<AITool>()
             .ToList();
 
-        // Add tools from configured MCP servers only when external tools are enabled for this agent.
-        if (config.AllowExternalTools)
+        // Add selected tools from MCP servers only when this agent allows MCP tools.
+        var typeConfig = agentOptions.Value.Types[config.Type];
+        if (config.AllowMcpTools)
         {
-            foreach (var server in agentOptions.Value.McpServers.Values.Where(server => server.Agents.Contains(config.Type)))
+            foreach (var server in agentOptions.Value.McpServers.Values)
             {
-                foreach (string toolName in server.Tools)
+                foreach (string toolName in server.Tools.Where(typeConfig.AllowedTools.Contains))
                 {
                     var tool = await mcpToolRegistry.GetToolAsync(server, toolName, cancellationToken);
                     if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
@@ -96,7 +97,6 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             }
         }
 
-        var typeConfig = agentOptions.Value.Types[config.Type];
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
         // Enable detailed tool errors for specific (pipeline) agents, otherwise the agents only receive 

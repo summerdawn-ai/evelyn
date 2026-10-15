@@ -29,7 +29,7 @@ Summerdawn.Evelyn/
 
 - **.NET 10** — target framework
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
-- **ModelContextProtocol** — SDK for calling external MCP tools
+- **ModelContextProtocol** — SDK for calling MCP tools
 - **Microsoft.Graph** — Microsoft Graph download client
 - **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
 
@@ -139,7 +139,8 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
       "Types": {
         "Pipeline": {
           "Provider": "my-provider",
-          "Model": "gpt-5-mini"
+          "Model": "gpt-5-mini",
+          "AllowedTools": [ "get_linkedin_profile" ]
         },
         "Interactive": {
           "Provider": "my-provider",
@@ -165,13 +166,12 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
           }
         }
       },
-      // Optional MCP servers for external data-gathering tools
+      // Optional MCP servers for additional data-gathering tools
       "McpServers": {
         "LinkedInProfileLoader": {
           "Type": "Http",
           "Url": "http://localhost:5157",
-          "Tools": [ "get_linkedin_profile" ],
-          "Agents": [ "Pipeline", "Interactive" ]
+          "Tools": [ "get_linkedin_profile" ]
         }
       }
     },
@@ -235,6 +235,11 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 |ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
+|AllowedTools|`string[]` (optional)|Names of MCP tools that agents of this type may use; defaults to no tools|`["get_linkedin_profile"]`|
+
+`AllowedTools` only defines which tools agents of this type _may_ use, and if no MCP server registers a tool with that name, it will not be available to the agent. See [Agents: MCP Servers](#agents-mcp-servers) for how to register MCP tools.
+
+Tool availability to specific agents is further restricted internally: tools for `Pipeline` agents are made available only to enrichment agents, and tools for `Interactive` agents are made available to the owner's assistant agent (but not federation agents).
 
 #### Agents: Providers
 
@@ -253,7 +258,7 @@ Each agent provider has an independent HTTP resilience pipeline, which uses expo
 
 #### Agents: MCP Servers
 
-The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing external data-gathering tools. Each entry key is the server's friendly name:
+The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing additional data-gathering tools. Each entry key is the server's friendly name:
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
@@ -262,10 +267,9 @@ The optional `Agents:McpServers` dictionary defines independently operated MCP s
 |Command|`string` (required for `Stdio`)|Executable used to launch the stdio MCP server|`"dnx"`|
 |Args|`string[]` (optional for `Stdio`)|Argument tokens passed to the executable|`["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"]`|
 |Env|`object` (optional for `Stdio`)|Explicit child-process environment values, merged with the SDK's standard runtime-variable allowlist|`{ "LOOKUP_API_KEY": "..." }`|
-|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
-|Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
+|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names that are made available to agent types that allow them|`["get_linkedin_profile"]`|
 
-Only listed tools are made available, even if the server advertises other tools, and Evelyn controls eligibility internally: `Pipeline` tools are made available to enrichment agents, and `Interactive` tools are made available to the owner's assistant agent (but not federation agents).
+Only explicitly listed tools are made available, even if the server advertises other tools. Which tools an agent may use in the end is controlled per agent type. See [Agents: Types](#agents-types) for how to configure the allowed list of tools for an agent type.
 
 #### Pipeline
 
