@@ -347,7 +347,7 @@ public sealed class ConfigCommandTests
                 "--tools", "foo", "--agents", "Interactive");
 
             Assert.Equal(1, exitCode);
-            Assert.Contains("Argument 'Http' not valid. Exists already.", error);
+            Assert.Contains("Argument 'Http' is invalid. Exists already.", error);
             Assert.Equal(McpSettings, await File.ReadAllTextAsync(path));
         });
     }

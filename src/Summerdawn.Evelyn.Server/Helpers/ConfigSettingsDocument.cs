@@ -54,7 +54,7 @@ internal sealed class ConfigSettingsDocument(JsonObject root)
     {
         if (add && Find(path) is not null)
         {
-            throw new CommandValidationException($"Argument '{path[^1]}' not valid. Exists already.");
+            throw new CommandValidationException($"Argument '{path[^1]}' is invalid. Exists already.");
         }
 
         var node = JsonSerializer.SerializeToNode(value, JsonOptions)!;

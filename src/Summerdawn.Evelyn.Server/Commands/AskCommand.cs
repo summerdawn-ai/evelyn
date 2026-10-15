@@ -37,11 +37,19 @@ internal sealed class AskCommand : ServerCommandBase
     /// <summary>
     /// Runs the selected local or remote assistant request.
     /// </summary>
-    public async Task RunAsync(CliContext context)
+    public async Task<int> RunAsync(CliContext context)
     {
-        await using var provider = Remote
-            ? ServiceProviderFactory.BuildForRemote(Settings, NoDefaultSettings, Verbose)
-            : ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose);
-        await provider.GetRequiredService<AskCommandHandler>().RunAsync(Question, ConversationId, Remote, Peer, context.CancellationToken);
+        try
+        {
+            await using var provider = Remote
+                ? ServiceProviderFactory.BuildForRemote(Settings, NoDefaultSettings, Verbose)
+                : ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose);
+            await provider.GetRequiredService<AskCommandHandler>().RunAsync(Question, ConversationId, Remote, Peer, context.CancellationToken);
+            return 0;
+        }
+        catch (CommandValidationException exception)
+        {
+            return context.ReportValidationError(exception);
+        }
     }
 }

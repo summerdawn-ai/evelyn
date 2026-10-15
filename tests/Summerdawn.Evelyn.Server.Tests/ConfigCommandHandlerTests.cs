@@ -64,7 +64,7 @@ public sealed class ConfigCommandHandlerTests
         var exception = await Assert.ThrowsAsync<CommandValidationException>(() =>
             fixture.Handler.AddProviderAsync(fixture.Path, "Default", AgentProviderType.Chat, "https://other", "new", [], CancellationToken.None));
 
-        Assert.Equal("Argument 'Default' not valid. Exists already.", exception.Message);
+        Assert.Equal("Argument 'Default' is invalid. Exists already.", exception.Message);
         Assert.Equal(json, await fixture.ReadAsync());
     }
 
