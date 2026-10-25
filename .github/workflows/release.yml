@@ -1,7 +1,13 @@
 name: Release
+run-name: Release v${{ inputs.version }}
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (SemVer, e.g., 1.0.0 or 1.0.0-preview.1)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -10,7 +16,32 @@ env:
   DOTNET_VERSION: '10.0.x'
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      is_prerelease: ${{ steps.check_version.outputs.is_prerelease }}
+    steps:
+      - name: Validate version format
+        id: check_version
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          # Validate semantic version format (1.2.3 or 1.2.3-suffix)
+          # Suffix must be alphanumeric segments separated by dots or hyphens (no consecutive separators)
+          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$'; then
+            echo "Error: Version must be a valid semantic version (e.g., 1.0.0 or 1.0.0-preview.1)"
+            exit 1
+          fi
+          # Determine if it's a prerelease (contains hyphen)
+          if echo "$VERSION" | grep -q '-'; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-server:
+    needs: validate
     name: Build ${{ matrix.rid }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -42,23 +73,62 @@ jobs:
         run: dotnet restore src/Summerdawn.Evelyn.Dashboard/Summerdawn.Evelyn.Dashboard.csproj
 
       - name: Build Server for ${{ matrix.rid }}
-        run: dotnet publish src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -c Release -r ${{ matrix.rid }} --self-contained --no-restore -m:1 -p:PublishSingleFile=true -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:NoWarn=IDE0005 -o ./publish/${{ matrix.rid }}
+        run: dotnet publish src/Summerdawn.Evelyn.Server/Summerdawn.Evelyn.Server.csproj -c Release -r ${{ matrix.rid }} --self-contained --no-restore -m:1 -p:PublishSingleFile=true -p:DebugSymbols=false -p:GenerateDocumentationFile=false -p:NoWarn=IDE0005 -p:Version=${{ github.event.inputs.version }} -o ./publish/${{ matrix.rid }}
 
       - name: Package Server for ${{ matrix.rid }} (Windows)
         if: runner.os == 'Windows'
         run: |
           cd ./publish/${{ matrix.rid }}
-          Compress-Archive -Path * -DestinationPath ../../evelyn-server-${{ matrix.rid }}.zip -CompressionLevel Optimal
+          Compress-Archive -Path * -DestinationPath ../../evelyn-server-${{ github.event.inputs.version }}-${{ matrix.rid }}.zip -CompressionLevel Optimal
 
       - name: Package Server for ${{ matrix.rid }} (Unix)
         if: runner.os != 'Windows'
         run: |
           cd ./publish/${{ matrix.rid }}
-          zip -r ../../evelyn-server-${{ matrix.rid }}.zip .
+          zip -r ../../evelyn-server-${{ github.event.inputs.version }}-${{ matrix.rid }}.zip .
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: server-binaries-${{ matrix.rid }}
-          path: evelyn-server-${{ matrix.rid }}.zip
-          retention-days: 14
+          path: evelyn-server-${{ github.event.inputs.version }}-${{ matrix.rid }}.zip
+          retention-days: 1
+
+  create-release:
+    needs: [validate, build-server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ github.event.inputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ github.event.inputs.version }}
+          draft: false
+          prerelease: ${{ needs.validate.outputs.is_prerelease }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  attach-server-to-release:
+    needs: create-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: ./artifacts
+
+      - name: Publish server binaries to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ github.event.inputs.version }}
+          files: artifacts/server-binaries-*/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

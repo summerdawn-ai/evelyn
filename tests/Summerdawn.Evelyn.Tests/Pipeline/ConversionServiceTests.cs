@@ -3,7 +3,6 @@ using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Conversion;
-using Summerdawn.Evelyn.Tests.Pipeline.Conversion;
 
 namespace Summerdawn.Evelyn.Tests.Pipeline;
 

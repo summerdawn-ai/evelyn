@@ -49,6 +49,18 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
   - [Summerdawn.Evelyn.Server.Tests](tests/Summerdawn.Evelyn.Server.Tests) — tests for the Server CLI and its command handlers
 - `tools` — tools and MCP server examples
 
+## Versioning and Releases
+
+Evelyn is built and released using [the repository's 'release.yml' workflow](.github/workflows/release.yml). It is versioned using [Semantic Versioning](https://semver.org/).
+
+The command-line server is published to each GitHub release as a number of standalone, self-contained binaries:
+
+- [GitHub Releases](https://github.com/summerdawn-ai/evelyn/releases) including server binaries
+
+Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work, while the embedded Blazor WebAssembly payload limits the practical size reduction.
+
+Releases for macOS are currently unavailable due to issues with packaging Blazor WebAssembly.
+
 ## Development
 
 ### Prerequisites
@@ -86,10 +98,6 @@ See the [DevHarness README](src/Summerdawn.Evelyn.DevHarness/README.md) for more
 
 For a manual run against the checked-in sample databases, see [tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
 
-## Packaging and Publishing
+### Packaging and Publishing
 
-The [release workflow](.github/workflows/release.yml) builds self-contained, single-file Server binaries for Windows and Linux and uploads them as workflow artifacts. Each binary embeds the published Blazor WebAssembly dashboard and preserves its fingerprinted assets, so browsers load changed dashboard files after upgrades.
-
-Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work, while the embedded Blazor WebAssembly payload limits the practical size reduction.
-
-Releases for macOs are currently unavailable due to issues with packaging Blazor WebAssembly.
+Refer to [the repository's 'release.yml' workflow](.github/workflows/release.yml) for the exact commands used to publish the server as platform-dependent, standalone, self-contained binaries.
