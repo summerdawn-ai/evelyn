@@ -75,6 +75,94 @@ public sealed class ContactManagerTests
         Assert.Equal(2, identities.Count);
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "contact-alice")]
+    public async Task GetOrCreateInteractionParticipantIdentityAsync_WithMultipleIdentitiesForValue_InheritsOnlyUnambiguousContact(
+        bool differentContacts, string? expectedContactId)
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await fixture.SeedAsync(
+            new ContactEntity
+            {
+                Id = "contact-alice",
+                DisplayName = "Alice Example",
+                GivenName = "Alice",
+                FamilyName = "Example",
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.MicrosoftContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-alice-participant",
+                        DisplayName = "Alice Example",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = "shared@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            },
+            new ContactEntity
+            {
+                Id = "contact-bob",
+                DisplayName = "Bob Example",
+                GivenName = "Bob",
+                FamilyName = "Example",
+                SourceMethod = DataSourceMethod.Deterministic,
+                SourceKind = DataSourceKind.MicrosoftContact,
+                SourceConfidence = 1.0,
+                SourceEvidence = "seed",
+                Identities =
+                [
+                    new ContactIdentityEntity
+                    {
+                        Id = "identity-bob-participant",
+                        DisplayName = "Bob Example",
+                        Type = ContactIdentityType.InteractionParticipant,
+                        Value = "shared@example.com",
+                        SourceMethod = DataSourceMethod.Deterministic,
+                        SourceKind = DataSourceKind.EmailConversation,
+                        SourceConfidence = 1.0,
+                        SourceEvidence = "seed",
+                    },
+                ],
+            });
+
+        if (!differentContacts)
+        {
+            await using var updateContext = fixture.CreateDbContext();
+            var existingIdentity = await updateContext.ContactIdentities.SingleAsync(identity => identity.Id == "identity-bob-participant");
+            existingIdentity.ContactId = "contact-alice";
+            await updateContext.SaveChangesAsync();
+        }
+
+        await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
+        var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            "shared@example.com",
+            "New Participant",
+            DataSourceKind.EmailConversation,
+            DataSourceMethod.Deterministic);
+
+        Assert.NotNull(identity);
+        Assert.Equal(expectedContactId, identity.ContactId);
+        Assert.Equal(ContactIdentityType.InteractionParticipant, identity.Type);
+        var storedIdentity = await fixture.LoadContactIdentityAsync(identity.Id);
+        Assert.NotNull(storedIdentity);
+        Assert.Equal(expectedContactId, storedIdentity.ContactId);
+        Assert.Equal("shared@example.com", storedIdentity.Value);
+
+        var reused = await manager.GetOrCreateInteractionParticipantIdentityAsync(
+            "shared@example.com", "New Participant", DataSourceKind.EmailConversation, DataSourceMethod.Deterministic);
+        Assert.NotNull(reused);
+        Assert.Equal(identity.Id, reused.Id);
+    }
+
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithSameEmailAndDifferentDisplayName_CreatesSiblingIdentity()
     {

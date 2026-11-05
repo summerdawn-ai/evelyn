@@ -47,13 +47,17 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
             string? inheritedContactId = null;
             if (normalizedParticipantValue is not null)
             {
-                inheritedContactId = (await dbContext.ContactIdentities
-                        .Where(identity => identity.Value == normalizedParticipantValue)
-                        .Select(identity => identity.ContactId)
-                        .Where(contactId => !string.IsNullOrWhiteSpace(contactId))
-                        .Distinct()
-                        .ToListAsync(cancellationToken))
-                    .SingleOrDefault();
+                var matchingContactIds = await dbContext.ContactIdentities
+                    .Where(identity => identity.Value == normalizedParticipantValue)
+                    .Select(identity => identity.ContactId)
+                    .Where(contactId => !string.IsNullOrWhiteSpace(contactId))
+                    .Distinct()
+                    .Take(2)
+                    .ToListAsync(cancellationToken);
+                if (matchingContactIds.Count == 1)
+                {
+                    inheritedContactId = matchingContactIds[0];
+                }
             }
 
             string evidence = BuildInteractionParticipantEvidence(sourceKind, normalizedParticipantValue, storedDisplayName, matchingParticipantIdentities.Count > 0);
