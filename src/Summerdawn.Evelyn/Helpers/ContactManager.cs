@@ -11,6 +11,7 @@ namespace Summerdawn.Evelyn;
 /// </summary>
 internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
 {
+    // Serialize this manager's lookups and writes; the gate does not coordinate other instances or DbContext users.
     private readonly SemaphoreSlim gate = new(1, 1);
 
     /// <inheritdoc />
@@ -18,6 +19,8 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
         DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
         string? normalizedParticipantValue = NormalizeInteractionParticipantValue(participantValue);
+
+        // Skip processing for user identities and automated participants.
         if (userIdentityHelper.IsUserIdentity(normalizedParticipantValue, displayName, normalizedParticipantValue) || IdentityHeuristics.LooksAutomated(normalizedParticipantValue, displayName))
         {
             return null;
@@ -30,6 +33,8 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
 
         try
         {
+            // Participant identities preserve source-era names, so reuse requires both the value and normalized name.
+            // Prefer a resolved match when equivalent name variants already exist; null values also match by name.
             var matchingParticipantIdentities = await dbContext.ContactIdentities
                 .Where(identity => identity.Type == ContactIdentityType.InteractionParticipant)
                 .Where(identity => normalizedParticipantValue == null ? identity.Value == null : identity.Value == normalizedParticipantValue)
@@ -37,6 +42,7 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
                 .ThenBy(identity => identity.Id)
                 .ToListAsync(cancellationToken);
 
+            // Attempt to find an exact match for the interaction participant identity based on the normalized display name.
             var exactInteractionIdentity = matchingParticipantIdentities.FirstOrDefault(
                 identity => NormalizeInteractionDisplayName(identity.DisplayName) == normalizedDisplayName);
             if (exactInteractionIdentity is not null)
@@ -44,9 +50,12 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
                 return exactInteractionIdentity;
             }
 
+            // Attempt to inherit the contact ID from an existing identity with the same participant value.
             string? inheritedContactId = null;
             if (normalizedParticipantValue is not null)
             {
+                // Inherit from any identity type only when the value identifies one distinct contact.
+                // Two results are enough to detect ambiguity; leave identities with multiple matching contacts unresolved for deduplication.
                 var matchingContactIds = await dbContext.ContactIdentities
                     .Where(identity => identity.Value == normalizedParticipantValue)
                     .Select(identity => identity.ContactId)
@@ -60,6 +69,7 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
                 }
             }
 
+            // Build the evidence string for the new interaction participant identity.
             string evidence = BuildInteractionParticipantEvidence(sourceKind, normalizedParticipantValue, storedDisplayName, matchingParticipantIdentities.Count > 0);
 
             var identity = new ContactIdentityEntity
@@ -92,6 +102,8 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
         DataSourceKind sourceKind, DataSourceMethod sourceMethod, CancellationToken cancellationToken = default)
     {
         string? storedDisplayName = NormalizeWhitespace(displayName);
+
+        // Skip processing if the display name is null or looks like a weak suggested contact name.
         if (storedDisplayName is null || IdentityHeuristics.LooksLikeWeakSuggestedContactName(storedDisplayName))
         {
             return null;
@@ -99,15 +111,19 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
 
         string mentionDisplayName = storedDisplayName;
         string normalizedDisplayName = NormalizeInteractionDisplayName(mentionDisplayName);
+
         await gate.WaitAsync(cancellationToken);
 
         try
         {
+            // Retrieve all existing interaction mention identities for the given interaction ID.
             var matchingIdentities = await dbContext.ContactIdentities
                 .Where(identity => identity.Type == ContactIdentityType.InteractionMention)
                 .Where(identity => identity.Participations.Any(participation => participation.InteractionId == interactionId))
                 .OrderBy(identity => identity.Id)
                 .ToListAsync(cancellationToken);
+
+            // Attempt to find an existing identity that matches the normalized display name within the same interaction.
             var existingIdentity = matchingIdentities.FirstOrDefault(
                 identity => NormalizeInteractionDisplayName(identity.DisplayName) == normalizedDisplayName);
             if (existingIdentity is not null)
@@ -115,6 +131,7 @@ internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIden
                 return existingIdentity;
             }
 
+            // New mentions stay unresolved until contact deduplication evaluates their interaction evidence.
             var identity = new ContactIdentityEntity
             {
                 Id = Guid.NewGuid().ToString("D"),
