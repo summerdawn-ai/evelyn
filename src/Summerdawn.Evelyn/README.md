@@ -140,7 +140,7 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "Pipeline": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini",
-          "AllowedTools": [ "get_linkedin_profile" ]
+          "AllowedTools": [ "web_search", "get_linkedin_profile" ]
         },
         "Interactive": {
           "Provider": "my-provider",
@@ -153,7 +153,8 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123"
+          "ApiKey": "ghp_Abc123",
+          "Tools": [ "web_search" ]
         },
         "my-foundry-project": {
           "Type": "FoundryProject",
@@ -235,9 +236,9 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 |ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
-|AllowedTools|`string[]` (optional)|Names of MCP tools that agents of this type may use; defaults to no tools|`["get_linkedin_profile"]`|
+|AllowedTools|`string[]` (optional)|Names of provider or MCP tools that agents of this type may use; defaults to no tools|`["web_search", "get_linkedin_profile"]`|
 
-`AllowedTools` only defines which tools agents of this type _may_ use, and if no MCP server registers a tool with that name, it will not be available to the agent. See [Agents: MCP Servers](#agents-mcp-servers) for how to register MCP tools.
+`AllowedTools` only defines which tools agents of this type _may_ use, and if neither the agent's provider nor an MCP server registers a tool with that name, it will not be available to the agent. See [Agents: Providers](#agents-providers) and [Agents: MCP Servers](#agents-mcp-servers) for how to register provider and MCP tools, respectively.
 
 Tool availability to specific agents is further restricted internally: tools for `Pipeline` agents are made available only to enrichment agents, and tools for `Interactive` agents are made available to the owner's assistant agent (but not federation agents).
 
@@ -251,6 +252,7 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
 |Credential|object (optional for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options; defaults to `DefaultAzureCredential` when omitted. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
+|Tools|`string[]` (optional)|Provider-hosted tools available to agent types that allow them; empty by default. |`["web_search"]`|
 
 `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 

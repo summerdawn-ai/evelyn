@@ -81,10 +81,17 @@ internal sealed class ConfigProviderCommand
         public string[] Credential { get; set; } = [];
 
         /// <summary>
+        /// Gets or sets the provider-hosted tool names.
+        /// </summary>
+        [CliOption(Required = false, Description = "Provider-hosted tool names to expose; defaults to none", AllowedValues = ["web_search"],
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+        public string[] Tools { get; set; } = [];
+
+        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, cancellationToken));
+            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, Tools, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one named agent provider")]
@@ -137,11 +144,24 @@ internal sealed class ConfigProviderCommand
         public bool ClearCredential { get; set; }
 
         /// <summary>
+        /// Gets or sets replacement provider-hosted tool names.
+        /// </summary>
+        [CliOption(Required = false, Description = "Replace provider-hosted tool names", AllowedValues = ["web_search"],
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Tools")]
+        public string[] Tools { get; set; } = [];
+
+        /// <summary>
+        /// Gets or sets whether all provider-hosted tools are cleared.
+        /// </summary>
+        [CliOption(Required = false, Description = "Clear all provider-hosted tools", Group = "Tools")]
+        public bool ClearTools { get; set; }
+
+        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
             (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, ClearApiKey,
-                Credential, ClearCredential, cancellationToken));
+                Credential, ClearCredential, Tools, ClearTools, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one named agent provider")]

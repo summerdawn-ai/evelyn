@@ -19,12 +19,13 @@ Model selection is configured separately through `Evelyn:Agents:Types`. See the 
 
 ### Agent Tools
 
-Evelyn agents have two types of tools at their disposal:
+Evelyn agents have three types of tools at their disposal:
 
 - **Built-in tools** provide core functionality to both interactive and pipeline agents, and are defined by Evelyn.
+- **Provider tools** are optional and are executed by a model provider rather than by Evelyn.
 - **MCP tools** are optional, configured by the user, and provided and described by their MCP servers (or by gateways such as [Mcpifier](https://github.com/summerdawn-ai/mcpifier/)).
 
-An MCP tool is available only when its name is configured on a server, listed in the agent type's `AllowedTools`, and the named agent has `AllowMcpTools` enabled in `agents.json`.
+A provider tool is available only when its name is configured on the agent type's provider, listed in the agent type's `AllowedTools`, and the named agent has `AllowProviderTools` enabled in `agents.json`. Likewise, an MCP tool is available only when its name is configured on a server, listed in the agent type's `AllowedTools`, and the named agent has `AllowMcpTools` enabled in `agents.json`.
 
 ## Interactive Agents
 
@@ -34,6 +35,7 @@ An MCP tool is available only when its name is configured on a server, listed in
 **Type:** `Interactive`  
 **Instructions:** [`assistant-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/assistant-instructions.md)  
 **Built-in tools:** `query_database`, `ask_another_agent`, `list_federation_peers`, `list_federation_grants`, `create_federation_grant`, `update_federation_grant`, `delete_federation_grant`  
+**Provider tools:** Yes  
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
@@ -49,6 +51,7 @@ If MCP tools are configured, the assistant may use them to retrieve up-to-date p
 **Type:** `Interactive`  
 **Instructions:** [`federation-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/federation-instructions.md)  
 **Built-in tools:** `query_database_federation`  
+**Provider tools:** No  
 **MCP tools:** No  
 **Detailed tool errors:** No
 
@@ -66,6 +69,7 @@ Federation agents do not have access to MCP tools for security and cost reasons.
 **Type:** `Pipeline`  
 **Instructions:** [`privacy-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/privacy-filter-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** No  
 **MCP tools:** No  
 
 Determines whether an interaction contains clearly sensitive personal, medical, legal, financial, or family-conflict content that should be hidden from relationship intelligence. When uncertain, it defaults to not private.
@@ -76,6 +80,7 @@ Determines whether an interaction contains clearly sensitive personal, medical, 
 **Type:** `Pipeline`  
 **Instructions:** [`conversation-importance-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/conversation-importance-filter-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** No  
 **MCP tools:** No
 
 Filters automated noise such as newsletters, marketing messages, system alerts, and confirmations while keeping real human communication. LinkedIn conversations currently reuse this agent.
@@ -86,6 +91,7 @@ Filters automated noise such as newsletters, marketing messages, system alerts, 
 **Type:** `Pipeline`  
 **Instructions:** [`event-importance-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/event-importance-filter-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** No  
 **MCP tools:** No
 
 Filters personal tasks, reminders, and solo blockers while keeping social and professional occasions, including named events that may identify when the user met someone.
@@ -96,6 +102,7 @@ Filters personal tasks, reminders, and solo blockers while keeping social and pr
 **Type:** `Pipeline`  
 **Instructions:** [`conversation-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/conversation-enrichment-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** No  
 **MCP tools:** No
 
 Produces a recognizable, privacy-safe English summary and reusable topic tags for email and LinkedIn conversations. It uses bounded source previews, keeps names recognizable without unnecessary surnames, and avoids technical identifiers and invented details.
@@ -106,6 +113,7 @@ Produces a recognizable, privacy-safe English summary and reusable topic tags fo
 **Type:** `Pipeline`  
 **Instructions:** [`event-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/event-enrichment-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** Yes  
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
@@ -119,6 +127,7 @@ If MCP tools are configured, the agent may use them to retrieve additional infor
 **Type:** `Pipeline`  
 **Instructions:** [`contact-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-enrichment-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** Yes  
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
@@ -132,6 +141,7 @@ If MCP tools are configured, the agent may use them to retrieve public profile i
 **Type:** `Pipeline`  
 **Instructions:** [`contact-deduplication-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-deduplication-instructions.md)  
 **Built-in tools:** `query_database_deduplication`  
+**Provider tools:** No  
 **MCP tools:** No  
 **Detailed tool errors:** Yes
 
@@ -143,6 +153,7 @@ Decides whether one unresolved identity should attach to an existing contact, pr
 **Type:** `Pipeline`  
 **Instructions:** [`contact-attribution-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-attribution-instructions.md)  
 **Built-in tools:** `query_database_attribution`  
+**Provider tools:** No  
 **MCP tools:** No  
 **Detailed tool errors:** Yes
 
@@ -154,6 +165,7 @@ Infers one likely first calendar-event interaction for an eligible LinkedIn cont
 **Type:** `Pipeline`  
 **Instructions:** [`contact-rollup-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-rollup-instructions.md)  
 **Built-in tools:** None  
+**Provider tools:** No  
 **MCP tools:** No
 
 Applies interaction-derived relationship-history patches and add-only contact attributes or notes. It runs after interaction enrichment, identity assignment, and any eligible first-meeting attribution so the relationship view is based on the latest visible evidence.
@@ -249,6 +261,15 @@ Updates an inbound sharing grant's name and policy without rotating its API key.
 **Handler:** [`FederationToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/FederationToolHandler.cs)
 
 Deletes an inbound sharing grant without exposing its identifier or API key in the response.
+
+## Provider Tools
+
+Provider tools are hosted and executed by the model provider and limited to supporting `Responses` and `FoundryProject` providers. 
+
+The only currently supported provider tool is `web_search`.
+When an agent chooses to search, the provider executes the search and returns results for the agent to use in its answer or enrichment.
+
+Due to the privacy implications of performing a web search with user data, provider tools sre disabled by default. They are are configured through `Evelyn:Agents:Providers:Tools` and made available to agents through `Evelyn:Agents:Types`. See the corresponding section in the [Server README](../src/Summerdawn.Evelyn.Server/README.md#configuring-provider-tools).
 
 ## MCP Tools
 

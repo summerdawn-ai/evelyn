@@ -59,6 +59,8 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
     private readonly IReadOnlyDictionary<AgentType, (McpServerDefinition Server, string ToolName)[]> allowedMcpToolsByType =
         BuildAllowedMcpTools(agentOptions.Value);
 
+    private readonly IReadOnlyDictionary<AgentType, AITool[]> allowedProviderToolsByType = BuildAllowedProviderTools(agentOptions.Value);
+
     /// <inheritdoc/>
     public async Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
@@ -82,7 +84,6 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             .ToList();
 
         // Add selected tools from MCP servers only when this agent allows MCP tools.
-        var typeConfig = agentOptions.Value.Types[config.Type];
         if (config.AllowMcpTools)
         {
             foreach (var (server, toolName) in allowedMcpToolsByType[config.Type])
@@ -97,6 +98,20 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             }
         }
 
+        if (config.AllowProviderTools)
+        {
+            foreach (var tool in allowedProviderToolsByType[config.Type])
+            {
+                if (tools.Any(existing => string.Equals(existing.Name, tool.Name, StringComparison.Ordinal)))
+                {
+                    throw new InvalidOperationException($"Agent '{key}' has more than one tool named '{tool.Name}'.");
+                }
+
+                tools.Add(tool);
+            }
+        }
+
+        var typeConfig = agentOptions.Value.Types[config.Type];
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
         // Enable detailed tool errors for specific (pipeline) agents, otherwise the agents only receive 
@@ -174,6 +189,28 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
                     .Where(toolName => type.Value.AllowedTools.Contains(toolName, StringComparer.Ordinal))
                     .Select(toolName => (Server: server, ToolName: toolName)))
                 .ToArray());
+
+    private static IReadOnlyDictionary<AgentType, AITool[]> BuildAllowedProviderTools(AgentFactoryOptions options)
+    {
+        var providers = options.Providers.Select(provider => (
+            provider.Key,
+            provider.Value.Type,
+            Tools: provider.Value.Tools.Distinct(StringComparer.Ordinal).Select<string, AITool>(toolName => toolName switch
+            {
+                "web_search" => new HostedWebSearchTool(),
+                _ => throw new InvalidOperationException($"Provider '{provider.Key}' has unsupported tool '{toolName}'. Supported provider tools: web_search.")
+            }).ToArray())).ToArray();
+
+        // Filter providers to only include those that match the agent type 
+        // and are not chat providers (which do not support hosted tools).
+        return options.Types.ToDictionary(
+            type => type.Key,
+            type => providers
+                .Where(provider => provider.Type != AgentProviderType.Chat && string.Equals(provider.Key, type.Value.Provider, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(provider => provider.Tools)
+                .Where(tool => type.Value.AllowedTools.Contains(tool.Name, StringComparer.Ordinal))
+                .ToArray());
+    }
 
     private static IReadOnlyDictionary<string, AgentConfig> LoadAgentConfigs()
     {

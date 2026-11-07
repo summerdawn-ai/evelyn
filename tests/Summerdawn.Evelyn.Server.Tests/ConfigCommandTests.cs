@@ -26,7 +26,7 @@ public sealed class ConfigCommandTests
             "Agents":{
                 "Providers":{
                     "Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"model-key"},
-                    "Foundry":{"Type":"FoundryProject","BaseUrl":"https://foundry.example.test","Credential":{"TenantId":"tenant"}}},
+                    "Foundry":{"Type":"FoundryProject","BaseUrl":"https://foundry.example.test","Credential":{"TenantId":"tenant"},"Tools":["web_search"]}},
                 "Types":{"Interactive":{"Provider":"Chat","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}},
             "Other":{"Extra":"preserve"}}
         """;
@@ -53,21 +53,6 @@ public sealed class ConfigCommandTests
             Assert.Equal(0, exitCode);
             Assert.Empty(error);
             AssertJsonEqual(ConfigSettings, await File.ReadAllTextAsync(path));
-        });
-    }
-
-    [Fact]
-    public async Task AgentUpdate_AllowedTools_ReplacesAllowedTools()
-    {
-        await WithSettingsAsync(ConfigSettings, async path =>
-        {
-            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "Lookup_Contact", "web_search");
-
-            Assert.Equal(0, exitCode);
-            Assert.Empty(error);
-            var settings = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
-            AssertJsonEqual("""["Lookup_Contact","web_search"]""",
-                settings["Evelyn"]!["Agents"]!["Types"]!["Interactive"]!["AllowedTools"]!.ToJsonString());
         });
     }
 
@@ -126,6 +111,7 @@ public sealed class ConfigCommandTests
 
     [Theory]
     [InlineData("provider", "add", "New", "--type", "FoundryProject", "--base-url", "https://example.test", "--clear-credential")]
+    [InlineData("provider", "add", "New", "--type", "FoundryProject", "--base-url", "https://example.test", "--clear-tools")]
     [InlineData("mcp", "add", "New", "--type", "Stdio", "--command", "node", "--clear-args", "--tools", "foo")]
     public async Task Add_ClearSwitch_IsNotAccepted(params string[] arguments)
     {
@@ -161,6 +147,7 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("--api-key", "--clear-api-key", "provider", "update", "Chat", "--api-key", "new", "--clear-api-key")]
     [InlineData("--credential", "--clear-credential", "provider", "update", "Foundry", "--credential", "TenantId=new", "--clear-credential")]
+    [InlineData("--tools", "--clear-tools", "provider", "update", "Foundry", "--tools", "web_search", "--clear-tools")]
     [InlineData("--reasoning-effort", "--clear-reasoning-effort", "agent", "update", "Interactive", "--reasoning-effort", "High", "--clear-reasoning-effort")]
     [InlineData("--reasoning-output", "--clear-reasoning-output", "agent", "update", "Interactive", "--reasoning-output", "Full", "--clear-reasoning-output")]
     [InlineData("--max-concurrent-workers", "--clear-max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "5", "--clear-max-concurrent-workers")]
@@ -190,6 +177,8 @@ public sealed class ConfigCommandTests
     [InlineData("Option '--api-key' is required if '--type' is 'Responses'.", "provider", "add", "New", "--type", "Responses", "--base-url", "https://example.test")]
     [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "add", "New", "--type", "FoundryProject", "--base-url", "https://example.test", "--api-key", "key")]
     [InlineData("Option '--credential' is not allowed if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--api-key", "key", "--credential", "TenantId=tenant")]
+    [InlineData("Option '--tools' is not allowed if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--api-key", "key", "--tools", "web_search")]
+    [InlineData("Option '--tools' is not allowed if '--type' is 'Chat'.", "provider", "update", "Chat", "--tools", "web_search")]
     [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "update", "Foundry", "--api-key", "key")]
     [InlineData("Option '--api-key' is required if '--type' is 'Chat'.", "provider", "update", "Foundry", "--type", "Chat")]
     [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "update", "Chat", "--type", "FoundryProject", "--api-key", "key")]
@@ -230,6 +219,151 @@ public sealed class ConfigCommandTests
             Assert.Contains(expectedError, error);
             Assert.DoesNotContain("Exception", error);
             Assert.Equal(json, await File.ReadAllTextAsync(path));
+        });
+    }
+
+    #endregion
+
+    #region Provider
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProviderAdd_Tools_AreOptionalAndPersistedWhenSelected(bool selectSearch)
+    {
+        await WithSettingsAsync("{}", async path =>
+        {
+            string[] arguments = selectSearch
+                ? ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1", "--api-key", "key", "--tools", "web_search"]
+                : ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1", "--api-key", "key"];
+            var (exitCode, error) = await RunAsync(path, arguments);
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            var provider = JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]!["OpenAI"]!;
+            if (selectSearch)
+            {
+                AssertJsonEqual("""["web_search"]""", provider["Tools"]!.ToJsonString());
+            }
+            else
+            {
+                Assert.Null(provider["Tools"]);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProviderUpdate_Tools_ReplacesOrClearsSelection(bool selectSearch)
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            string[] arguments = selectSearch
+                ? ["provider", "update", "Foundry", "--tools", "web_search"]
+                : ["provider", "update", "Foundry", "--clear-tools"];
+            var (exitCode, error) = await RunAsync(path, arguments);
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            var provider = JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]!["Foundry"]!;
+            if (selectSearch)
+            {
+                AssertJsonEqual("""["web_search"]""", provider["Tools"]!.ToJsonString());
+            }
+            else
+            {
+                Assert.Null(provider["Tools"]);
+            }
+            Assert.Equal("https://foundry.example.test", provider["BaseUrl"]!.GetValue<string>());
+        });
+    }
+
+    [Theory]
+    [InlineData("Chat", false)]
+    [InlineData("Chat", true)]
+    [InlineData("Foundry", false)]
+    [InlineData("Foundry", true)]
+    public async Task ProviderUpdate_ChatWithStoredTools_RequiresExplicitClear(string providerName, bool clearTools)
+    {
+        var settings = JsonNode.Parse(ConfigSettings)!;
+        settings["Evelyn"]!["Agents"]!["Providers"]!["Chat"]!["Tools"] = JsonNode.Parse("""["web_search"]""");
+        string json = settings.ToJsonString();
+        await WithSettingsAsync(json, async path =>
+        {
+            string[] typeOptions = providerName == "Foundry" ? ["--type", "Chat", "--api-key", "key"] : [];
+            string[] clearOptions = clearTools ? ["--clear-tools"] : [];
+            var (exitCode, error) = await RunAsync(path, ["provider", "update", providerName, .. typeOptions, .. clearOptions]);
+
+            if (!clearTools)
+            {
+                Assert.Equal(1, exitCode);
+                Assert.Contains("Option '--tools' is not allowed if '--type' is 'Chat'.", error);
+                Assert.Equal(json, await File.ReadAllTextAsync(path));
+                return;
+            }
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            var provider = JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]![providerName]!;
+            Assert.Equal("Chat", provider["Type"]!.GetValue<string>());
+            Assert.Null(provider["Tools"]);
+            Assert.Equal(settings["Evelyn"]!["Agents"]!["Providers"]![providerName]!["BaseUrl"]!.GetValue<string>(),
+                provider["BaseUrl"]!.GetValue<string>());
+        });
+    }
+
+    [Theory]
+    [InlineData("web_search_preview")]
+    [InlineData("WEB_SEARCH")]
+    public async Task ProviderUpdate_UnknownTool_FailsWithoutChangingSettings(string toolName)
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "provider", "update", "Foundry", "--tools", toolName);
+
+            Assert.Equal(1, exitCode);
+            Assert.NotEmpty(error);
+            Assert.Equal(ConfigSettings, await File.ReadAllTextAsync(path));
+        });
+    }
+
+    [Theory]
+    [InlineData("add")]
+    [InlineData("update")]
+    public async Task Provider_ToolsWithoutValues_IsRejectedByParser(string operation)
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            string[] required = operation == "add" ? ["--type", "FoundryProject", "--base-url", "https://example.test"] : [];
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            int exitCode = await Cli.RunAsync<RootCommand>(
+                ["config", "provider", operation, "Foundry", .. required, "--settings", path, "--tools"],
+                new CliSettings { Output = output, Error = error, Theme = CliTheme.NoColor });
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--tools", error.ToString());
+            Assert.Equal(ConfigSettings, await File.ReadAllTextAsync(path));
+        });
+    }
+
+    #endregion
+
+    #region Agent
+
+    [Fact]
+    public async Task AgentUpdate_AllowedTools_ReplacesAllowedTools()
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "Lookup_Contact", "web_search");
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            var settings = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
+            AssertJsonEqual("""["Lookup_Contact","web_search"]""",
+                settings["Evelyn"]!["Agents"]!["Types"]!["Interactive"]!["AllowedTools"]!.ToJsonString());
         });
     }
 

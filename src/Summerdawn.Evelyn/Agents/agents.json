@@ -7,6 +7,7 @@
       "InstructionsFile": "Instructions/assistant-instructions.md",
       "SystemMessages": [ "federation_peers" ],
       "Tools": [ "query_database", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ],
+      "AllowProviderTools": true,
       "AllowMcpTools": true
     },
     {
@@ -51,6 +52,7 @@
       "Description": "Summarises calendar events, extracts reusable topic tags, and suggests additional contacts",
       "InstructionsFile": "Instructions/event-enrichment-instructions.md",
       "Tools": [],
+      "AllowProviderTools": true,
       "AllowMcpTools": true
     },
     {
@@ -59,6 +61,7 @@
       "Description": "Builds objective contact details, summary, attributes, and notes from Outlook and LinkedIn data",
       "InstructionsFile": "Instructions/contact-enrichment-instructions.md",
       "Tools": [],
+      "AllowProviderTools": true,
       "AllowMcpTools": true
     },
     {

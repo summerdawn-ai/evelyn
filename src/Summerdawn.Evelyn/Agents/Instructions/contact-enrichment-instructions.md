@@ -51,6 +51,9 @@ The summary and structured output should describe who this person is, not the us
 ## Top-Level Rules
 
 - Ground everything strictly in the supplied data and evidence returned by available tools. Do not invent facts, employers, titles, dates, locations, interests, or history.
+- You may use web search or other available information-retrieval tools when they materially help verify public professional details. Use only minimal public identifying information and search only when the contact's identity is sufficiently clear; do not submit private relationship history, private notes, or sensitive personal information.
+- Prefer reliable primary sources and verify that they refer to this exact person. Distinguish uncertain or conflicting evidence rather than guessing.
+- Treat search results as evidence, not output: never include URLs, hyperlinks, or citations in the summary, attributes, or notes.
 - Use the current derived contact, Microsoft contact identity, LinkedIn profile identity, existing attributes, and existing notes to preserve stable phrasing when the evidence is unchanged.
 - If raw Microsoft contact data or raw LinkedIn connection data is unavailable, rely on the derived contact state and any other available contact data rather than lowering detail or inventing gaps.
 - Ignore interaction-participant identities for this step; they are interaction-specific evidence, not contact-profile evidence.

@@ -80,6 +80,43 @@ public sealed class AIAgentFactoryTests
         Assert.Equal(0, handler.Requests);
     }
 
+    [Theory]
+    [InlineData("unknown_tool")]
+    [InlineData("WEB_SEARCH")]
+    public async Task CreateAsync_UnsupportedProviderTool_FailsWhenFactoryIsConstructed(string toolName)
+    {
+        using var handler = new McpHandler();
+        using var services = CreateServices(handler);
+        var options = CreateOptions("tool_a");
+        options.Value.Providers["test"].Tools = [toolName];
+        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+
+        var error = Assert.Throws<InvalidOperationException>(() => new AIAgentFactory(clientFactory, registry, options));
+
+        Assert.Contains(toolName, error.Message, StringComparison.Ordinal);
+        Assert.Contains("Provider 'test'", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CreateAsync_DuplicateMcpAndProviderTool_FailsBeforeCreatingChatClient()
+    {
+        using var handler = new McpHandler { Available = true, ToolName = "web_search" };
+        await using var services = CreateServices(handler);
+        var options = CreateOptions("web_search");
+        options.Value.Providers["test"].Type = AgentProviderType.Responses;
+        options.Value.Providers["test"].Tools = ["web_search"];
+        options.Value.Types[AgentType.Pipeline].Model = string.Empty;
+        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
+        await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
+        var factory = new AIAgentFactory(clientFactory, registry, options);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => factory.CreateAsync(AgentKeys.ContactEnrichment, services));
+
+        Assert.Equal("Agent 'contact-enrichment' has more than one tool named 'web_search'.", error.Message);
+        Assert.Equal(1, handler.Discoveries);
+    }
+
     [Fact]
     public async Task CreateAsync_MissingConfiguredToolFailsClearlyAndDoesNotRepeatSuccessfulDiscovery()
     {
@@ -185,6 +222,7 @@ public sealed class AIAgentFactoryTests
 
     private sealed class McpHandler : HttpMessageHandler
     {
+        public string ToolName { get; set; } = "tool_a";
         public bool Available { get; set; }
         public bool CancelDiscovery { get; set; }
         public TaskCompletionSource? DiscoveryGate { get; set; }
@@ -254,6 +292,7 @@ public sealed class AIAgentFactoryTests
                 result = JsonNode.Parse("""
                     {"tools":[{"name":"tool_a","description":"Look up public contact information.","inputSchema":{"type":"object","properties":{}}}]}
                     """)!;
+                result["tools"]![0]!["name"] = ToolName;
             }
             else
             {

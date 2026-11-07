@@ -19,7 +19,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", AgentProviderType.Chat, "https://openrouter.example/v1", "secret", [], CancellationToken.None);
+        await fixture.Handler.AddProviderAsync(fixture.Path, "OpenRouter", AgentProviderType.Chat, "https://openrouter.example/v1", "secret", [], [], CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -62,7 +62,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync(json);
 
         var exception = await Assert.ThrowsAsync<CommandValidationException>(() =>
-            fixture.Handler.AddProviderAsync(fixture.Path, "Default", AgentProviderType.Chat, "https://other", "new", [], CancellationToken.None));
+            fixture.Handler.AddProviderAsync(fixture.Path, "Default", AgentProviderType.Chat, "https://other", "new", [], [], CancellationToken.None));
 
         Assert.Equal("Argument 'Default' not valid. Exists already.", exception.Message);
         Assert.Equal(json, await fixture.ReadAsync());
@@ -94,7 +94,7 @@ public sealed class ConfigCommandHandlerTests
             """);
 
         await fixture.Handler.UpdateProviderAsync(fixture.Path, "Foundry", null, null, null, false,
-            ["CredentialType=AzureCliCredential", "TenantId=new=tenant"], false, CancellationToken.None);
+            ["CredentialType=AzureCliCredential", "TenantId=new=tenant"], false, [], false, CancellationToken.None);
 
         AssertJsonEqual(
             """
@@ -523,7 +523,7 @@ public sealed class ConfigCommandHandlerTests
                 "Credential":{"TenantId":"old"},"Extra":"discard"}},"Other":"preserve"}},"Unrelated":{"Value":true}}
             """);
 
-        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Provider", AgentProviderType.Responses, null, "key", false, [], false, CancellationToken.None);
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Provider", AgentProviderType.Responses, null, "key", false, [], false, [], false, CancellationToken.None);
 
         var settings = JsonNode.Parse(await fixture.ReadAsync())!;
         var provider = settings["Evelyn"]!["Agents"]!["Providers"]!["Provider"]!;
@@ -590,7 +590,7 @@ public sealed class ConfigCommandHandlerTests
             {"Evelyn":{"Agents":{"Providers":{"Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"old",
                 "Credential":{"TenantId":"invalid-for-chat"}}}}}}
             """);
-        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Chat", null, null, "new", false, [], false, CancellationToken.None);
+        await fixture.Handler.UpdateProviderAsync(fixture.Path, "Chat", null, null, "new", false, [], false, [], false, CancellationToken.None);
         var provider = JsonNode.Parse(await fixture.ReadAsync())!["Evelyn"]!["Agents"]!["Providers"]!["Chat"]!;
         Assert.Equal("new", provider["ApiKey"]!.GetValue<string>());
         Assert.Null(provider["Credential"]);

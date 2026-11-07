@@ -266,6 +266,7 @@ Use `config provider` to manage named agent providers:
 
 ```bash
 evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
+evelyn config provider add OpenAI --type Responses --base-url https://api.openai.com/v1 --api-key "<secret>" --tools web_search
 evelyn config provider list
 evelyn config provider show Default
 evelyn config provider update Default --base-url https://openrouter.ai/api/v1
@@ -273,6 +274,8 @@ evelyn config provider remove Default
 ```
 
 Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers) in `KEY=VALUE` format. Provider `show` and `list` redact API keys and credential values.
+
+Providers of type `Responses` and `FoundryProject` can use `--tools` to register provider-hosted tools. Currently, the only supported tool is `web_search`, which is disabled by default due to privacy implications.
 
 #### Agent
 

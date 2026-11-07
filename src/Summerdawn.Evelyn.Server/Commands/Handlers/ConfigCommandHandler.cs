@@ -28,14 +28,14 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         ShowAsync(path, ["Evelyn", "Agents", "Providers", name], cancellationToken);
 
     /// <summary>
-    /// Adds a named provider after validating its authentication options.
+    /// Adds a named provider after validating its authentication and tools.
     /// </summary>
-    internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string? apiKey, string[] credential,
+    internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string? apiKey, string[] credential, string[] tools,
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        ValidateProvider(provider: null, type, apiKey, false, credential);
+        ValidateProvider(provider: null, type, apiKey, false, credential, tools, false);
         var provider = new AgentProviderDefinition { Credential = Credential([]) };
-        AddOrUpdateProvider(provider, type, baseUrl, apiKey, false, credential, false);
+        AddOrUpdateProvider(provider, type, baseUrl, apiKey, false, credential, false, tools, false);
         document.Add(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
 
@@ -43,11 +43,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// Validates and updates a provider using its supplied or stored type.
     /// </summary>
     internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
-        string[] credential, bool clearCredential, CancellationToken cancellationToken) => MutateAsync(path, document =>
+        string[] credential, bool clearCredential, string[] tools, bool clearTools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var provider = document.Read<AgentProviderDefinition>(required: true, "Evelyn", "Agents", "Providers", name);
-        ValidateProvider(provider, type, apiKey, clearApiKey, credential);
-        AddOrUpdateProvider(provider, type, baseUrl, apiKey, clearApiKey, credential, clearCredential);
+        ValidateProvider(provider, type, apiKey, clearApiKey, credential, tools, clearTools);
+        AddOrUpdateProvider(provider, type, baseUrl, apiKey, clearApiKey, credential, clearCredential, tools, clearTools);
         document.Update(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
 
@@ -58,9 +58,10 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         MutateAsync(path, document => document.Remove("Evelyn", "Agents", "Providers", name), cancellationToken);
 
     /// <summary>
-    /// Checks authentication options against the supplied or stored provider type before mutation.
+    /// Checks authentication and tools against the supplied or stored provider type before mutation.
     /// </summary>
-    private static void ValidateProvider(AgentProviderDefinition? provider, AgentProviderType? type, string? apiKey, bool clearApiKey, string[] credential)
+    private static void ValidateProvider(AgentProviderDefinition? provider, AgentProviderType? type, string? apiKey, bool clearApiKey,
+        string[] credential, string[] tools, bool clearTools)
     {
         type ??= provider?.Type;
         if (type == AgentProviderType.FoundryProject)
@@ -75,13 +76,16 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
             CommandValidationException.ThrowIf(clearApiKey || (apiKey ?? existingApiKey) is null,
                 $"Option '--api-key' is required if '--type' is '{type}'.");
         }
+
+        CommandValidationException.ThrowIf(type == AgentProviderType.Chat && !clearTools && (tools.Length > 0 || provider?.Tools.Length > 0),
+            "Option '--tools' is not allowed if '--type' is 'Chat'.");
     }
 
     /// <summary>
     /// Applies provider changes while preserving omissions and removing incompatible authentication settings.
     /// </summary>
     private static void AddOrUpdateProvider(AgentProviderDefinition provider, AgentProviderType? type, string? baseUrl, string? apiKey, bool clearApiKey,
-        string[] credential, bool clearCredential)
+        string[] credential, bool clearCredential, string[] tools, bool clearTools)
     {
         // Parse before mutation; supplied credentials replace the complete subsection.
         var replacementCredential = credential.Length > 0 ? Credential(credential) : null;
@@ -102,6 +106,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         provider.BaseUrl = baseUrl ?? provider.BaseUrl;
         provider.ApiKey = clearApiKey ? string.Empty : apiKey ?? provider.ApiKey;
         provider.Credential = clearCredential ? Credential([]) : replacementCredential ?? provider.Credential;
+        provider.Tools = clearTools ? [] : tools.Length > 0 ? tools : provider.Tools;
     }
 
     #endregion

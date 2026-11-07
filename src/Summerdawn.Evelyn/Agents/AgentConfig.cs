@@ -41,6 +41,11 @@ internal sealed record AgentConfig
     public required string[] Tools { get; init; }
 
     /// <summary>
+    /// Gets whether this agent can receive provider-hosted tools assigned to its type.
+    /// </summary>
+    public bool AllowProviderTools { get; init; }
+
+    /// <summary>
     /// Gets whether this agent can use MCP tools assigned to its type.
     /// </summary>
     public bool AllowMcpTools { get; init; }

@@ -23,10 +23,13 @@ internal static class ToolActivityAnonymizationMiddleware
     private static readonly IReadOnlyDictionary<string, Func<AIContent, AIContent>> Anonymizers =
         new Dictionary<string, Func<AIContent, AIContent>>(StringComparer.OrdinalIgnoreCase)
         {
+            // Built-in tools.
             ["query_database"] = QueryDatabaseToolHandler.Anonymize,
             ["query_database_deduplication"] = QueryDatabaseToolHandler.Anonymize,
             ["query_database_attribution"] = QueryDatabaseToolHandler.Anonymize,
             ["query_database_federation"] = QueryDatabaseToolHandler.Anonymize,
+            // Provider tools.
+            ["web_search"] = WebSearchToolAnonymizer.Anonymize
         };
 
     /// <summary>
@@ -86,6 +89,12 @@ internal static class ToolActivityAnonymizationMiddleware
             else if (content is FunctionResultContent functionResult && callAnonymizers.Remove(functionResult.CallId, out anonymizer))
             {
                 contents.Add(anonymizer(functionResult));
+                anonymized = true;
+            }
+            else if (content is WebSearchToolCallContent or WebSearchToolResultContent
+                && Anonymizers.TryGetValue("web_search", out var webSearchAnonymizer))
+            {
+                contents.Add(webSearchAnonymizer(content));
                 anonymized = true;
             }
             else

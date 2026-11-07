@@ -43,6 +43,10 @@ Return only the JSON object, with no other text.
 - Do not use em dashes. Use normal commas or a plain sentence instead.
 - If the source contains little substance beyond a title or invitation, write a short recognizable summary based on the title, names, and location rather than padding with generic filler.
 - Do not invent details that are not present in the input.
+- You may use web search or other available information-retrieval tools when they help identify or verify relevant public event information, such as details about a named conference. Use only the minimum public event information needed; do not submit sensitive personal details or private event notes to search.
+- Prefer reliable primary sources and verify that they describe the same event. Distinguish uncertain or conflicting evidence rather than guessing.
+- Do not add suggested mentions based only on external search results; suggested mentions must be people named in the supplied event title, description, or notes.
+- Treat search results as evidence, not output: never include URLs, hyperlinks, or citations in the summary, topics, or suggested-mention evidence.
 - Do not comment on tone, sentiment, or relationship quality.
 - Also return a list of `suggested_mentions`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.
 - Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.
