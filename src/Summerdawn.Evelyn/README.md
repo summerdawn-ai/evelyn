@@ -29,7 +29,7 @@ Summerdawn.Evelyn/
 
 - **.NET 10** — target framework
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
-- **ModelContextProtocol** — SDK for calling external MCP tools
+- **ModelContextProtocol** — SDK for calling MCP tools
 - **Microsoft.Graph** — Microsoft Graph download client
 - **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
 
@@ -139,7 +139,8 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
       "Types": {
         "Pipeline": {
           "Provider": "my-provider",
-          "Model": "gpt-5-mini"
+          "Model": "gpt-5-mini",
+          "AllowedTools": [ "web_search", "get_linkedin_profile" ]
         },
         "Interactive": {
           "Provider": "my-provider",
@@ -152,7 +153,8 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123"
+          "ApiKey": "ghp_Abc123",
+          "Tools": [ "web_search" ]
         },
         "my-foundry-project": {
           "Type": "FoundryProject",
@@ -165,13 +167,12 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
           }
         }
       },
-      // Optional MCP servers for external data-gathering tools
+      // Optional MCP servers for additional data-gathering tools
       "McpServers": {
         "LinkedInProfileLoader": {
           "Type": "Http",
           "Url": "http://localhost:5157",
-          "Tools": [ "get_linkedin_profile" ],
-          "Agents": [ "Pipeline", "Interactive" ]
+          "Tools": [ "get_linkedin_profile" ]
         }
       }
     },
@@ -235,6 +236,11 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 |ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
+|AllowedTools|`string[]` (optional)|Names of provider or MCP tools that agents of this type may use; defaults to no tools|`["web_search", "get_linkedin_profile"]`|
+
+`AllowedTools` only defines which tools agents of this type _may_ use, and if neither the agent's provider nor an MCP server registers a tool with that name, it will not be available to the agent. See [Agents: Providers](#agents-providers) and [Agents: MCP Servers](#agents-mcp-servers) for how to register provider and MCP tools, respectively.
+
+Tool availability to specific agents is further restricted internally: tools for `Pipeline` agents are made available only to enrichment agents, and tools for `Interactive` agents are made available to the owner's assistant agent (but not federation agents).
 
 #### Agents: Providers
 
@@ -246,6 +252,7 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
 |ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
 |Credential|object (optional for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options; defaults to `DefaultAzureCredential` when omitted. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
+|Tools|`string[]` (optional)|Provider-hosted tools available to agent types that allow them; empty by default. |`["web_search"]`|
 
 `Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
@@ -253,7 +260,7 @@ Each agent provider has an independent HTTP resilience pipeline, which uses expo
 
 #### Agents: MCP Servers
 
-The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing external data-gathering tools. Each entry key is the server's friendly name:
+The optional `Agents:McpServers` dictionary defines independently operated MCP servers providing additional data-gathering tools. Each entry key is the server's friendly name:
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
@@ -262,10 +269,9 @@ The optional `Agents:McpServers` dictionary defines independently operated MCP s
 |Command|`string` (required for `Stdio`)|Executable used to launch the stdio MCP server|`"dnx"`|
 |Args|`string[]` (optional for `Stdio`)|Argument tokens passed to the executable|`["Summerdawn.Mcpifier.Server", "--yes", "--", "--mode", "stdio"]`|
 |Env|`object` (optional for `Stdio`)|Explicit child-process environment values, merged with the SDK's standard runtime-variable allowlist|`{ "LOOKUP_API_KEY": "..." }`|
-|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names to register with allowed agent types|`["get_linkedin_profile"]`|
-|Agents|`AgentType[]` (required)|Nonempty list of agent types receiving these tools: `Pipeline`, `Interactive`, or both|`["Pipeline", "Interactive"]`|
+|Tools|`string[]` (required)|Nonempty list of exact server-defined tool names that are made available to agent types that allow them|`["get_linkedin_profile"]`|
 
-Only listed tools are made available, even if the server advertises other tools, and Evelyn controls eligibility internally: `Pipeline` tools are made available to enrichment agents, and `Interactive` tools are made available to the owner's assistant agent (but not federation agents).
+Only explicitly listed tools are made available, even if the server advertises other tools. Which tools an agent may use in the end is controlled per agent type. See [Agents: Types](#agents-types) for how to configure the allowed list of tools for an agent type.
 
 #### Pipeline
 

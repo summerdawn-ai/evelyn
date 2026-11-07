@@ -93,7 +93,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
     }
 
     /// <summary>
-    /// Verifies fresh MCP discovery without invoking external information-gathering tools.
+    /// Verifies fresh MCP discovery without invoking MCP tools.
     /// </summary>
     internal Task<int> CheckMcpServerAsync(string name, CancellationToken cancellationToken) =>
         CheckAsync($"MCP server {name}", () => CheckMcpServerCoreAsync(name, cancellationToken), cancellationToken);

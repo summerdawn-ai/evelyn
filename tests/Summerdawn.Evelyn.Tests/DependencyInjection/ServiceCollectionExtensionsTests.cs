@@ -139,8 +139,8 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:McpServers:ExternalContacts:Type"] = "Http",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Url"] = "https://localhost:7025",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Tools:0"] = "lookup_contact",
-                    ["Evelyn:Agents:McpServers:ExternalContacts:Agents:0"] = "Pipeline",
-                    ["Evelyn:Agents:McpServers:ExternalContacts:Agents:1"] = "Interactive",
+                    ["Evelyn:Agents:Types:Pipeline:AllowedTools:0"] = "lookup_contact",
+                    ["Evelyn:Agents:Types:Interactive:AllowedTools:0"] = "lookup_contact",
                 })
             .Build();
 
@@ -154,7 +154,9 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Equal(McpServerType.Http, server.Type);
         Assert.Equal("https://localhost:7025", server.Url);
         Assert.Equal(["lookup_contact"], server.Tools);
-        Assert.Equal([AgentType.Pipeline, AgentType.Interactive], server.Agents);
+        var agentOptions = provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
+        Assert.Equal(["lookup_contact"], agentOptions.Types[AgentType.Pipeline].AllowedTools);
+        Assert.Equal(["lookup_contact"], agentOptions.Types[AgentType.Interactive].AllowedTools);
         Assert.Same(provider.GetRequiredService<IMcpToolRegistry>(), provider.GetRequiredService<IMcpToolRegistry>());
     }
 
@@ -171,7 +173,7 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:McpServers:ProfileLoader:Args:1"] = "--yes",
                     ["Evelyn:Agents:McpServers:ProfileLoader:Env:DOTNET_ROOT"] = "C:\\Program Files\\dotnet",
                     ["Evelyn:Agents:McpServers:ProfileLoader:Tools:0"] = "get_linkedin_profile",
-                    ["Evelyn:Agents:McpServers:ProfileLoader:Agents:0"] = nameof(AgentType.Pipeline),
+                    ["Evelyn:Agents:Types:Pipeline:AllowedTools:0"] = "get_linkedin_profile",
                 })
             .Build();
 

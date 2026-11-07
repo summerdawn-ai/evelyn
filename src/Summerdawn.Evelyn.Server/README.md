@@ -53,13 +53,14 @@ Summerdawn.Evelyn.Server/
    ```
 
    See [Config](#config) and [Login and Logout](#login-and-logout) for details, and see [Authorization](#authorization) for provider requirements and custom credentials.
-4. Optionally configure external data-retrieval tools and start the MCP server, for example:
+4. Optionally configure external data-retrieval tools (and start the MCP server), for example:
 
    ```bash
-   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile
+   evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
    ```
   
-   See [Configuring External Tools](#configuring-external-tools) for details.
+   See [Configuring MCP Tools](#configuring-mcp-tools) for details.
 5. Set an API key for Evelyn's hosted user-facing endpoints:
 
    ```bash
@@ -231,6 +232,7 @@ Use `config provider` to manage named agent providers:
 
 ```bash
 evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
+evelyn config provider add OpenAI --type Responses --base-url https://api.openai.com/v1 --api-key "<secret>" --tools web_search
 evelyn config provider list
 evelyn config provider show Default
 evelyn config provider update Default --base-url https://openrouter.ai/api/v1
@@ -238,6 +240,8 @@ evelyn config provider remove Default
 ```
 
 Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers) in `KEY=VALUE` format. Provider `show` and `list` redact API keys and credential values.
+
+Providers of type `Responses` and `FoundryProject` can use `--tools` to register provider-hosted tools. Currently, the only supported tool is `web_search`, which is disabled by default due to privacy implications.
 
 #### Agent
 
@@ -256,25 +260,25 @@ Both roles have embedded defaults. Use `add` with `--provider` and `--model` whe
 
 #### MCP
 
-Use `config mcp` to manage MCP servers for external tools:
+Use `config mcp` to manage MCP servers and their tools:
 
 ```bash
 # Add an HTTP MCP server
-evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile
 
 # Add a stdio MCP server
-evelyn config mcp add LocalLookup --type Stdio --command node --args .\lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact --agents Interactive
+evelyn config mcp add LocalLookup --type Stdio --command node --args .\lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact
 
 # Inspect, update, or remove MCP servers
 evelyn config mcp list
 evelyn config mcp show LinkedInProfileLoader
-evelyn config mcp update LinkedInProfileLoader --agents Interactive
+evelyn config mcp update LinkedInProfileLoader --tools get_linkedin_profile
 evelyn config mcp remove LinkedInProfileLoader
 ```
 
 For HTTP servers, `--url` must include any MCP route, such as `/mcp`, required by your server. For stdio servers, `--command` is required; optionally provide one or more `--args` and `--env KEY=VALUE` entries. Arguments beginning with `-` must be quoted, e.g. `--args "--verbose"`, and `--` must be specified separately as `--args=--` to be interpreted correctly.
 
-See [Configuring External Tools](#configuring-external-tools) for more information on setting up and managing MCP servers for external tools with Evelyn.
+Registered MCP tools must still be allowed per agent type in order to be made available. See [Configuring MCP Tools](#configuring-mcp-tools) for more information on setting up and managing MCP tools with Evelyn.
 
 #### Pipeline
 
@@ -424,26 +428,33 @@ Common flags for some or all commands include:
 - `--settings`: The path to any additional configuration JSON file(s) to use.
 - `--verbose` enables more detailed logging. See [Verbose Logging](#verbose-logging) for the logging configuration it applies.
 
-## Configuring External Tools
+## Configuring MCP Tools
 
-External MCP tools extend Evelyn's information gathering during refinement and assistant conversations. For example, a public-profile tool can supply current professional information for a contact. No external tools are configured by default.
+External MCP tools extend Evelyn's information gathering during refinement and assistant conversations. For example, a public-profile tool can supply current professional information for a contact. No MCP tools are configured by default.
 
 ### Connect an Existing MCP Server
 
 1. Choose the exact tool names advertised by the server and where they should be available: `Pipeline` for enrichment, `Interactive` for the assistant, or both.
-2. Register the server using the `evelyn config mcp add` command with the selected tools and agents, for example:
+2. Register the server using the `evelyn config mcp add` command with the selected tools, for example:
 
    ```bash
-   evelyn config mcp add ExistingLinkedInProfileLoader --type Http --url https://mcp.example.com/mcp --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add ExistingLinkedInProfileLoader --type Http --url https://mcp.example.com/mcp --tools get_linkedin_profile
    ```
 
-3. If the server is using HTTP mode, ensure that it is running.
-4. Check the connection using the `evelyn health mcp` command, for example:
+3. Add the tool to each agent type's allow-list, for example:
+
+   ```bash
+   evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
+   evelyn config agent update Interactive --allowed-tools get_linkedin_profile
+   ```
+
+4. If the server is using HTTP mode, ensure that it is running.
+5. Check the connection using the `evelyn health mcp` command, for example:
 
    ```bash
    evelyn health mcp ExistingLinkedInProfileLoader
    ```
-5. Try an assistant request or refinement that should use the tool and check its behavior. Evelyn passes the server's tool descriptions and schemas unchanged to the agent, so verify that they provide enough guidance for the intended use.
+6. Try an assistant request or refinement that should use the tool and check its behavior. Evelyn passes the server's tool descriptions and schemas unchanged to the agent, so verify that they provide enough guidance for the intended use.
 
 For HTTP, Evelyn connects to an existing endpoint and does not start the server. For stdio, Evelyn launches and owns the configured child process for the MCP connection lifetime. See [Usage](#usage) for details on any commands.
 
@@ -460,7 +471,7 @@ If the information you want to retrieve is available through an HTTP API, you ca
 3. Choose HTTP for an independently hosted gateway, or configure stdio to let Evelyn launch Mcpifier. With the .NET 10 SDK, the stdio arguments can run Mcpifier directly from its NuGet package, for example:
 
    ```bash
-   evelyn config mcp add LinkedInProfileLoader --type Stdio --command dnx --args=Summerdawn.Mcpifier.Server --args=--yes --args=-- --args=--mode --args=stdio --args=--settings --args=path/to/appsettings.json --args=--mappings --args=path/to/mappings.json --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Stdio --command dnx --args=Summerdawn.Mcpifier.Server --args=--yes --args=-- --args=--mode --args=stdio --args=--settings --args=path/to/appsettings.json --args=--mappings --args=path/to/mappings.json --tools get_linkedin_profile
    ```
 
    Stdio starts the gateway as Evelyn's child process; do not start a second copy separately.
@@ -471,16 +482,22 @@ If the information you want to retrieve is available through an HTTP API, you ca
    # Do this in a separate process
    dnx Summerdawn.Mcpifier.Server --yes -- serve --mode http --settings path/to/appsettings.json --mappings path/to/mappings.json
 
-   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile --agents Pipeline Interactive
+   evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile
    ```
 
    See Mcpifier's [server documentation](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) for package execution and configuration details.
-4. Check the connection using the `evelyn health mcp` command, for example:
+4. Add the tool to each agent type's allow-list, for example:
+
+   ```bash
+   evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
+   evelyn config agent update Interactive --allowed-tools get_linkedin_profile
+   ```
+5. Check the connection using the `evelyn health mcp` command, for example:
 
    ```bash
    evelyn health mcp LinkedInProfileLoader
    ```
-5. Try an assistant request or refinement that should use the tool and check its behavior. If necessary, update the tool descriptions in the Mcpifier configuration and restart the gateway and Evelyn.
+6. Try an assistant request or refinement that should use the tool and check its behavior. If necessary, update the tool descriptions in the Mcpifier configuration and restart the gateway and Evelyn.
 
 See [Usage](#usage) for details on any commands.
 

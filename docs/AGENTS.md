@@ -19,10 +19,13 @@ Model selection is configured separately through `Evelyn:Agents:Types`. See the 
 
 ### Agent Tools
 
-Evelyn agents have two types of tools at their disposal:
+Evelyn agents have three types of tools at their disposal:
 
 - **Built-in tools** provide core functionality to both interactive and pipeline agents, and are defined by Evelyn.
-- **External tools** are optional, configured by the user, and provided and described by their MCP servers (or by gateways such as [Mcpifier](https://github.com/summerdawn-ai/mcpifier/)).
+- **Provider tools** are optional and are executed by a model provider rather than by Evelyn.
+- **MCP tools** are optional, configured by the user, and provided and described by their MCP servers (or by gateways such as [Mcpifier](https://github.com/summerdawn-ai/mcpifier/)).
+
+A provider tool is available only when its name is configured on the agent type's provider, listed in the agent type's `AllowedTools`, and the named agent has `AllowProviderTools` enabled in `agents.json`. Likewise, an MCP tool is available only when its name is configured on a server, listed in the agent type's `AllowedTools`, and the named agent has `AllowMcpTools` enabled in `agents.json`.
 
 ## Interactive Agents
 
@@ -32,14 +35,15 @@ Evelyn agents have two types of tools at their disposal:
 **Type:** `Interactive`  
 **Instructions:** [`assistant-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/assistant-instructions.md)  
 **Built-in tools:** `query_database`, `ask_another_agent`, `list_federation_peers`, `list_federation_grants`, `create_federation_grant`, `update_federation_grant`, `delete_federation_grant`  
-**External tools:** Yes  
+**Provider tools:** Yes  
+**MCP tools:** Yes  
 **Detailed tool errors:** No
 
 Answers natural-language questions about the owner's relationship history and contact network. It can use the owner's database, ask configured external peers within their approved policies, and manage inbound sharing grants. Peer names and policies are supplied through a fresh runtime system message.
 
 The assistant returns self-contained natural-language answers. Dashboard tool activity is optional presentation; clients must not need it to understand the final response.
 
-If external tools are configured, the assistant may use them to retrieve up-to-date public information about a contact or event.
+If MCP tools are configured, the assistant may use them to retrieve up-to-date public information about a contact or event.
 
 ### Federation
 
@@ -47,14 +51,15 @@ If external tools are configured, the assistant may use them to retrieve up-to-d
 **Type:** `Interactive`  
 **Instructions:** [`federation-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/federation-instructions.md)  
 **Built-in tools:** `query_database_federation`  
-**External tools:** No  
+**Provider tools:** No  
+**MCP tools:** No  
 **Detailed tool errors:** No
 
 Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the assistant, so external callers cannot reach the internal toolset. The authenticated caller's approved grant is supplied in a fresh runtime system message.
 
 The federation query capability currently shares the same read-only executor as the other database query variants. Deterministic policy validation is not part of this tool-separation change; policy enforcement remains agent-based and the existing security decision for future validation still applies.
 
-Federation agents do not have access to external tools for security and cost reasons.
+Federation agents do not have access to MCP tools for security and cost reasons.
 
 ## Pipeline Agents
 
@@ -64,7 +69,8 @@ Federation agents do not have access to external tools for security and cost rea
 **Type:** `Pipeline`  
 **Instructions:** [`privacy-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/privacy-filter-instructions.md)  
 **Built-in tools:** None  
-**External tools:** No
+**Provider tools:** No  
+**MCP tools:** No  
 
 Determines whether an interaction contains clearly sensitive personal, medical, legal, financial, or family-conflict content that should be hidden from relationship intelligence. When uncertain, it defaults to not private.
 
@@ -74,7 +80,8 @@ Determines whether an interaction contains clearly sensitive personal, medical, 
 **Type:** `Pipeline`  
 **Instructions:** [`conversation-importance-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/conversation-importance-filter-instructions.md)  
 **Built-in tools:** None  
-**External tools:** No
+**Provider tools:** No  
+**MCP tools:** No
 
 Filters automated noise such as newsletters, marketing messages, system alerts, and confirmations while keeping real human communication. LinkedIn conversations currently reuse this agent.
 
@@ -84,7 +91,8 @@ Filters automated noise such as newsletters, marketing messages, system alerts, 
 **Type:** `Pipeline`  
 **Instructions:** [`event-importance-filter-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/event-importance-filter-instructions.md)  
 **Built-in tools:** None  
-**External tools:** No
+**Provider tools:** No  
+**MCP tools:** No
 
 Filters personal tasks, reminders, and solo blockers while keeping social and professional occasions, including named events that may identify when the user met someone.
 
@@ -94,7 +102,8 @@ Filters personal tasks, reminders, and solo blockers while keeping social and pr
 **Type:** `Pipeline`  
 **Instructions:** [`conversation-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/conversation-enrichment-instructions.md)  
 **Built-in tools:** None  
-**External tools:** No
+**Provider tools:** No  
+**MCP tools:** No
 
 Produces a recognizable, privacy-safe English summary and reusable topic tags for email and LinkedIn conversations. It uses bounded source previews, keeps names recognizable without unnecessary surnames, and avoids technical identifiers and invented details.
 
@@ -104,12 +113,13 @@ Produces a recognizable, privacy-safe English summary and reusable topic tags fo
 **Type:** `Pipeline`  
 **Instructions:** [`event-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/event-enrichment-instructions.md)  
 **Built-in tools:** None  
-**External tools:** Yes  
+**Provider tools:** Yes  
+**MCP tools:** Yes  
 **Detailed tool errors:** No
 
 Produces a recognizable, privacy-safe event summary, reusable topic tags, and suggested mentions for real people named in event content who are not already participants. Suggested mentions become unresolved identities with explicit participation provenance.
 
-If external tools are configured, the agent may use them to retrieve additional information about a public event.
+If MCP tools are configured, the agent may use them to retrieve additional information about a public event.
 
 ### Contact Enrichment
 
@@ -117,12 +127,13 @@ If external tools are configured, the agent may use them to retrieve additional 
 **Type:** `Pipeline`  
 **Instructions:** [`contact-enrichment-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-enrichment-instructions.md)  
 **Built-in tools:** None  
-**External tools:** Yes  
+**Provider tools:** Yes  
+**MCP tools:** Yes  
 **Detailed tool errors:** No
 
 Produces the desired objective contact state from derived contact data, source-backed identities, optional raw source material, and any additional available contact data. It owns canonical contact details, objective summaries, contact-enrichment attributes, and public-profile notes, not relationship history.
 
-If external tools are configured, the agent may use them to retrieve public profile information about a contact.
+If MCP tools are configured, the agent may use them to retrieve public profile information about a contact.
 
 ### Contact Deduplication
 
@@ -130,7 +141,8 @@ If external tools are configured, the agent may use them to retrieve public prof
 **Type:** `Pipeline`  
 **Instructions:** [`contact-deduplication-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-deduplication-instructions.md)  
 **Built-in tools:** `query_database_deduplication`  
-**External tools:** No  
+**Provider tools:** No  
+**MCP tools:** No  
 **Detailed tool errors:** Yes
 
 Decides whether one unresolved identity should attach to an existing contact, promote into a new contact, remain unresolved, or be deleted. Its query description states that source `Participation` has no `ContactId`; contact ids are read from `ContactIdentity`.
@@ -141,7 +153,8 @@ Decides whether one unresolved identity should attach to an existing contact, pr
 **Type:** `Pipeline`  
 **Instructions:** [`contact-attribution-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-attribution-instructions.md)  
 **Built-in tools:** `query_database_attribution`  
-**External tools:** No  
+**Provider tools:** No  
+**MCP tools:** No  
 **Detailed tool errors:** Yes
 
 Infers one likely first calendar-event interaction for an eligible LinkedIn contact. Deterministic guardrails select the contact and candidate window; the agent makes only the fuzzy choice among the complete current candidate set or abstains.
@@ -152,7 +165,8 @@ Infers one likely first calendar-event interaction for an eligible LinkedIn cont
 **Type:** `Pipeline`  
 **Instructions:** [`contact-rollup-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/contact-rollup-instructions.md)  
 **Built-in tools:** None  
-**External tools:** No
+**Provider tools:** No  
+**MCP tools:** No
 
 Applies interaction-derived relationship-history patches and add-only contact attributes or notes. It runs after interaction enrichment, identity assignment, and any eligible first-meeting attribution so the relationship view is based on the latest visible evidence.
 
@@ -248,12 +262,21 @@ Updates an inbound sharing grant's name and policy without rotating its API key.
 
 Deletes an inbound sharing grant without exposing its identifier or API key in the response.
 
-## External Tools
+## Provider Tools
 
-External tools are described by their MCP servers and composed with the built-in tools at agent creation. Guidance for these tools is provided solely by their descriptions - Evelyn's agent instructions or prompts do not reference or explain any external tools. Evelyn does not cache tool lookup results, so tool descriptions should guide when existing information should be reused or refreshed.
+Provider tools are hosted and executed by the model provider and limited to supporting `Responses` and `FoundryProject` providers. 
+
+The only currently supported provider tool is `web_search`.
+When an agent chooses to search, the provider executes the search and returns results for the agent to use in its answer or enrichment.
+
+Due to the privacy implications of performing a web search with user data, provider tools sre disabled by default. They are are configured through `Evelyn:Agents:Providers:Tools` and made available to agents through `Evelyn:Agents:Types`. See the corresponding section in the [Server README](../src/Summerdawn.Evelyn.Server/README.md#configuring-provider-tools).
+
+## MCP Tools
+
+MCP tools are described by their MCP servers and composed with the built-in tools at agent creation. Guidance for these tools is provided solely by their descriptions - Evelyn's agent instructions or prompts do not reference or explain any MCP tools. Evelyn does not cache tool lookup results, so tool descriptions should guide when existing information should be reused or refreshed.
 
 On first use of a configured MCP server, [`McpToolRegistry`](../src/Summerdawn.Evelyn/Agents/Tools/McpToolRegistry.cs) launches or connects to the server through the MCP SDK and asks the server for its tools, and [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs) adds the selected tools, including their server-provided descriptions and schemas, directly to the eligible agent through Agent Framework. Later agent constructions reuse the cached connection and definitions; restart Evelyn to pick up changed tool metadata.
 
-If an agent decides to call an external tool, the MCP client sends that call to the external server and returns its result to the agent as evidence. If the tool call fails, the agent is informed by the framework, just as with built-in tools, and may decide to try again. A crashed stdio MCP server is surfaced to tool calls and is not automatically restarted.
+If an agent decides to call an MCP tool, the MCP client sends that call to the external server and returns its result to the agent as evidence. If the tool call fails, the agent is informed by the framework, just as with built-in tools, and may decide to try again. A crashed stdio MCP server is surfaced to tool calls and is not automatically restarted.
 
-External tools are configured through `Evelyn:Agents:McpServers`. See the corresponding section in the [Server README](../src/Summerdawn.Evelyn.Server/README.md#configuring-external-tools).
+MCP tools are configured through `Evelyn:Agents:McpServers` and made available to agents through `Evelyn:Agents:Types`. See the corresponding section in the [Server README](../src/Summerdawn.Evelyn.Server/README.md#configuring-mcp-tools).

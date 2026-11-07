@@ -1,14 +1,13 @@
 using DotMake.CommandLine;
 
-using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
 
 namespace Summerdawn.Evelyn.Server.Commands;
 
 /// <summary>
-/// Manages named external MCP servers for information gathering.
+/// Manages named MCP servers for information gathering.
 /// </summary>
-[CliCommand(Name = "mcp", Description = "Manage external MCP servers",
+[CliCommand(Name = "mcp", Description = "Manage MCP servers",
     Children = [typeof(ListCommand), typeof(ShowCommand), typeof(AddCommand), typeof(UpdateCommand), typeof(RemoveCommand)])]
 internal sealed class ConfigMcpCommand
 {
@@ -91,18 +90,11 @@ internal sealed class ConfigMcpCommand
         public string[] Tools { get; set; } = [];
 
         /// <summary>
-        /// Gets or sets the agent types allowed to use the selected tools.
-        /// </summary>
-        [CliOption(Required = true, Description = "Agent types permitted to use the selected tools", AllowedValues = ["Pipeline", "Interactive"],
-            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
-        public AgentType[] Agents { get; set; } = [];
-
-        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
             (handler, path, cancellationToken) => handler.AddMcpServerAsync(path, Name, Type, Url, Command,
-                Args, Env, Tools, Agents, cancellationToken));
+                Args, Env, Tools, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one MCP server")]
@@ -167,18 +159,11 @@ internal sealed class ConfigMcpCommand
         public string[] Tools { get; set; } = [];
 
         /// <summary>
-        /// Gets or sets the agent types allowed to use the selected tools.
-        /// </summary>
-        [CliOption(Required = false, Description = "Replace the agent types permitted to use the selected tools", AllowedValues = ["Pipeline", "Interactive"],
-            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
-        public AgentType[] Agents { get; set; } = [];
-
-        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
             (handler, path, cancellationToken) => handler.UpdateMcpServerAsync(path, Name, Type, Url, Command, Args, ClearArgs, Env, ClearEnv, Tools,
-                Agents, cancellationToken));
+                cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one MCP server configuration")]

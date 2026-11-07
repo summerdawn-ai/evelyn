@@ -30,4 +30,9 @@ public sealed class AgentTypeDefinition
     /// interactive agents. When omitted, reasoning output remains disabled.
     /// </remarks>
     public ReasoningOutput? ReasoningOutput { get; set; }
+
+    /// <summary>
+    /// Gets or sets the names of tools that agents of this type are allowed to use.
+    /// </summary>
+    public string[] AllowedTools { get; set; } = [];
 }

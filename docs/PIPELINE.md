@@ -178,7 +178,7 @@ During this stage, derived entities are updated in place. Refinement is not a si
 
 Refinement workers use resilience policies with exponential backoff and jitter to recover from transient failures, and ignore retry-after headers so short hints cannot override backoff. In addition, pipeline worker concurrency limits can be set to help avoid throttling responses and stay within a provider's request quota. If an agent call still fails or returns an unusable result, refinement logs the failure, continues with other work items, and leaves the affected item eligible for a later refinement pass.
 
-#### External Tools
+#### MCP Tools
 
 Configured pipeline MCP tools are discovered when an eligible enrichment agent is first constructed. If connection or discovery fails, that work item fails and remains eligible for a later refinement pass. A missing configured tool also fails construction clearly rather than silently removing the capability.
 

@@ -29,4 +29,9 @@ public sealed class AgentProviderDefinition
     /// </summary>
     public AzureCredentialDefinition Credential { get; set; } = new();
 
+    /// <summary>
+    /// Gets or sets the provider-hosted tool names available to agent types that allow them.
+    /// </summary>
+    public string[] Tools { get; set; } = [];
+
 }

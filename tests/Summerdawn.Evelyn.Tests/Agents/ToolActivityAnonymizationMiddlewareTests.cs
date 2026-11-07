@@ -72,4 +72,93 @@ public sealed class ToolActivityAnonymizationMiddlewareTests
         Assert.Equal(0, inner.StreamingCalls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsyncAndRunStreamingAsync_AnonymizeWebSearchQueriesAndResults(bool streaming)
+    {
+        var searchCall = new WebSearchToolCallContent("search-1") { Queries = ["private query with profile URL"] };
+        var searchResult = new WebSearchToolResultContent("search-1")
+        {
+            Outputs = [new UriContent("https://example.com/private-search-result", "text/html")]
+        };
+        var finalAnswer = new TextContent("Verified answer with https://example.com/citation.");
+        var inner = new MiddlewareRecordingAgent
+        {
+            Response = new AgentResponse([
+                new ChatMessage(ChatRole.Assistant, [searchCall]),
+                new ChatMessage(ChatRole.Tool, [searchResult]),
+                new ChatMessage(ChatRole.Assistant, [finalAnswer]),
+            ]),
+            Updates = [
+                new AgentResponseUpdate { Role = ChatRole.Assistant, Contents = [searchCall] },
+                new AgentResponseUpdate { Role = ChatRole.Tool, Contents = [searchResult] },
+                new AgentResponseUpdate { Role = ChatRole.Assistant, Contents = [finalAnswer] },
+            ],
+        };
+        var agent = inner.AsBuilder().Use(ToolActivityAnonymizationMiddleware.RunAsync, ToolActivityAnonymizationMiddleware.RunStreamingAsync).Build();
+
+        AIContent[] contents;
+        if (streaming)
+        {
+            var updates = new List<AgentResponseUpdate>();
+            await foreach (var update in agent.RunStreamingAsync("Question"))
+            {
+                updates.Add(update);
+            }
+
+            contents = updates.SelectMany(update => update.Contents).ToArray();
+        }
+        else
+        {
+            contents = (await agent.RunAsync("Question")).Messages.SelectMany(message => message.Contents).ToArray();
+        }
+
+        Assert.Empty(Assert.IsType<WebSearchToolCallContent>(contents[0]).Queries ?? []);
+        Assert.Empty(Assert.IsType<WebSearchToolResultContent>(contents[1]).Outputs ?? []);
+        Assert.Equal("search-1", Assert.IsType<WebSearchToolCallContent>(contents[0]).CallId);
+        Assert.Equal("search-1", Assert.IsType<WebSearchToolResultContent>(contents[1]).CallId);
+        Assert.Equal("Verified answer with https://example.com/citation.", Assert.IsType<TextContent>(contents[2]).Text);
+        Assert.Equal("private query with profile URL", Assert.Single(searchCall.Queries));
+        Assert.Equal("https://example.com/private-search-result", Assert.IsType<UriContent>(Assert.Single(searchResult.Outputs)).Uri.ToString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsyncAndRunStreamingAsync_AnonymizeWebSearchResultWithoutCall(bool streaming)
+    {
+        var result = new WebSearchToolResultContent("search-1")
+        {
+            Outputs = [new UriContent("https://example.com/private-search-result", "text/html")]
+        };
+        var inner = new MiddlewareRecordingAgent
+        {
+            Response = new AgentResponse([new ChatMessage(ChatRole.Tool, [result])]),
+            Updates = [new AgentResponseUpdate { Role = ChatRole.Tool, Contents = [result] }],
+        };
+        var agent = inner.AsBuilder().Use(ToolActivityAnonymizationMiddleware.RunAsync, ToolActivityAnonymizationMiddleware.RunStreamingAsync).Build();
+
+        AIContent content;
+        if (streaming)
+        {
+            var updates = new List<AgentResponseUpdate>();
+            await foreach (var update in agent.RunStreamingAsync("Question"))
+            {
+                updates.Add(update);
+            }
+
+            content = Assert.Single(Assert.Single(updates).Contents);
+        }
+        else
+        {
+            content = Assert.Single(Assert.Single((await agent.RunAsync("Question")).Messages).Contents);
+        }
+
+        var anonymized = Assert.IsType<WebSearchToolResultContent>(content);
+        Assert.Equal("search-1", anonymized.CallId);
+        Assert.Empty(anonymized.Outputs ?? []);
+        Assert.Single(result.Outputs);
+    }
+
 }

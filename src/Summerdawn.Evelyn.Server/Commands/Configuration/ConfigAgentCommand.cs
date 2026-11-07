@@ -80,10 +80,17 @@ internal sealed class ConfigAgentCommand
         public ReasoningOutput? ReasoningOutput { get; set; }
 
         /// <summary>
+        /// Gets or sets the tool names allowed for this agent type.
+        /// </summary>
+        [CliOption(Required = false, Description = "Tools that agents of this type are allowed to use",
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+        public string[] AllowedTools { get; set; } = [];
+
+        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.AddAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ReasoningOutput, cancellationToken));
+            (handler, path, cancellationToken) => handler.AddAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ReasoningOutput, AllowedTools, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one configured agent role")]
@@ -136,11 +143,24 @@ internal sealed class ConfigAgentCommand
         public bool ClearReasoningOutput { get; set; }
 
         /// <summary>
+        /// Gets or sets replacement tool names allowed for this agent type.
+        /// </summary>
+        [CliOption(Required = false, Description = "Replacement tools that agents of this type are allowed to use",
+            AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "AllowedTools")]
+        public string[] AllowedTools { get; set; } = [];
+
+        /// <summary>
+        /// Gets or sets whether all allowed tools are cleared.
+        /// </summary>
+        [CliOption(Required = false, Description = "Clear all allowed tools for this agent type", Group = "AllowedTools")]
+        public bool ClearAllowedTools { get; set; }
+
+        /// <summary>
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
             (handler, path, cancellationToken) => handler.UpdateAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ClearReasoningEffort,
-                ReasoningOutput, ClearReasoningOutput, cancellationToken));
+                ReasoningOutput, ClearReasoningOutput, AllowedTools, ClearAllowedTools, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one configured agent role")]
