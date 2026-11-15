@@ -1,0 +1,42 @@
+name: Publish Privacy Policy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/PRIVACY_POLICY.md
+      - .github/workflows/publish-privacy-policy.yml
+
+permissions: {}
+
+concurrency:
+  group: privacy-policy-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stage the public policy
+        run: install -D -m 644 docs/PRIVACY_POLICY.md public/PRIVACY_POLICY.md
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}PRIVACY_POLICY.md
+    steps:
+      - name: Deploy the policy
+        id: deployment
+        uses: actions/deploy-pages@v5
