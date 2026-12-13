@@ -103,6 +103,7 @@ Owns refinement on top of the derived graph. See the Refinement stage in [docs/P
 Owns the owner-facing conversational entry point independently of the agent framework infrastructure used to implement it.
 
 - `AssistantService` runs natural-language requests through the assistant agent and resumes provider-managed conversations through the returned `conversationId`
+- `InteractionCapture` matches a simple lunch report to one known contact and binds `record_interaction` to that owner turn. Hosts supply `IInteractionWriteAccess`. The function is absent from the shared model tool registry. It saves the manual interaction and participation atomically, creating a manual mention identity when needed. The current imported-source enrichment worker does not process these rows.
 
 ### Federation
 

@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.DataProtection;
+
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
@@ -34,6 +37,11 @@ internal static class ServiceProviderFactory
         {
             // Register core Evelyn services.
             builder.Services.AddEvelynServices(builder.Configuration);
+            string directory = builder.Configuration["Evelyn:DataDirectory"] ?? EvelynSection.DefaultDataDirectory;
+            builder.Services.AddDataProtection().SetApplicationName($"Evelyn.LocalAsk:{Path.GetFullPath(directory)}");
+            builder.Services.AddSingleton<IInteractionWriteAccess, LocalInteractionCapture.LocalAccess>();
+            builder.Services.AddSingleton<InteractionCapture>();
+            builder.Services.AddSingleton<LocalInteractionCapture>();
 
             // Register command handlers.
             builder.Services.AddTransient<InitCommandHandler>();

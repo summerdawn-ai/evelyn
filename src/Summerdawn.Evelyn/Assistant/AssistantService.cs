@@ -14,6 +14,7 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
     // config and builds the underlying chat client, which may involve network-bound auth setup; paying
     // that cost at injection time would be wasteful if the service is resolved but never queried.
     private readonly Lazy<Task<AIAgent>> agentLazy = new(() => factory.CreateAsync(AgentKeys.Assistant, services));
+    private readonly Lazy<Task<AIAgent>> readOnlyAgent = new(() => factory.CreateAsync(AgentKeys.ReadOnlyAssistant, services));
     private bool disposed;
 
     /// <summary>
@@ -24,9 +25,18 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
     /// <param name="conversationId">An optional provider-managed conversation identifier to resume.
     /// If <see langword="null"/>, Foundry Project providers create a hosted conversation and other providers create a fresh session.</param>
     /// <param name="cancellationToken">Cancels the agent request.</param>
-    public async Task<AssistantResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default)
+    public Task<AssistantResult> AskAsync(string question, string? conversationId = null, CancellationToken cancellationToken = default) =>
+        RunAsync(agentLazy, question, conversationId, cancellationToken);
+
+    /// <summary>
+    /// Answers a question with only read-only database access, regardless of the conversation history.
+    /// </summary>
+    public Task<AssistantResult> AskReadOnlyAsync(string question, string? conversationId, CancellationToken cancellationToken) =>
+        RunAsync(readOnlyAgent, question, conversationId, cancellationToken);
+
+    private async Task<AssistantResult> RunAsync(Lazy<Task<AIAgent>> selected, string question, string? conversationId, CancellationToken cancellationToken)
     {
-        var agent = await agentLazy.Value;
+        var agent = await selected.Value;
         // The assistant agent relies on provider-managed server-side conversation state so it can continue
         // a prior turn without the caller tracking message history. That capability lives on
         // ChatClientAgent.CreateSessionAsync(conversationId); a plain AIAgent does not have it.
@@ -66,6 +76,12 @@ public sealed class AssistantService(IAIAgentFactory factory, ChatClientFactory 
             return;
         }
         disposed = true;
+        DisposeCreated(agentLazy);
+        DisposeCreated(readOnlyAgent);
+    }
+
+    private static void DisposeCreated(Lazy<Task<AIAgent>> agentLazy)
+    {
         // Check IsValueCreated before touching agentLazy.Value to avoid triggering agent construction
         // in Dispose, and check IsCompletedSuccessfully to avoid synchronously unwrapping a faulted task.
         if (agentLazy.IsValueCreated && agentLazy.Value.IsCompletedSuccessfully)

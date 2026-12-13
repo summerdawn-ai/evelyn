@@ -64,13 +64,25 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
     /// <inheritdoc/>
     public async Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default)
     {
-        if (!AgentConfigs.TryGetValue(key, out var config))
+        bool readOnly = key == AgentKeys.ReadOnlyAssistant;
+        if (!AgentConfigs.TryGetValue(readOnly ? AgentKeys.Assistant : key, out var config))
         {
             throw new KeyNotFoundException($"No agent defined for key '{key}'. Check agents.json.");
         }
 
+        // Rebuild capabilities for every ask_agent session, even when resuming an owner conversation.
+        // External tools and federation management have no read-only contract.
+        if (readOnly)
+        {
+            config = config with { Tools = ["query_database"], SystemMessages = [], AllowMcpTools = false, AllowProviderTools = false };
+        }
+
         // Resolve the (singleton) instructions for the agent based on its configuration.
         string instructions = ResolveInstructions(config);
+        if (readOnly)
+        {
+            instructions += "\nThis turn is read-only. Never claim to have saved anything. Direct lunch reports to tell_agent.";
+        }
 
         // Resolve the system-message builders configured for this agent.
         var systemMessageBuilders = config.SystemMessages

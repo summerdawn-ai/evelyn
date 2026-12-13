@@ -43,7 +43,7 @@ The API supports three agent protocols for the same assistant agent:
 
 - **AG-UI** is intended for the dashboard and other interactive applications. It streams agent updates over Server-Sent Events (SSE).
 - **A2A** is intended for agent-to-agent and general remote-agent integration. It supports request/response and streaming task interactions.
-- **MCP** is intended for consumer agent clients that can call remote tools but cannot connect to an A2A agent. It exposes one natural-language assistant tool over stateless Streamable HTTP.
+- **MCP** is intended for consumer agent clients that can call remote tools but cannot connect to an A2A agent. It exposes read-only `ask_agent` and, with user API-key authentication, `tell_agent` over stateless Streamable HTTP.
 
 A2A and MCP do not expose tool calls or responses, preambles, or thinking traces. If, in the future, we add agent tools whose responses are rendered visually by the dashboard, they should not be added to the assistant agent used for A2A and MCP. Instead, they could be added to MCP as separate MCP Apps tools, using the same UI rendering component as the dashboard.
 
@@ -58,6 +58,14 @@ Authentication expects an API key in the `X-Api-Key` header:
 
 If authentication is set to `None`, the REST, AG-UI, normal A2A, and MCP surfaces allow anonymous access. Missing or invalid credentials receive HTTP 401 Unauthorized.
 
+### Recording a Lunch (Prototype)
+
+The dashboard, owner A2A endpoint and MCP `tell_agent` accept “I just had lunch with Nathan.” Send one plain-text report. If several contacts match, reply with an offered full name in the same conversation on the same protocol. No separate confirmation is needed. Evelyn records the lunch locally and sends a text reply. AG-UI also streams a single `record_interaction` result with the status and, on creation, the interaction ID, contact ID and title.
+
+Only the configured user API key authorizes capture. Anonymous access and federation keys cannot record lunches. Keep this prototype on disposable data. It assumes a single owner with exclusive access to the user key.
+
+Capture uses the current message and a ten-minute in-memory candidate list. Restarting the API clears pending choices. Capture turns bypass model execution, so they do not enter provider history or validate a supplied conversation ID with the provider. Ordinary questions follow the session rules below.
+
 ### Sessions
 
 Conversations work by having the API create a provider conversation for a first request and return its conversation ID with the response. The client sends that ID with follow-up requests to continue the same conversation. Remembering the ID and any previous messages needed for display is the client's responsibility.
@@ -70,7 +78,7 @@ Because a conversation ID represents existing conversation state, clients should
 
 #### AG-UI and A2A
 
-For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`. If a supplied conversation ID does not exist, the API returns an error.
+For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`. For provider-backed turns, an unknown conversation ID produces an error.
 
 The following sequence illustrates how the hosted protocols create and resume a conversation with a `FoundryProject` provider:
 
@@ -262,7 +270,9 @@ Example response:
 }
 ```
 
-For a follow-up question, the client supplies the returned conversation ID as the tool's optional `conversationId` argument. The MCP client is responsible for retaining that ID.
+For a follow-up question, the client supplies the returned conversation ID as the tool's optional `conversationId` argument. The MCP client is responsible for retaining that ID. `ask_agent` has only the read-only database query tool, even with a resumed ID.
+
+To record a lunch, call `tell_agent` with `{"message":"I just had lunch with Nathan."}`. Preserve the original wording. If Evelyn asks which Nathan, call `tell_agent` again with `{"message":"Nathan Lee","conversationId":"<returned ID>"}`. A generated `lunch_*` ID is specific to capture. It carries no authorization and cannot resume a model conversation.
 
 ## Configuration
 

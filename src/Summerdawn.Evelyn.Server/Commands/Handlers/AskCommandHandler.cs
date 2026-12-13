@@ -41,7 +41,8 @@ internal sealed class AskCommandHandler(IServiceProvider services, ILogger<AskCo
         }
         else
         {
-            var response = await services.GetRequiredService<AssistantService>().AskAsync(question, conversationId, cancellationToken);
+            var response = await services.GetRequiredService<LocalInteractionCapture>().TryRunAsync(question, conversationId, cancellationToken)
+                ?? await services.GetRequiredService<AssistantService>().AskAsync(question, conversationId, cancellationToken);
             answer = response.Answer;
             responseConversationId = response.ConversationId;
         }

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 
+using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
@@ -8,6 +9,7 @@ using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api.Configuration;
 using Summerdawn.Evelyn.Api.Protocols;
 using Summerdawn.Evelyn.Api.Security;
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Api.DependencyInjection;
@@ -84,9 +86,18 @@ public static class ServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddSingleton<IFederationContextAccessor, HttpFederationContextAccessor>();
 
+        services.AddMemoryCache();
+        services.AddSingleton<IInteractionWriteAccess, HttpInteractionWriteAccess>();
+        services.AddSingleton<InteractionCapture>();
+        services.AddSingleton<OwnerCaptureMiddleware>();
+
         // Register agent builder and sessions adapter for AG-UI and A2A.
         var assistantAgentBuilder = services.AddAIAgent(AgentKeys.Assistant, static (serviceProvider, key) =>
-            serviceProvider.GetRequiredService<IAIAgentFactory>().CreateAsync(key, serviceProvider).GetAwaiter().GetResult());
+        {
+            var agent = serviceProvider.GetRequiredService<IAIAgentFactory>().CreateAsync(key, serviceProvider).GetAwaiter().GetResult();
+            var capture = serviceProvider.GetRequiredService<OwnerCaptureMiddleware>();
+            return agent.AsBuilder().Use(runFunc: capture.RunAsync, runStreamingFunc: capture.RunStreamingAsync).Build(serviceProvider);
+        });
         assistantAgentBuilder.WithSessionStore(static (_, _) => new FoundryConversationSessionAdapter(), ServiceLifetime.Singleton, withIsolation: false);
 
         // Register the restricted federation agent used by external callers on the separate federation endpoint.
@@ -101,10 +112,15 @@ public static class ServiceCollectionExtensions
         assistantAgentBuilder.AddA2AServer();
         federationAgentBuilder.AddA2AServer();
 
-        // Add an MCP server exposing the assistant agent as a single natural-language tool.
-        services.AddMcpServer()
+        // Anonymous installations do not even advertise tell_agent.
+        var mcp = services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools([McpToolFactory.CreateAskAgent()]);
+
+        if (authenticationOptions.Mode == AuthenticationMode.ApiKey)
+        {
+            mcp.WithTools([McpToolFactory.CreateTellAgent()]);
+        }
 
         return services;
     }

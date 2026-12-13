@@ -404,6 +404,15 @@ evelyn ask "Who did I meet last week?"
 evelyn ask "What else happened then?" --conversation-id "conv_..."
 ```
 
+The lunch prototype treats a local CLI invocation as the owner of the configured data directory. Use disposable data. If the name is ambiguous, pass the full name from the reply and the returned ID to the next command.
+
+```bash
+evelyn ask "I just had lunch with Nathan."
+evelyn ask "Nathan Lee" --conversation-id "lunch_..."
+```
+
+Local clarification IDs use ASP.NET Core Data Protection, expire after ten minutes and require the same local user, key ring and data directory. With `--remote` on both commands, the [owner A2A endpoint](../Summerdawn.Evelyn.Api/README.md#recording-a-lunch-prototype) manages the conversation instead. Federation peers cannot record a lunch.
+
 To ask a designated remote Evelyn instance, set the remote A2A endpoint and authentication in the same session and use `--remote`:
 
 ```bash

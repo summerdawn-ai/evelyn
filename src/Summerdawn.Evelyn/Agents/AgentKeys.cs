@@ -11,6 +11,11 @@ public static class AgentKeys
     public const string Assistant = "assistant";
 
     /// <summary>
+    /// Identifies the read-only MCP assistant.
+    /// </summary>
+    internal const string ReadOnlyAssistant = "assistant-read-only";
+
+    /// <summary>
     /// Identifies the federation agent that answers external callers within their approved federation grant policy.
     /// </summary>
     public const string Federation = "federation";

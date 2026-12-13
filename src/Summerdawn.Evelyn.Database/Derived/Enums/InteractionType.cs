@@ -19,5 +19,10 @@ public enum InteractionType
     /// Specifies an interaction built from a calendar event.
     /// </summary>
     CalendarEvent,
+
+    /// <summary>
+    /// Specifies an interaction reported directly by the owner.
+    /// </summary>
+    Manual,
 }
 
