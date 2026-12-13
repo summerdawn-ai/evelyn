@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Microsoft.JSInterop;
 
+using Summerdawn.Evelyn.Assistant;
+
 namespace Summerdawn.Evelyn.Dashboard.Components.Pages;
 
 public partial class Chat
@@ -27,6 +29,8 @@ public partial class Chat
         public string? ToolArguments { get; set; }
 
         public string? ToolResult { get; set; }
+
+        public ContactCardResult? ContactCard { get; set; }
 
         public bool IsComplete { get; set; }
     }

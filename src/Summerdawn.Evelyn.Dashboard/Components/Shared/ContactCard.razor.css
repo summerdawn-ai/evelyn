@@ -1,0 +1,10 @@
+.contact-card strong {
+    font-size: 1.05rem;
+}
+
+.contact-card small {
+    display: block;
+    margin-top: 0.4rem;
+    color: #655648;
+    overflow-wrap: anywhere;
+}

@@ -32,6 +32,7 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["query_database"] = QueryDatabaseToolHandler.CreateAssistant,
+            ["get_contact_card"] = ContactCardToolHandler.Create,
             ["query_database_deduplication"] = QueryDatabaseToolHandler.CreateDeduplication,
             ["query_database_attribution"] = QueryDatabaseToolHandler.CreateAttribution,
             ["query_database_federation"] = QueryDatabaseToolHandler.CreateFederation,

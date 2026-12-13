@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Markdig;
 
+using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Dashboard.Services;
 
 namespace Summerdawn.Evelyn.Dashboard.Components.Pages;
@@ -230,6 +231,14 @@ public partial class Chat
 
     private void AddToolActivity(ConversationState conversation, EvelynApiClient.AgentStreamEvent streamEvent)
     {
+        // A replayed call must not reserve a second card slot. IDs can be reused in a later turn.
+        if (streamEvent.ToolCallName is "get_contact_card" && !string.IsNullOrWhiteSpace(streamEvent.ToolCallId)
+            && conversation.Messages.FindLastIndex(activity => activity.ToolCallId == streamEvent.ToolCallId)
+                > conversation.Messages.FindLastIndex(activity => activity.IsUser))
+        {
+            return;
+        }
+
         conversation.Messages.Add(new ChatActivity
         {
             Kind = ToolActivityKind,
@@ -239,7 +248,6 @@ public partial class Chat
             ToolLabel = GetToolLabel(streamEvent.ToolCallName, streamEvent.Content),
             ToolArguments = streamEvent.Content,
         });
-
     }
 
     private static string GetToolLabel(string? toolCallName, string? content)
@@ -247,6 +255,11 @@ public partial class Chat
         if (IsQueryDatabaseTool(toolCallName))
         {
             return "Checking the database...";
+        }
+
+        if (toolCallName is "get_contact_card")
+        {
+            return "Getting contact details...";
         }
 
         if (toolCallName is "ask_another_agent")
@@ -314,6 +327,19 @@ public partial class Chat
         var activity = FindActivity(conversation, ToolActivityKind, streamEvent.ToolCallId);
         if (activity is not null)
         {
+            if (activity.ToolCallName is "get_contact_card")
+            {
+                // Replace the status in its original slot, even if other calls have since completed.
+                if (!string.IsNullOrWhiteSpace(streamEvent.ToolCallId))
+                {
+                    activity.ContactCard ??= ReadContactCard(streamEvent.Content);
+                }
+
+                activity.ToolResult = activity.ContactCard is null ? "Contact details unavailable" : null;
+                activity.IsComplete = true;
+                return;
+            }
+
             activity.ToolResult = IsQueryDatabaseTool(activity.ToolCallName)
                 ? "Got database results"
                 : activity.ToolCallName is "ask_another_agent"
@@ -322,6 +348,25 @@ public partial class Chat
                     ? GetFederationToolResultLabel(activity.ToolCallName, streamEvent.Content)
                     : "Completed";
             activity.IsComplete = true;
+        }
+    }
+
+    private static ContactCardResult? ReadContactCard(string? content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return null;
+        }
+
+        try
+        {
+            var card = JsonSerializer.Deserialize<ContactCardResult>(content, JsonOptions);
+            return string.IsNullOrWhiteSpace(card?.ContactId) ? null : card;
+        }
+        catch (JsonException)
+        {
+            // A failed tool can return plain text. Never display its raw payload.
+            return null;
         }
     }
 

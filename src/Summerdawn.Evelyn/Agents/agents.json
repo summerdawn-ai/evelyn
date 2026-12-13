@@ -6,7 +6,7 @@
       "Description": "Answers questions and manages the user's relationship intelligence",
       "InstructionsFile": "Instructions/assistant-instructions.md",
       "SystemMessages": [ "federation_peers" ],
-      "Tools": [ "query_database", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ],
+      "Tools": [ "query_database", "get_contact_card", "ask_another_agent", "list_federation_peers", "list_federation_grants", "create_federation_grant", "update_federation_grant", "delete_federation_grant" ],
       "AllowProviderTools": true,
       "AllowMcpTools": true
     },

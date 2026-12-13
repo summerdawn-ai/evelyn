@@ -1,0 +1,29 @@
+<article class="contact-card" aria-label="Contact details">
+    <strong>@(string.IsNullOrWhiteSpace(DisplayName) ? "Contact" : DisplayName)</strong>
+    @if (!string.IsNullOrWhiteSpace(Title) || !string.IsNullOrWhiteSpace(Company))
+    {
+        <div>@string.Join(" · ", new[] { Title, Company }.Where(value => !string.IsNullOrWhiteSpace(value)))</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Relationship))
+    {
+        <div>Derived relationship: @Relationship</div>
+    }
+    <small>Contact ID: @ContactId</small>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ContactId { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? DisplayName { get; set; }
+
+    [Parameter]
+    public string? Company { get; set; }
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Relationship { get; set; }
+}

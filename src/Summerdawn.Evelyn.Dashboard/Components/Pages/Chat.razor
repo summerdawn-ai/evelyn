@@ -76,7 +76,16 @@
             var conversation = conversations[conversationIndex];
             foreach (var activity in conversation.Messages)
             {
-                @if (activity.Kind == ToolActivityKind)
+                @if (activity.Kind == ToolActivityKind && activity.ContactCard is { } card)
+                {
+                    <div class="message agent">
+                        <div class="bubble">
+                            <ContactCard ContactId="@card.ContactId" DisplayName="@card.DisplayName" Company="@card.Company"
+                                         Title="@card.Title" Relationship="@card.Relationship" />
+                        </div>
+                    </div>
+                }
+                else if (activity.Kind == ToolActivityKind)
                 {
                     <div class="agent-activity tool-activity">
                         <span class="tool-status">@(activity.ToolResult ?? activity.ToolLabel ?? "Working on it")</span>

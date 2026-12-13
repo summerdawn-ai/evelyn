@@ -1,0 +1,1 @@
+Read one local contact for display when the user asks to see that person's details. Pass the exact resolved `Contact.Id` as `contactId`. Never pass a name, guess an ID or use this tool to search. A null result means no matching contact was found.

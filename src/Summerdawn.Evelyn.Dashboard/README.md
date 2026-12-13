@@ -53,6 +53,8 @@ Open the URL printed to the console. Type a question in the chat input and press
 
 An animated `...` indicates that Evelyn is working. While working, the dashboard may show intermediate assistant messages, tool calls - such as checking the database - and expandable reasoning summaries. The final answer appears as a regular message and is rendered as Markdown. Use the stop button to cancel an active response.
 
+When you ask to see a contact’s details, Evelyn can show a contact card in the chat above the answer. If several people match, Evelyn asks you to choose one first.
+
 ### Conversations
 
 You can ask follow-up questions within the same conversation. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question. Use the **New conversation** button to clear the current chat and begin a fresh conversation.
