@@ -10,35 +10,64 @@ The checked-in database set contains:
 
 The scripts in `Scripts` contain the synthetic rows used to populate the databases.
 
+## Setup
+
+From the repository root, copy this folder to a new directory outside the repository.
+
+```powershell
+$evelynPath = "C:\MyPath\Evelyn"
+Copy-Item -Recurse .\tests\Summerdawn.Evelyn.Tests\Resources\AppData $evelynPath
+```
+
 ## Configuration
 
-Pass the `appsettings.json` file in this directory with `--settings` to configure the provider and select the fixture data directory.
+### 1. Set the Fixture Data Directory
 
-### 1. Configure the Foundry Provider
-
-```powershell
-$settings = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json"
-```
-
-Replace the example path with the absolute path to your copy of `appsettings.json`. Set the Foundry provider environment variables indicated in that file.
-
-### 2. Select the Fixture Data Directory
-
-Set `Evelyn__DataDirectory` to the absolute path of this directory:
+In the same PowerShell session, point Evelyn at the copied databases and settings file.
 
 ```powershell
-$env:Evelyn__DataDirectory = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData"
+$settings = Join-Path $evelynPath "appsettings.json"
+$env:Evelyn__DataDirectory = $evelynPath
 ```
 
-Replace the example path with the real absolute path to this directory. Keep `$settings` and `Evelyn__DataDirectory` set in the same PowerShell session when running the commands below.
+### 2. Configure a Provider
+
+Configure the provider you want to use with this data. For example, to use a Microsoft Foundry project with a client secret, run the following command. It saves the credentials in the copied settings file.
+
+```powershell
+evelyn config provider add Default --settings $settings `
+    --type FoundryProject `
+    --base-url "https://<resource>.services.ai.azure.com/api/projects/<project>" `
+    --credential "CredentialType=ClientSecretCredential" `
+                 "TenantId=<tenant-id>" `
+                 "ClientId=<client-id>" `
+                 "ClientSecret=$env:AZURE_CLIENT_SECRET"
+```
+
+Alternatively, use environment variables.
+
+```powershell
+$env:Evelyn__Agents__Providers__Default__Type = "FoundryProject"
+$env:Evelyn__Agents__Providers__Default__BaseUrl = "https://<resource>.services.ai.azure.com/api/projects/<project>"
+$env:Evelyn__Agents__Providers__Default__Credential__CredentialType = "ClientSecretCredential"
+$env:Evelyn__Agents__Providers__Default__Credential__TenantId = "<tenant-id>"
+$env:Evelyn__Agents__Providers__Default__Credential__ClientId = "<client-id>"
+$env:Evelyn__Agents__Providers__Default__Credential__ClientSecret = $env:AZURE_CLIENT_SECRET
+```
+
+Both examples assume `AZURE_CLIENT_SECRET` is already set in the PowerShell session.
 
 ## Usage
 
-Pass the settings file to the Server or DevHarness CLI with `--settings`:
+Pass the settings file with `--settings` when you run Evelyn.
 
 ```powershell
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings $settings
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- <command> --settings $settings
-```
+# Start the server with the API and Blazor dashboard
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve --settings $settings
 
-The normal API authentication rules still apply. If the effective configuration contains an `ApiKey`, clients must send it in the `X-Api-Key` header; otherwise the user-facing endpoints allow anonymous access.
+# Ask a question using the Evelyn CLI
+dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who does Alice Example work for?" --settings $settings
+
+# List federation peers using the DevHarness
+dotnet run --project src/Summerdawn.Evelyn.DevHarness -- federation-list-peers --settings $settings
+```
