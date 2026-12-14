@@ -53,3 +53,18 @@ dotnet "$cli" serve --port 5002 --settings "$data/appsettings.json"
 ```
 
 Check that `GET /check` returns HTTP 200 and `GET /api/federation/peers` returns two peers. Supply the `X-Api-Key` header if API key authentication is enabled. These checks exercise the local server without calling Foundry.
+
+### Validate the Dashboard and Remote CLI
+
+Open the combined server at `http://localhost:5002/` in a local browser. Blazor uses the same origin automatically. In **Settings**, verify two grants and two peers. With live Foundry access, return to chat and ask “Who does Alice Example work for? Use local contacts only.” Expect **Northstar Robotics**.
+
+To test the same question over A2A, leave the server running and use another Bash shell at the repository root with .NET 10 on its path. For the default anonymous demo, leave remote authentication variables unset.
+
+If the server uses `Authentication__Mode=ApiKey`, enter its `Authentication__ApiKey` in the dashboard when prompted. Before running the remote command, set `Evelyn__Remote__Authentication__Mode=ApiKey` and supply the same server key through `Evelyn__Remote__Authentication__ApiKey` in the client shell. Keep the Foundry client secret on the server.
+
+```bash
+export Evelyn__Remote__Endpoint=http://localhost:5002/api/a2a
+dotnet src/Summerdawn.Evelyn.Server/bin/Release/net10.0/evelyn.dll ask "Who does Alice Example work for? Use local contacts only." --remote
+```
+
+Expect the same employer in the remote answer. Both chat and remote queries call the configured model.
