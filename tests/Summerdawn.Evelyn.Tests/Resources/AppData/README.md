@@ -12,34 +12,44 @@ The scripts in `Scripts` contain the synthetic rows used to populate the databas
 
 ## Configuration
 
-Pass the `appsettings.json` file in this directory with `--settings` to configure the provider and select the fixture data directory.
+[appsettings.demo.json](appsettings.demo.json) defines the synthetic owner and uses `ClientSecretCredential`. The existing [appsettings.json](appsettings.json) remains available for manual configuration. Keep credentials out of both files.
 
-### 1. Configure the Foundry Provider
+Set these variables in the environment that runs Evelyn. Use a demo service principal with access to the Foundry project and its model deployment.
 
-```powershell
-$settings = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData\appsettings.json"
-evelyn config provider update Default --settings $settings --type FoundryProject --base-url "https://.../api/projects/default" --credential "CredentialType:ClientSecretCredential" "TenantId:<tenant-id>" "ClientId:<client-id>" "ClientSecret:<client-secret>"
-```
+| Environment Variable | Value |
+| --- | --- |
+| `Evelyn__Agents__Providers__Default__Type` | `FoundryProject` |
+| `Evelyn__Agents__Providers__Default__BaseUrl` | Project endpoint, e.g. `https://<resource>.services.ai.azure.com/api/projects/<project>` |
+| `Evelyn__Agents__Providers__Default__Credential__TenantId` | Microsoft Entra tenant ID |
+| `Evelyn__Agents__Providers__Default__Credential__ClientId` | Application (client) ID |
+| `Evelyn__Agents__Providers__Default__Credential__ClientSecret` | Client secret value supplied through a secret manager |
 
-Replace the example path and values with the real absolute path, Foundry project endpoint, tenant ID, client ID, and client secret. The command stores the credential, including the client secret, in the specified settings file; do not commit a populated settings file.
-
-### 2. Select the Fixture Data Directory
-
-Set `Evelyn__DataDirectory` to the absolute path of this directory:
-
-```powershell
-$env:Evelyn__DataDirectory = "C:\absolute\path\to\evelyn\tests\Summerdawn.Evelyn.Tests\Resources\AppData"
-```
-
-Replace the example path with the real absolute path to this directory. Keep `$settings` and `Evelyn__DataDirectory` set in the same PowerShell session when running the commands below.
+If your deployment name differs from the [server defaults](../../../../src/Summerdawn.Evelyn.Server/appsettings.Default.json), set `Evelyn__Agents__Types__Interactive__Model` for assistant queries and `Evelyn__Agents__Types__Pipeline__Model` for pipeline work.
 
 ## Usage
 
-Pass the settings file to the Server or DevHarness CLI with `--settings`:
+From the repository root in Bash with the .NET 10 SDK, build the server and copy the three databases and settings into a private temporary directory. Use a fresh copy for each run so SQLite writes stay outside the checkout.
 
-```powershell
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve api --settings $settings
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- <command> --settings $settings
+```bash
+dotnet build src/Summerdawn.Evelyn.Server -c Release
+fixture=tests/Summerdawn.Evelyn.Tests/Resources/AppData
+data=$(mktemp -d) || exit 1
+cp "$fixture"/{app,derived,raw}.db "$data/" &&
+cp "$fixture/appsettings.demo.json" "$data/appsettings.json" || exit 1
+export Evelyn__DataDirectory="$data"
+cli=src/Summerdawn.Evelyn.Server/bin/Release/net10.0/evelyn.dll
 ```
 
-The normal API authentication rules still apply. If the effective configuration contains an `ApiKey`, clients must send it in the `X-Api-Key` header; otherwise the user-facing endpoints allow anonymous access.
+Run a live query in the same shell. This sends the question and relevant synthetic data to the configured model. Compare the answer with [the seeded contacts](Scripts/seed-derived.sql).
+
+```bash
+dotnet "$cli" ask "Using my local contacts only, name one contact and their company. Answer in one sentence." --settings "$data/appsettings.json"
+```
+
+To start the API and dashboard on localhost using the same copy, run the following command.
+
+```bash
+dotnet "$cli" serve --port 5002 --settings "$data/appsettings.json"
+```
+
+Check that `GET /check` returns HTTP 200 and `GET /api/federation/peers` returns two peers. Supply the `X-Api-Key` header if API key authentication is enabled. These checks exercise the local server without calling Foundry.
