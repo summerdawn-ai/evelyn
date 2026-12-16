@@ -12,8 +12,8 @@ using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Agents;
 
-// The OpenAI Responses bridge APIs remain marked experimental by the OpenAI package.
-#pragma warning disable OPENAI001
+// The OpenAI and Foundry SDKs mark their Responses bridge APIs as experimental.
+#pragma warning disable OPENAI001, AAIP002
 
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
