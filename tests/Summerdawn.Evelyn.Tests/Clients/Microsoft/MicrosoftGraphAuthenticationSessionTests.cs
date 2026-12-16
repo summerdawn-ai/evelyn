@@ -26,6 +26,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     private readonly AuthenticationDatabaseFixture database = new();
     private readonly IdentityHandler handler = new();
     private readonly HttpClient browser = new();
+    private readonly TaskCompletionSource browserOpened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task<HttpResponseMessage>? browserCallback;
 
     [Fact]
@@ -207,10 +208,15 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
         using var session = CreateSession(invalidState: true);
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
-        var exception = await Assert.ThrowsAsync<MsalClientException>(() => session.LoginBrowserAsync(cancellationToken: cancellation.Token));
-        await CompleteBrowserCallbackAsync();
+        var login = session.LoginBrowserAsync(cancellationToken: cancellation.Token);
+        await browserOpened.Task.WaitAsync(cancellation.Token);
+        Assert.NotNull(browserCallback);
+        using var response = await browserCallback;
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        Assert.Equal("state_mismatch", exception.ErrorCode);
+        // MSAL keeps listening for a valid callback after rejecting a mismatched state.
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => login);
         Assert.Null(await database.ReadAsync());
         Assert.Equal(0, handler.TokenRequestCount);
     }
@@ -231,6 +237,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
                 handler.AuthorizationParameters = ParseParameters(authorizationUri.Query);
                 // MSAL opens the browser before starting its listener, so browser navigation must run independently.
                 browserCallback = SendBrowserCallbackAsync(invalidState);
+                browserOpened.SetResult();
                 return Task.CompletedTask;
             },
         };

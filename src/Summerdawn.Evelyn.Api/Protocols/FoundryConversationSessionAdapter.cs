@@ -39,6 +39,10 @@ internal sealed class FoundryConversationSessionAdapter : AgentSessionStore
     /// <inheritdoc/>
     public override ValueTask SaveSessionAsync(AIAgent agent, AgentSessionStoreKey key, AgentSession session,
         CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+    /// <inheritdoc/>
+    public override ValueTask DeleteSessionAsync(AIAgent agent, AgentSessionStoreKey key,
+        CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 }
 
 #pragma warning restore MAAI001

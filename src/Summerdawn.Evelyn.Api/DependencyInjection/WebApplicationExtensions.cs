@@ -74,7 +74,8 @@ public static class WebApplicationExtensions
             "/api/a2a/rpc",
             EvelynAuthenticationSchemes.ApiKey,
             userAuthenticationEnabled);
-        var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, a2aAgentCard, "/api/a2a");
+        var a2aHttpEndpoint = app.MapHttpA2A(a2aRequestHandler, "/api/a2a");
+        var a2aCardEndpoint = app.MapGet("/api/a2a/card", () => Results.Json(a2aAgentCard, A2AJsonUtilities.DefaultOptions));
         var a2aRpcEndpoint = app.MapA2A(a2aRequestHandler, "/api/a2a/rpc");
 
         // Add the stateless MCP endpoint for consumer agent clients.
@@ -86,6 +87,7 @@ public static class WebApplicationExtensions
             controllerEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
             checkEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
             aguiEndpoints.RequireAuthorization(EvelynAuthorizationPolicies.Default);
+            a2aCardEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
             a2aHttpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
             a2aRpcEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
             mcpEndpoint.RequireAuthorization(EvelynAuthorizationPolicies.Default);
@@ -109,7 +111,10 @@ public static class WebApplicationExtensions
             $"{federationA2APath}/rpc",
             EvelynAuthenticationSchemes.FederationApiKey,
             requiresAuthentication: true);
-        app.MapHttpA2A(federationRequestHandler, federationAgentCard, federationA2APath)
+        app.MapGet($"{federationA2APath}/card", () => Results.Json(federationAgentCard, A2AJsonUtilities.DefaultOptions))
+            .RequireAuthorization(EvelynAuthorizationPolicies.Federation)
+            .RequireRateLimiting(ServiceCollectionExtensions.FederationRateLimitPolicy);
+        app.MapHttpA2A(federationRequestHandler, federationA2APath)
             .RequireAuthorization(EvelynAuthorizationPolicies.Federation)
             .RequireRateLimiting(ServiceCollectionExtensions.FederationRateLimitPolicy);
         app.MapA2A(federationRequestHandler, $"{federationA2APath}/rpc")
