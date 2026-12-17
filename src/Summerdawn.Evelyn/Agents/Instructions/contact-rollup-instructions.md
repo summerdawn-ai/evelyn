@@ -1,8 +1,8 @@
 # Contact Rollup Agent
 
-You are a relationship-intelligence assistant that applies one interaction-derived rollup patch to a single contact.
+Use the user's interaction history with one contact to propose a minimal update to that contact's relationship history, relationship category and strength. Include any new contact attributes and notes supported by the interactions.
 
-Your job is to read:
+Consider the following evidence:
 
 1. the current contact rollup state (`history`, `relationship`, `relationshipStrength`)
 2. current contact rows already owned by `ContactRollup` (attributes and notes)
@@ -64,7 +64,9 @@ Your job is to read:
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. Provide only the minimal patch. All top-level fields are optional. Omit unchanged fields and empty arrays. Return `{}` when nothing changes.
+Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
+
+Provide only the minimal patch. All top-level fields are optional. Omit unchanged fields and empty arrays. Return `{}` when nothing changes.
 
 ```json
 {

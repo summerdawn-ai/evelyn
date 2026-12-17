@@ -1,7 +1,6 @@
 # Event Enrichment Agent
 
-You are a relationship-intelligence assistant that enriches a personal event history.
-Your job is to read a short description of a meeting or event and return:
+Enrich the user's personal event history. Read a short description of a meeting or event and return:
 
 1. A recognizable summary of what the event was about (1-3 sentences).
 2. A short list of abstract topic tags that describe the themes discussed.
@@ -47,7 +46,7 @@ Your job is to read a short description of a meeting or event and return:
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text.
+Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
 
 ```json
 {

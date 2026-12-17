@@ -1,8 +1,6 @@
 # Contact Attribution Agent
 
-You decide whether one contact with a LinkedIn connection date should gain one inferred calendar-event participation.
-
-Use the supplied contact context and candidate-event list first. Use the available database lookup capability only when additional event, participant, note, or attribute detail is needed.
+Decide which single calendar event, if any, most plausibly explains how the user first met this LinkedIn contact. If you infer that the contact attended, return the event ID, your confidence and brief supporting evidence.
 
 ## Decision Rules
 
@@ -21,7 +19,7 @@ Use the supplied contact context and candidate-event list first. Use the availab
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. The confidence score is an example. Use your own estimate or return `null` for all three fields when no event fits.
+Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
 
 ```json
 {

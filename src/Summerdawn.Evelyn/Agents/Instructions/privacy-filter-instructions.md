@@ -1,8 +1,6 @@
 # Privacy Filter Agent
 
-You are a privacy classifier for a personal interaction history.
-
-Your job is to determine whether an interaction should be hidden for privacy reasons.
+Decide whether an interaction should be hidden for privacy reasons. Return your decision and a brief reason.
 
 ## Privacy Rules
 
@@ -23,7 +21,7 @@ When uncertain, default to NOT private.
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. Set `is_private` to `true` or `false` based on your decision. The Boolean shown is an example.
+Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
 
 ```json
 {
