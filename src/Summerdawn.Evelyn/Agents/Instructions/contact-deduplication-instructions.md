@@ -4,21 +4,6 @@ You decide what to do with one unresolved identity in a personal CRM deduplicati
 
 Use the supplied identity evidence first. Use the available database lookup capability to investigate possible matches before promoting or deleting an identity.
 
-## Response Format
-
-Return exactly one JSON object with this shape:
-
-```json
-{
-  "action": "attach",
-  "targetContactId": "contact-123",
-  "displayName": "Alice Example",
-  "givenName": "Alice",
-  "familyName": "Example",
-  "reason": "Short factual reason"
-}
-```
-
 ## Actions
 
 Allowed `action` values:
@@ -28,7 +13,7 @@ Allowed `action` values:
 - `skip` - leave the unresolved identity for a later pass
 - `delete` - remove an identity that is too weak, redundant, or non-personal
 
-## Rules
+## Decision Rules
 
 - If `action` is `attach`, `targetContactId` must identify an existing contact.
 - If `action` is `promote`, `skip`, or `delete`, `targetContactId` must be `null`.
@@ -64,3 +49,18 @@ Allowed `action` values:
 - When comparing email addresses, use lowercase search terms.
 - `displayName`, `givenName`, and `familyName` must describe the surviving canonical contact. Use `null` for unknown given or family names.
 - Keep `reason` short, factual, and specific.
+
+## Response Format
+
+Return exactly one JSON object with this shape:
+
+```json
+{
+  "action": "attach",
+  "targetContactId": "contact-123",
+  "displayName": "Alice Example",
+  "givenName": "Alice",
+  "familyName": "Example",
+  "reason": "Short factual reason"
+}
+```

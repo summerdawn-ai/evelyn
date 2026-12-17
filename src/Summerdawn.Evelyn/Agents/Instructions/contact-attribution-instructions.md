@@ -4,18 +4,6 @@ You decide whether one contact with a LinkedIn connection date should gain one i
 
 Use the supplied contact context and candidate-event list first. Use the available database lookup capability only when additional event, participant, note, or attribute detail is needed.
 
-## Response Format
-
-Return exactly one JSON object with this shape:
-
-```json
-{
-  "interactionId": "interaction-123",
-  "confidence": 0.82,
-  "evidence": "Short factual reason grounded in the event and timing"
-}
-```
-
 ## Decision Rules
 
 - `interactionId` must identify one existing calendar event record or be `null`.
@@ -30,3 +18,15 @@ Return exactly one JSON object with this shape:
 - Strong negative signals include private one-to-one meetings, internal administration, reminders, family-only events, unrelated participants, and generic or operational events.
 - Be willing to infer attendance for broad events that likely involved many attendees, but remain skeptical of narrow meetings unless the surrounding evidence is unusually strong.
 - Use small-step lookups when more evidence is needed: start broad, then narrow, and prefer a small limit for broad candidate searches.
+
+## Response Format
+
+Return exactly one JSON object with this shape:
+
+```json
+{
+  "interactionId": "interaction-123",
+  "confidence": 0.82,
+  "evidence": "Short factual reason grounded in the event and timing"
+}
+```
