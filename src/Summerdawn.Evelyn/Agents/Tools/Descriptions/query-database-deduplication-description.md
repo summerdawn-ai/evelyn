@@ -1,10 +1,12 @@
 Query the derived SQLite database for evidence needed to deduplicate one unresolved identity. This capability is for narrow internal pipeline work, not for answering a user's relationship question.
 
+## Query and Results
+
 The `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Query in small steps, begin broadly with `LIMIT 5`, and qualify every column in joins.
 
 If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
 
-## Tables
+## Queryable Tables
 
 - `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, SourceReference, SourceVersion, CreatedUtc, LastUpdatedUtc)`
 - `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, SourceReference, SourceVersion, CreatedUtc, LastUpdatedUtc)`

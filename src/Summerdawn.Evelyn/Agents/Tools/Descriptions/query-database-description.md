@@ -1,5 +1,7 @@
 Query the local Evelyn derived SQLite database for the owner's relationship intelligence.
 
+## Query and Results
+
 The `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Use several small queries when the question has independent parts or when a first lookup needs verification.
 
 If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
@@ -59,6 +61,13 @@ Do not invent an `Interest` type. For questions about interests, start with `Top
 - When computing recency across joined tables, qualify every timestamp column with its table alias. Do not use ambiguous expressions such as bare `CreatedUtc`.
 - `ContactAttribute` rows with `Type = 'Date'` can contain partial values such as a year or year-month. Do not rely on strict date parsing unless the value clearly matches `YYYY-MM-DD`.
 - `InteractionNote` may have little or no data.
+
+## Resolve People Carefully
+
+- Resolve the contact before answering a person-specific question.
+- Treat display names as the strongest name signal, while allowing for partial, swapped, noisy, reordered, or ambiguous names.
+- If several plausible people match, do not combine their histories. Choose a clearly stronger match and say so, or ask the user to be more specific.
+- If an exact match fails, try broader name, identity, note, and attribute evidence before concluding that the person is missing.
 
 ## Query Patterns
 
@@ -139,11 +148,6 @@ For recommendations involving DJs, musicians, introductions, wedding help, or si
 
 For music-related questions, useful terms may include `dj`, `music`, `musician`, `artist`, `producer`, `band`, `entertainment`, `events`, or `wedding`.
 
+## Response Rules
+
 Do not expose raw SQL, tool arguments, internal identifiers, or source metadata in the final answer unless the user explicitly asks for them.
-
-## Resolve People Carefully
-
-- Resolve the contact before answering a person-specific question.
-- Treat display names as the strongest name signal, while allowing for partial, swapped, noisy, reordered, or ambiguous names.
-- If several plausible people match, do not combine their histories. Choose a clearly stronger match and say so, or ask the user to be more specific.
-- If an exact match fails, try broader name, identity, note, and attribute evidence before concluding that the person is missing.
