@@ -31,6 +31,11 @@ public sealed class MicrosoftContactConversionProcessorTests
 
         var contact = Assert.Single(result);
         Assert.True(Guid.TryParse(contact.Id, out _));
+        Assert.Equal("Alice Example", contact.DisplayName);
+        Assert.Equal("Alice", contact.GivenName);
+        Assert.Equal("Example", contact.FamilyName);
+        Assert.Equal("Example Ventures", contact.PrimaryCompany);
+        Assert.Equal("Founder", contact.PrimaryTitle);
         Assert.True(contact.NeedsEnrichment);
         Assert.Null(contact.LastRollupUtc);
         var microsoftIdentity = Assert.Single(contact.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId);

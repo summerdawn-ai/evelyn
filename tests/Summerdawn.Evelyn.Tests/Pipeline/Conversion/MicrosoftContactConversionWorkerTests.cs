@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Conversion;
 public sealed class MicrosoftContactConversionWorkerTests
 {
     [Fact]
-    public async Task RunAsync_WithChangedSourceVersion_UpdatesContactAndPreservesRefinementFields()
+    public async Task RunAsync_WithChangedSourceVersion_RefreshesMicrosoftDataAndPreservesContactProfile()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
@@ -16,6 +16,10 @@ public sealed class MicrosoftContactConversionWorkerTests
         {
             Id = "contact-1",
             DisplayName = "Alice Example",
+            GivenName = "Alicia",
+            FamilyName = "Example",
+            PrimaryCompany = "Example Ventures",
+            PrimaryTitle = "Founder",
             Summary = "Keep this summary.",
             History = "Keep this history.",
             Relationship = ContactRelationship.Personal,
@@ -98,9 +102,14 @@ public sealed class MicrosoftContactConversionWorkerTests
             .Include(contact => contact.Identities)
             .Include(contact => contact.Notes)
             .SingleAsync();
-        Assert.Equal("Alice Updated", persisted.DisplayName);
+        Assert.Equal("Alice Example", persisted.DisplayName);
+        Assert.Equal("Alicia", persisted.GivenName);
+        Assert.Equal("Example", persisted.FamilyName);
+        Assert.Equal("Example Ventures", persisted.PrimaryCompany);
+        Assert.Equal("Founder", persisted.PrimaryTitle);
         Assert.Equal("Keep this summary.", persisted.Summary);
         Assert.Equal("Keep this history.", persisted.History);
+        Assert.Equal("Alice Updated", Assert.Single(persisted.Identities, identity => identity.Type == ContactIdentityType.MicrosoftContactId).DisplayName);
         Assert.True(persisted.NeedsEnrichment);
         Assert.Equal("new-change-key", persisted.SourceVersion);
         Assert.Single(persisted.Notes);
@@ -117,6 +126,8 @@ public sealed class MicrosoftContactConversionWorkerTests
         {
             Id = "contact-1",
             DisplayName = "Alice Example",
+            PrimaryCompany = "Example Ventures",
+            PrimaryTitle = "Founder",
             Summary = "Keep this summary.",
             NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
@@ -169,8 +180,13 @@ public sealed class MicrosoftContactConversionWorkerTests
         var persisted = await verifyContext.Contacts
             .Include(contact => contact.Identities)
             .SingleAsync();
-        Assert.Equal("Alice Updated", persisted.DisplayName);
+        Assert.Equal("Alice Example", persisted.DisplayName);
+        Assert.Equal("Example Ventures", persisted.PrimaryCompany);
+        Assert.Equal("Founder", persisted.PrimaryTitle);
         Assert.Equal("Keep this summary.", persisted.Summary);
+        Assert.True(persisted.NeedsEnrichment);
+        Assert.Null(persisted.GivenName);
+        Assert.Null(persisted.FamilyName);
         Assert.Null(persisted.SourceVersion);
         Assert.All(persisted.Identities, identity => Assert.Null(identity.SourceVersion));
     }
