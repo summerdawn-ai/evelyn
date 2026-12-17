@@ -182,7 +182,7 @@ internal sealed class ContactPromptBuilder
     private static void AppendIdentities(StringBuilder builder, IEnumerable<ContactIdentityEntity> identities)
     {
         var ordered = identities
-            .Where(IsContactProfileIdentity)
+            .Where(IdentityHelper.IsContactProfileIdentity)
             .OrderBy(identity => identity.Type)
             .ThenBy(identity => identity.SourceCreatedUtc)
             .ThenBy(identity => identity.Value, StringComparer.OrdinalIgnoreCase)
@@ -201,12 +201,6 @@ internal sealed class ContactPromptBuilder
             builder.AppendLine($"- {label}: {details}");
         }
     }
-
-    /// <summary>
-    /// Determines whether one identity should be shown to the contact-enrichment agent.
-    /// </summary>
-    private static bool IsContactProfileIdentity(ContactIdentityEntity identity) =>
-        identity.Type is ContactIdentityType.MicrosoftContactId or ContactIdentityType.LinkedInProfileUrl;
 
     /// <summary>
     /// Appends the current attribute list so the agent can avoid duplicating structured facts and preserve stable phrasing.
