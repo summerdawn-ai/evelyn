@@ -12,7 +12,9 @@ Use descriptive headings up to three levels deep, bullets for related rules and 
 
 Start every **Response Format** section with the exact opening paragraph shown below. Put any additional instructions in a separate paragraph before the JSON block. Use angle brackets for variable text, keep fixed values literal and use valid JSON numbers and Booleans for examples.
 
-## Example for a New Refinement Agent
+## Example
+
+This is an example of instructions for a refinement agent:
 
 ````markdown
 # Contact Attribution Agent
