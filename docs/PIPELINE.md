@@ -256,7 +256,7 @@ This is where interaction propagation belongs. A contact can accumulate durable 
 
 They intentionally share one orchestration pass but remain different workers. Attribution is graph mutation: it may create one inferred `Participation`. Rollup is graph interpretation: it reads the now-visible interaction graph and writes contact-level relationship state. Keeping them separate preserves single-responsibility workers while still guaranteeing the right batch order.
 
-Incremental reruns matter here. The worker should be able to see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
+Incremental reruns matter here. The worker can see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
 
 - **Worker:** `ContactRollupWorker`
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact

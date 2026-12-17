@@ -39,7 +39,11 @@ The following table shows important design descision made during Evelyn's develo
 | 2026-06-18 | Database | Deduplication | Treat `ContactIdentity.ContactId IS NULL` as the unresolved-identity queue; do not add a separate eligibility flag. |
 | 2026-06-18 | Database | Identity Model | Keep interaction participants as their own identity type instead of reusing imported contact identities, preserving historical participant labels when source contacts change. |
 | 2026-06-18 | Refinement | Contact Rollup | Schedule contact rollup from timestamps, not a boolean flag: roll up when visible interaction or participation evidence is newer than `LastRollupUtc`. |
+| 2026-06-20 | Refinement | Contact Enrichment and Rollup | Give both agents the current contact fields, attributes, and notes relevant to their work so they can preserve existing wording and facts when the evidence is unchanged. |
+| 2026-06-20 | Refinement | Contact Rollup | Let the agent judge relationship strength from interaction history and durable notes. A fixed score based on frequency alone would miss the context of each interaction. |
+| 2026-06-20 | Refinement | Contact Rollup | Ask the agent for a minimal patch so routine reruns leave unchanged history intact and reduce wording drift. |
 | 2026-06-22 | Pipeline | Conversion | Preserve refinement-owned prose and filtering state when conversion refreshes deterministic source-backed fields. |
+| 2026-06-22 | Pipeline | LinkedIn Connections | Treat LinkedIn connections as unchanged after initial conversion because LinkedIn provides neither a version nor a modification timestamp. Accept missing possible later changes to employer or position because the key identity details are the person's name and LinkedIn profile URL. |
 | 2026-06-22 | Pipeline | Filtering | Keep conversion permissive for calendar events, including zero-participant events; refinement decides privacy and relevance with richer context. |
 | 2026-06-22 | Refinement | Contact Attribution | Run LinkedIn-timed first-meeting attribution after contact enrichment and before contact rollup; attribution mutates participation evidence that rollup consumes. |
 | 2026-06-23 | Pipeline | Source Tracking | Keep stable source identity (`SourceReference`) separate from source freshness (`SourceVersion`). |
