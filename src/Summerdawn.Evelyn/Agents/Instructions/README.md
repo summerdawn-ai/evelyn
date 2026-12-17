@@ -1,17 +1,23 @@
 # Agent Instructions
 
-This folder contains the instructions Evelyn sends to each agent. Describe the agent’s role, the evidence it may use and how it should make decisions. Keep tool syntax and parameters in the [tool descriptions](../Tools/Descriptions/README.md).
+This folder contains the instructions Evelyn sends to each agent.
 
-Start with a title and a short introduction. Use descriptive headings for the decisions the agent makes. Include context, available tools or examples only when they clarify a choice. Write direct instructions, use bullets for related rules and put identifiers in backticks. Keep headings within three levels. End with response rules for conversational agents or **Response Format** with a fenced JSON example for structured output.
+## Format
+
+Start with a title and a short introduction that states the agent’s role and objective. For refinement agents, describe the expected result before the decision rules. Explain what evidence the agent may use and how it should make decisions.
+
+Do not mention the tools available to the agent. Describe each tool’s purpose, parameters and restrictions in its [tool description](../Tools/Descriptions/README.md).
+
+Use descriptive headings up to three levels deep, bullets for related rules and backticks for identifiers. End interactive agent instructions with **Response Rules** and refinement agent instructions with **Response Format**.
 
 Start every **Response Format** section with the exact opening paragraph shown below. Put any additional instructions in a separate paragraph before the JSON block. Use angle brackets for variable text, keep fixed values literal and use valid JSON numbers and Booleans for examples.
 
-## Example
+## Example for a New Refinement Agent
 
 ````markdown
 # Contact Attribution Agent
 
-You decide whether a calendar event explains how the user met a contact.
+Decide which calendar event, if any, explains how the user first met a contact. Return the event ID, your confidence and brief supporting evidence.
 
 ## Decision Rules
 
