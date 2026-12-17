@@ -101,7 +101,7 @@ When conversion updates an existing row, it rewrites the deterministic source-ba
 
 ### Microsoft Contact Conversion
 
-Microsoft conversion seeds the display name, given name, family name, primary company, and primary title when creating a contact. On refresh it preserves all five fields, including blanks, so enrichment can compare the saved profile with the incoming Microsoft record.
+Contact conversion acts on one raw Microsoft contact at a time. It seeds the display name, given name, family name, primary company, and primary title when creating a contact for a newly imported identity, but leaves them alone during updates.
 
 - **Worker:** `MicrosoftContactConversionWorker`
 - **Scope:** one raw Microsoft contact row
