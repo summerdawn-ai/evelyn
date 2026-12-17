@@ -100,7 +100,7 @@ internal sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContex
     private static bool IsEligibleForDeletion(ContactIdentityEntity identity) => identity.Type != ContactIdentityType.LinkedInProfileUrl;
 
     /// <summary>
-    /// Attaches the unresolved identity to the chosen target contact and schedules the target for follow-up enrichment and rollup.
+    /// Attaches the unresolved identity to the chosen target contact and queues enrichment for profile identities.
     /// </summary>
     private async Task<ContactDeduplicationWorkResult> AttachAsync(ContactIdentityEntity identity, string? targetContactId, string? reason, CancellationToken cancellationToken)
     {
@@ -119,7 +119,10 @@ internal sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContex
         identity.Contact = target;
         string? attachmentEvidence = BuildDecisionEvidence("Attached", reason);
         identity.SourceEvidence = AppendSourceEvidence(identity.SourceEvidence, attachmentEvidence);
-        target.NeedsEnrichment = true;
+        if (IdentityHelper.IsContactProfileIdentity(identity))
+        {
+            target.NeedsEnrichment = true;
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

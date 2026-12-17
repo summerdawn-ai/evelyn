@@ -210,13 +210,13 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
 - **Work:** ask the deduplication processor whether to attach, promote, skip, or delete, with the processor discovering possible target contacts by querying the database; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, leave the identity unresolved for later evidence, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
 - **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
-- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and sets `Contact.NeedsEnrichment = 1` without changing `Contact.LastRollupUtc`; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
+- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and leaves `Contact.LastRollupUtc` unchanged. Only a Microsoft contact ID or LinkedIn profile URL sets `Contact.NeedsEnrichment = 1`. Other attachments preserve the existing flag. Promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
 
 ### Contact Enrichment
 
 Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and any additional available contact data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
 
-Contact enrichment should run after contact deduplication. Deduplication can attach an unresolved identity to an existing contact or promote it to a new contact, setting `Contact.NeedsEnrichment = 1` for the resulting canonical contact. Running enrichment afterward lets the next contact-enrichment stage process contacts that deduplication has just made eligible.
+Contact enrichment runs after deduplication so it can process newly promoted contacts and existing contacts that gained a profile identity.
 
 Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 

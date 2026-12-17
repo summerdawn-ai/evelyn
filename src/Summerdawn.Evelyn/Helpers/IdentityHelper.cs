@@ -2,15 +2,23 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Summerdawn.Evelyn.Database.Derived;
+
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Provides canonical display-name keys and overlap checks for identity comparison.
+/// Classifies, normalizes, and compares contact identities.
 /// </summary>
 internal static class IdentityHelper
 {
+    /// <summary>
+    /// Determines whether an identity supplies profile evidence for contact enrichment.
+    /// </summary>
+    public static bool IsContactProfileIdentity(ContactIdentityEntity identity) =>
+        identity.Type is ContactIdentityType.MicrosoftContactId or ContactIdentityType.LinkedInProfileUrl;
+
     /// <summary>
     /// Builds the normalized key used for comparing display names.
     /// </summary>

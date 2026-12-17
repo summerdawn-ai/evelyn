@@ -79,13 +79,20 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Null(identity.ContactId);
     }
 
-    [Fact]
-    public async Task RunAsync_WithAttachDecision_AttachesIdentityAndFlagsTarget()
+    [Theory]
+    [InlineData(ContactIdentityType.MicrosoftContactId, false, true)]
+    [InlineData(ContactIdentityType.LinkedInProfileUrl, false, true)]
+    [InlineData(ContactIdentityType.InteractionParticipant, false, false)]
+    [InlineData(ContactIdentityType.InteractionMention, false, false)]
+    [InlineData(ContactIdentityType.InteractionMention, true, true)]
+    public async Task RunAsync_WithAttachDecision_QueuesEnrichmentOnlyForProfileIdentities(ContactIdentityType type, bool pending, bool expected)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        var target = CreateContact("contact-1", "Alice Example", lastRollupUtc: new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        target.NeedsEnrichment = pending;
         await fixture.SeedAsync(
-            CreateIdentity("identity-1", displayName: "Alice Example", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
-            CreateContact("contact-1", "Alice Example", lastRollupUtc: new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+            CreateIdentity("identity-1", value: "alice", type: type),
+            target,
             CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met at the AI meetup."),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
@@ -102,7 +109,7 @@ public sealed class ContactDeduplicationWorkerTests
         Assert.Equal("contact-1", identity!.ContactId);
         Assert.NotNull(contact);
         Assert.Equal("Alice Example", contact.DisplayName);
-        Assert.True(contact.NeedsEnrichment);
+        Assert.Equal(expected, contact.NeedsEnrichment);
         Assert.Equal(new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc), contact.LastRollupUtc);
         Assert.Null(contact.GivenName);
         Assert.Null(contact.FamilyName);
