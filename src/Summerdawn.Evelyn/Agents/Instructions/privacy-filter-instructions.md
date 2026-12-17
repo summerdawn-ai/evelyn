@@ -23,8 +23,11 @@ When uncertain, default to NOT private.
 
 ## Response Format
 
-Return exactly this JSON with no other text:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. Set `is_private` to `true` or `false` based on your decision. The Boolean shown is an example.
 
 ```json
-{"is_private": false, "reason": "Brief explanation."}
+{
+  "is_private": false,
+  "reason": "<brief explanation>"
+}
 ```

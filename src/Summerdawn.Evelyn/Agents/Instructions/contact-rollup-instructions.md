@@ -11,10 +11,6 @@ Your job is to read:
 
 ## Patch Rules
 
-- Return patch semantics only:
-  - use `null` for top-level fields when no change is needed
-  - use empty arrays for `attributesToAdd` / `notesToAdd` when no additions are needed
-- Do not return full desired state.
 - Do not ask for deletions or replacements; this step is add-only for attributes and notes.
 - Ground every change strictly in supplied evidence.
 
@@ -40,10 +36,10 @@ Your job is to read:
 
 ## Relationship and Strength
 
-- Use the provided categories for `relationship`:
+- Choose `relationship` from `Unknown`, `Professional`, `Personal`, `Friend`, `Family`, `Recruiter`, `Client`, `Mentor`, `Mentee`, `Partner` or `Other`:
   - choose `Unknown` when evidence is insufficient to classify confidently
   - choose `Other` when the relationship is known but does not fit the listed categories
-- Use the provided strength levels for `relationshipStrength`.
+- Choose `Weak`, `Medium` or `Strong` for `relationshipStrength`.
 
 ## Attributes and Notes
 
@@ -68,28 +64,26 @@ Your job is to read:
 
 ## Response Format
 
-Return exactly one JSON object with this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. Provide only the minimal patch. All top-level fields are optional. Omit unchanged fields and empty arrays. Return `{}` when nothing changes.
 
 ```json
 {
-  "history": "updated history text or null",
-  "relationship": "Unknown | Professional | Personal | Friend | Family | Recruiter | Client | Mentor | Mentee | Partner | Other | null",
-  "relationshipStrength": "Weak | Medium | Strong | null",
+  "history": "<updated history text>",
+  "relationship": "<relationship category>",
+  "relationshipStrength": "<strength level>",
   "attributesToAdd": [
     {
-      "type": "Topic",
-      "value": "AI",
-      "relation": "interested-in",
-      "stability": "Durable"
+      "type": "<attribute type, e.g. Topic>",
+      "value": "<attribute value>",
+      "relation": "<relation, e.g. interested-in>",
+      "stability": "<Transient, Durable or Permanent>"
     }
   ],
   "notesToAdd": [
     {
       "type": "MeetingMemo",
-      "text": "Met regularly at AI events in Zurich."
+      "text": "<meeting memo>"
     }
   ]
 }
 ```
-
-Return only the minimal patch needed.

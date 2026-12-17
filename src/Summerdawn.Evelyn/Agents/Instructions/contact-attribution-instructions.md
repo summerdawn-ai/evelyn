@@ -21,12 +21,12 @@ Use the supplied contact context and candidate-event list first. Use the availab
 
 ## Response Format
 
-Return exactly one JSON object with this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. The confidence score is an example. Use your own estimate or return `null` for all three fields when no event fits.
 
 ```json
 {
-  "interactionId": "interaction-123",
+  "interactionId": "<interaction ID>",
   "confidence": 0.82,
-  "evidence": "Short factual reason grounded in the event and timing"
+  "evidence": "<short factual reason grounded in the event and timing>"
 }
 ```

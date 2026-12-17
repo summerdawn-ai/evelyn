@@ -33,7 +33,7 @@ Your job is to read a short description of an email or LinkedIn conversation and
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text.
 
 ```json
 {
@@ -41,5 +41,3 @@ Return your response as valid JSON with exactly this shape:
   "topics": ["<topic1>", "<topic2>"]
 }
 ```
-
-Return only the JSON object, with no other text.

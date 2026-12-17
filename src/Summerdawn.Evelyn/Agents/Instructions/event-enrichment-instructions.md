@@ -47,7 +47,7 @@ Your job is to read a short description of a meeting or event and return:
 
 ## Response Format
 
-Return your response as valid JSON with exactly this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text.
 
 ```json
 {
@@ -58,5 +58,3 @@ Return your response as valid JSON with exactly this shape:
   ]
 }
 ```
-
-Return only the JSON object, with no other text.

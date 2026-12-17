@@ -52,15 +52,15 @@ Allowed `action` values:
 
 ## Response Format
 
-Return exactly one JSON object with this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text.
 
 ```json
 {
-  "action": "attach",
-  "targetContactId": "contact-123",
-  "displayName": "Alice Example",
-  "givenName": "Alice",
-  "familyName": "Example",
-  "reason": "Short factual reason"
+  "action": "<allowed action>",
+  "targetContactId": "<existing contact ID>",
+  "displayName": "<canonical display name>",
+  "givenName": "<given name>",
+  "familyName": "<family name>",
+  "reason": "<short factual reason>"
 }
 ```

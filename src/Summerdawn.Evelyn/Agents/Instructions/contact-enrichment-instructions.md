@@ -97,30 +97,30 @@ Suggested relation ideas by type (examples, not exhaustive):
 
 ## Response Format
 
-Return exactly one JSON object with this shape:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text.
 
 ```json
 {
   "contact": {
-    "displayName": "Best canonical display name or null",
-    "givenName": "Structured given name or null",
-    "familyName": "Structured family name or null",
-    "primaryCompany": "Current or primary company or null",
-    "primaryTitle": "Current or primary title or null"
+    "displayName": "<best canonical display name>",
+    "givenName": "<structured given name>",
+    "familyName": "<structured family name>",
+    "primaryCompany": "<current or primary company>",
+    "primaryTitle": "<current or primary title>"
   },
-  "summary": "Objective contact summary or null",
+  "summary": "<objective contact summary>",
   "attributes": [
     {
-      "type": "Topic",
-      "value": "AI",
-      "relation": "interested-in",
-      "stability": "Durable"
+      "type": "<attribute type>",
+      "value": "<attribute value>",
+      "relation": "<relation>",
+      "stability": "<stability>"
     }
   ],
   "notes": [
     {
       "type": "ProfileExcerpt",
-      "text": "Full public-profile summary"
+      "text": "<full public-profile summary>"
     }
   ]
 }

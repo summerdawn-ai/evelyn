@@ -18,8 +18,11 @@ When uncertain, default to IMPORTANT.
 
 ## Response Format
 
-Return exactly this JSON with no other text:
+Return your response as valid JSON with exactly this shape. Return only the JSON object, with no other text. Set `is_important` to `true` or `false` based on your decision. The Boolean shown is an example.
 
 ```json
-{"is_important": true, "reason": "Brief explanation."}
+{
+  "is_important": true,
+  "reason": "<brief explanation>"
+}
 ```
