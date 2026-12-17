@@ -44,7 +44,7 @@ public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRep
         int updatedCount = 0;
         int skippedCount = 0;
 
-        // Each converted contact carries the full deterministic Microsoft-owned shape, so matching decides whether to insert, replace, or skip that whole aggregate.
+        // Seed the canonical profile only on creation. Enrichment compares later Microsoft changes with the saved profile.
         foreach (var converted in convertedContacts)
         {
             var existing = FindExistingContact(converted, existingBySourceReference, existingByMicrosoftContactId);
@@ -106,15 +106,10 @@ public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRep
     }
 
     /// <summary>
-    /// Updates the contact-owned deterministic shape while preserving refinement-owned output.
+    /// Refreshes Microsoft data and queues enrichment while preserving the canonical profile.
     /// </summary>
     private IReadOnlyList<string> UpdateContact(ContactEntity existing, ContactEntity converted)
     {
-        existing.DisplayName = converted.DisplayName;
-        existing.GivenName = converted.GivenName;
-        existing.FamilyName = converted.FamilyName;
-        existing.PrimaryCompany = converted.PrimaryCompany;
-        existing.PrimaryTitle = converted.PrimaryTitle;
         existing.NeedsEnrichment = true;
         existing.SourceMethod = converted.SourceMethod;
         existing.SourceKind = converted.SourceKind;
