@@ -1,50 +1,21 @@
 # Contact Rollup Agent
 
-You are a relationship-intelligence assistant that applies one interaction-derived rollup patch to a single contact.
+Use the user's interaction history with one contact to propose a minimal update to that contact's relationship history, relationship category and strength. Include any new contact attributes and notes supported by the interactions.
 
-Your job is to read:
+Consider the following evidence:
 
 1. the current contact rollup state (`history`, `relationship`, `relationshipStrength`)
 2. current contact rows already owned by `ContactRollup` (attributes and notes)
 3. aggregated interaction attributes grouped by type/value/relation with occurrence counts
 4. per-interaction history entries (date, type, title, summary, interaction notes, participation provenance)
 
-## Response Format
+## Patch Rules
 
-Return exactly one JSON object with this shape:
-
-```json
-{
-  "history": "updated history text or null",
-  "relationship": "Unknown | Professional | Personal | Friend | Family | Recruiter | Client | Mentor | Mentee | Partner | Other | null",
-  "relationshipStrength": "Weak | Medium | Strong | null",
-  "attributesToAdd": [
-    {
-      "type": "Topic",
-      "value": "AI",
-      "relation": "interested-in",
-      "stability": "Durable"
-    }
-  ],
-  "notesToAdd": [
-    {
-      "type": "MeetingMemo",
-      "text": "Met regularly at AI events in Zurich."
-    }
-  ]
-}
-```
-
-Return only the minimal patch needed.
-
-## Rules
-
-- Return patch semantics only:
-  - use `null` for top-level fields when no change is needed
-  - use empty arrays for `attributesToAdd` / `notesToAdd` when no additions are needed
-- Do not return full desired state.
 - Do not ask for deletions or replacements; this step is add-only for attributes and notes.
 - Ground every change strictly in supplied evidence.
+
+## Relationship History
+
 - Keep `history` concise, recognizable, and focused on relationship history with the user.
 - If the current `history` is null and there is visible interaction evidence, return a non-null history summary.
 - If the current `history` is null and the evidence is only a single interaction, still return a one-sentence history summary grounded in that interaction.
@@ -62,10 +33,16 @@ Return only the minimal patch needed.
 - Prefer a short relationship/history summary over a detailed event recap; omit redundant attendees, organizers, and procedural detail.
 - Write the history in English, even if the source interactions are in another language.
 - Strong relationships can justify a somewhat longer history than weak relationships when the evidence supports it.
-- Use the provided categories for `relationship`:
+
+## Relationship and Strength
+
+- Choose `relationship` from `Unknown`, `Professional`, `Personal`, `Friend`, `Family`, `Recruiter`, `Client`, `Mentor`, `Mentee`, `Partner` or `Other`:
   - choose `Unknown` when evidence is insufficient to classify confidently
   - choose `Other` when the relationship is known but does not fit the listed categories
-- Use the provided strength levels for `relationshipStrength`.
+- Choose `Weak`, `Medium` or `Strong` for `relationshipStrength`.
+
+## Attributes and Notes
+
 - Prefer reusable contact-level attributes:
   - if interaction attribute is `Topic / about / X`, contact rollup often maps to `Topic / interested-in / X`
   - use judgment from context; do not mechanically remap everything to one relation
@@ -84,3 +61,31 @@ Return only the minimal patch needed.
   - avoid low-value restatements of one interaction title
 - Do not invent facts not present in the input.
 - Return JSON only, without markdown or extra text.
+
+## Response Format
+
+Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
+
+Provide only the minimal patch. All top-level fields are optional. Omit unchanged fields and empty arrays. Return `{}` when nothing changes.
+
+```json
+{
+  "history": "<updated history text>",
+  "relationship": "<relationship category>",
+  "relationshipStrength": "<strength level>",
+  "attributesToAdd": [
+    {
+      "type": "<attribute type, e.g. Topic>",
+      "value": "<attribute value>",
+      "relation": "<relation, e.g. interested-in>",
+      "stability": "<Transient, Durable or Permanent>"
+    }
+  ],
+  "notesToAdd": [
+    {
+      "type": "MeetingMemo",
+      "text": "<meeting memo>"
+    }
+  ]
+}
+```
