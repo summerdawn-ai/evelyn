@@ -82,7 +82,8 @@ internal static class RunCommandHandler
                         run.Answers.Add(id, answer);
                         EvaluationFiles.Save(path, run);
                         string details = answer.Error ?? string.Join(", ", answer.FailedChecks ?? []);
-                        Console.WriteLine($"{variant.Name} / {id}: {answer.Status} ({answer.ToolCalls.Count} calls, {answer.DurationMs} ms) {details}".TrimEnd());
+                        string usage = $"{answer.ToolCalls.Count} calls, {answer.ToolRounds} tool rounds, {answer.DurationMs} ms";
+                        Console.WriteLine($"{variant.Name} / {id}: {answer.Status} ({usage}) {details}".TrimEnd());
                         if (answer.Status is not ("answered" or "passed"))
                         {
                             exitCode = 1;

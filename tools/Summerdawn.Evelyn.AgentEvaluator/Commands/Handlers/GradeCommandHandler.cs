@@ -13,10 +13,14 @@ internal static class GradeCommandHandler
 {
     private sealed record Assessment(int Score, string Reason);
     private sealed record Grade(string Status, Assessment? Assessment = null);
+    private sealed record AverageMetrics(double ToolCalls, double ToolRounds, double? InputTokens, double? OutputTokens, double? TotalTokens,
+        double ModelMs, double DatabaseMs, double Retries);
+
     private sealed record Comparison(string ResultsFile, Dictionary<string, Grade> Cases)
     {
         public string[]? ChangedAnswers { get; set; }
         public double? Average { get; set; }
+        public AverageMetrics? AverageMetrics { get; set; }
         public int? Higher { get; set; }
         public int? Lower { get; set; }
         public int? Tied { get; set; }
@@ -82,14 +86,75 @@ internal static class GradeCommandHandler
                 comparison.ChangedAnswers = [.. common.Where(id => runs[i].Answers[id].FinalMessage != runs[0].Answers[id].FinalMessage)];
                 int Score(string id) => comparison.Cases[id].Assessment!.Score;
                 comparison.Average = common.Average(Score);
+                comparison.AverageMetrics = CalculateAverages([.. common.Select(id => runs[i].Answers[id])]);
                 comparison.Higher = common.Count(id => Score(id) > baseline[id].Assessment!.Score);
                 comparison.Lower = common.Count(id => Score(id) < baseline[id].Assessment!.Score);
                 comparison.Tied = common.Length - comparison.Higher - comparison.Lower;
-                Console.WriteLine($"{Path.GetFileName(comparison.ResultsFile)}: {comparison.Average:F1}/10 on {common.Length} common cases");
             }
         }
         EvaluationFiles.Save(path, report);
+        PrintTables(runs, comparisons, common.Length);
         return common.Length == 0 || runs.Any(r => r.Request.Cases.Values.Count(c => c.Messages is not null) != common.Length) ? 1 : 0;
+    }
+
+    private static AverageMetrics CalculateAverages(RunReport.Answer[] answers)
+    {
+        // Nullable Average would silently drop cases where the provider omitted usage.
+        double? Tokens(Func<RunReport.Answer, long?> select) => answers.Any(a => select(a) is null) ? null : answers.Average(select);
+
+        return new(answers.Average(a => a.ToolCalls.Count), answers.Average(a => a.ToolRounds),
+            Tokens(a => a.InputTokens), Tokens(a => a.OutputTokens), Tokens(a => a.TotalTokens),
+            answers.Average(a => a.ModelMs), answers.Average(a => a.DatabaseMs), answers.Average(a => a.Retries));
+    }
+
+    private static void PrintTables(RunReport[] runs, Comparison[] comparisons, int commonCount)
+    {
+        // Repetitions have the same variant name. Number them in the order supplied to grade.
+        string[] names = runs.Select(r => r.Execution.Name).ToArray();
+        var repeated = names.GroupBy(name => name).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        string[] labels = names.Select((name, i) => repeated.Contains(name) ? $"{name} [{i + 1}]" : name).ToArray();
+        var cases = runs[0].Request.Cases.Keys;
+        int caseWidth = Math.Max("Case".Length, cases.Max(id => id.Length));
+        int variantWidth = Math.Max("Variant".Length, labels.Max(label => label.Length));
+        string header = "Variant".PadRight(variantWidth) + "  Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries";
+
+        Console.WriteLine();
+        Console.WriteLine("Case".PadRight(caseWidth) + "  " + header);
+        foreach (string id in cases)
+        {
+            for (int i = 0; i < runs.Length; i++)
+            {
+                string prefix = (i == 0 ? id : "").PadRight(caseWidth) + "  " + labels[i].PadRight(variantWidth);
+                var grade = comparisons[i].Cases[id];
+                if (!runs[i].Answers.TryGetValue(id, out var answer))
+                {
+                    Console.WriteLine($"{prefix}  {grade.Status}");
+                    continue;
+                }
+
+                string score = grade.Assessment?.Score.ToString() ?? "-";
+                string tokens = answer.TotalTokens?.ToString() ?? "-";
+                Console.WriteLine($"{prefix}  {score,5}  {answer.ToolCalls.Count,5}  {answer.ToolRounds,6}  {tokens,7}  " +
+                    $"{answer.ModelMs,7}  {answer.DatabaseMs,6}  {answer.Retries,7}");
+            }
+        }
+
+        Console.WriteLine();
+        if (commonCount == 0)
+        {
+            Console.WriteLine("No averages available. No case was graded in every run.");
+            return;
+        }
+
+        Console.WriteLine($"Averages over {commonCount} {(commonCount == 1 ? "case" : "cases")} graded in every run");
+        Console.WriteLine(header);
+        for (int i = 0; i < comparisons.Length; i++)
+        {
+            var metrics = comparisons[i].AverageMetrics!;
+            string tokens = metrics.TotalTokens?.ToString("F1") ?? "-";
+            Console.WriteLine($"{labels[i].PadRight(variantWidth)}  {comparisons[i].Average,5:F1}  {metrics.ToolCalls,5:F1}  {metrics.ToolRounds,6:F1}  " +
+                $"{tokens,7}  {metrics.ModelMs,7:F1}  {metrics.DatabaseMs,6:F1}  {metrics.Retries,7:F1}");
+        }
     }
 
     private static IEnumerable<string> Expand(string input)
