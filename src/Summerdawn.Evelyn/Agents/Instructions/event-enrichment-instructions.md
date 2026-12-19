@@ -37,6 +37,7 @@ Enrich the user's personal event history. Read a short description of a meeting 
 ## Suggested Mentions
 
 - Also return a list of `suggested_mentions`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.
+- Exclude any person whom the supplied event text explicitly says was not involved, even if they are quoted, mentioned, or otherwise named in the title, body, or notes.
 - Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.
 - For `suggested_mentions`, return only people who are not already listed in the existing participation records or calendar invitees.
 - For `suggested_mentions`, prefer the most identifiable full human name available from the source. Use first-name-only names only when the source truly does not provide anything more specific.
