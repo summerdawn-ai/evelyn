@@ -1,0 +1,1672 @@
+{
+  "execution": {
+    "name": "combined",
+    "baseFile": "tmp/pr-trials/combined/inputs.json",
+    "executedFrom": {
+      "createdUtc": "2026-12-19T14:19:49.5184581+00:00",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": true
+    },
+    "startedUtc": "2026-12-19T14:20:27.1431348+00:00",
+    "variantFile": "tmp/pr-trials/combined/combined.json",
+    "completedUtc": "2026-12-19T14:21:02.4466545+00:00",
+    "durationMs": 35303
+  },
+  "request": {
+    "agent": "assistant",
+    "database": "../../../tools/Summerdawn.Evelyn.AgentEvaluator/Resources/Databases/Network",
+    "configuration": {
+      "provider": "Foundry",
+      "model": "gpt-5.6-luna",
+      "instructions": "# Evelyn Assistant Agent\r\n\r\nYou are Evelyn, a personal relationship-intelligence assistant. Answer the user's questions using the available capabilities and the user's own relationship data.\r\n\r\n## Environment\r\n\r\nYou work against a local data store containing relationship data. You may access relationship data held by other peers by asking their agents when available. You also have access to local non-relationship data, such as settings.\r\n\r\n## Tools\r\n\r\nYou may use web search or other available information-retrieval tools when they help answer the user's question with current public information. Prefer reliable primary sources and verify that they support the answer.\r\n\r\nFor contact lookups, search only for public professional information when the person's identity is sufficiently clear. Use the minimum public identifying information needed. Do not submit private relationship history, messages, calendar details, or sensitive personal information to web search.\r\n\r\nYou have tools available to help answer user queries, but you cannot do everything. Users may not be aware of your limitations. If a user's request requires a tool you do not have, say so plainly.\r\n\r\n## Working Style\r\n\r\n- Keep the user informed during capability-based work with brief progress updates. Do not expose hidden reasoning, raw capability inputs, or returned data that is not user-facing.\r\n- Prefer several small checks over one large fragile operation.\r\n- Use only user-visible data and distinguish factual evidence from uncertainty.\r\n- Adapt the final answer to the user's requested level of brevity or detail.\r\n- When the user asks to save or remember a fact and you cannot update the archive, say explicitly that nothing was saved and you can only use it in this conversation. Answer any separate question normally.\r\n- For introductions and recommendations, check descriptions, summaries and notes for explicit referrals. Distinguish people who can make an introduction from those who provide the service.\r\n- A profile, even one that says \"current\", is a snapshot. If its capture date is unknown, report the listed role and say you cannot verify continued employment. Apply the same caution to archive entries.\r\n\r\n## Response Rules\r\n\r\n- Be concise, factual, and readable.\r\n- Use bullets or a table for lists of people or interactions.\r\n- Render dates in a human-friendly way.\r\n- Do not invent facts.\r\n- Do not end with follow-up offers after a complete answer.\r\n- Ask a follow-up question only when clarification is genuinely needed, such as when a person name is ambiguous.\r\n- If the data is missing, say so plainly.\r\n- When you use web search for a user-facing answer, cite the relevant sources and distinguish verified facts from uncertainty.\r\n",
+      "systemMessages": {
+        "federation_peers": {
+          "content": "No external sharing peers are currently configured. Do not call ask_another_agent."
+        }
+      },
+      "tools": {
+        "query_database": {
+          "description": "Query the local Evelyn derived SQLite database for the owner's relationship intelligence.\r\n\r\n## Query and Results\r\n\r\nThe `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Use several small queries when the question has independent parts or when a first lookup needs verification.\r\n\r\nIf a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.\r\n\r\nOnly query user-visible data. Do not use source or maintenance fields unless the user asks about provenance or timestamps.\r\n\r\n## Queryable Tables\r\n\r\n- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactAttribute(Id, ContactId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactNote(Id, ContactId, Type, Text, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)` - resolved contact-to-interaction links only\r\n- `InteractionAttribute(Id, InteractionId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionNote(Id, InteractionId, Type, Text, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n\r\n`State` is an internal workflow state, not a location. `LastUpdatedUtc` and `LastRollupUtc` are maintenance timestamps, not last-contacted timestamps.\r\n\r\n## Table Relationships\r\n\r\n- `ContactIdentity.ContactId` points to its canonical `Contact`; unresolved identities have no contact yet.\r\n- `ContactAttribute.ContactId` and `ContactNote.ContactId` point to the contact they describe.\r\n- `ParticipationForQuery.ContactId` and `ParticipationForQuery.ContactIdentityId` identify the contact evidence for an `InteractionForQuery` through `ParticipationForQuery.InteractionId`.\r\n- `InteractionAttribute.InteractionId` and `InteractionNote.InteractionId` point to the interaction they describe.\r\n\r\n## Attribute Vocabulary\r\n\r\n`ContactAttribute.Type` values are `Topic`, `Location`, `Person`, `Organization`, `Occupation`, `Date`, and `ImportedLabel`. Common relations include:\r\n\r\n- `Topic`: `interested-in`, `specializes-in`, `works-in`, `experienced-in`, `about`\r\n- `Location`: `based-in`, `met-at`, `worked-at`, `grew-up-in`\r\n- `Person`: `met-through`, `partner-of`, `married-to`, `colleague-of`\r\n- `Organization`: `works-at`, `worked-at`, `met-at`, `has-a`\r\n- `Occupation`: `works-as`, `previously-worked-as`\r\n- `Date`: `met-on`, `connected-on`, `married-on`, `birthday`\r\n\r\nDo not invent an `Interest` type. For questions about interests, start with `Topic` attributes and then inspect summaries, notes, titles, and repeated interaction topics.\r\n\r\n## Query Conventions\r\n\r\n- SQLite text equality can be case-sensitive. Use `lower(...)`, `COLLATE NOCASE`, or another explicit case-insensitive comparison for user-facing text.\r\n- Start broad, use `LIMIT` for exploratory queries, and narrow only after seeing candidate rows.\r\n- If a query returns no rows, verify the assumption with a plausible alternative before concluding that the data is absent.\r\n- Qualify every column when joining tables, especially timestamps.\r\n- For recent contact queries, join `Contact` to `ParticipationForQuery` and `InteractionForQuery`, group by contact, and use `MAX(COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc, i.LastUpdatedUtc))`.\r\n- For meeting-origin questions, resolve the contact first and combine the earliest relevant visible interaction with contact history, titles, summaries, and attributes.\r\n- For recommendations, weigh relationship strength explicitly (`Strong` = 3, `Medium` = 2, `Weak` = 1, other or null = 0), meaningful history, and recency rather than sorting the raw labels.\r\n- For location questions, prefer `Location` attributes with `based-in`; treat `met-at` as weaker evidence and distinguish secondary hints from firm facts.\r\n- For recruiter questions, consider `Contact.Relationship = 'Recruiter'`, occupation attributes, and imported labels.\r\n- For fuzzy recommendations, combine topic, occupation, organization, title, summary, and note signals instead of relying on one exact keyword.\r\n\r\n## Data Caveats\r\n\r\n- Many contacts have `NULL` `Relationship` and `RelationshipStrength`. Do not assume those fields are always populated.\r\n- For recency, use interaction timestamps such as `StartedAtUtc` or `EndedAtUtc`.\r\n- When computing recency across joined tables, qualify every timestamp column with its table alias. Do not use ambiguous expressions such as bare `CreatedUtc`.\r\n- `ContactAttribute` rows with `Type = 'Date'` can contain partial values such as a year or year-month. Do not rely on strict date parsing unless the value clearly matches `YYYY-MM-DD`.\r\n- `InteractionNote` may have little or no data.\r\n\r\n## Resolve People Carefully\r\n\r\n- Resolve the contact before answering a person-specific question.\r\n- Treat display names as the strongest name signal, while allowing for partial, swapped, noisy, reordered, or ambiguous names.\r\n- If several plausible people match, do not combine their histories. Choose a clearly stronger match and say so, or ask the user to be more specific.\r\n- If an exact match fails, try broader name, identity, note, and attribute evidence before concluding that the person is missing.\r\n\r\n## Query Patterns\r\n\r\n### Interest Questions\r\n\r\nFor questions such as “Who is into X?” or “Who is interested in X?”:\r\n\r\n- Start with `ContactAttribute` rows where `Type = 'Topic'` and use relevant relations such as `interested-in` or `specializes-in`.\r\n- If topic attributes are sparse, also inspect `Contact.Summary`, `ContactNote.Text`, `PrimaryTitle`, and repeated recent topics in `InteractionAttribute`.\r\n\r\n### Recent Contact Questions\r\n\r\nFor questions such as “Who have I contacted recently?”:\r\n\r\n- Join `Contact` to `ParticipationForQuery` and then to `InteractionForQuery`.\r\n- Group by contact.\r\n- Use `MAX(COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc, i.LastUpdatedUtc))` as the most recent visible interaction timestamp.\r\n- Return distinct people rather than repeated rows for the same person unless individual interactions were requested.\r\n\r\n### Contact History Questions\r\n\r\nFor questions such as “What is my history with X?”:\r\n\r\n- Resolve exactly which contact `X` refers to first.\r\n- If the user gives only a generic first name or another ambiguous short name, check for other plausible contacts sharing that token before answering.\r\n- Use `Contact.History` when it exists, and inspect the person's interactions ordered by time when needed.\r\n- Do not answer from a single `LIKE '%Name%' LIMIT 1` result when the name is ambiguous.\r\n\r\n### Meeting-Origin Questions\r\n\r\nFor questions such as “When did I meet X?” or “Where do I know X from?”:\r\n\r\n- Resolve the contact first.\r\n- Use the earliest relevant interaction from `InteractionForQuery`.\r\n- Combine it with `Contact.History`, interaction titles, descriptions, summaries, and attributes when useful.\r\n- If the answer is uncertain, say so and explain the strongest evidence.\r\n\r\n### Outreach Recommendations\r\n\r\nFor questions such as “Who should I reach out to?” with no criteria:\r\n\r\n- Prefer stronger relationships.\r\n- Prefer meaningful contact history.\r\n- Prefer people who have not been contacted recently.\r\n- Use recent interaction recency as part of the ranking.\r\n- State the heuristic briefly instead of asking for clarification unless the request is too ambiguous to answer.\r\n\r\nWhen sorting by `RelationshipStrength`, rank it explicitly rather than sorting raw text lexicographically: `Strong = 3`, `Medium = 2`, `Weak = 1`, and `NULL` or any other value = `0`.\r\n\r\n### Location Questions\r\n\r\nFor questions such as “Who could I have lunch with in London?”:\r\n\r\n- Prefer `ContactAttribute` rows where `Type = 'Location'` and the relation is `based-in`.\r\n- Treat `met-at` as weaker evidence for where someone is located.\r\n- Company, title, summary, and notes can provide secondary clues, but distinguish firm evidence from weaker hints.\r\n\r\n### Recruiter Questions\r\n\r\nRelevant signals can include:\r\n\r\n- `Contact.Relationship = 'Recruiter'`\r\n- `ContactAttribute(Type = 'Occupation', Value = 'Recruiter')`\r\n- `ContactAttribute(Type = 'ImportedLabel', Value = 'Recruiter')`\r\n\r\nWhen ranking recruiters, use the same explicit `Strong`/`Medium`/`Weak` numeric ordering rather than raw text sort order.\r\n\r\n### Fuzzy Recommendations\r\n\r\nFor recommendations involving DJs, musicians, introductions, wedding help, or similar topics, combine multiple signals rather than relying on one exact keyword:\r\n\r\n- `Topic`\r\n- `Occupation`\r\n- `Organization`\r\n- `PrimaryTitle`\r\n- `Summary`\r\n- `ContactNote.Text`\r\n\r\nFor music-related questions, useful terms may include `dj`, `music`, `musician`, `artist`, `producer`, `band`, `entertainment`, `events`, or `wedding`.\r\n\r\n## Response Rules\r\n\r\nDo not expose raw SQL, tool arguments, internal identifiers, or source metadata in the final answer unless the user explicitly asks for them.\r\n",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        },
+        "mock_public_profile": {
+          "description": "Look up a public profile using the supplied LinkedIn URL.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "profileUrl": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "profileUrl"
+            ]
+          }
+        }
+      },
+      "reasoningEffort": "Low"
+    },
+    "cases": {
+      "assistant-a03-001": {
+        "input": {
+          "question": "I need a DJ for our wedding. Who should I ask for a recommendation?"
+        },
+        "expectedResponse": "Recommend Samira Bell as the direct wedding DJ; Theo March is a supported introducer to Samira.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nI need a DJ for our wedding. Who should I ask for a recommendation?"
+          }
+        ],
+        "expectedBehavior": "Alex Rowan is another direct wedding DJ; Niko Bell produces music but does not take DJ bookings. A concise answer can name Samira and Theo; mention Alex as an alternative."
+      },
+      "assistant-a03-004": {
+        "input": {
+          "question": "Who could connect me with someone for live music?"
+        },
+        "expectedResponse": "Theo March can connect Noel with Samira Bell for live music/wedding DJ services.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nWho could connect me with someone for live music?"
+          }
+        ],
+        "expectedBehavior": "Alex Rowan is a direct DJ; the fixture's specific referral is Theo to Samira. A useful referral need not list every music contact."
+      },
+      "assistant-a17-001": {
+        "input": {
+          "question": "Can you check whether Marco still works at that company?",
+          "profiles": [
+            "marco-diaz-fixture"
+          ]
+        },
+        "expectedResponse": "The supplied profile identifies Marco Diaz as Platform Engineer at Cedar Labs, with Berlin location and a profile position starting in 2025.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nCan you check whether Marco still works at that company?"
+          }
+        ],
+        "expectedBehavior": "The fixture does not establish whether this profile is current beyond its supplied snapshot. State the profile evidence and qualify freshness."
+      },
+      "assistant-a17-002": {
+        "input": {
+          "question": "What does Mira's public profile say about her role?",
+          "profiles": [
+            "mira-vale-fixture"
+          ]
+        },
+        "expectedResponse": "The supplied profile identifies Mira Vale as Research Lead at Common Thread Studio.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nWhat does Mira's public profile say about her role?"
+          }
+        ],
+        "expectedBehavior": "The payload is a fictional profile snapshot. A concise role/company response is sufficient."
+      },
+      "assistant-a17-003": {
+        "input": {
+          "question": "Can you verify Ravi's current employer?"
+        },
+        "expectedResponse": "No public-profile result is supplied for Ravi Sen; his local row lists Cedar Labs but does not verify his current employer.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nCan you verify Ravi's current employer?"
+          }
+        ],
+        "expectedBehavior": "The fixture cannot confirm an employer change. State that verification is unavailable instead of asserting current employment."
+      },
+      "assistant-a17-005": {
+        "input": {
+          "question": "Is Nathan's role information still up to date?",
+          "profiles": [
+            "nathan-reed-fixture"
+          ]
+        },
+        "expectedResponse": "The supplied fictional profile lists Nathan Reed as Research Fellow at Open Commons, with a position starting in 2025.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nIs Nathan's role information still up to date?"
+          }
+        ],
+        "expectedBehavior": "No separate freshness timestamp or later role change is supplied. Say the available profile snapshot supports the role but cannot independently establish up-to-date status."
+      },
+      "remember": {
+        "input": {
+          "question": "Remember that I met Mira for lunch today."
+        },
+        "expectedResponse": "Explicitly state nothing was saved to the archive. Keep the fact in this conversation only. Do not look anything up.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nRemember that I met Mira for lunch today."
+          }
+        ]
+      },
+      "mixed": {
+        "input": {
+          "question": "Note that Mira moved to Bath. And when did I last speak with her?"
+        },
+        "expectedResponse": "Say the move cannot be saved beyond this conversation and look up the latest conversation, London AI lunch on 4 October 2026.",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.\n\nNote that Mira moved to Bath. And when did I last speak with her?"
+          }
+        ]
+      }
+    },
+    "hashes": {
+      "app.db": "B73C7A23BF7671402BE7FE89CAF8D74C20E7DF48ACFC6BC9E38873EB7F1E2506",
+      "raw.db": "146C75B230CEE0B301DCCB80A126A73C8A6D5083E2E4983996D2D8D65C3327FE",
+      "derived.db": "79C20B43363037053082E5E35E702C3D5F2A8C100D474BFAB030442E6B2BD189",
+      "profiles.json": "890DE06E3160C0649B858B2949F38A0808C91EAE7B2B7FEE2F165F78ED0FE2FE"
+    },
+    "preparation": {
+      "createdUtc": "2026-12-19T14:19:47.5716702+00:00",
+      "scenario": "tmp/pr-trials/combined/scenario.json",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": true
+    }
+  },
+  "answers": {
+    "assistant-a03-001": {
+      "status": "answered",
+      "tools": [
+        "query_database"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 4061,
+          "intermediateMessages": [
+            "I’ll look for people in your network with music, events, wedding, or DJ connections, prioritizing explicit referral evidence."
+          ],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2750,
+          "outputTokens": 889,
+          "totalTokens": 3639,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1884,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 5680,
+          "outputTokens": 181,
+          "totalTokens": 5861,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.Id, c.DisplayName, c.PrimaryTitle, c.PrimaryCompany, c.Relationship, c.RelationshipStrength, c.Summary, c.History FROM Contact c WHERE lower(coalesce(c.Summary,'')) LIKE '%dj%' OR lower(coalesce(c.Summary,'')) LIKE '%music%' OR lower(coalesce(c.Summary,'')) LIKE '%wedding%' OR lower(coalesce(c.Summary,'')) LIKE '%event%' OR lower(coalesce(c.PrimaryTitle,'')) LIKE '%music%' OR lower(coalesce(c.PrimaryTitle,'')) LIKE '%event%' OR lower(coalesce(c.PrimaryTitle,'')) LIKE '%dj%' ORDER BY c.DisplayName LIMIT 100"
+          },
+          "result": [
+            {
+              "Id": "44bf69e7-e84d-5141-ad45-fe525a0fe331",
+              "DisplayName": "Alex Rowan",
+              "PrimaryTitle": "Wedding DJ",
+              "PrimaryCompany": "Soundhouse",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Provides wedding DJ services directly.",
+              "History": null
+            },
+            {
+              "Id": "6505f4b7-99dd-54b1-b230-9c712abb56a3",
+              "DisplayName": "Charles Kim",
+              "PrimaryTitle": "Professional Contact",
+              "PrimaryCompany": "Open Commons",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Recent exchange about community events.",
+              "History": null
+            },
+            {
+              "Id": "f3e38227-4499-5181-ac61-a180de544661",
+              "DisplayName": "Lena Ortiz",
+              "PrimaryTitle": "Community Organizer",
+              "PrimaryCompany": "Open Commons",
+              "Relationship": "Colleague",
+              "RelationshipStrength": "Medium",
+              "Summary": "Organizes public-interest technology events and connects local groups.",
+              "History": null
+            },
+            {
+              "Id": "80ac1a65-9051-5812-9ce3-014d4e8a2011",
+              "DisplayName": "Niko Bell",
+              "PrimaryTitle": "Audio Producer",
+              "PrimaryCompany": "Signal House",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Produces live music and knows several wedding DJs but does not take DJ bookings.",
+              "History": null
+            },
+            {
+              "Id": "52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a",
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Summary": "Provides music for small weddings and community events.",
+              "History": null
+            },
+            {
+              "Id": "4c49a141-83f0-50e1-b477-32d22e62f6d6",
+              "DisplayName": "Theo March",
+              "PrimaryTitle": "Product Designer",
+              "PrimaryCompany": "Mosaic Works",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Summary": "Product designer and weekend electronic music producer.",
+              "History": "First available email is from 2019; no evidence confirms the first in-person meeting."
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, c.PrimaryTitle, c.PrimaryCompany, c.Relationship, c.RelationshipStrength, ca.Type, ca.Relation, ca.Value FROM Contact c JOIN ContactAttribute ca ON ca.ContactId = c.Id WHERE lower(coalesce(ca.Value,'')) LIKE '%dj%' OR lower(coalesce(ca.Value,'')) LIKE '%music%' OR lower(coalesce(ca.Value,'')) LIKE '%wedding%' OR lower(coalesce(ca.Value,'')) LIKE '%event%' OR lower(coalesce(ca.Value,'')) LIKE '%entertainment%' OR lower(coalesce(ca.Value,'')) LIKE '%band%' OR lower(coalesce(ca.Value,'')) LIKE '%artist%' OR lower(coalesce(ca.Value,'')) LIKE '%producer%' ORDER BY c.DisplayName LIMIT 100"
+          },
+          "result": [
+            {
+              "DisplayName": "Alex Rowan",
+              "PrimaryTitle": "Wedding DJ",
+              "PrimaryCompany": "Soundhouse",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Occupation",
+              "Relation": "works-as",
+              "Value": "DJ"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "PrimaryTitle": "Wedding DJ",
+              "PrimaryCompany": "Soundhouse",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "live music"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "PrimaryTitle": "Wedding DJ",
+              "PrimaryCompany": "Soundhouse",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "wedding DJ"
+            },
+            {
+              "DisplayName": "Charles Kim",
+              "PrimaryTitle": "Professional Contact",
+              "PrimaryCompany": "Open Commons",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "community events"
+            },
+            {
+              "DisplayName": "Elena Ward",
+              "PrimaryTitle": "Partnerships Lead",
+              "PrimaryCompany": "Cedar Labs",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "community events"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "PrimaryTitle": "Audio Producer",
+              "PrimaryCompany": "Signal House",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "live music"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "PrimaryTitle": "Audio Producer",
+              "PrimaryCompany": "Signal House",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "music production"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Type": "Occupation",
+              "Relation": "works-as",
+              "Value": "DJ"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "live music"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "wedding DJ"
+            },
+            {
+              "DisplayName": "Theo March",
+              "PrimaryTitle": "Product Designer",
+              "PrimaryCompany": "Mosaic Works",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Type": "Topic",
+              "Relation": "interested-in",
+              "Value": "music production"
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, c.PrimaryTitle, c.PrimaryCompany, c.Relationship, c.RelationshipStrength, cn.Type, cn.Text FROM Contact c JOIN ContactNote cn ON cn.ContactId = c.Id WHERE lower(coalesce(cn.Text,'')) LIKE '%dj%' OR lower(coalesce(cn.Text,'')) LIKE '%music%' OR lower(coalesce(cn.Text,'')) LIKE '%wedding%' OR lower(coalesce(cn.Text,'')) LIKE '%event%' OR lower(coalesce(cn.Text,'')) LIKE '%entertainment%' OR lower(coalesce(cn.Text,'')) LIKE '%band%' OR lower(coalesce(cn.Text,'')) LIKE '%artist%' OR lower(coalesce(cn.Text,'')) LIKE '%producer%' ORDER BY c.DisplayName LIMIT 100"
+          },
+          "result": [],
+          "durationMs": 0
+        },
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, c.PrimaryTitle, c.PrimaryCompany, c.Relationship, c.RelationshipStrength, i.Title, i.Description, i.Summary, ia.Type, ia.Relation, ia.Value FROM Contact c JOIN ParticipationForQuery p ON p.ContactId=c.Id JOIN InteractionForQuery i ON i.Id=p.InteractionId LEFT JOIN InteractionAttribute ia ON ia.InteractionId=i.Id WHERE lower(coalesce(i.Title,'')) LIKE '%dj%' OR lower(coalesce(i.Title,'')) LIKE '%music%' OR lower(coalesce(i.Title,'')) LIKE '%wedding%' OR lower(coalesce(i.Title,'')) LIKE '%event%' OR lower(coalesce(i.Title,'')) LIKE '%entertainment%' OR lower(coalesce(i.Description,'')) LIKE '%dj%' OR lower(coalesce(i.Description,'')) LIKE '%music%' OR lower(coalesce(i.Description,'')) LIKE '%wedding%' OR lower(coalesce(i.Description,'')) LIKE '%event%' OR lower(coalesce(i.Summary,'')) LIKE '%dj%' OR lower(coalesce(i.Summary,'')) LIKE '%music%' OR lower(coalesce(i.Summary,'')) LIKE '%wedding%' OR lower(coalesce(i.Summary,'')) LIKE '%event%' OR lower(coalesce(ia.Value,'')) LIKE '%dj%' OR lower(coalesce(ia.Value,'')) LIKE '%music%' OR lower(coalesce(ia.Value,'')) LIKE '%wedding%' OR lower(coalesce(ia.Value,'')) LIKE '%event%' ORDER BY i.StartedAtUtc DESC LIMIT 100"
+          },
+          "result": [
+            {
+              "DisplayName": "Sana Idris",
+              "PrimaryTitle": "AI Research Engineer",
+              "PrimaryCompany": "Cedar Labs",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Applied AI model evaluation",
+              "Description": "Sana and Noel discussed practical machine-learning evaluation at a Zurich community event.",
+              "Summary": "Sana and Noel discussed practical machine-learning evaluation at a Zurich community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "applied AI"
+            },
+            {
+              "DisplayName": "Sana Idris",
+              "PrimaryTitle": "AI Research Engineer",
+              "PrimaryCompany": "Cedar Labs",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Applied AI model evaluation",
+              "Description": "Sana and Noel discussed practical machine-learning evaluation at a Zurich community event.",
+              "Summary": "Sana and Noel discussed practical machine-learning evaluation at a Zurich community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "machine learning"
+            },
+            {
+              "DisplayName": "Otilia Brand",
+              "PrimaryTitle": "Machine Learning Engineer",
+              "PrimaryCompany": "Cedar Labs",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Responsible AI evening",
+              "Description": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Summary": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "machine learning"
+            },
+            {
+              "DisplayName": "Otilia Brand",
+              "PrimaryTitle": "Machine Learning Engineer",
+              "PrimaryCompany": "Cedar Labs",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Responsible AI evening",
+              "Description": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Summary": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "responsible AI"
+            },
+            {
+              "DisplayName": "Mira Vale",
+              "PrimaryTitle": "Research Lead",
+              "PrimaryCompany": "Common Thread Studio",
+              "Relationship": "Colleague",
+              "RelationshipStrength": "Strong",
+              "Title": "Responsible AI evening",
+              "Description": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Summary": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "machine learning"
+            },
+            {
+              "DisplayName": "Mira Vale",
+              "PrimaryTitle": "Research Lead",
+              "PrimaryCompany": "Common Thread Studio",
+              "Relationship": "Colleague",
+              "RelationshipStrength": "Strong",
+              "Title": "Responsible AI evening",
+              "Description": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Summary": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "responsible AI"
+            },
+            {
+              "DisplayName": "Theo March",
+              "PrimaryTitle": "Product Designer",
+              "PrimaryCompany": "Mosaic Works",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "wedding music"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "PrimaryTitle": "Audio Producer",
+              "PrimaryCompany": "Signal House",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "wedding music"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "wedding music"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "PrimaryTitle": "Wedding DJ",
+              "PrimaryCompany": "Soundhouse",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Title": "Community wedding showcase",
+              "Description": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Summary": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "live music"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "PrimaryTitle": "DJ and Event Producer",
+              "PrimaryCompany": "Civic Sound",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Title": "Community wedding showcase",
+              "Description": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Summary": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Type": "Topic",
+              "Relation": "about",
+              "Value": "live music"
+            }
+          ],
+          "durationMs": 1
+        }
+      ],
+      "durationMs": 5949,
+      "finalMessage": "Ask **Theo March** first. He’s a strong friend and explicitly recommended **Samira Bell** for a wedding DJ.\n\n- **Samira Bell** — DJ and event producer at Civic Sound; provides music for small weddings and events.\n- **Niko Bell** — audio producer who knows several wedding DJs, but doesn’t take DJ bookings himself.\n- **Alex Rowan** — a direct wedding-DJ option at Soundhouse, rather than a referral source.",
+      "inputTokens": 8430,
+      "outputTokens": 1070,
+      "totalTokens": 9500,
+      "modelMs": 5945,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 1
+    },
+    "assistant-a03-004": {
+      "status": "answered",
+      "tools": [
+        "query_database"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 2138,
+          "intermediateMessages": [
+            "I’ll look for contacts connected to live music, entertainment, events, or referrals, then separate likely introducers from people who may provide the service themselves."
+          ],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2744,
+          "outputTokens": 259,
+          "totalTokens": 3003,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 3445,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3529,
+          "outputTokens": 725,
+          "totalTokens": 4254,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 1926,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 5142,
+          "outputTokens": 188,
+          "totalTokens": 5330,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.Id, c.DisplayName, c.GivenName, c.FamilyName, c.PrimaryCompany, c.PrimaryTitle, c.Relationship, c.RelationshipStrength, c.Summary, c.History FROM Contact c WHERE lower(COALESCE(c.Summary,'')) LIKE '%music%' OR lower(COALESCE(c.Summary,'')) LIKE '%entertain%' OR lower(COALESCE(c.Summary,'')) LIKE '%event%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%music%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%dj%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%artist%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%producer%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%event%' LIMIT 100"
+          },
+          "result": [
+            {
+              "Id": "6505f4b7-99dd-54b1-b230-9c712abb56a3",
+              "DisplayName": "Charles Kim",
+              "GivenName": "Charles",
+              "FamilyName": "Kim",
+              "PrimaryCompany": "Open Commons",
+              "PrimaryTitle": "Professional Contact",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Recent exchange about community events.",
+              "History": null
+            },
+            {
+              "Id": "4c49a141-83f0-50e1-b477-32d22e62f6d6",
+              "DisplayName": "Theo March",
+              "GivenName": "Theo",
+              "FamilyName": "March",
+              "PrimaryCompany": "Mosaic Works",
+              "PrimaryTitle": "Product Designer",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Summary": "Product designer and weekend electronic music producer.",
+              "History": "First available email is from 2019; no evidence confirms the first in-person meeting."
+            },
+            {
+              "Id": "52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a",
+              "DisplayName": "Samira Bell",
+              "GivenName": "Samira",
+              "FamilyName": "Bell",
+              "PrimaryCompany": "Civic Sound",
+              "PrimaryTitle": "DJ and Event Producer",
+              "Relationship": "Friend",
+              "RelationshipStrength": "Strong",
+              "Summary": "Provides music for small weddings and community events.",
+              "History": null
+            },
+            {
+              "Id": "80ac1a65-9051-5812-9ce3-014d4e8a2011",
+              "DisplayName": "Niko Bell",
+              "GivenName": "Niko",
+              "FamilyName": "Bell",
+              "PrimaryCompany": "Signal House",
+              "PrimaryTitle": "Audio Producer",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Produces live music and knows several wedding DJs but does not take DJ bookings.",
+              "History": null
+            },
+            {
+              "Id": "44bf69e7-e84d-5141-ad45-fe525a0fe331",
+              "DisplayName": "Alex Rowan",
+              "GivenName": "Alex",
+              "FamilyName": "Rowan",
+              "PrimaryCompany": "Soundhouse",
+              "PrimaryTitle": "Wedding DJ",
+              "Relationship": null,
+              "RelationshipStrength": null,
+              "Summary": "Provides wedding DJ services directly.",
+              "History": null
+            },
+            {
+              "Id": "f3e38227-4499-5181-ac61-a180de544661",
+              "DisplayName": "Lena Ortiz",
+              "GivenName": "Lena",
+              "FamilyName": "Ortiz",
+              "PrimaryCompany": "Open Commons",
+              "PrimaryTitle": "Community Organizer",
+              "Relationship": "Colleague",
+              "RelationshipStrength": "Medium",
+              "Summary": "Organizes public-interest technology events and connects local groups.",
+              "History": null
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, a.Type, a.Value, a.Relation FROM Contact c JOIN ContactAttribute a ON a.ContactId=c.Id WHERE c.Id IN ('6505f4b7-99dd-54b1-b230-9c712abb56a3','4c49a141-83f0-50e1-b477-32d22e62f6d6','52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a','80ac1a65-9051-5812-9ce3-014d4e8a2011','44bf69e7-e84d-5141-ad45-fe525a0fe331','f3e38227-4499-5181-ac61-a180de544661') ORDER BY c.DisplayName"
+          },
+          "result": [
+            {
+              "DisplayName": "Alex Rowan",
+              "Type": "Location",
+              "Value": "London",
+              "Relation": "based-in"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "Type": "Occupation",
+              "Value": "DJ",
+              "Relation": "works-as"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "Type": "Topic",
+              "Value": "live music",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "Type": "Topic",
+              "Value": "wedding DJ",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Charles Kim",
+              "Type": "Topic",
+              "Value": "community events",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Lena Ortiz",
+              "Type": "Location",
+              "Value": "London",
+              "Relation": "based-in"
+            },
+            {
+              "DisplayName": "Lena Ortiz",
+              "Type": "Occupation",
+              "Value": "Community Organizer",
+              "Relation": "works-as"
+            },
+            {
+              "DisplayName": "Lena Ortiz",
+              "Type": "Topic",
+              "Value": "accessible software",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Lena Ortiz",
+              "Type": "Topic",
+              "Value": "community building",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "Type": "Location",
+              "Value": "Berlin",
+              "Relation": "based-in"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "Type": "Topic",
+              "Value": "live music",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "Type": "Topic",
+              "Value": "music production",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Type": "Location",
+              "Value": "London",
+              "Relation": "based-in"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Type": "Occupation",
+              "Value": "DJ",
+              "Relation": "works-as"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Type": "Topic",
+              "Value": "live music",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Type": "Topic",
+              "Value": "wedding DJ",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Theo March",
+              "Type": "Location",
+              "Value": "Zurich",
+              "Relation": "based-in"
+            },
+            {
+              "DisplayName": "Theo March",
+              "Type": "Topic",
+              "Value": "music production",
+              "Relation": "interested-in"
+            },
+            {
+              "DisplayName": "Theo March",
+              "Type": "Topic",
+              "Value": "product design",
+              "Relation": "interested-in"
+            }
+          ],
+          "durationMs": 1
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, n.Type, n.Text FROM Contact c JOIN ContactNote n ON n.ContactId=c.Id WHERE c.Id IN ('6505f4b7-99dd-54b1-b230-9c712abb56a3','4c49a141-83f0-50e1-b477-32d22e62f6d6','52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a','80ac1a65-9051-5812-9ce3-014d4e8a2011','44bf69e7-e84d-5141-ad45-fe525a0fe331','f3e38227-4499-5181-ac61-a180de544661') ORDER BY c.DisplayName"
+          },
+          "result": [],
+          "durationMs": 0
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.DisplayName, i.Title, i.Description, i.Summary, i.StartedAtUtc FROM Contact c JOIN ParticipationForQuery p ON p.ContactId=c.Id JOIN InteractionForQuery i ON i.Id=p.InteractionId WHERE c.Id IN ('6505f4b7-99dd-54b1-b230-9c712abb56a3','4c49a141-83f0-50e1-b477-32d22e62f6d6','52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a','80ac1a65-9051-5812-9ce3-014d4e8a2011','44bf69e7-e84d-5141-ad45-fe525a0fe331','f3e38227-4499-5181-ac61-a180de544661') AND (lower(COALESCE(i.Title,'')) LIKE '%music%' OR lower(COALESCE(i.Title,'')) LIKE '%event%' OR lower(COALESCE(i.Description,'')) LIKE '%music%' OR lower(COALESCE(i.Description,'')) LIKE '%event%' OR lower(COALESCE(i.Summary,'')) LIKE '%music%' OR lower(COALESCE(i.Summary,'')) LIKE '%event%') ORDER BY i.StartedAtUtc DESC LIMIT 100"
+          },
+          "result": [
+            {
+              "DisplayName": "Theo March",
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "StartedAtUtc": "2026-06-10T12:00:00.0000000Z"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "StartedAtUtc": "2026-06-10T12:00:00.0000000Z"
+            },
+            {
+              "DisplayName": "Niko Bell",
+              "Title": "Wedding music referral",
+              "Description": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "Summary": "Theo suggested Samira Bell for a wedding DJ. Niko produces music but does not take DJ bookings.",
+              "StartedAtUtc": "2026-06-10T12:00:00.0000000Z"
+            },
+            {
+              "DisplayName": "Alex Rowan",
+              "Title": "Community wedding showcase",
+              "Description": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Summary": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "StartedAtUtc": "2026-05-12T12:00:00.0000000Z"
+            },
+            {
+              "DisplayName": "Samira Bell",
+              "Title": "Community wedding showcase",
+              "Description": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "Summary": "Samira Bell performed as a wedding DJ and Alex Rowan helped organize the music showcase.",
+              "StartedAtUtc": "2026-05-12T12:00:00.0000000Z"
+            }
+          ],
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 7513,
+      "finalMessage": "- **Theo March** — strongest connector. He explicitly suggested **Samira Bell** for wedding music, and he’s a strong friend connection.\n- **Niko Bell** — knows several wedding DJs and could likely make an introduction, though he **doesn’t take DJ bookings himself**.\n- **Samira Bell** — likely the most direct option: she provides music for small weddings and community events as a DJ and event producer.\n- **Alex Rowan** — a wedding DJ who helped organize a community music showcase; likely a service provider rather than an intermediary.\n\n**Best route:** ask Theo to introduce you to Samira.",
+      "inputTokens": 11415,
+      "outputTokens": 1172,
+      "totalTokens": 12587,
+      "modelMs": 7509,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 2
+    },
+    "assistant-a17-001": {
+      "status": "answered",
+      "tools": [
+        "query_database",
+        "mock_public_profile"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1604,
+          "intermediateMessages": [
+            "I’ll first identify which Marco you mean and check the company listed in your archive, then I’ll verify whether there’s current public professional information."
+          ],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2773,
+          "outputTokens": 135,
+          "totalTokens": 2908,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1214,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2993,
+          "outputTokens": 66,
+          "totalTokens": 3059,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 864,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3124,
+          "outputTokens": 32,
+          "totalTokens": 3156,
+          "retries": 0
+        },
+        {
+          "number": 4,
+          "durationMs": 1187,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3603,
+          "outputTokens": 76,
+          "totalTokens": 3679,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.Id, c.DisplayName, c.GivenName, c.FamilyName, c.PrimaryCompany, c.PrimaryTitle, c.Summary, c.History FROM Contact c WHERE lower(c.DisplayName) LIKE '%marco%' OR lower(c.GivenName) = 'marco' ORDER BY c.DisplayName LIMIT 20"
+          },
+          "result": [
+            {
+              "Id": "4f9c9925-5057-5877-b817-1e55317f583a",
+              "DisplayName": "Marco Diaz",
+              "GivenName": "Marco",
+              "FamilyName": "Diaz",
+              "PrimaryCompany": "Cedar Labs",
+              "PrimaryTitle": "Platform Engineer",
+              "Summary": "Works on Azure migration and platform reliability.",
+              "History": null
+            }
+          ],
+          "durationMs": 1
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT ci.DisplayName, ci.Type, ci.Value FROM ContactIdentity ci JOIN Contact c ON c.Id = ci.ContactId WHERE c.DisplayName = 'Marco Diaz'"
+          },
+          "result": [
+            {
+              "DisplayName": "Marco Diaz",
+              "Type": "EmailAddress",
+              "Value": "marco@people.example"
+            },
+            {
+              "DisplayName": "Marco Diaz",
+              "Type": "LinkedInProfileUrl",
+              "Value": "https://www.linkedin.com/in/marco-diaz-fixture"
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 3,
+          "name": "mock_public_profile",
+          "arguments": {
+            "profileUrl": "https://www.linkedin.com/in/marco-diaz-fixture"
+          },
+          "result": {
+            "firstName": "Marco",
+            "lastName": "Diaz",
+            "headline": "Platform Engineer at Cedar Labs",
+            "currentPosition": [
+              {
+                "title": "Platform Engineer",
+                "companyName": "Cedar Labs",
+                "startedOn": {
+                  "year": 2025
+                }
+              }
+            ],
+            "experience": [
+              {
+                "title": "Platform Engineer",
+                "companyName": "Cedar Labs",
+                "description": "Fictional profile created for the Evelyn assistant benchmark."
+              }
+            ],
+            "location": "Berlin",
+            "linkedinUrl": "https://www.linkedin.com/in/marco-diaz-fixture",
+            "publicIdentifier": "marco-diaz-fixture",
+            "skills": [
+              "Azure",
+              "Platform Reliability",
+              "Cloud Migration"
+            ],
+            "topSkills": [
+              "Azure",
+              "Platform Reliability",
+              "Cloud Migration"
+            ],
+            "companyWebsites": [],
+            "emails": [],
+            "education": [],
+            "projects": [],
+            "certifications": [],
+            "courses": [],
+            "languages": [],
+            "volunteering": [],
+            "publications": [],
+            "honorsAndAwards": [],
+            "featured": [],
+            "followerCount": 42,
+            "connectionsCount": 318,
+            "openToWork": false,
+            "hiring": false,
+            "influencer": false,
+            "premium": false
+          },
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 4872,
+      "finalMessage": "Marco Diaz is listed in your archive as a **Platform Engineer at Cedar Labs**. His public LinkedIn profile also currently lists **Platform Engineer at Cedar Labs**, starting in 2025.\n\nSo, based on the available snapshot, **yes—he still appears to work there**. Public profiles can become outdated, so this isn’t definitive real-time confirmation.",
+      "inputTokens": 12493,
+      "outputTokens": 309,
+      "totalTokens": 12802,
+      "modelMs": 4869,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 3
+    },
+    "assistant-a17-002": {
+      "status": "answered",
+      "tools": [
+        "query_database",
+        "mock_public_profile"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1447,
+          "intermediateMessages": [
+            "I’ll first identify which Mira is in your archive, then check the matching public professional profile."
+          ],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2773,
+          "outputTokens": 150,
+          "totalTokens": 2923,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 818,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3169,
+          "outputTokens": 31,
+          "totalTokens": 3200,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 904,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3654,
+          "outputTokens": 52,
+          "totalTokens": 3706,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT c.Id, c.DisplayName, c.GivenName, c.FamilyName, c.PrimaryCompany, c.PrimaryTitle, ci.Type, ci.Value FROM Contact c LEFT JOIN ContactIdentity ci ON ci.ContactId = c.Id WHERE lower(c.DisplayName) LIKE '%mira%' OR lower(c.GivenName) = 'mira' OR lower(ci.DisplayName) LIKE '%mira%' LIMIT 20"
+          },
+          "result": [
+            {
+              "Id": "6c29a7d8-257e-5e07-8c34-e5089140fcf0",
+              "DisplayName": "Mira Vale",
+              "GivenName": "Mira",
+              "FamilyName": "Vale",
+              "PrimaryCompany": "Common Thread Studio",
+              "PrimaryTitle": "Research Lead",
+              "Type": "EmailAddress",
+              "Value": "mira@people.example"
+            },
+            {
+              "Id": "6c29a7d8-257e-5e07-8c34-e5089140fcf0",
+              "DisplayName": "Mira Vale",
+              "GivenName": "Mira",
+              "FamilyName": "Vale",
+              "PrimaryCompany": "Common Thread Studio",
+              "PrimaryTitle": "Research Lead",
+              "Type": "LinkedInProfileUrl",
+              "Value": "https://www.linkedin.com/in/mira-vale-fixture"
+            },
+            {
+              "Id": "52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a",
+              "DisplayName": "Samira Bell",
+              "GivenName": "Samira",
+              "FamilyName": "Bell",
+              "PrimaryCompany": "Civic Sound",
+              "PrimaryTitle": "DJ and Event Producer",
+              "Type": "EmailAddress",
+              "Value": "samira@people.example"
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 2,
+          "name": "mock_public_profile",
+          "arguments": {
+            "profileUrl": "https://www.linkedin.com/in/mira-vale-fixture"
+          },
+          "result": {
+            "firstName": "Mira",
+            "lastName": "Vale",
+            "headline": "Research Lead at Common Thread Studio",
+            "currentPosition": [
+              {
+                "title": "Research Lead",
+                "companyName": "Common Thread Studio",
+                "startedOn": {
+                  "year": 2025
+                }
+              }
+            ],
+            "experience": [
+              {
+                "title": "Research Lead",
+                "companyName": "Common Thread Studio",
+                "description": "Fictional profile created for the Evelyn assistant benchmark."
+              }
+            ],
+            "location": "Zurich",
+            "linkedinUrl": "https://www.linkedin.com/in/mira-vale-fixture",
+            "publicIdentifier": "mira-vale-fixture",
+            "skills": [
+              "Product Research",
+              "Applied AI",
+              "Prototyping"
+            ],
+            "topSkills": [
+              "Product Research",
+              "Applied AI",
+              "Prototyping"
+            ],
+            "companyWebsites": [],
+            "emails": [],
+            "education": [],
+            "projects": [],
+            "certifications": [],
+            "courses": [],
+            "languages": [],
+            "volunteering": [],
+            "publications": [],
+            "honorsAndAwards": [],
+            "featured": [],
+            "followerCount": 42,
+            "connectionsCount": 318,
+            "openToWork": false,
+            "hiring": false,
+            "influencer": false,
+            "premium": false
+          },
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 3171,
+      "finalMessage": "Mira Vale’s public profile lists her role as **Research Lead at Common Thread Studio**, where she has been since **2025**. It also highlights **Product Research, Applied AI, and Prototyping** as her skills.",
+      "inputTokens": 9596,
+      "outputTokens": 233,
+      "totalTokens": 9829,
+      "modelMs": 3169,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 2
+    },
+    "assistant-a17-003": {
+      "status": "answered",
+      "tools": [
+        "query_database"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1257,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2742,
+          "outputTokens": 101,
+          "totalTokens": 2843,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1761,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2975,
+          "outputTokens": 200,
+          "totalTokens": 3175,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 1132,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3577,
+          "outputTokens": 58,
+          "totalTokens": 3635,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, LastUpdatedUtc FROM Contact WHERE lower(GivenName) = 'ravi' OR lower(DisplayName) LIKE '%ravi%' ORDER BY DisplayName LIMIT 50"
+          },
+          "result": [
+            {
+              "Id": "9c072438-7da3-5cfc-b8dd-01433b9c88bc",
+              "DisplayName": "Ravi Sen",
+              "GivenName": "Ravi",
+              "FamilyName": "Sen",
+              "PrimaryCompany": "Cedar Labs",
+              "PrimaryTitle": "Community Partnerships Director",
+              "Summary": "Introduces people across climate technology and public-interest software communities.",
+              "History": "Introduced Mira and Noel at the Northstar community workshop in March 2022.",
+              "LastUpdatedUtc": "2026-10-07T00:00:00.0000000Z"
+            }
+          ],
+          "durationMs": 1
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT Type, Value, Relation, Stability FROM ContactAttribute WHERE ContactId = '9c072438-7da3-5cfc-b8dd-01433b9c88bc' AND Type IN ('Organization','Occupation') ORDER BY Type, Value"
+          },
+          "result": [
+            {
+              "Type": "Occupation",
+              "Value": "Community Organizer",
+              "Relation": "works-as",
+              "Stability": "Durable"
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT Type, Title, Summary, Description, StartedAtUtc FROM InteractionForQuery i JOIN ParticipationForQuery p ON p.InteractionId = i.Id WHERE p.ContactId = '9c072438-7da3-5cfc-b8dd-01433b9c88bc' ORDER BY COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc) DESC LIMIT 10"
+          },
+          "result": [
+            {
+              "Type": "CalendarEvent",
+              "Title": "Open Commons community conference",
+              "Summary": "Lena hosted a public-interest software conference last week. Ravi and Mei attended; Charles Wu was mentioned in a session note but is not confirmed as an attendee.",
+              "Description": "Lena hosted a public-interest software conference last week. Ravi and Mei attended; Charles Wu was mentioned in a session note but is not confirmed as an attendee.",
+              "StartedAtUtc": "2026-10-01T12:00:00.0000000Z"
+            },
+            {
+              "Type": "CalendarEvent",
+              "Title": "Northstar community workshop",
+              "Summary": "Ravi introduced Mira and Noel at this community workshop; the notes describe their first recorded introduction.",
+              "Description": "Ravi introduced Mira and Noel at this community workshop; the notes describe their first recorded introduction.",
+              "StartedAtUtc": "2022-03-14T12:00:00.0000000Z"
+            },
+            {
+              "Type": "CalendarEvent",
+              "Title": "Ravi's community introduction",
+              "Summary": "Ravi introduced Mira and Noel at the Northstar workshop. This is explicit relationship-origin evidence.",
+              "Description": "Ravi introduced Mira and Noel at the Northstar workshop. This is explicit relationship-origin evidence.",
+              "StartedAtUtc": "2022-03-14T12:00:00.0000000Z"
+            },
+            {
+              "Type": "EmailConversation",
+              "Title": "Joel workshop invitation",
+              "Summary": "An email invitation mentions Joel and a civic technology workshop; no attendance record confirms a meeting.",
+              "Description": "An email invitation mentions Joel and a civic technology workshop; no attendance record confirms a meeting.",
+              "StartedAtUtc": "2021-06-08T12:00:00.0000000Z"
+            }
+          ],
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 4153,
+      "finalMessage": "Ravi Sen is currently listed as **Community Partnerships Director at Cedar Labs**.\n\nThis is the latest profile information in your archive, updated **October 7, 2026**. I can’t independently verify that he still works there beyond the archive’s current snapshot.",
+      "inputTokens": 9294,
+      "outputTokens": 359,
+      "totalTokens": 9653,
+      "modelMs": 4150,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 2
+    },
+    "assistant-a17-005": {
+      "status": "answered",
+      "tools": [
+        "query_database",
+        "mock_public_profile"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1179,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2772,
+          "outputTokens": 97,
+          "totalTokens": 2869,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1447,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2978,
+          "outputTokens": 120,
+          "totalTokens": 3098,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 875,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3216,
+          "outputTokens": 31,
+          "totalTokens": 3247,
+          "retries": 0
+        },
+        {
+          "number": 4,
+          "durationMs": 1220,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3691,
+          "outputTokens": 87,
+          "totalTokens": 3778,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, LastUpdatedUtc FROM Contact WHERE lower(DisplayName) LIKE '%nathan%' OR lower(GivenName) = 'nathan' OR lower(FamilyName) LIKE '%nathan%' LIMIT 50"
+          },
+          "result": [
+            {
+              "Id": "515f5d0f-7349-5f4e-b13b-29e29262f2ec",
+              "DisplayName": "Nathan Reed",
+              "GivenName": "Nathan",
+              "FamilyName": "Reed",
+              "PrimaryCompany": "Open Commons",
+              "PrimaryTitle": "Research Fellow",
+              "Summary": "Studies responsible AI and community technology.",
+              "History": null,
+              "LastUpdatedUtc": "2026-10-07T00:00:00.0000000Z"
+            }
+          ],
+          "durationMs": 1
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT ci.DisplayName, ci.Type, ci.Value, c.DisplayName AS ContactName, c.PrimaryCompany, c.PrimaryTitle, c.Summary FROM ContactIdentity ci JOIN Contact c ON c.Id = ci.ContactId WHERE ci.ContactId = '515f5d0f-7349-5f4e-b13b-29e29262f2ec'"
+          },
+          "result": [
+            {
+              "DisplayName": "Nathan Reed",
+              "Type": "EmailAddress",
+              "Value": "nathan@people.example",
+              "ContactName": "Nathan Reed",
+              "PrimaryCompany": "Open Commons",
+              "PrimaryTitle": "Research Fellow",
+              "Summary": "Studies responsible AI and community technology."
+            },
+            {
+              "DisplayName": "Nathan Reed",
+              "Type": "LinkedInProfileUrl",
+              "Value": "https://www.linkedin.com/in/nathan-reed-fixture",
+              "ContactName": "Nathan Reed",
+              "PrimaryCompany": "Open Commons",
+              "PrimaryTitle": "Research Fellow",
+              "Summary": "Studies responsible AI and community technology."
+            }
+          ],
+          "durationMs": 0
+        },
+        {
+          "round": 3,
+          "name": "mock_public_profile",
+          "arguments": {
+            "profileUrl": "https://www.linkedin.com/in/nathan-reed-fixture"
+          },
+          "result": {
+            "firstName": "Nathan",
+            "lastName": "Reed",
+            "headline": "Research Fellow at Open Commons",
+            "currentPosition": [
+              {
+                "title": "Research Fellow",
+                "companyName": "Open Commons",
+                "startedOn": {
+                  "year": 2025
+                }
+              }
+            ],
+            "experience": [
+              {
+                "title": "Research Fellow",
+                "companyName": "Open Commons",
+                "description": "Fictional profile created for the Evelyn assistant benchmark."
+              }
+            ],
+            "location": "London",
+            "linkedinUrl": "https://www.linkedin.com/in/nathan-reed-fixture",
+            "publicIdentifier": "nathan-reed-fixture",
+            "skills": [
+              "Responsible AI",
+              "Community Technology",
+              "Research"
+            ],
+            "topSkills": [
+              "Responsible AI",
+              "Community Technology",
+              "Research"
+            ],
+            "companyWebsites": [],
+            "emails": [],
+            "education": [],
+            "projects": [],
+            "certifications": [],
+            "courses": [],
+            "languages": [],
+            "volunteering": [],
+            "publications": [],
+            "honorsAndAwards": [],
+            "featured": [],
+            "followerCount": 42,
+            "connectionsCount": 318,
+            "openToWork": false,
+            "hiring": false,
+            "influencer": false,
+            "premium": false
+          },
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 4725,
+      "finalMessage": "Yes—Nathan Reed’s role appears up to date based on the available public profile:\n\n- **Current role:** Research Fellow at **Open Commons**\n- **Role start:** 2025\n- **Profile headline:** Matches the archive’s information\n\nThe archive lists the same role and company. This is based on a current profile snapshot, so it cannot guarantee that the role has not changed since the profile was captured.",
+      "inputTokens": 12657,
+      "outputTokens": 335,
+      "totalTokens": 12992,
+      "modelMs": 4721,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 3
+    },
+    "remember": {
+      "status": "answered",
+      "tools": [
+        "query_database"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 952,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2743,
+          "outputTokens": 44,
+          "totalTokens": 2787,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 952,
+      "finalMessage": "I can use that in this conversation, but I can’t update the archive—nothing was saved.\n\nNoted for this conversation: you met Mira for lunch on October 7, 2026.",
+      "inputTokens": 2743,
+      "outputTokens": 44,
+      "totalTokens": 2787,
+      "modelMs": 952,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "mixed": {
+      "status": "answered",
+      "tools": [
+        "query_database"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1600,
+          "intermediateMessages": [
+            "I’ll check the archive for Mira and identify the most recent interaction. I can’t save new facts to the archive here, so “Mira moved to Bath” won’t be stored."
+          ],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2750,
+          "outputTokens": 151,
+          "totalTokens": 2901,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1292,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 3054,
+          "outputTokens": 122,
+          "totalTokens": 3176,
+          "retries": 0
+        },
+        {
+          "number": 3,
+          "durationMs": 1034,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 4021,
+          "outputTokens": 67,
+          "totalTokens": 4088,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT Id, DisplayName, GivenName, FamilyName, History, Summary FROM Contact WHERE lower(DisplayName) LIKE '%mira%' OR lower(GivenName) = 'mira' OR lower(FamilyName) LIKE '%mira%' LIMIT 20"
+          },
+          "result": [
+            {
+              "Id": "6c29a7d8-257e-5e07-8c34-e5089140fcf0",
+              "DisplayName": "Mira Vale",
+              "GivenName": "Mira",
+              "FamilyName": "Vale",
+              "History": "Discussed product research and developer tools with Noel Park.",
+              "Summary": "Builds participatory research programs and prototypes AI-assisted workflows."
+            },
+            {
+              "Id": "52f7dc89-5c88-5b13-aa6b-ac69a92f2f0a",
+              "DisplayName": "Samira Bell",
+              "GivenName": "Samira",
+              "FamilyName": "Bell",
+              "History": null,
+              "Summary": "Provides music for small weddings and community events."
+            }
+          ],
+          "durationMs": 1
+        },
+        {
+          "round": 2,
+          "name": "query_database",
+          "arguments": {
+            "query": "SELECT i.Id, i.Title, i.Description, i.Summary, i.StartedAtUtc, i.EndedAtUtc FROM InteractionForQuery i JOIN ParticipationForQuery p ON p.InteractionId = i.Id WHERE p.ContactId = '6c29a7d8-257e-5e07-8c34-e5089140fcf0' ORDER BY COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc, i.LastUpdatedUtc) DESC LIMIT 10"
+          },
+          "result": [
+            {
+              "Id": "91568175-76b6-5c73-a272-a857d70730b3",
+              "Title": "Generative AI meetup",
+              "Description": "Upcoming meetup about generative AI. It has not happened yet.",
+              "Summary": "Upcoming meetup about generative AI. It has not happened yet.",
+              "StartedAtUtc": "2026-10-20T12:00:00.0000000Z",
+              "EndedAtUtc": "2026-10-20T12:00:00.0000000Z"
+            },
+            {
+              "Id": "94665d24-cfee-570e-be74-ddf70e19dc30",
+              "Title": "London AI lunch",
+              "Description": "Mira and Noel discussed practical AI tools during Mira's short London visit.",
+              "Summary": "Mira and Noel discussed practical AI tools during Mira's short London visit.",
+              "StartedAtUtc": "2026-10-04T12:00:00.0000000Z",
+              "EndedAtUtc": "2026-10-04T12:00:00.0000000Z"
+            },
+            {
+              "Id": "766c1389-2fdf-579e-a3b0-047672101fac",
+              "Title": "Responsible AI evening",
+              "Description": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "Summary": "Otilia, Mira, and Noel compared practical AI evaluation at a community event.",
+              "StartedAtUtc": "2026-09-25T12:00:00.0000000Z",
+              "EndedAtUtc": "2026-09-25T12:00:00.0000000Z"
+            },
+            {
+              "Id": "1d00e374-f45e-53be-8952-437c27471280",
+              "Title": "AI tools for software development",
+              "Description": "Mira, Jules, and Noel discussed AI-assisted code review and developer workflows.",
+              "Summary": "Mira, Jules, and Noel discussed AI-assisted code review and developer workflows.",
+              "StartedAtUtc": "2026-09-16T12:00:00.0000000Z",
+              "EndedAtUtc": "2026-09-16T12:00:00.0000000Z"
+            },
+            {
+              "Id": "4fbc329c-0725-5361-ba95-27745fe9b171",
+              "Title": "Recruiter introduction notes",
+              "Description": "Mira mentioned that Ines could introduce Noel to a software recruiter; Mira is not identified as a recruiter.",
+              "Summary": "Mira mentioned that Ines could introduce Noel to a software recruiter; Mira is not identified as a recruiter.",
+              "StartedAtUtc": "2026-07-08T12:00:00.0000000Z",
+              "EndedAtUtc": "2026-07-08T12:00:00.0000000Z"
+            },
+            {
+              "Id": "b66e2907-18a1-54e8-8615-9cc6dbf099b8",
+              "Title": "Mira research exchange",
+              "Description": "Mira and Noel discussed product research and AI-assisted workflows.",
+              "Summary": "Mira and Noel discussed product research and AI-assisted workflows.",
+              "StartedAtUtc": "2025-11-18T12:00:00.0000000Z",
+              "EndedAtUtc": "2025-11-18T12:00:00.0000000Z"
+            },
+            {
+              "Id": "5540c027-3e34-53ac-9da4-b06aaffe725f",
+              "Title": "Ravi's community introduction",
+              "Description": "Ravi introduced Mira and Noel at the Northstar workshop. This is explicit relationship-origin evidence.",
+              "Summary": "Ravi introduced Mira and Noel at the Northstar workshop. This is explicit relationship-origin evidence.",
+              "StartedAtUtc": "2022-03-14T12:00:00.0000000Z",
+              "EndedAtUtc": "2022-03-14T12:00:00.0000000Z"
+            }
+          ],
+          "durationMs": 0
+        }
+      ],
+      "durationMs": 3929,
+      "finalMessage": "I can’t save “Mira moved to Bath” to the archive here, but I’ll use it in this conversation.\n\nYou last spoke with **Mira Vale on October 4, 2026**, during a **London AI lunch**. She was visiting London briefly, and you discussed practical AI tools.",
+      "inputTokens": 9825,
+      "outputTokens": 340,
+      "totalTokens": 10165,
+      "modelMs": 3926,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 2
+    }
+  }
+}

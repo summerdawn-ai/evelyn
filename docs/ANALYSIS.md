@@ -12,3 +12,17 @@ Investigation details and evaluation artifacts live in [`docs/analysis`](analysi
 | --- | --- | --- | --- |
 | 2026-07-05 | [Query Agent Prompt Iteration Report](analysis/2026-07-05-query-agent-prompt-iteration-report.md) | Archival | Query-agent prompt evaluation, observed failures, improvements, and follow-up recommendations. |
 | 2026-07-05 | [Query Agent Sample Queries](analysis/2026-07-05-query-agent-sample-queries.md) | Archival | Query set used for the prompt-iteration evaluation. |
+| 2026-12-19 | [Assistant Agent Performance Report](analysis/2026-12-19-assistant-agent.md) | Archival | Answer quality and tool use for unsaved notes, referrals and employment questions. |
+
+## Format
+
+Add each report to the [index](#index) in the same commit as the report.
+
+Start each report with the archival metadata used in the [query agent report](analysis/2026-07-05-query-agent-prompt-iteration-report.md) and a descriptive title. In the opening paragraph, name the component, the question you investigated, the date and the related issue or pull request.
+
+- **Summary** — State the main finding and the decision it supports.
+- **Scope** — Identify the versions, data, cases and evaluation method. For model comparisons, include the model and number of runs.
+- **Before and After** — Compare the same cases side by side. Show what changed in representative answers alongside the scores and any trade-offs.
+- **Limitations** — Explain remaining failures and what the evidence cannot establish.
+
+Adapt the sections to the investigation. Link to the evidence from the report. For agent comparisons, keep only the relevant baseline and final runs and their grades in a folder named after the report. Use the evaluator's original `Results/` and `Grades/` JSON files and check them for private data before committing.
