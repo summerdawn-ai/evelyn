@@ -1,0 +1,86 @@
+{
+  "pipeline-mira": {
+    "id": "fixture-pipeline-mira",
+    "publicIdentifier": "pipeline-mira",
+    "linkedinUrl": "https://www.linkedin.com/in/pipeline-mira-fixture",
+    "firstName": "Mira",
+    "lastName": "Vale",
+    "emails": [],
+    "headline": "Research Lead at Common Thread Studio",
+    "openToWork": false,
+    "hiring": false,
+    "premium": false,
+    "influencer": false,
+    "memorialized": false,
+    "creator": false,
+    "location": {
+      "linkedinText": "Northport, Exampleland",
+      "countryCode": "EX",
+      "parsed": {
+        "text": "Northport, Exampleland",
+        "countryCode": "EX",
+        "regionCode": null,
+        "country": "Exampleland",
+        "countryFull": "Exampleland",
+        "state": "",
+        "city": "Northport"
+      }
+    },
+    "objectUrn": "urn:fixture:profile:pipeline-mira",
+    "registeredAt": null,
+    "topSkills": null,
+    "connectionsCount": 86,
+    "followerCount": 104,
+    "about": "Fictional profile about participatory product research and responsible service design.",
+    "currentPosition": [
+      {
+        "position": "Research Lead",
+        "location": "Northport",
+        "employmentType": "Full-time",
+        "workplaceType": "Hybrid",
+        "companyName": "Common Thread Studio",
+        "companyLinkedinUrl": "https://www.linkedin.com/in/company-common-thread-fixture",
+        "companyId": "fixture-company-common-thread",
+        "companyUniversalName": "common-thread",
+        "duration": null,
+        "description": "Fictional current role.",
+        "skills": [],
+        "startDate": {
+          "month": "January",
+          "year": 2022,
+          "text": "2022"
+        },
+        "endDate": {
+          "text": "Present"
+        },
+        "companyLogo": {
+          "url": "https://assets.example/fixture.png",
+          "sizes": []
+        }
+      }
+    ],
+    "profileTopEducation": [],
+    "education": [],
+    "certifications": [],
+    "projects": [],
+    "volunteering": [],
+    "receivedRecommendations": [],
+    "skills": [
+      {
+        "name": "Service design",
+        "positions": []
+      }
+    ],
+    "publications": [],
+    "courses": [],
+    "honorsAndAwards": [],
+    "languages": [],
+    "causes": [],
+    "featured": null,
+    "moreProfiles": [],
+    "companyWebsites": [],
+    "originalQuery": {
+      "query": "Mira Vale"
+    }
+  }
+}
