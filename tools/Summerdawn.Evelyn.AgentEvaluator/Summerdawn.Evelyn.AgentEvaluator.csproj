@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
+    <AssemblyName>evelyn-evaluator</AssemblyName>
+    <RootNamespace>Summerdawn.Evelyn.AgentEvaluator</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DotMake.CommandLine" Version="3.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\src\Summerdawn.Evelyn.Server\appsettings.Default.json" LogicalName="Summerdawn.Evelyn.AgentEvaluator.appsettings.Default.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Resources\Rubrics\quality.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
