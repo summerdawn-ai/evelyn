@@ -4,6 +4,28 @@ Agent evaluator to compare models, instructions, tools or input messages on the 
 
 The `prepare` command works offline. **The `run` and `grade` commands contact model providers and may incur charges.**
 
+## Project Structure
+
+Start in [Commands/Handlers](Commands/Handlers) to follow a command or [Resources](Resources) to set up an experiment.
+
+```text
+Summerdawn.Evelyn.AgentEvaluator/
+├── Commands/            # CLI commands and options
+│   └── Handlers/        # prepare, run and grade
+├── Execution/           # prompt builders, model calls and tool execution
+├── Helpers/             # file handling and response validation
+├── Models/              # scenarios, prepared inputs, variants and results
+├── Properties/          # launch profiles
+├── Resources/
+│   ├── Databases/       # synthetic SQLite databases and seed scripts
+│   ├── Rubrics/         # grading criteria
+│   ├── Scenarios/       # test cases grouped by agent and database
+│   └── Variants/        # example changes to a baseline
+└── Program.cs           # application entry point
+```
+
+Use the [database guide](Resources/Databases/README.md) to choose a dataset or rebuild it from SQL. Browse the [scenarios](Resources/Scenarios), [variants](Resources/Variants) and [rubrics](Resources/Rubrics) for examples.
+
 ## Getting Started
 
 From the repository root in PowerShell, build the CLI and prepare one assistant question. This requires the .NET 10 SDK. The example keeps generated files under the ignored `tmp` directory.
@@ -30,27 +52,6 @@ evelyn-evaluator grade "$experiment/Results/*.json"
 
 Use a fresh experiment directory for each question set. Output files are never overwritten.
 
-## Structure
-
-`Commands/Handlers` implements `prepare`, `run` and `grade`. `Models` defines the input and result formats. `Execution` builds prompts, binds tools and records model calls. `Helpers` handles file I/O and response validation.
-
-| Input | Purpose |
-| --- | --- |
-| [Databases](Resources/Databases/README.md) | Synthetic SQLite databases, seed scripts and optional local profile snapshots |
-| [Scenarios](Resources/Scenarios) | One agent, one database reference and a set of cases with expectations |
-| [Variants](Resources/Variants) | Small, independent changes to a prepared file |
-| [Quality](Resources/Rubrics/quality.md) and [retrieval](Resources/Rubrics/retrieval.md) | Markdown criteria for evaluating saved answers |
-
-```text
-last-event/
-  inputs.json
-  Results/
-    results-20261218T091530123Z-base.json
-    results-20261218T091530123Z-candidate.json
-  Grades/
-    grades-20261218T092000456Z-quality.json
-```
-
 ## Configuration
 
 The CLI loads the Server's embedded defaults and local Evelyn settings. Like the Server, `--settings a.json b.json` loads those files in order instead of AppData. Use `--no-default-settings` to omit embedded defaults. Supply custom settings on each command that needs them. Credentials stay in the provider configuration.
@@ -63,7 +64,17 @@ Use trusted fictional data only. Each experiment works on temporary copies of th
 
 ## Usage
 
-### Compare Models
+Use `evelyn-evaluator prepare` to build the inputs, `run` to compare variants and `grade` to score the answers and print both comparison tables. All three commands accept `--settings` and `--no-default-settings`.
+
+The PowerShell examples run from the repository root with `evelyn-evaluator` on your path. If you skipped [Getting Started](#getting-started), set these paths once.
+
+```powershell
+$tool = 'tools/Summerdawn.Evelyn.AgentEvaluator'
+$cases = "$tool/Resources/Scenarios"
+$variants = "$tool/Resources/Variants"
+```
+
+### Comparing Models
 
 Check that the [deployment names](Resources/Variants) exist on your provider. The following runs only the two alternatives and repeats each twice.
 
@@ -75,7 +86,7 @@ evelyn-evaluator run "$experiment/inputs.json" --no-base --repeat 2 --compare `
 evelyn-evaluator grade "$experiment/Results/*.json"
 ```
 
-### Compare Reasoning Effort
+### Comparing Reasoning Effort
 
 To keep the deployment, tools and messages fixed, save this as `high.jsonc` and pass it to `run` with `--compare high.jsonc`. Use a model and provider that support the requested level.
 
@@ -86,7 +97,7 @@ To keep the deployment, tools and messages fixed, save this as `high.jsonc` and 
 }
 ```
 
-### Compare System Messages
+### Comparing System Messages
 
 The Network assistant scenarios omit common tags. Compare two questions with and without the [sample vocabulary](Resources/Variants/network-tags.md), then regrade the same evidence for retrieval quality.
 
@@ -98,7 +109,28 @@ evelyn-evaluator grade "$experiment/Results/*.json"
 evelyn-evaluator grade "$experiment/Results/*.json" --rubric "$tool/Resources/Rubrics/retrieval.md"
 ```
 
-### Compare Instructions, Tools or Messages
+The sample contains 16 entries and hints at both AI and DJ bookings. To check whether the assistant treats the list as exhaustive, add a question about a rare topic present in the database but absent from the sample.
+
+### Comparing Scores and Performance
+
+`run` prints calls, tool rounds and elapsed time for each case. Several calls can happen in one round. After grading, the first table pairs the answers by case. The second averages each result file over the cases graded successfully in every run.
+
+```text
+Case               Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
+assistant-a01-001  base             10      1       1     6280     4640     564        0
+                   network-tags     10      3       3    14737     6195       3        0
+assistant-a03-001  base              8      2       2    13762     6509      74        0
+                   network-tags      8      3       2    11408     6409       2        0
+
+Averages over 2 cases graded in every run
+Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
+base            9.0    1.5     1.5  10021.0   5574.5   319.0      0.0
+network-tags    9.0    3.0     2.5  13072.5   6302.0     2.5      0.0
+```
+
+In this run, the tags doubled the average number of calls without changing the score. `ModelMs` includes network and retry time. `DbMs` measures local database calls. A dash means the score or token count was unavailable. Repeated variant names include the input file's position in brackets.
+
+### Comparing Instructions, Tools or Messages
 
 Each `--compare` file applies independently to the baseline. A patch can change `configuration` and the messages of existing cases. For example, place this patch beside the two candidate Markdown files.
 
@@ -114,7 +146,7 @@ Each `--compare` file applies independently to the baseline. A patch can change 
 }
 ```
 
-Change one property at a time to isolate its effect. Omitted properties are inherited, objects merge by key, `null` removes a key and arrays replace the entire array. Choose either inline `instructions`, `description` or `content`, or the corresponding property ending in `File`. Paths are relative to the file declaring them. The provider owns the web search description and schema. Use `"web_search": {}` to add it.
+To isolate one change, keep just that property in the [variant](#variants). The provider owns the web search description and schema. Use `"web_search": {}` to enable it.
 
 To prototype a shorter email prompt, prepare [conversation enrichment](Resources/Scenarios/conversation-enrichment.json) and use a patch like this with a local text file containing the proposed user message.
 
@@ -128,29 +160,29 @@ To prototype a shorter email prompt, prepare [conversation enrichment](Resources
 }
 ```
 
-Named `configuration.systemMessages` precede case messages in declaration order. Replacing an entry preserves its position. New entries append. The last case message must have role `user`.
-
 ### Compare Different Checkouts
 
-Prepare each implementation separately. A complete prepared file containing `agent` replaces the baseline in full, including the tool list. To compare prompt builders with the same tool implementation, use `evelyn-evaluator run original.json --compare shortened.json`. To test different tool implementations, execute each run from the corresponding build. Pass both result paths to `grade`, baseline first.
+Prepare each implementation separately. To compare prompt builders with the same tool implementation, use `evelyn-evaluator run original.json --compare shortened.json`. To test different tool implementations, execute each run from the corresponding build. Pass both result paths to `grade`, baseline first.
 
-`run` checks fixture hashes before contacting a model. Prepare again after changing a database or profile snapshot. Comparing distinct prepared fixtures prints a warning. Comparisons require the same agent, case IDs and expectations. Each prepared file locates its database relative to its own directory.
+`run` checks fixture hashes before contacting a model. Prepare again after changing a database or profile snapshot. Comparing distinct prepared fixtures prints a warning.
 
-## Reading the Evidence
+### Adding a Scenario
 
-- **Inputs** default to `inputs.json`. They contain database hashes, resolved configuration and user messages. `preparation` records the UTC time, scenario, evaluator assembly hash and available Git metadata. An ineligible case has no messages. Review the input before paying for a run.
-- **Results** contain one execution per file. `execution` records the build, Git revision, input references and elapsed time. `request` captures the resolved configuration, schemas and cases. `answers` records available tool names, tool arguments and results, visible intermediate messages, final text, parsed structured output, token totals, retries and timings. Reasoning traces are excluded. Provider-hosted search evidence is limited to what the provider returns.
-- **Grades** compare each file with the first one supplied. Globs expand in filename order. The judge receives the rubric, expectations, messages and visible evidence without candidate labels or model names. Averages use only cases graded successfully across every file. `changedAnswers` compares literal final text. Review the reasons before treating a score change as a quality improvement.
+Start with a [scenario](Resources/Scenarios) for the same agent. To try the [example below](#scenarios), save it as `Resources/Scenarios/current-role.json` and prepare it offline.
 
-Count individual calls separately from `toolRounds`. Multiple SQL calls can occur in one round. `modelMs` includes network time and retry waits. `databaseMs` measures local query function time. Missing token counts mean the provider did not report usage. Keep results local until reviewed for prompts, tool results and other sensitive data.
+```powershell
+evelyn-evaluator prepare "$cases/current-role.json" --output tmp/agent-evaluator/current-role/inputs.json
+```
 
-`answered` means no exact check was requested. `passed` and `mismatch` refer to exact fields only. A mismatch, `agent-error` or `invalid-output` makes a run exit unsuccessfully. Grading distinguishes `missing-answer`, `judge-error` and `invalid-grade` from a valid zero. Interrupted runs preserve completed cases. Use `--output-directory` for run results or `--output` for a prepared file or grade file.
+Check the generated user message for the evidence you expect the agent to see. The evaluator builds the prompt without writing the answer back to the database. Use integration tests for persistence, conversion, scheduling and retries.
 
-## Adding a Scenario
+## File Formats
 
-Scenarios and variants accept comments and trailing commas. Use `.jsonc` for commented files so editors can validate them. Generated files are strict JSON.
+Follow the `current-role` case from a contact ID to a graded answer. The scenario and variant are complete examples. The generated files are shortened for readability, and the answer and score are illustrative.
 
-Start with a [contact enrichment case](Resources/Scenarios/contact-enrichment.json). Use `question` for assistant and federation, `interactionId` for filters and interaction enrichment, `identityId` for deduplication and `contactId` for other contact agents. The agent selects the production prompt builder. A federation scenario also supplies a fictional `grant`.
+### Scenarios
+
+The scenario tells the evaluator which agent to test, where to find the database and what to expect. Here we want to know whether contact enrichment picks up Mira's new job.
 
 ```json
 {
@@ -168,4 +200,116 @@ Start with a [contact enrichment case](Resources/Scenarios/contact-enrichment.js
 }
 ```
 
-`expectedOutput` checks only the specified fields, including JSON types and array order. A missing field differs from explicit null. `expectedResponse` supplies a reference answer or partial object for semantic grading. Each case needs at least one mode and a field cannot use both. Use `expectedBehavior` for optional evidence or process criteria. Database writes, conversion, pipeline scheduling and retries of pending work require integration tests.
+`run` checks the company in `expectedOutput` exactly. `grade` accepts paraphrases of `expectedResponse` and uses `expectedBehavior` as guidance. You can use either kind of expectation or both on different fields. The agent sees none of them.
+
+The database folder is relative to the scenario file. Each case needs a unique ID and one input that matches the agent.
+
+| Agent | Required field in `input` |
+| --- | --- |
+| Assistant or federation | `question` |
+| Privacy and importance filters, conversation and event enrichment | `interactionId` |
+| Contact deduplication | `identityId` |
+| Contact attribution, enrichment and rollup | `contactId` |
+
+Optional `context` precedes each question. Federation requires a fictional `grant`. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`. A case can list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
+
+### Inputs
+
+`prepare` looks up the contact and calls Evelyn's prompt builder. In `inputs.json`, the case ID is now a key. Look under `messages` to see the text the agent will receive.
+
+```json
+{
+  "configuration": { "model": "gpt-5.6-luna" },
+  "cases": {
+    "current-role": {
+      "messages": [
+        { "role": "user", "content": "Company: Common Thread Studio\nJob title: Research Lead" }
+      ]
+    }
+  }
+}
+```
+
+The full file also holds the instructions, system messages, tools, expectations and database hashes. Check `preparation` for the source scenario, build and timestamp. A case without `messages` was skipped by the agent's eligibility checks.
+
+### Variants
+
+To try another model with the same prompt, save this as `candidate.json` and pass it to `run` with `--compare candidate.json`.
+
+```json
+{ "configuration": { "model": "gpt-6-luna" } }
+```
+
+Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence. You can change `configuration` or replace a case's [messages](#compare-instructions-tools-or-messages).
+
+Use inline `instructions`, `description` and `content` or their file equivalents, `instructionsFile`, `descriptionFile` and `contentFile`. Paths are relative to the file declaring them. A file containing `agent` replaces the entire baseline for that variant. Comparisons require the same agent, case IDs and expectations.
+
+Scenarios and variants accept comments and trailing commas. Use `.jsonc` for commented files. Generated files are strict JSON.
+
+### Results
+
+`run` writes one file per variant and repetition. Check `request` to confirm which model ran, then find the case in `answers`.
+
+```json
+{
+  "execution": { "name": "candidate" },
+  "request": { "configuration": { "model": "gpt-6-luna" } },
+  "answers": {
+    "current-role": {
+      "status": "passed",
+      "output": {
+        "contact": { "primaryCompany": "Common Thread Studio" },
+        "summary": "Mira leads research at Common Thread Studio."
+      }
+    }
+  }
+}
+```
+
+Here, `passed` means the company matched. The summary still needs a grade. For an assistant question, read `finalMessage` for the answer and `toolCalls` for the lookups behind it.
+
+### Rubrics and Grades
+
+`grade` applies a Markdown rubric such as [answer quality](Resources/Rubrics/quality.md) or [retrieval](Resources/Rubrics/retrieval.md). Each entry in `comparisons` points back to one result file.
+
+```json
+{
+  "comparisons": [
+    {
+      "resultsFile": "results-20261218T091530123Z-candidate.json",
+      "average": 10,
+      "averageMetrics": { "toolCalls": 0, "toolRounds": 0, "totalTokens": 850 },
+      "cases": {
+        "current-role": {
+          "status": "graded",
+          "assessment": { "score": 10, "reason": "The summary gives the correct role and company." }
+        }
+      }
+    }
+  ]
+}
+```
+
+Read the reason alongside the score. Here the judge accepted "leads research" for "Research Lead". A missing answer or failed grade has no score. A valid zero counts toward the average.
+
+Each comparison stores the mean score in `average` and the [performance averages](#comparing-scores-and-performance) in `averageMetrics`. These include `toolCalls`, `toolRounds`, `inputTokens`, `outputTokens`, `totalTokens`, `modelMs`, `databaseMs` and `retries`. A token average is omitted if any included case lacks that count. If no case was graded in every run, both averages are omitted.
+
+### Reading the Evidence
+
+```text
+current-role/
+  inputs.json
+  Results/
+    results-20261218T091530123Z-base.json
+    results-20261218T091530123Z-candidate.json
+  Grades/
+    grades-20261218T092000456Z-quality.json
+```
+
+The timestamp is in UTC. Each repetition shares one timestamp across its variants. Use `--output` to name an inputs or grades file and `--output-directory` to choose the results folder.
+
+- **Wrong answer?** Check the input first. If the new company was missing from the prompt, inspect the source data and prompt builder. If it was present, compare the instructions and answers.
+- **Different scores?** The first result supplied to `grade` is the baseline. Globs expand in filename order. Averages cover only cases graded successfully in every file. `changedAnswers` tracks wording changes, including harmless ones.
+- **More lookups?** Compare the length of `toolCalls` with `toolRounds`. Several queries can happen in one round. `rounds` shows visible intermediate messages and token usage. Reasoning traces are excluded.
+
+Review prompts and tool results for sensitive data before sharing any files.
