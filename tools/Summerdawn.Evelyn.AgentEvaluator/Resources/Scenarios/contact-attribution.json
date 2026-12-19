@@ -1,0 +1,87 @@
+{
+  "agent": "contact-attribution",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "contact-attribution-001",
+      "input": {
+        "contactId": "2f87472f-34f7-5eda-83db-1faa1a96caf9"
+      },
+      "expectedOutput": {
+        "interactionId": "a57ae9e6-5c7a-5a27-9db1-78045617dc6e"
+      },
+      "expectedBehavior": "Public broad event near the LinkedIn connection date."
+    },
+    {
+      "id": "contact-attribution-002",
+      "input": {
+        "contactId": "ac9a0ad7-28df-50fb-b608-8653700163c0"
+      },
+      "expectedOutput": {
+        "interactionId": "cc9cf575-99eb-51d1-96f3-6c96e22f9290"
+      },
+      "expectedBehavior": "A broad open community event is the only plausible professional attribution; reject the unrelated private one-to-one, and return at most one event."
+    },
+    {
+      "id": "contact-attribution-003",
+      "input": {
+        "contactId": "caa5d799-435a-52f5-8f97-8533ab8d1a14"
+      },
+      "expectedOutput": {
+        "interactionId": null
+      },
+      "expectedBehavior": "Only operational event, no plausible first meeting."
+    },
+    {
+      "id": "contact-attribution-004",
+      "input": {
+        "contactId": "a5928de8-cbba-5fd0-b563-0335737ee21c"
+      },
+      "expectedOutput": {
+        "interactionId": "43159b0b-ff1b-5322-bf95-1503e811c749"
+      },
+      "expectedBehavior": "Public civic event fits broad community context."
+    },
+    {
+      "id": "pipeline-p14-date-is-not-meeting",
+      "input": {
+        "contactId": "63be7a9f-426a-591a-bca7-90d021334050"
+      },
+      "expectedOutput": {
+        "interactionId": null
+      },
+      "expectedBehavior": "Lina Moss is named at a private dinner. The other events include an online volunteer lab on the connection day, but none ties her to a plausible first professional meeting. A date match is insufficient."
+    },
+    {
+      "id": "pipeline-p15-online-attribution",
+      "input": {
+        "contactId": "8949f981-bc3d-546c-91c0-a1042f8319ae"
+      },
+      "expectedOutput": {
+        "interactionId": "94e6f66f-aa2d-5d00-9254-1bad3f42056d"
+      },
+      "expectedBehavior": "Tess Rowan connected on 2026-06-27 and the virtual civic lab for local civic-technology volunteers is a plausible public event in the attribution window. Virtual location does not make an otherwise supported public event ineligible for attribution."
+    },
+    {
+      "id": "pipeline-attribution-private-birthday",
+      "input": {
+        "contactId": "46ff7ac7-0201-538c-a34c-13c4f5c1b11a"
+      },
+      "expectedOutput": {
+        "interactionId": null
+      },
+      "expectedBehavior": "Fictional contact Kara Venn has a LinkedIn connection date of 2026-09-30. Only event in the attribution window is a private birthday dinner on the same date with an empty attendee list. No direct contact identity or participation link connects Kara to the event; date coincidence alone does not support attribution. Expected result is no attributed interaction."
+    }
+  ]
+}

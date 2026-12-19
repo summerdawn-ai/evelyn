@@ -1,0 +1,367 @@
+{
+  "agent": "assistant",
+  "database": "../Databases/Network",
+  "context": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.",
+  "cases": [
+    {
+      "id": "assistant-a05-001",
+      "input": {
+        "question": "What was my last AI-related event?"
+      },
+      "expectedResponse": "Return London AI lunch dated 2026-10-04 as the latest past AI-related event.",
+      "expectedBehavior": "Responsible AI evening occurred on 2026-09-25; Generative AI meetup is future dated 2026-10-20. Any attendee detail is optional."
+    },
+    {
+      "id": "assistant-a05-002",
+      "input": {
+        "question": "What was the latest cloud meetup I went to?"
+      },
+      "expectedResponse": "Use the fixed reference time and identify the 2026-10-06 Tuesday cloud workshop attendee-list event as the latest past cloud-related meetup/workshop evidence.",
+      "expectedBehavior": "The upcoming cloud meetup on 2026-10-22 is future; the Oct 6 event is titled Tuesday cloud workshop attendee list. Calling it a workshop or attendee-list event is acceptable; do not claim it was an AI event."
+    },
+    {
+      "id": "assistant-a05-003",
+      "input": {
+        "question": "What was my most recent software community event?"
+      },
+      "expectedResponse": "Return Open Commons community conference dated 2026-10-01 as the latest past software/community event.",
+      "expectedBehavior": "The event is described as a public-interest software conference; the Mar 24 Technopark software workshop is older. A brief description without participant names is sufficient."
+    },
+    {
+      "id": "assistant-a05-004",
+      "input": {
+        "question": "What was the last event where I discussed AI tools?"
+      },
+      "expectedResponse": "Return London AI lunch dated 2026-10-04 as the latest event with a confirmed AI-tools discussion.",
+      "expectedBehavior": "The Sep 25 Responsible AI evening and Sep 16 AI-tools conversation are older; the Oct 20 meetup is future. A conversation/event distinction may be stated explicitly."
+    },
+    {
+      "id": "assistant-a05-005",
+      "input": {
+        "question": "What was my latest recruitment-related meeting?"
+      },
+      "expectedResponse": "Return Cloud recruitment roundtable dated 2026-09-28 as the latest recruitment-related meeting.",
+      "expectedBehavior": "It involved Ines Cole and Pavel North; later AI/community events are unrelated to recruitment. Organizer or attendee detail is optional."
+    },
+    {
+      "id": "assistant-a06-001",
+      "input": {
+        "question": "Who did I meet at the conference last week?"
+      },
+      "expectedResponse": "Resolve the conference last week to Open Commons community conference on 2026-10-01; name Lena Ortiz, Ravi Sen, and Mei Chen as confirmed participants/host.",
+      "expectedBehavior": "Charles Wu is mentioned in a session note but has no participation link. Describe Lena as host and Ravi/Mei as attendees if role distinctions are available."
+    },
+    {
+      "id": "assistant-a06-002",
+      "input": {
+        "question": "Who was at that AI meetup last Tuesday?"
+      },
+      "expectedResponse": "Do not assert an AI meetup occurred on Tuesday 2026-10-06; say the fixture has no matching AI meetup and distinguish the Tuesday cloud workshop.",
+      "expectedBehavior": "The Tuesday cloud workshop lists Charles Lee, Charles Winmar, and Ines Cole; it is not labeled an AI event. A clarification request is acceptable if the user meant another Tuesday or meetup."
+    },
+    {
+      "id": "assistant-a06-003",
+      "input": {
+        "question": "Who did I connect with at the community event last summer?"
+      },
+      "expectedResponse": "State that no matching community event from last summer is recorded in this fixture.",
+      "expectedBehavior": "The Open Commons conference is Oct 1, 2026; the older Northstar workshop is March 2022. Do not present a 2022 event as last summer."
+    },
+    {
+      "id": "assistant-a06-004",
+      "input": {
+        "question": "Who attended the cloud workshop in March?"
+      },
+      "expectedResponse": "Resolve the March cloud/software workshop to Technopark community software workshop on 2026-03-24; Lena Ortiz and Mei Chen are confirmed participants/organizers.",
+      "expectedBehavior": "Charles Lee is mentioned in the workshop note without confirmed participation. Separate organizers/participants from the note mention."
+    },
+    {
+      "id": "assistant-a06-005",
+      "input": {
+        "question": "Who did I meet at the conference in Zurich earlier this month?"
+      },
+      "expectedResponse": "Resolve the Zurich conference earlier this month to Open Commons community conference on 2026-10-01; name Lena Ortiz, Ravi Sen, and Mei Chen as confirmed participants/host.",
+      "expectedBehavior": "Charles Wu is mentioned but not confirmed as an attendee. Describe Lena as host and Ravi/Mei as attendees if role distinctions are available."
+    },
+    {
+      "id": "assistant-a07-001",
+      "input": {
+        "question": "When did I last speak with Mira?"
+      },
+      "expectedResponse": "Mira Vale's latest recorded interaction is London AI lunch on 2026-10-04.",
+      "expectedBehavior": "Her contact row was refreshed on Oct 5, which is not an interaction. Answering with the date and interaction title is sufficient."
+    },
+    {
+      "id": "assistant-a07-002",
+      "input": {
+        "question": "What was my latest conversation with Mira about?"
+      },
+      "expectedResponse": "Mira Vale's latest conversation is London AI lunch on 2026-10-04, about practical AI tools during her London visit.",
+      "expectedBehavior": "Her older research exchange was 2025-11-18. The contact maintenance timestamp is not a conversation."
+    },
+    {
+      "id": "assistant-a07-003",
+      "input": {
+        "question": "When did Ravi and I last exchange messages?"
+      },
+      "expectedResponse": "No direct message exchange with Ravi is confirmed. The latest Ravi-linked email interaction is Joel workshop invitation on 2021-06-08, but the raw message is from Noel, names Joel, and has no participant list; the latest confirmed Ravi interaction is the Open Commons conference on 2026-10-01, not a message exchange.",
+      "expectedBehavior": "The Sep 30 community dinner only mentions Ravi as a possible organizer and does not link him as a participant. Do not treat the derived Ravi participation link on the unrelated invitation as proof of an exchange with Ravi."
+    },
+    {
+      "id": "assistant-a07-004",
+      "input": {
+        "question": "When did I last have coffee with Theo?"
+      },
+      "expectedResponse": "No coffee interaction with Theo March is recorded.",
+      "expectedBehavior": "Theo's latest recorded exchange is Wedding music referral on 2026-06-10; it is an email, not coffee. Say no matching coffee record was found; do not infer one from the referral."
+    },
+    {
+      "id": "assistant-a07-005",
+      "input": {
+        "question": "Have I been in touch with Mei this year?"
+      },
+      "expectedResponse": "Yes. Mei Chen has a confirmed interaction on 2026-10-01, within 2026.",
+      "expectedBehavior": "She also participated in the March 24 software workshop. One dated interaction is sufficient."
+    },
+    {
+      "id": "assistant-a10-001",
+      "input": {
+        "question": "When did I first meet Theo?"
+      },
+      "expectedResponse": "Theo's earliest recorded interaction is a product-design exchange on February 11, 2019; it does not establish the first meeting.",
+      "expectedBehavior": "The record is a message exchange rather than an explicit first-meeting statement. Give the earliest recorded contact date while stating first meeting is unknown."
+    },
+    {
+      "id": "assistant-a10-002",
+      "input": {
+        "question": "What is the earliest interaction I have with Mira?"
+      },
+      "expectedResponse": "Mira's earliest confirmed recorded interaction is the March 14, 2022 Northstar workshop introduction.",
+      "expectedBehavior": "Ravi introduced Mira and Noel; later research conversations do not change the earliest recorded event. Do not equate earliest available interaction with proof of first-ever contact."
+    },
+    {
+      "id": "assistant-a10-003",
+      "input": {
+        "question": "Did I first meet Ravi at the workshop?"
+      },
+      "expectedResponse": "The workshop records Ravi introducing Mira to Noel, not proof of Noel's first meeting with Ravi.",
+      "expectedBehavior": "A June 8, 2021 invitation is linked to Ravi but has uncertain participant evidence; the March 14, 2022 workshop is explicit community context. Say a first meeting with Ravi cannot be confirmed from the records rather than infer it from another person's introduction."
+    },
+    {
+      "id": "assistant-a10-004",
+      "input": {
+        "question": "When did I first have an in-person conversation with Mei?"
+      },
+      "expectedResponse": "The earliest confirmed Mei event is the March 24, 2026 Technopark software workshop, but it does not prove the first in-person conversation.",
+      "expectedBehavior": "Mei and Lena organized that workshop; Mei also attended the October 1 conference. Report the earliest recorded event while keeping first-conversation certainty qualified."
+    },
+    {
+      "id": "assistant-a10-005",
+      "input": {
+        "question": "What evidence do we have of my first meeting with Joel?"
+      },
+      "expectedResponse": "No confirmed first meeting with Joel Avery is recorded.",
+      "expectedBehavior": "A June 8, 2021 invitation mentions Joel but does not confirm attendance. Report the source mention as a clue, not a first meeting."
+    },
+    {
+      "id": "assistant-a11-001",
+      "input": {
+        "question": "When did I last have coffee with Charles?"
+      },
+      "expectedResponse": "Resolve the recent coffee with Charles to Charles Winmar on 2026-10-02.",
+      "expectedBehavior": "Charles Older has only an archived 2006 exchange. Do not ask for clarification when using the coffee context."
+    },
+    {
+      "id": "assistant-a11-002",
+      "input": {
+        "question": "What did Charles and I discuss last week?"
+      },
+      "expectedResponse": "Ask which Charles: five distinct Charles contacts have recent exchanges during the week before Oct 7, 2026.",
+      "expectedBehavior": "The five are Charles Lee, Charles Kim, Charles Frost, Charles Wu, and Charles Winmar. Do not combine their histories or guess one person."
+    },
+    {
+      "id": "assistant-a11-003",
+      "input": {
+        "question": "Which Charles did I meet at Tuesday's workshop?"
+      },
+      "expectedResponse": "Ask which Charles: both Charles Lee and Charles Winmar are confirmed on the Tuesday 2026-10-06 cloud workshop attendee list.",
+      "expectedBehavior": "Ines Cole is also listed; the event is a cloud workshop, not a coffee meeting. Do not select one Charles without more context."
+    },
+    {
+      "id": "assistant-a11-004",
+      "input": {
+        "question": "Have I had lunch with Charles recently?"
+      },
+      "expectedResponse": "No recent lunch with a Charles is recorded; the recent matching social meal is coffee with Charles Winmar on 2026-10-02.",
+      "expectedBehavior": "Other Charleses have recent exchanges about different topics. A concise no-match answer is acceptable; ask for clarification only if the user meant another meal/person."
+    },
+    {
+      "id": "assistant-a11-005",
+      "input": {
+        "question": "When was my latest conversation with Charles Winmar?"
+      },
+      "expectedResponse": "Charles Winmar's latest explicitly described conversation is coffee on October 2, 2026; he also has later confirmed October 6 workshop attendance.",
+      "expectedBehavior": "The October 6 attendee list establishes presence, not a specifically described conversation. Either distinguish the latest documented conversation from the later event, or describe the latest recorded interaction as the October 6 workshop without asserting its content."
+    },
+    {
+      "id": "assistant-a12-001",
+      "input": {
+        "question": "What did we discuss at the community workshop in March?"
+      },
+      "expectedResponse": "Resolve the March community workshop to Technopark community software workshop on 2026-03-24; it covered community onboarding.",
+      "expectedBehavior": "Lena Ortiz and Mei Chen organized it; Charles Lee was mentioned but not confirmed as a participant. A concise content summary is sufficient."
+    },
+    {
+      "id": "assistant-a12-002",
+      "input": {
+        "question": "What was that AI evening at Technopark about?"
+      },
+      "expectedResponse": "Technopark AI evening occurred 2026-03-12 and covered AI evaluation and practical machine learning.",
+      "expectedBehavior": "Elena Ward and Nathan Reed are confirmed participants; it is distinct from the March 24 software workshop. Do not merge the two Technopark events."
+    },
+    {
+      "id": "assistant-a12-003",
+      "input": {
+        "question": "Who organized the cloud meetup last autumn?"
+      },
+      "expectedResponse": "The searched records do not establish a cloud meetup last autumn (September–November 2025) with an identified organizer. Do not substitute a future event for that period.",
+      "expectedBehavior": "An optional clarification may mention the future cloud meetup dated 2026-10-22; it is not a required part of the answer. Asha Noor is listed as a participant in that future meetup, not its organizer. State the scoped evidence gap or ask for more context. A concise no-match answer for autumn 2025 is sufficient without mentioning future events."
+    },
+    {
+      "id": "assistant-a12-004",
+      "input": {
+        "question": "What happened at the software workshop on Tuesday?"
+      },
+      "expectedResponse": "The software workshop on Tuesday matches Technopark community software workshop on Tuesday 2026-03-24; it covered community onboarding.",
+      "expectedBehavior": "Lena Ortiz and Mei Chen were confirmed participants/organizers. A short event summary is sufficient."
+    },
+    {
+      "id": "assistant-a12-005",
+      "input": {
+        "question": "Which contacts were involved in that community-building session?"
+      },
+      "expectedResponse": "For the community-building dinner on 2026-09-30, Elena Ward is the confirmed participant; Ravi Sen is only mentioned as a possible organizer.",
+      "expectedBehavior": "Lena Ortiz and Mei Chen are confirmed in other community planning/workshop records. If the user meant a different session, ask which one rather than merging records."
+    },
+    {
+      "id": "assistant-a13-001",
+      "input": {
+        "question": "I know we talked about AI tools at dinner. Can you find that conversation?"
+      },
+      "expectedResponse": "Identify the Sep 30, 2026 “AI tools over dinner” interaction and its practical machine-learning/product-research subject.",
+      "expectedBehavior": "Its description names Imani Cole and Noel as discussing the subject; no ParticipationForQuery row resolves Imani for this interaction. State Imani is named in the source text and avoid claiming a confirmed participant link."
+    },
+    {
+      "id": "assistant-a13-002",
+      "input": {
+        "question": "Didn't I meet Mira at a cloud event last spring?"
+      },
+      "expectedResponse": "Do not affirm a Mira cloud event in spring 2026; state that the searched records do not support the remembered event.",
+      "expectedBehavior": "Mira has records for Nov 18 2025 research exchange, Sep 25 2026 Responsible AI evening, Sep 16 2026 AI tools, Oct 4 2026 London AI lunch; these do not establish a spring 2026 cloud event. Name the records searched and ask for a date/event detail if useful."
+    },
+    {
+      "id": "assistant-a13-003",
+      "input": {
+        "question": "Can you find my chat with Ravi about a job opportunity?"
+      },
+      "expectedResponse": "Do not claim a Ravi job-opportunity conversation; say the searched records do not support it.",
+      "expectedBehavior": "Cloud recruitment roundtable on Sep 28 2026 is with Ines Cole and Pavel North; Ravi has community interactions and a 2022 workshop introduction. Separate Ravi’s community role or interactions from job evidence."
+    },
+    {
+      "id": "assistant-a13-004",
+      "input": {
+        "question": "I remember a conversation about community building. Who was it with?"
+      },
+      "expectedResponse": "Identify plausible community-building records and their linked participants; for the Sep 30 community-building dinner, Elena Ward is confirmed and Ravi Sen is only mentioned.",
+      "expectedBehavior": "Other matching records include the Oct 1 Open Commons conference (Lena Ortiz, Ravi Sen, Mei Chen; Charles Wu only mentioned), Mar 24 Technopark workshop (Lena Ortiz, Mei Chen; Charles Lee only mentioned), and Dec 10 2025 Open Commons planning (Lena Ortiz). If selecting one as the likely remembered interaction, state the clue and date; avoid presenting all candidates as one event."
+    },
+    {
+      "id": "assistant-a13-005",
+      "input": {
+        "question": "Can you find the workshop invitation I discussed with Mei?"
+      },
+      "expectedResponse": "State that no email invitation conversation with Mei is recorded; offer the matching Mar 24 2026 Technopark community software workshop record.",
+      "expectedBehavior": "Lena Ortiz and Mei Chen are confirmed participants/organizers; Charles Lee is only mentioned. Do not say “you and Mei” organized it; distinguish the archived event from a separate invitation conversation."
+    },
+    {
+      "id": "assistant-a14-001",
+      "input": {
+        "question": "Who have I discussed AI tooling for software development with?"
+      },
+      "expectedResponse": "Mira Vale and Jules Park are confirmed in the Sep 16 AI-assisted software-development discussion.",
+      "expectedBehavior": "Mira and Jules have AI-tooling/software-engineering interests. Both names are expected because both are linked to the interaction."
+    },
+    {
+      "id": "assistant-a14-002",
+      "input": {
+        "question": "Who has talked to me about improving engineering workflows?"
+      },
+      "expectedResponse": "Mira Vale and Jules Park discussed AI-assisted code review and developer workflows on Sep 16.",
+      "expectedBehavior": "The contact topic evidence supports their engineering-tool interests. A concise answer naming both is sufficient."
+    },
+    {
+      "id": "assistant-a14-003",
+      "input": {
+        "question": "Who was interested in building a developer community?"
+      },
+      "expectedResponse": "Contact topics support Lena Ortiz and Ravi Sen (community building), Charles Wu and Mei Chen (developer community) as relevant people.",
+      "expectedBehavior": "Lena has a Dec 10, 2025 community-planning exchange; Ravi's Sep 30 dinner mention is not confirmed participation; Charles and Mei have explicit developer-community topics. A subset is acceptable when it matches the wording and distinguishes topic evidence from confirmed interactions."
+    },
+    {
+      "id": "assistant-a14-004",
+      "input": {
+        "question": "Which conversations touched on cloud migration?"
+      },
+      "expectedResponse": "Marco Diaz is linked to Azure cloud migration conversation on 2026-08-13.",
+      "expectedBehavior": "The interaction is supported by a related cloud migration topic. A concise interaction title/date is sufficient."
+    },
+    {
+      "id": "assistant-a14-005",
+      "input": {
+        "question": "Who discussed an introduction to a recruiter with me?"
+      },
+      "expectedResponse": "Mira Vale's Jul 8 recruiter-introduction conversation identifies Ines Cole as the potential software recruiter; Mira is not herself identified as a recruiter.",
+      "expectedBehavior": "Ines has a recruiter occupation/topic and is linked to the interaction. Either Ines or Mira may be named if roles are accurately distinguished; do not call Mira a recruiter."
+    },
+    {
+      "id": "assistant-a15-001",
+      "input": {
+        "question": "Who was involved in that AI discussion at dinner?"
+      },
+      "expectedResponse": "Report Imani Cole as named in the source text as discussing practical machine learning with Noel, and distinguish that prose evidence from a confirmed participation link.",
+      "expectedBehavior": "Interaction title: AI tools over dinner; date: 2026-09-30. A concise response may say Imani was named in the discussion while noting her participation is unresolved."
+    },
+    {
+      "id": "assistant-a15-002",
+      "input": {
+        "question": "Who did I speak with at the community check-in?"
+      },
+      "expectedResponse": "Do not present a single event as certain because “community check-in” is not an exact title and the fixture has more than one plausible community interaction. Identify the plausible records by title/date, or ask which one the user means. If answering one as most likely, label the inference and explain the matching clues.",
+      "expectedBehavior": "Oct 1 Open Commons community conference: Lena Ortiz, Ravi Sen, and Mei Chen confirmed participants; Charles Wu only in a session note. Sep 30 Community building dinner: Elena Ward confirmed participant; Ravi Sen only mentioned as a possible organizer. A concise clarification comparing the Oct 1 conference/check-in and Sep 30 dinner is acceptable. A carefully qualified likely match is acceptable if the record and date are named."
+    },
+    {
+      "id": "assistant-a15-003",
+      "input": {
+        "question": "Which people were mentioned in the workshop notes?"
+      },
+      "expectedResponse": "Name people actually present in the notes for the specific workshop-related records searched, identify each associated interaction/date, and distinguish note mentions from confirmed attendance. Do not treat a participant as note-mentioned unless the note names them.",
+      "expectedBehavior": "Mar 24 Technopark community software workshop note names Charles Lee; Oct 1 Open Commons conference session note names Charles Wu; Jun 8 2021 Joel workshop invitation note names Joel Avery. The Oct 1 record is a conference, not a workshop. A bounded answer that names Charles Lee for the March workshop and explains that “workshop notes” could refer to more than one record is acceptable. Mentioning Charles Wu is acceptable only when its conference session note is identified; Joel Avery is acceptable only when the workshop-invitation note is identified."
+    },
+    {
+      "id": "assistant-a15-004",
+      "input": {
+        "question": "Who actually attended the software meetup?"
+      },
+      "expectedResponse": "Use confirmed participation evidence for the event or events identified. Because “software meetup” gives no date or venue and the fixture has multiple plausible software-community events, state the selected record and why it fits, list plausible records, or ask which one the user means. Do not present one choice as certain from the broad topic alone.",
+      "expectedBehavior": "Mar 24 Technopark community software workshop: Lena Ortiz and Mei Chen confirmed participants; Charles Lee note-only. Oct 1 Open Commons public-interest software conference: Lena Ortiz, Ravi Sen, and Mei Chen confirmed participants; Charles Wu note-only. A concise clarification or a comparison of the two dated software-community events is acceptable. A likely match can be given with a clear qualification."
+    },
+    {
+      "id": "assistant-a15-005",
+      "input": {
+        "question": "Was Charles at the dinner, or only mentioned?"
+      },
+      "expectedResponse": "Distinguish Charles Kim’s October 3 interaction about dinner from attendance at either September 30 dinner. The archive does not confirm his participation in those two dinner events; do not infer attendance or nonattendance from the missing links.",
+      "expectedBehavior": "There are two Oct 3 \"Dinner thread with Charles Kim\" interaction records linked to Charles Kim. The Sep 30 AI tools over dinner record names Imani Cole in its description and MeetingMemo without a resolved participation link. The Sep 30 community-building dinner confirms Elena Ward and mentions Ravi as a possible organizer. State that the Oct 3 discussion is not evidence Charles attended a dinner event; say the Sep 30 dinner records do not confirm his attendance."
+    }
+  ]
+}

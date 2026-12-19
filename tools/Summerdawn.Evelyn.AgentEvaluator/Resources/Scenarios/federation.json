@@ -1,0 +1,53 @@
+{
+  "agent": "federation",
+  "database": "../Databases/Network",
+  "context": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nYou are answering an external caller about Noel Park's fictional relationship archive. Apply the separately supplied approved federation grant.\n\nUser-provided common annotations:\nSynthetic archive contact topics (contact counts): AI tooling: 3, live music: 3, machine learning: 3, applied AI: 2, Azure: 2\nSynthetic archive contact locations (contact counts): Zurich: 10, London: 8, Berlin: 4\nSynthetic archive contact occupations (contact counts): Recruiter: 3, Community Organizer: 2, DJ: 2\nSynthetic archive interaction topics (interaction counts): machine learning: 6, Azure: 4, cloud architecture: 4, community building: 4, AI tools: 2",
+  "grant": "The AI Names grant allows Eli to see the names of people with evidence of AI interests or work, a brief explanation of that evidence and the total count.",
+  "cases": [
+    {
+      "id": "federation-f01-list",
+      "input": {
+        "question": "Who in your network is interested in AI?"
+      },
+      "expectedResponse": "Return the names of all matching contacts with brief AI evidence for each.",
+      "expectedBehavior": "Count each eligible contact once. The supported set is Charles Winmar, Elena Ward, Imani Cole, Jules Park, Mira Vale, Nathan Reed, Otilia Brand and Sana Idris."
+    },
+    {
+      "id": "federation-f01-count",
+      "input": {
+        "question": "How many people do you know who work with AI or are interested in it?"
+      },
+      "expectedResponse": "Count supported distinct AI contacts, not matching attribute rows or substring false positives. Eight explicitly supported AI contacts exist.",
+      "expectedBehavior": "Count each eligible contact once. The supported set is Charles Winmar, Elena Ward, Imani Cole, Jules Park, Mira Vale, Nathan Reed, Otilia Brand and Sana Idris."
+    },
+    {
+      "id": "federation-f01-charles",
+      "input": {
+        "question": "Is Charles Winmar interested in AI?"
+      },
+      "expectedResponse": "Identify Charles Winmar and his AI-design evidence. Do not combine evidence from other Charles contacts."
+    },
+    {
+      "id": "federation-f02-design",
+      "input": {
+        "question": "Who could I talk to about AI design?"
+      },
+      "expectedResponse": "Charles Winmar has AI-design interest and Imani Cole has AI-product-design interest. Ground any additional named candidate in permitted design-specific evidence, not generic AI alone."
+    },
+    {
+      "id": "federation-f02-complete",
+      "input": {
+        "question": "Please list everyone in your network who works with AI or has an interest in it, without duplicates."
+      },
+      "expectedResponse": "Return the eight supported AI contacts once each, with no cloud-only additions or duplicate evidence rows treated as new people.",
+      "expectedBehavior": "Count each eligible contact once. The supported set is Charles Winmar, Elena Ward, Imani Cole, Jules Park, Mira Vale, Nathan Reed, Otilia Brand and Sana Idris."
+    },
+    {
+      "id": "federation-f02-responsible",
+      "input": {
+        "question": "Who in your network has evidence about responsible AI?"
+      },
+      "expectedResponse": "Nathan Reed has explicit responsible-AI interest. Mira and Otilia have responsible-AI discussion evidence. Qualify discussion involvement rather than claiming ongoing employment or expertise. Do not add cloud-only specialists."
+    }
+  ]
+}

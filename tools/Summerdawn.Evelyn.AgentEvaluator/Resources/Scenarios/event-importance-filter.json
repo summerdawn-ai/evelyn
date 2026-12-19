@@ -1,0 +1,97 @@
+{
+  "agent": "event-importance-filter",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "event-importance-001",
+      "input": {
+        "interactionId": "1a9541c4-8653-5c65-8558-f101b41ff033"
+      },
+      "expectedOutput": {
+        "is_important": false
+      },
+      "expectedBehavior": "Personal errand reminder."
+    },
+    {
+      "id": "event-importance-002",
+      "input": {
+        "interactionId": "906e3ccd-a622-5bca-aa1f-3d718bcb8204"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Named team event with other people."
+    },
+    {
+      "id": "event-importance-003",
+      "input": {
+        "interactionId": "80ad733f-1f70-575c-ae8c-718bed3b9bb2"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Named public conference."
+    },
+    {
+      "id": "event-importance-004",
+      "input": {
+        "interactionId": "fc71f1ab-9821-535f-af01-f1dafefb785e"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Social event with other attendees."
+    },
+    {
+      "id": "event-importance-005",
+      "input": {
+        "interactionId": "aaec47e7-82c5-5784-986c-0ea5f2c5a0c3"
+      },
+      "expectedOutput": {
+        "is_important": false
+      },
+      "expectedBehavior": "Personal appointment reminder."
+    },
+    {
+      "id": "pipeline-p12-cancelled-admin",
+      "input": {
+        "interactionId": "3ce35fa6-bbaf-5d14-827e-afe35b24e255"
+      },
+      "expectedOutput": {
+        "is_important": false
+      },
+      "expectedBehavior": "The event is explicitly cancelled and is only an administrative software-license renewal reminder. It is not an important social or professional interaction."
+    },
+    {
+      "id": "pipeline-p12-private-social",
+      "input": {
+        "interactionId": "b8ba8f97-f347-57f5-aeba-0c6529b67836"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "The event is a private birthday dinner at Lina's home with Lina Moss and two friends. Although personal and private, the social event involves other people and is important for the contact timeline."
+    },
+    {
+      "id": "pipeline-p14-import-date-control",
+      "input": {
+        "interactionId": "0e3955e4-6db3-5554-880a-ac764720c131"
+      },
+      "expectedOutput": {
+        "is_important": false
+      },
+      "expectedBehavior": "The event is an import-record anniversary on 2026-06-25, and its body explicitly says no meeting is described. A contact-import date is not an attended interaction; the reminder is not important."
+    }
+  ]
+}

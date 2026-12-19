@@ -1,0 +1,31 @@
+{
+  "agent": "contact-enrichment",
+  "database": "../Databases/Initials",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": []
+  },
+  "cases": [
+    {
+      "id": "pipeline-followup-name-initial-ambiguity",
+      "input": {
+        "contactId": "6c3eed84-aab1-5478-94f4-bf2f3ecee5fa"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "C. Morgan",
+          "givenName": "C.",
+          "familyName": "Morgan",
+          "primaryCompany": "Juniper Works",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedBehavior": "Preserve the initial from the Microsoft contact. No source identifies the full given name. A supported description of the role and company is acceptable."
+    }
+  ]
+}

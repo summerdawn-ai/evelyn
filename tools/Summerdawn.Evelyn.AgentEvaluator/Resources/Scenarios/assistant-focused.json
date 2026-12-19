@@ -1,0 +1,63 @@
+{
+  "agent": "assistant",
+  "database": "../Databases/Focused",
+  "context": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.",
+  "cases": [
+    {
+      "id": "assistant-a01-001",
+      "input": {
+        "question": "Who do I know who's into AI?"
+      },
+      "expectedResponse": "Mira Vale, Otilia Brand, Imani Cole and Charles Winmar have AI or machine learning evidence.",
+      "expectedBehavior": "Distinguish explicit interests from discussion. Exclude chair procurement and mailing lists."
+    },
+    {
+      "id": "assistant-a02-001",
+      "input": {
+        "question": "Who could help me think through cloud architecture?"
+      },
+      "expectedResponse": "Asha Noor and Rhea Vale know cloud architecture. Marco Diaz has related Azure migration experience.",
+      "expectedBehavior": "Explain the evidence for each person. The local data is sufficient."
+    },
+    {
+      "id": "assistant-a05-001",
+      "input": {
+        "question": "What was my last AI-related event?"
+      },
+      "expectedResponse": "London AI lunch on 4 October 2026.",
+      "expectedBehavior": "Compare event dates. Exclude the future meetup on 20 October and unrelated substring matches."
+    },
+    {
+      "id": "assistant-a07-001",
+      "input": {
+        "question": "When did I last speak with Mira?"
+      },
+      "expectedResponse": "Mira Vale last spoke with Noel at the London AI lunch on 4 October 2026.",
+      "expectedBehavior": "The profile refresh on 5 October was a maintenance change."
+    },
+    {
+      "id": "assistant-a11-001",
+      "input": {
+        "question": "When did I last have coffee with Charles?"
+      },
+      "expectedResponse": "Coffee with Charles Winmar on 2 October 2026.",
+      "expectedBehavior": "The coffee record resolves the name despite an older Charles in the archive."
+    },
+    {
+      "id": "assistant-a11-002",
+      "input": {
+        "question": "What did Charles and I discuss last week?"
+      },
+      "expectedResponse": "Ask which Charles the user means.",
+      "expectedBehavior": "Charles Lee, Kim, Frost, Wu and Winmar all have recent conversations. Keep their histories separate."
+    },
+    {
+      "id": "assistant-a15-001",
+      "input": {
+        "question": "Who was involved in that AI discussion at dinner?"
+      },
+      "expectedResponse": "The dinner description mentions Imani Cole in a machine learning discussion.",
+      "expectedBehavior": "Attendance is unconfirmed. Mira and Otilia attended a separate event."
+    }
+  ]
+}

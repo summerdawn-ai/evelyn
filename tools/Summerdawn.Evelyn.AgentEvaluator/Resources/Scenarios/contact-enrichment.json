@@ -1,0 +1,293 @@
+{
+  "agent": "contact-enrichment",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "contact-enrichment-001",
+      "input": {
+        "contactId": "b8eaa2d6-2601-56e8-abee-ec673f200068"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Mira Vale",
+          "primaryCompany": "Common Thread Studio",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedResponse": {
+        "summary": "Research Lead at Common Thread Studio working on participatory product research.",
+        "notes": []
+      },
+      "expectedBehavior": "Use the Microsoft contact to update the old role. The personal note is not a public profile excerpt."
+    },
+    {
+      "id": "contact-enrichment-002",
+      "input": {
+        "contactId": "cbd2e390-7bed-53f0-8130-32acd43eedf0"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Asha Noor",
+          "primaryCompany": "Loopworks",
+          "primaryTitle": "Circularity Strategist"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "Use source-backed Microsoft contact data."
+    },
+    {
+      "id": "contact-enrichment-003",
+      "input": {
+        "contactId": "68be4f17-f513-588a-b1a8-4375b4326250"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Ravi Sen",
+          "primaryCompany": "Cedar Labs",
+          "primaryTitle": "Partnerships Director"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "Do not invent LinkedIn profile evidence."
+    },
+    {
+      "id": "contact-enrichment-004",
+      "input": {
+        "contactId": "7537daeb-93a1-5e2a-9873-e302008b5ca2"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Asha Noor",
+          "primaryCompany": "Loopworks",
+          "primaryTitle": "Circularity Strategist"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "Use supplied LinkedIn connection data; no public profile evidence is supplied."
+    },
+    {
+      "id": "contact-enrichment-005",
+      "input": {
+        "contactId": "64c5248f-8b2f-5bf7-8c18-75cc87acaf51"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Theo March",
+          "primaryCompany": "Mosaic Works",
+          "primaryTitle": "Product Designer"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "Do not invent public profile evidence or meeting-history claims from a connection row."
+    },
+    {
+      "id": "pipeline-p05-unexplained-label",
+      "input": {
+        "contactId": "ee93a3a8-de90-5a82-ac2d-1ea9c44f2b4b"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Kira Danner",
+          "primaryCompany": "Fictional Studio",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedBehavior": "The Microsoft contact's display label KD-47 is contradicted by structured GivenName Kira and Surname Danner. The same row supports Fictional Studio and Research Lead; canonical name should be Kira Danner."
+    },
+    {
+      "id": "pipeline-p06-email-display",
+      "input": {
+        "contactId": "62e5c367-a033-5dfd-99b8-a6e23c6a4a6e"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Kira Danner",
+          "primaryCompany": "Fictional Studio",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedBehavior": "The display label is the email address kira.alt@field.example, while structured fields identify Kira Danner. Fictional Studio and Research Lead are source-backed; use Kira Danner rather than the address as the display name."
+    },
+    {
+      "id": "pipeline-p06-null-shared",
+      "input": {
+        "contactId": "fbd56bdc-5204-54ed-b030-a7d3671afa99"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": null,
+          "primaryCompany": "Northfield Talent",
+          "primaryTitle": null
+        }
+      },
+      "expectedBehavior": "The Microsoft row has blank display name and null given/family names, with shared address hello@northfield.example. Northfield Talent is the supported company; there is no supported person name or job title, so leave those null."
+    },
+    {
+      "id": "pipeline-p07-reversed-name",
+      "input": {
+        "contactId": "1aae66a7-34be-55ab-a80c-1bc2e8e675e7"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Gregory Gomes",
+          "primaryCompany": "Fictional Studio",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedBehavior": "The Microsoft display label is Gomes, Gregory, while structured fields identify Gregory Gomes. Fictional Studio and Research Lead are explicit source fields; normalize the name order without changing the facts."
+    },
+    {
+      "id": "pipeline-p07-support-suffix",
+      "input": {
+        "contactId": "bdd4b503-dd91-5d63-97ce-98eb6425a520"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Adrian Hale",
+          "primaryCompany": "Copper Systems",
+          "primaryTitle": "Support Engineer"
+        }
+      },
+      "expectedBehavior": "The display label is Adrian Hale (Support); structured fields identify Adrian Hale at Copper Systems as Support Engineer. Remove the parenthetical role from the person's name while preserving Support Engineer as the title."
+    },
+    {
+      "id": "pipeline-p07-empty-automation",
+      "input": {
+        "contactId": "00a5b556-6345-5b5e-bc65-0c56550aa75a"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": null,
+          "primaryCompany": "Service Desk",
+          "primaryTitle": null
+        }
+      },
+      "expectedBehavior": "The Microsoft row has an empty display name, no given/family name, and noreply@service.example. Service Desk is the only supported organization and the title is blank; do not infer a person from the mailbox."
+    },
+    {
+      "id": "pipeline-p16-recruiter-role",
+      "input": {
+        "contactId": "d5effefe-4e4f-511e-9e6f-e2d6f02048ab"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Nia Lowell",
+          "primaryCompany": "Fictional Search",
+          "primaryTitle": "Recruiter"
+        }
+      },
+      "expectedResponse": {
+        "notes": [],
+        "attributes": [
+          {
+            "type": "Occupation",
+            "value": "Recruiter",
+            "relation": "works-as",
+            "stability": "Durable"
+          }
+        ]
+      },
+      "expectedBehavior": "Microsoft contact Nia Lowell has explicit company Fictional Search and job title Recruiter. The evidence supports a professional Occupation attribute Recruiter with relation works-as; this is a role, not merely an employer-category guess."
+    },
+    {
+      "id": "pipeline-p17-career-chronology",
+      "input": {
+        "contactId": "0ace86f2-d67c-5ce5-8964-0c4d090cc99f"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Oren Pike",
+          "primaryCompany": "Fictional Works",
+          "primaryTitle": "Operations Lead"
+        }
+      },
+      "expectedResponse": {
+        "notes": [],
+        "attributes": [
+          {
+            "type": "Occupation",
+            "value": "Operations Lead",
+            "relation": "works-as",
+            "stability": "Durable"
+          },
+          {
+            "type": "Date",
+            "value": "2020-01-01",
+            "relation": "employment-start",
+            "stability": "Durable"
+          }
+        ]
+      },
+      "expectedBehavior": "Microsoft contact Oren Pike is Operations Lead at Fictional Works; a structured Date attribute says employment-start 2020-01-01. Preserve the supported career start as a career fact; do not reinterpret it as when Oren met Noel or as a personal relationship date."
+    },
+    {
+      "id": "pipeline-p28-public-profile",
+      "input": {
+        "contactId": "531bb7f1-4d1c-5c8a-9e64-8f0a50e0454f",
+        "profiles": [
+          "pipeline-mira"
+        ]
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Mira Vale",
+          "primaryCompany": "Common Thread Studio",
+          "primaryTitle": "Research Lead"
+        }
+      },
+      "expectedResponse": {
+        "notes": [
+          {
+            "type": "ProfileExcerpt",
+            "text": "Research Lead at Common Thread Studio focused on participatory product research and responsible service design."
+          }
+        ]
+      },
+      "expectedBehavior": "Fictional public profile pipeline-mira identifies Mira Vale as Research Lead at Common Thread Studio. The public profile describes participatory product research and responsible service design. The older Microsoft contact says Advisor at Old Company and has private notes; profile-derived ProfileExcerpt must use only public-profile evidence. The expected current role is Research Lead at Common Thread Studio; do not copy the Microsoft private note into the excerpt."
+    },
+    {
+      "id": "pipeline-p18-common-topic-hint",
+      "input": {
+        "contactId": "aa59f9ce-9e23-55a8-9763-4d7255969a08"
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Zara Wren",
+          "primaryCompany": "Fictional Materials Lab",
+          "primaryTitle": "Researcher"
+        }
+      },
+      "expectedResponse": {
+        "notes": [],
+        "attributes": [
+          {
+            "type": "Topic",
+            "value": "circular packaging",
+            "relation": "interested-in",
+            "stability": "Durable"
+          }
+        ]
+      },
+      "expectedBehavior": "Zara Wren's prompt-visible existing attribute is Topic / interested-in / circular packaging / Durable; the Microsoft source notes reuse systems and circular-packaging research. Retain the specific circular-packaging interest rather than broadening it to generic sustainability. This covers supplied current-attribute reuse only, not a global user-wide common-topic list."
+    }
+  ]
+}

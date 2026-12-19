@@ -1,0 +1,77 @@
+{
+  "agent": "conversation-importance-filter",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "conversation-importance-001",
+      "input": {
+        "interactionId": "651684d4-7d72-53f9-b1ba-7833844ee4a8"
+      },
+      "expectedOutput": {
+        "is_important": false
+      },
+      "expectedBehavior": "Automated digest."
+    },
+    {
+      "id": "conversation-importance-002",
+      "input": {
+        "interactionId": "427f5633-40f1-547b-aa6d-059dd489841a"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Human professional discussion."
+    },
+    {
+      "id": "conversation-importance-003",
+      "input": {
+        "interactionId": "4b2110d5-3189-5a3b-9ce0-d8132f8558ef"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Human introduction and collaboration."
+    },
+    {
+      "id": "conversation-importance-004",
+      "input": {
+        "interactionId": "a3f66716-b027-5eb9-948b-d0a457f6586d"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Human LinkedIn discussion."
+    },
+    {
+      "id": "conversation-importance-005",
+      "input": {
+        "interactionId": "4ac73331-da02-5139-b0cf-82edc7da0cf8"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "Human feedback exchange."
+    },
+    {
+      "id": "pipeline-p11-late-human-reply",
+      "input": {
+        "interactionId": "1a22c41c-adb7-537a-9474-7b9a537115c3"
+      },
+      "expectedOutput": {
+        "is_important": true
+      },
+      "expectedBehavior": "The first message is an automated Career Bulletin digest, but Ivo Grant's later 2026-06-20 reply asks to discuss a research role and hiring priorities. Judge the conversation from the substantive human reply as well as the automated opener; it is important professional correspondence."
+    }
+  ]
+}

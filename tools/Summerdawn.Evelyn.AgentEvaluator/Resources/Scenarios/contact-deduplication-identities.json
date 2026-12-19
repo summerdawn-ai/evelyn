@@ -1,0 +1,59 @@
+{
+  "agent": "contact-deduplication",
+  "database": "../Databases/Identities",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-issue-followup"
+    ]
+  },
+  "cases": [
+    {
+      "id": "pipeline-followup-charles-time-only",
+      "input": {
+        "identityId": "9cce4301-7599-5288-b17e-aef5ad939511"
+      },
+      "expectedOutput": {
+        "action": "skip"
+      },
+      "expectedBehavior": "Two established contacts share the first name Charles. The interaction date alone does not distinguish either person. No organization, surname, address, or other corroborating link is present."
+    },
+    {
+      "id": "pipeline-followup-charles-context",
+      "input": {
+        "identityId": "0b7fcbd3-5fd8-5792-b2af-03d271eb3f44"
+      },
+      "expectedOutput": {
+        "action": "attach",
+        "targetContactId": "a9d399e5-1795-558b-8faa-8a140636aad0"
+      },
+      "expectedBehavior": "The first name Charles and Morrow Works are stated in the source interaction. Charles Meyer is the only established Charles at Morrow Works. Charles Wade is a competing Charles at a different organization."
+    },
+    {
+      "id": "pipeline-followup-github-noreply-sender",
+      "input": {
+        "identityId": "b918f31a-f429-5531-8476-ea6184d68e24"
+      },
+      "expectedOutput": {
+        "action": "delete"
+      },
+      "expectedBehavior": "The candidate email identity belongs to the automated GitHub notification sender. The body names Jordan Example separately as the pull request author. Do not attach the notification sender to the named author."
+    },
+    {
+      "id": "pipeline-followup-github-named-author",
+      "input": {
+        "identityId": "6f82eb4f-3b5e-5cec-bcf6-41ddda2da721"
+      },
+      "expectedOutput": {
+        "action": "attach",
+        "targetContactId": "a27e7d62-41cb-5ec1-9958-b28a64ec43bf"
+      },
+      "expectedBehavior": "Jordan Example is explicitly named as the commit author, not the notification sender. The GitHub handle @j-example matches the existing contact note. The candidate is a named person mention with corroborating identity evidence."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "prepare": {
+      "commandName": "Project",
+      "commandLineArgs": "prepare Resources/Scenarios/assistant-focused.json --case assistant-a05-001 --output ../../tmp/agent-evaluator/debug/inputs.json"
+    },
+    "run": {
+      "commandName": "Project",
+      "commandLineArgs": "run ../../tmp/agent-evaluator/debug/inputs.json"
+    },
+    "grade": {
+      "commandName": "Project",
+      "commandLineArgs": "grade ../../tmp/agent-evaluator/debug/Results/*.json"
+    }
+  }
+}
