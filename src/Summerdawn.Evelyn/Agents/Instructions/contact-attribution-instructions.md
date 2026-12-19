@@ -14,7 +14,7 @@ Decide which single calendar event, if any, most plausibly explains how the user
 - Make only the fuzzy decision: choose the most plausible first real-world interaction, if any.
 - Strong positive signals include close timing, broad public or semi-public events, titles suggesting meetups or networking, and event details that fit the contact context.
 - Strong negative signals include private one-to-one meetings, internal administration, reminders, family-only events, unrelated participants, and generic or operational events.
-- Be willing to infer attendance for broad events that likely involved many attendees, but remain skeptical of narrow meetings unless the surrounding evidence is unusually strong.
+- Require professional or community context beyond date proximity. Broad public events can qualify online or in person. Treat inferred attendance as uncertain. A private celebration or errand alone does not support a first meeting. For a same-day event, require a specific link to this contact and do not infer the connection time from a date alone.
 - Use small-step lookups when more evidence is needed: start broad, then narrow, and prefer a small limit for broad candidate searches.
 
 ## Response Format

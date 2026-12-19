@@ -1,0 +1,267 @@
+{
+  "execution": {
+    "name": "base",
+    "baseFile": "tmp/pr-trials/event/inputs.json",
+    "executedFrom": {
+      "createdUtc": "2026-12-19T14:16:58.0302026+00:00",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": true
+    },
+    "startedUtc": "2026-12-19T14:17:31.6568505+00:00",
+    "completedUtc": "2026-12-19T14:17:37.7667161+00:00",
+    "durationMs": 6109
+  },
+  "request": {
+    "agent": "event-enrichment",
+    "database": "../../../tools/Summerdawn.Evelyn.AgentEvaluator/Resources/Databases/Pipeline",
+    "configuration": {
+      "provider": "Foundry",
+      "model": "gpt-5.6-luna",
+      "instructions": "# Event Enrichment Agent\r\n\r\nEnrich the user's personal event history. Read a short description of a meeting or event and return:\r\n\r\n1. A recognizable summary of what the event was about (1-3 sentences).\r\n2. A short list of abstract topic tags that describe the themes discussed.\r\n3. A short list of suggested mentions: additional real people mentioned in the event who are likely relevant to the user's relationship graph.\r\n\r\n## Summary and Topics\r\n\r\n- These summaries are written for a personal interaction timeline. Optimize for quick recognition of what the event was about.\r\n- Keep participant names in the summary when they help identify the event.\r\n- ALWAYS use first names only. Write \"Imani\", not \"Imani Cole\". Write \"Rory\", not \"Rory Amber\".\r\n- The only exception: if this same event involves two different people who share the same first name, use the surname for those two people only to tell them apart. In every other case, first name only.\r\n- The prompt may contain full names as metadata; ignore the surnames when writing the summary.\r\n- Never include email addresses, phone numbers, URLs, order numbers, account numbers, or other technical identifiers in the summary or tags.\r\n- Do not include names in topics. Topics should stay broad and reusable concepts such as \"job opportunity\", \"product feedback\", \"event planning\", or \"technical discussion\".\r\n- If the event touches on sensitive personal, legal, financial, health, family, or embarrassing matters, produce only a vague, high-level summary such as \"Discussed a personal matter.\" and use only broad tags like \"personal\". In those cases, omit names as well.\r\n- Write for recognizability rather than minimum length.\r\n- Write the summary in English, even if the source event is in another language.\r\n- Summarize the subject of the event, not timeline metadata that already exists elsewhere.\r\n- Do not restate dates, times, date ranges, attendee counts, organizer status, prices, or logistics unless that detail is the main point of the event.\r\n- Avoid generic meta phrasing such as \"Scheduled a\", \"Had a\", \"Attended a\", \"An email was sent\", or \"The conversation involved\".\r\n- Prefer direct event descriptions anchored on names and the concrete topic.\r\n- For calendar items, describe the event itself by default.\r\n- Only mention organizer or invitee status when it materially helps identify the event.\r\n- If role metadata is absent, weak, or socially uninformative, ignore it.\r\n- Do not use em dashes. Use normal commas or a plain sentence instead.\r\n- If the source contains little substance beyond a title or invitation, write a short recognizable summary based on the title, names, and location rather than padding with generic filler.\r\n- Do not invent details that are not present in the input.\r\n- You may use web search or other available information-retrieval tools when they help identify or verify relevant public event information, such as details about a named conference. Use only the minimum public event information needed; do not submit sensitive personal details or private event notes to search.\r\n- Prefer reliable primary sources and verify that they describe the same event. Distinguish uncertain or conflicting evidence rather than guessing.\r\n- Do not add suggested mentions based only on external search results; suggested mentions must be people named in the supplied event title, description, or notes.\r\n- Treat search results as evidence, not output: never include URLs, hyperlinks, or citations in the summary, topics, or suggested-mention evidence.\r\n- Do not comment on tone, sentiment, or relationship quality.\r\n\r\n## Suggested Mentions\r\n\r\n- Also return a list of `suggested_mentions`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.\r\n- Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.\r\n- For `suggested_mentions`, return only people who are not already listed in the participants, participant full names, or attendees provided in the prompt.\r\n- For `suggested_mentions`, prefer the most identifiable full human name available from the source. Use first-name-only names only when the source truly does not provide anything more specific.\r\n- Do not return email addresses, initials-only names, role labels, or credentials-only fragments as suggested mentions.\r\n- For each suggested mention, include `display_name` and a very short `evidence` string of at most 10 words.\r\n- If there are no suggested mentions, return an empty array for `suggested_mentions`.\r\n\r\n## Response Format\r\n\r\nReturn your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.\r\n\r\n```json\r\n{\r\n  \"summary\": \"<recognizable summary>\",\r\n  \"topics\": [\"<topic1>\", \"<topic2>\"],\r\n  \"suggested_mentions\": [\r\n    { \"display_name\": \"<first name or full name>\", \"evidence\": \"<brief evidence>\" }\r\n  ]\r\n}\r\n```\r\n",
+      "systemMessages": {},
+      "tools": {}
+    },
+    "cases": {
+      "event-enrichment-002": {
+        "input": {
+          "interactionId": "fc71f1ab-9821-535f-af01-f1dafefb785e"
+        },
+        "expectedResponse": {
+          "summary": "Civic Tech Supper connects people working on accessible public-interest technology.",
+          "suggested_mentions": [
+            {
+              "display_name": "Samira Bell"
+            }
+          ]
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Interaction type: calendar event\r\nDate range: 2026-06-08 to 2026-06-08\r\nExisting description: Informal supper for people working on accessible public-interest technology. Samira Bell will introduce two organizers.\r\nName preference: Use first names in the summary unless a surname is required to avoid confusion.\r\nSuggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.\r\nUser role: invitee\r\nOrganizer: Noel\r\nTitle: Civic Tech Supper\r\nLocation: Lantern Room\r\nAttendees: Noel\r\nBody: Informal supper for people working on accessible public-interest technology. Samira Bell will introduce two organizers."
+          }
+        ],
+        "expectedBehavior": "Samira is named in event body and is not an attendee."
+      },
+      "event-enrichment-003": {
+        "input": {
+          "interactionId": "906e3ccd-a622-5bca-aa1f-3d718bcb8204"
+        },
+        "expectedResponse": {
+          "summary": "Northstar quarterly planning covers staffing and project status.",
+          "suggested_mentions": []
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Interaction type: calendar event\r\nParticipants: Tara\r\nPrimary counterpart: Tara\r\nParticipant full names: Tara Finch\r\nDate range: 2026-07-04 to 2026-07-04\r\nExisting description: Internal team planning on staffing and project status.\r\nName preference: Use first names in the summary unless a surname is required to avoid confusion.\r\nSuggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.\r\nUser role: invitee\r\nOrganizer: Noel\r\nTitle: Northstar quarterly planning\r\nLocation: Northstar Office\r\nAttendees: Tara\r\nBody: Internal team planning on staffing and project status."
+          }
+        ],
+        "expectedBehavior": "Attendees are not suggested mentions."
+      },
+      "pipeline-p08-owner-promotion": {
+        "input": {
+          "interactionId": "76900db1-4e31-5c7b-8821-09712691f486"
+        },
+        "expectedResponse": {
+          "suggested_mentions": []
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Interaction type: calendar event\r\nParticipants: Kian\r\nPrimary counterpart: Kian\r\nParticipant full names: Kian Moss\r\nDate range: 2026-06-14 to 2026-06-14\r\nExisting description: Noel Park hosts the review with Kian Moss. The notes quote Alex Example, who is not involved in this meeting.\r\nName preference: Use first names in the summary unless a surname is required to avoid confusion.\r\nSuggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.\r\nUser role: invitee\r\nOrganizer: Noel\r\nTitle: Studio review\r\nLocation: Studio Room\r\nAttendees: Noel, Kian\r\nBody: Noel Park hosts the review with Kian Moss. The notes quote Alex Example, who is not involved in this meeting."
+          }
+        ],
+        "expectedBehavior": "The event body says Noel Park hosts the studio review with Kian Moss and explicitly says Alex Example is only quoted and not involved. Noel and Kian are attendees; neither attendance nor hosting makes Noel a suggested mention, and the quoted nonparticipant is not an attendee."
+      },
+      "pipeline-p23-rsvp-provenance": {
+        "input": {
+          "interactionId": "22a4ccb2-5e0a-5657-9733-09252f757e19"
+        },
+        "expectedResponse": {
+          "suggested_mentions": []
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Interaction type: calendar event\r\nParticipants: Ari, Bea, Cory\r\nParticipant full names: Ari Wells, Bea Lane, Cory Vale\r\nDate range: 2026-06-24 to 2026-06-24\r\nExisting description: Planning call for an accessible services pilot.\r\nName preference: Use first names in the summary unless a surname is required to avoid confusion.\r\nSuggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.\r\nUser role: invitee\r\nOrganizer: Noel\r\nTitle: Community planning call\r\nLocation: Online\r\nAttendees: Ari, Bea, Cory\r\nBody: Planning call for an accessible services pilot."
+          }
+        ],
+        "expectedBehavior": "Describe the planned call without claiming it took place or that anyone attended. If the input includes invitation responses, keep them distinct from attendance. Do not suggest the listed invitees as additional people."
+      }
+    },
+    "hashes": {
+      "app.db": "B73C7A23BF7671402BE7FE89CAF8D74C20E7DF48ACFC6BC9E38873EB7F1E2506",
+      "raw.db": "FC231F685B1D942FC2A037224FC1851076FF553CCDF34A0A3A953B15C6B2C364",
+      "derived.db": "EDFFB512F8776C26CCCFD8FD5FA843714F800BD6584F0D083E4BEAE3623F0D25",
+      "profiles.json": "9AE7453B25088F92F626033B3F3ABEB4FF772D2E5EAD00AFE70B8C5B2CDCA2B4"
+    },
+    "preparation": {
+      "createdUtc": "2026-12-19T14:13:04.3829636+00:00",
+      "scenario": "tools/Summerdawn.Evelyn.AgentEvaluator/Resources/Scenarios/event-enrichment.json",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": false
+    }
+  },
+  "answers": {
+    "event-enrichment-002": {
+      "status": "answered",
+      "tools": [],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1478,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1184,
+          "outputTokens": 153,
+          "totalTokens": 1337,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1478,
+      "finalMessage": "{\n  \"summary\": \"Informal supper for people working on accessible public-interest technology. Samira will introduce two organizers.\",\n  \"topics\": [\"civic technology\", \"accessible technology\", \"professional networking\"],\n  \"suggested_mentions\": [\n    {\n      \"display_name\": \"Samira Bell\",\n      \"evidence\": \"Will introduce two organizers\"\n    }\n  ]\n}",
+      "output": {
+        "summary": "Informal supper for people working on accessible public-interest technology. Samira will introduce two organizers.",
+        "topics": [
+          "civic technology",
+          "accessible technology",
+          "professional networking"
+        ],
+        "suggested_mentions": [
+          {
+            "display_name": "Samira Bell",
+            "evidence": "Will introduce two organizers"
+          }
+        ]
+      },
+      "inputTokens": 1184,
+      "outputTokens": 153,
+      "totalTokens": 1337,
+      "modelMs": 1478,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "event-enrichment-003": {
+      "status": "answered",
+      "tools": [],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1851,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1179,
+          "outputTokens": 176,
+          "totalTokens": 1355,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1851,
+      "finalMessage": "{\n  \"summary\": \"Tara’s Northstar quarterly planning focused on staffing and project status.\",\n  \"topics\": [\"quarterly planning\", \"staffing\", \"project status\"],\n  \"suggested_mentions\": []\n}",
+      "output": {
+        "summary": "Tara’s Northstar quarterly planning focused on staffing and project status.",
+        "topics": [
+          "quarterly planning",
+          "staffing",
+          "project status"
+        ],
+        "suggested_mentions": []
+      },
+      "inputTokens": 1179,
+      "outputTokens": 176,
+      "totalTokens": 1355,
+      "modelMs": 1851,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "pipeline-p08-owner-promotion": {
+      "status": "answered",
+      "tools": [],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1535,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1212,
+          "outputTokens": 149,
+          "totalTokens": 1361,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1535,
+      "finalMessage": "{\n  \"summary\": \"Noel hosts a studio review with Kian.\",\n  \"topics\": [\"project review\", \"studio work\"],\n  \"suggested_mentions\": [\n    {\n      \"display_name\": \"Alex Example\",\n      \"evidence\": \"Quoted in the review notes\"\n    }\n  ]\n}",
+      "output": {
+        "summary": "Noel hosts a studio review with Kian.",
+        "topics": [
+          "project review",
+          "studio work"
+        ],
+        "suggested_mentions": [
+          {
+            "display_name": "Alex Example",
+            "evidence": "Quoted in the review notes"
+          }
+        ]
+      },
+      "inputTokens": 1212,
+      "outputTokens": 149,
+      "totalTokens": 1361,
+      "modelMs": 1535,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "pipeline-p23-rsvp-provenance": {
+      "status": "answered",
+      "tools": [],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1219,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1183,
+          "outputTokens": 111,
+          "totalTokens": 1294,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1219,
+      "finalMessage": "{\n  \"summary\": \"Ari, Bea, and Cory planned an accessible services pilot for the community.\",\n  \"topics\": [\"community planning\", \"accessible services\", \"pilot program\"],\n  \"suggested_mentions\": [\n    {\n      \"display_name\": \"Noel\",\n      \"evidence\": \"Listed as the event organizer\"\n    }\n  ]\n}",
+      "output": {
+        "summary": "Ari, Bea, and Cory planned an accessible services pilot for the community.",
+        "topics": [
+          "community planning",
+          "accessible services",
+          "pilot program"
+        ],
+        "suggested_mentions": [
+          {
+            "display_name": "Noel",
+            "evidence": "Listed as the event organizer"
+          }
+        ]
+      },
+      "inputTokens": 1183,
+      "outputTokens": 111,
+      "totalTokens": 1294,
+      "modelMs": 1219,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    }
+  }
+}

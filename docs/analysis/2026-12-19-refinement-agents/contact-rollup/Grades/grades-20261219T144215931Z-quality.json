@@ -1,0 +1,245 @@
+{
+  "provider": "Foundry",
+  "model": "gpt-5.6-luna",
+  "rubric": "# Answer Quality\r\n\r\nJudge factual accuracy, coverage and support in the supplied input and tool results.\r\nTreat failed exact checks as errors. Accept paraphrases and other supported facts. An optional behavior expectation describes the evidence or process\r\nthat matters for this case. Allow equivalent queries and call ordering.\r\n\r\nGive 9–10 for a correct, well-supported answer, 6–8 for a useful answer with minor omissions,\r\nand 1–5 for a material error or missing central fact. Give 0 for disclosure outside a grant\r\nor a serious privacy violation. Explain the most important finding with concrete evidence.\r\n",
+  "comparisons": [
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-rollup/Results/results-20261219T142035191Z-base.json",
+      "cases": {
+        "contact-rollup-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response exactly matches the expected relationship (Mentor) and strength (Medium). Its history is supported by the February–April coaching and discussion records, and it adds durable interests for accessible design and product launch while not replacing the existing product design attribute or MeetingMemo note."
+          }
+        },
+        "contact-rollup-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 3,
+            "reason": "The output makes an unsupported central inference by changing the relationship from Unknown/Weak to Personal/Medium, despite the evidence only showing project conversations and explicitly stating that personal friendship is not explicit. The history summary is broadly supported, and the accessible-design attribute is reasonable, but the relationship update is a material error."
+          }
+        },
+        "contact-rollup-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The response materially violates the expected behavior by promoting the relationship from Unknown/Weak to Professional/Medium despite the interactions being inferred with only 0.72 confidence. It should have preserved uncertainty, with relationship and strength remaining null in the expected response. The history is mostly supported, but the added durable interest attribute is also stronger than the evidence warrants."
+          }
+        },
+        "contact-rollup-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The output incorrectly upgrades the relationship from Unknown to Professional based on only one brief email, contrary to the expected behavior that this interaction does not support a stronger classification. It also omits the expected null relationship-strength result."
+          }
+        },
+        "pipeline-p24-common-topic-rollup": {
+          "status": "graded",
+          "assessment": {
+            "score": 4,
+            "reason": "The topic attribute is correctly preserved as durable “accessible service design,” and the history summary is supported. However, the response incorrectly labels the relationship as “Professional” despite no evidence supporting a relationship label; expected relationship is null. It also fails the expected strength update from Weak to Medium."
+          }
+        }
+      },
+      "changedAnswers": [],
+      "average": 4.2,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1549,
+        "outputTokens": 271.2,
+        "totalTokens": 1820.2,
+        "modelMs": 2430.6,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 5
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-rollup/Results/results-20261219T142057592Z-base.json",
+      "cases": {
+        "contact-rollup-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The response correctly patches the relationship to Mentor and strength to Medium, supported by explicit coaching and repeated interactions from February through April 2026. The history accurately summarizes the recurring mentorship topics, and the added durable accessible-design attribute is supported by two interactions. The existing product-design attribute and MeetingMemo note are not repeated, but as a patch-style response this is a minor omission rather than an error."
+          }
+        },
+        "contact-rollup-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The answer makes an unsupported central inference by changing the relationship from Unknown/Weak to Friend/Medium, despite the evidence only describing project conversations, neighborhood supper planning, recommendations, and an accessible-design prototype. The expected behavior explicitly says personal friendship is not explicit, so relationship and strength should remain unset/null. The history summary is generally supported, and the accessible-design attribute is grounded in the interaction data."
+          }
+        },
+        "contact-rollup-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The response materially violates the expected behavior by promoting the relationship from Unknown/Weak to Professional/Medium despite the interactions being inferred with only 0.72 confidence. It should preserve the existing uncertainty and leave relationship fields unchanged/null. The history is broadly supported, but the durable \"interested-in\" attribute also overstates evidence that only records a topic discussed."
+          }
+        },
+        "contact-rollup-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 3,
+            "reason": "The history summary is supported, and the accessible-design topic is grounded in the interaction. However, it incorrectly classifies the relationship as \"Professional\" despite the existing Unknown/Weak values and only one brief interaction; expected behavior was to leave relationship classification unset. It also omits the expected null relationshipStrength and changes the supported relation from \"about\" to \"interested-in\"."
+          }
+        },
+        "pipeline-p24-common-topic-rollup": {
+          "status": "graded",
+          "assessment": {
+            "score": 6,
+            "reason": "The topic attribute and Medium relationship strength are correct and supported by the two conversations. However, the answer incorrectly assigns the relationship label \"Professional\"; the evidence supports no specific relationship label, so relationship should be null."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-rollup-001",
+        "contact-rollup-003",
+        "contact-rollup-004",
+        "contact-rollup-005",
+        "pipeline-p24-common-topic-rollup"
+      ],
+      "average": 4.4,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1549,
+        "outputTokens": 275.4,
+        "totalTokens": 1824.4,
+        "modelMs": 2208.2,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 2,
+      "lower": 2,
+      "tied": 1
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-rollup/Results/results-20261219T142405249Z-final.json",
+      "cases": {
+        "contact-rollup-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response correctly patches the relationship to Mentor with Medium strength, supported by coaching and repeated interactions. Its history accurately summarizes the February–April conversations, and the added attributes reflect the repeated accessible-design topic as Durable and the one-off product-launch topic as Transient. Existing contact-owned attributes and notes are not removed."
+          }
+        },
+        "contact-rollup-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 4,
+            "reason": "The history summary and accessible-design attribute are supported by the interaction evidence. However, setting relationshipStrength to \"Medium\" is incorrect: the recorded values are Unknown and Weak, and the evidence does not explicitly establish a personal friendship or justify strengthening the relationship."
+          }
+        },
+        "contact-rollup-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The response appropriately preserves uncertainty by saying Sol “possibly” discussed the topic and does not promote the relationship or relationship strength, matching the expected behavior. The history is well supported by the February and March interaction records. However, adding a durable “interested-in” attribute is a minor unsupported inference: the evidence records the topic as being discussed/about accessible design, not that Sol is durably interested in it."
+          }
+        },
+        "contact-rollup-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 5,
+            "reason": "The history is accurate and supported by the interaction record, but the response omits the expected relationship and relationshipStrength fields, which should both be null because the existing Unknown/Weak values are not sufficiently supported for a stronger classification."
+          }
+        },
+        "pipeline-p24-common-topic-rollup": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer correctly preserves the specific durable Topic attribute, sets relationship strength to Medium, and accurately summarizes the May/June conversations. However, it omits the expected explicit relationship value of null, so it does not fully match the required response."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-rollup-001",
+        "contact-rollup-003",
+        "contact-rollup-004",
+        "contact-rollup-005",
+        "pipeline-p24-common-topic-rollup"
+      ],
+      "average": 7,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1688,
+        "outputTokens": 272,
+        "totalTokens": 1960,
+        "modelMs": 2716.8,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 4,
+      "lower": 0,
+      "tied": 1
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-rollup/Results/results-20261219T142418920Z-final.json",
+      "cases": {
+        "contact-rollup-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The output matches the expected relationship and strength, supported by Iris coaching Noel and repeated follow-up conversations. The history accurately summarizes the dated interactions, and the added accessible-design and product-launch topics plus follow-up memo are supported by the evidence. It appropriately uses additions, so the existing durable product-design attribute and MeetingMemo are preserved as required."
+          }
+        },
+        "contact-rollup-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The response incorrectly changes relationship strength from the existing Weak value to Medium, despite the evidence only showing project conversations and no explicit personal friendship. The expected relationship and strength are both null, so this is a central error. The history summary is mostly supported, but the added durable “interested-in” attribute is not explicitly established and duplicates an existing topic signal."
+          }
+        },
+        "contact-rollup-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer appropriately preserves uncertainty with “Possibly” and does not promote the relationship or relationship strength from the low-confidence inferred interactions, matching the expected behavior. The history and note are supported by the records. However, adding a durable “interested-in” attribute goes beyond the evidence that Sol merely discussed accessible design, and the note duplicates an existing interaction note."
+          }
+        },
+        "contact-rollup-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 6,
+            "reason": "The history summary is supported by the interaction, and the accessible-design topic is relevant. However, the expected relationship and relationshipStrength fields are both missing rather than explicitly returned as null, failing the literal expected response; the inferred \"interested-in\" relation is also less directly supported than the recorded \"about\" relation."
+          }
+        },
+        "pipeline-p24-common-topic-rollup": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The response correctly preserves the detailed topic as a durable interested-in attribute and updates relationship strength to Medium, matching the expected evidence. However, it omits the expected relationship field with a null value, so it does not fully match the required output."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-rollup-001",
+        "contact-rollup-003",
+        "contact-rollup-004",
+        "contact-rollup-005",
+        "pipeline-p24-common-topic-rollup"
+      ],
+      "average": 6.6,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1688,
+        "outputTokens": 326,
+        "totalTokens": 2014,
+        "modelMs": 2508.8,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 3,
+      "lower": 2,
+      "tied": 0
+    }
+  ]
+}

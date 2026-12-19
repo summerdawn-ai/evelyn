@@ -13,6 +13,7 @@ Investigation details and evaluation artifacts live in [`docs/analysis`](analysi
 | 2026-07-05 | [Query Agent Prompt Iteration Report](analysis/2026-07-05-query-agent-prompt-iteration-report.md) | Archival | Query-agent prompt evaluation, observed failures, improvements, and follow-up recommendations. |
 | 2026-07-05 | [Query Agent Sample Queries](analysis/2026-07-05-query-agent-sample-queries.md) | Archival | Query set used for the prompt-iteration evaluation. |
 | 2026-12-19 | [Assistant Agent Performance Report](analysis/2026-12-19-assistant-agent.md) | Archival | Answer quality and tool use for unsaved notes, referrals and employment questions. |
+| 2026-12-19 | [Refinement Agent Performance Report](analysis/2026-12-19-refinement-agents.md) | Archival | How refinement agents interpret invitations, infer first meetings and update relationship histories. |
 
 ## Format
 

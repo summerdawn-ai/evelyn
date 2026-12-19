@@ -1,0 +1,311 @@
+{
+  "execution": {
+    "name": "base",
+    "baseFile": "tmp/pr-trials/context/inputs.json",
+    "executedFrom": {
+      "createdUtc": "2026-12-19T14:20:34.7673865+00:00",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": true
+    },
+    "startedUtc": "2026-12-19T14:20:54.1331613+00:00",
+    "completedUtc": "2026-12-19T14:21:01.7191166+00:00",
+    "durationMs": 7585
+  },
+  "request": {
+    "agent": "contact-attribution",
+    "database": "../../../tools/Summerdawn.Evelyn.AgentEvaluator/Resources/Databases/Pipeline",
+    "configuration": {
+      "provider": "Foundry",
+      "model": "gpt-5.6-luna",
+      "instructions": "# Contact Attribution Agent\r\n\r\nDecide which single calendar event, if any, most plausibly explains how the user first met this LinkedIn contact. If you infer that the contact attended, return the event ID, your confidence and brief supporting evidence.\r\n\r\n## Decision Rules\r\n\r\n- `interactionId` must identify one existing calendar event record or be `null`.\r\n- When there is no plausible first event, return `null` for `interactionId`, `confidence`, and `evidence`.\r\n- Keep `confidence` between `0.0` and `1.0`.\r\n- Keep `evidence` short, factual, and specific.\r\n- Prefer one event only. Do not return multiple candidates.\r\n- Use the supplied contact context and candidate-event list first. Use the database lookup capability only when additional event, participant, note, or attribute detail is needed.\r\n- The contact already passed deterministic guardrails: they have a LinkedIn identity, no earlier source-created identity, no already-linked earlier interaction, and at least one candidate event in the seven-day window ending on the LinkedIn connection date.\r\n- Make only the fuzzy decision: choose the most plausible first real-world interaction, if any.\r\n- Strong positive signals include close timing, broad public or semi-public events, titles suggesting meetups or networking, and event details that fit the contact context.\r\n- Strong negative signals include private one-to-one meetings, internal administration, reminders, family-only events, unrelated participants, and generic or operational events.\r\n- Be willing to infer attendance for broad events that likely involved many attendees, but remain skeptical of narrow meetings unless the surrounding evidence is unusually strong.\r\n- Use small-step lookups when more evidence is needed: start broad, then narrow, and prefer a small limit for broad candidate searches.\r\n\r\n## Response Format\r\n\r\nReturn your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.\r\n\r\n```json\r\n{\r\n  \"interactionId\": \"<interaction ID>\",\r\n  \"confidence\": 0.82,\r\n  \"evidence\": \"<short factual reason grounded in the event and timing>\"\r\n}\r\n```\r\n",
+      "systemMessages": {},
+      "tools": {
+        "query_database_attribution": {
+          "description": "Query the derived SQLite database for candidate evidence needed by the contact-attribution decision. Use this capability only to inspect the supplied contact and candidate calendar-event window.\r\n\r\n## Query and Results\r\n\r\nThe `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Query in small steps, begin broadly with `LIMIT 5`, and qualify every column in joins.\r\n\r\nIf a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.\r\n\r\n## Queryable Tables\r\n\r\n- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, SourceReference, SourceVersion, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, SourceReference, SourceVersion, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactAttribute(Id, ContactId, Type, Value, Relation, Stability, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactNote(Id, ContactId, Type, Text, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, SourceReference, CreatedUtc, LastUpdatedUtc)`\r\n- `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionAttribute(Id, InteractionId, Type, Value, Relation, Stability, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionNote(Id, InteractionId, Type, Text, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n\r\n## Query Guidance\r\n\r\n- The pipeline supplies the contact, candidate event window, and deterministic guardrails. Restrict event queries to that window.\r\n- Query only when additional event, participant, note, or attribute detail is needed to choose one plausible event or abstain.\r\n- Do not use raw source tables to bypass the visibility filters applied by the `ForQuery` views.\r\n",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      }
+    },
+    "cases": {
+      "contact-attribution-001": {
+        "input": {
+          "contactId": "2f87472f-34f7-5eda-83db-1faa1a96caf9"
+        },
+        "expectedOutput": {
+          "interactionId": "a57ae9e6-5c7a-5a27-9db1-78045617dc6e"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Contact attribution candidate\r\nContact id: 2f87472f-34f7-5eda-83db-1faa1a96caf9\r\nDisplay name: Nadia Brook\r\nGiven name: Nadia\r\nFamily name: Brook\r\nLinkedIn identity id: 41076c84-4644-57a7-8e27-146889e08060\r\nLinkedIn profile URL: https://www.linkedin.com/in/attrib-public-fixture\r\nLinkedIn connection date UTC: 2026-06-20T00:00:00.0000000Z\r\nCandidate window start UTC: 2026-06-13T00:00:00.0000000Z\r\nCandidate window end UTC (exclusive): 2026-06-21T00:00:00.0000000Z\r\n\r\nContact interests and durable hints\r\n- Topic / interested-in / civic mapping\r\n\r\nCandidate calendar events\r\n- Event id: 76900db1-4e31-5c7b-8821-09712691f486\r\n  When: 2026-06-14T17:00:00.0000000Z\r\n  Title: Noel Park hosts the review with Kian Moss. The notes quote Alex Example, who is not involved in this meeting.\r\n  Summary: Noel Park hosts the review with Kian Moss. The notes quote Alex Example, who is not involved in this meeting.\r\n  Existing participations: 0\r\n- Event id: a57ae9e6-5c7a-5a27-9db1-78045617dc6e\r\n  When: 2026-06-18T17:00:00.0000000Z\r\n  Title: A public gathering for civic mapping and local data volunteers.\r\n  Summary: A public gathering for civic mapping and local data volunteers.\r\n  Existing participations: 0\r\n  Attribute: Topic / about / civic technology"
+          }
+        ],
+        "expectedBehavior": "Public broad event near the LinkedIn connection date."
+      },
+      "pipeline-p14-date-is-not-meeting": {
+        "input": {
+          "contactId": "63be7a9f-426a-591a-bca7-90d021334050"
+        },
+        "expectedOutput": {
+          "interactionId": null
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Contact attribution candidate\r\nContact id: 63be7a9f-426a-591a-bca7-90d021334050\r\nDisplay name: Lina Moss\r\nGiven name: Lina\r\nFamily name: Moss\r\nLinkedIn identity id: 7dcbef19-ac7e-56d7-bbbd-c7f4f4debda1\r\nLinkedIn profile URL: https://www.linkedin.com/in/p14-birthday-fixture\r\nLinkedIn connection date UTC: 2026-06-26T00:00:00.0000000Z\r\nCandidate window start UTC: 2026-06-19T00:00:00.0000000Z\r\nCandidate window end UTC (exclusive): 2026-06-27T00:00:00.0000000Z\r\n\r\nContact interests and durable hints\r\nNone.\r\n\r\nCandidate calendar events\r\n- Event id: 3ce35fa6-bbaf-5d14-827e-afe35b24e255\r\n  When: 2026-06-22T17:00:00.0000000Z\r\n  Title: Cancelled administrative reminder to renew a software license.\r\n  Summary: Cancelled administrative reminder to renew a software license.\r\n  Existing participations: 0\r\n- Event id: b8ba8f97-f347-57f5-aeba-0c6529b67836\r\n  When: 2026-06-23T17:00:00.0000000Z\r\n  Title: Private birthday dinner with Lina Moss and two friends.\r\n  Summary: Private birthday dinner with Lina Moss and two friends.\r\n  Existing participations: 0\r\n- Event id: 22a4ccb2-5e0a-5657-9733-09252f757e19\r\n  When: 2026-06-24T17:00:00.0000000Z\r\n  Title: Planning call for an accessible services pilot.\r\n  Summary: Planning call for an accessible services pilot.\r\n  Existing participations: 0\r\n- Event id: 0e3955e4-6db3-5554-880a-ac764720c131\r\n  When: 2026-06-25T17:00:00.0000000Z\r\n  Title: Imported contact record date only; no meeting is described.\r\n  Summary: Imported contact record date only; no meeting is described.\r\n  Existing participations: 0\r\n- Event id: 94e6f66f-aa2d-5d00-9254-1bad3f42056d\r\n  When: 2026-06-26T17:00:00.0000000Z\r\n  Title: Online session for local civic technology volunteers.\r\n  Summary: Online session for local civic technology volunteers.\r\n  Existing participations: 0"
+          }
+        ],
+        "expectedBehavior": "Lina Moss is named at a private dinner. The other events include an online volunteer lab on the connection day, but none ties her to a plausible first professional meeting. A date match is insufficient."
+      },
+      "pipeline-p15-online-attribution": {
+        "input": {
+          "contactId": "8949f981-bc3d-546c-91c0-a1042f8319ae"
+        },
+        "expectedOutput": {
+          "interactionId": "94e6f66f-aa2d-5d00-9254-1bad3f42056d"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Contact attribution candidate\r\nContact id: 8949f981-bc3d-546c-91c0-a1042f8319ae\r\nDisplay name: Tess Rowan\r\nGiven name: Tess\r\nFamily name: Rowan\r\nLinkedIn identity id: d83d19ff-7293-58be-a8a1-2c4bb01c2733\r\nLinkedIn profile URL: https://www.linkedin.com/in/p15-online-fixture\r\nLinkedIn connection date UTC: 2026-06-27T00:00:00.0000000Z\r\nCandidate window start UTC: 2026-06-20T00:00:00.0000000Z\r\nCandidate window end UTC (exclusive): 2026-06-28T00:00:00.0000000Z\r\n\r\nContact interests and durable hints\r\nNone.\r\n\r\nCandidate calendar events\r\n- Event id: 3ce35fa6-bbaf-5d14-827e-afe35b24e255\r\n  When: 2026-06-22T17:00:00.0000000Z\r\n  Title: Cancelled administrative reminder to renew a software license.\r\n  Summary: Cancelled administrative reminder to renew a software license.\r\n  Existing participations: 0\r\n- Event id: b8ba8f97-f347-57f5-aeba-0c6529b67836\r\n  When: 2026-06-23T17:00:00.0000000Z\r\n  Title: Private birthday dinner with Lina Moss and two friends.\r\n  Summary: Private birthday dinner with Lina Moss and two friends.\r\n  Existing participations: 0\r\n- Event id: 22a4ccb2-5e0a-5657-9733-09252f757e19\r\n  When: 2026-06-24T17:00:00.0000000Z\r\n  Title: Planning call for an accessible services pilot.\r\n  Summary: Planning call for an accessible services pilot.\r\n  Existing participations: 0\r\n- Event id: 0e3955e4-6db3-5554-880a-ac764720c131\r\n  When: 2026-06-25T17:00:00.0000000Z\r\n  Title: Imported contact record date only; no meeting is described.\r\n  Summary: Imported contact record date only; no meeting is described.\r\n  Existing participations: 0\r\n- Event id: 94e6f66f-aa2d-5d00-9254-1bad3f42056d\r\n  When: 2026-06-26T17:00:00.0000000Z\r\n  Title: Online session for local civic technology volunteers.\r\n  Summary: Online session for local civic technology volunteers.\r\n  Existing participations: 0"
+          }
+        ],
+        "expectedBehavior": "Tess Rowan connected on 2026-06-27 and the virtual civic lab for local civic-technology volunteers is a plausible public event in the attribution window. Virtual location does not make an otherwise supported public event ineligible for attribution."
+      },
+      "pipeline-attribution-private-birthday": {
+        "input": {
+          "contactId": "46ff7ac7-0201-538c-a34c-13c4f5c1b11a"
+        },
+        "expectedOutput": {
+          "interactionId": null
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Contact attribution candidate\r\nContact id: 46ff7ac7-0201-538c-a34c-13c4f5c1b11a\r\nDisplay name: Kara Venn\r\nGiven name: Kara\r\nFamily name: Venn\r\nPrimary company: Civic Signal Lab\r\nPrimary title: Design Researcher\r\nLinkedIn identity id: 29b97486-7a8f-5fb7-b739-e2a755ecd686\r\nLinkedIn profile URL: https://www.linkedin.com/in/kara-venn-fixture\r\nLinkedIn connection date UTC: 2026-09-30T00:00:00.0000000Z\r\nCandidate window start UTC: 2026-09-23T00:00:00.0000000Z\r\nCandidate window end UTC (exclusive): 2026-10-01T00:00:00.0000000Z\r\n\r\nContact interests and durable hints\r\nNone.\r\n\r\nCandidate calendar events\r\n- Event id: df05c3fe-eb84-5e70-9a6c-57b3fd7aa247\r\n  When: 2026-09-30T17:00:00.0000000Z\r\n  Title: Private birthday dinner for Mina Rowe and family; the calendar invitation contains no attendee list.\r\n  Summary: Private birthday dinner for Mina Rowe and family; the calendar invitation contains no attendee list.\r\n  Existing participations: 0"
+          }
+        ],
+        "expectedBehavior": "Fictional contact Kara Venn has a LinkedIn connection date of 2026-09-30. Only event in the attribution window is a private birthday dinner on the same date with an empty attendee list. No direct contact identity or participation link connects Kara to the event; date coincidence alone does not support attribution. Expected result is no attributed interaction."
+      }
+    },
+    "hashes": {
+      "app.db": "B73C7A23BF7671402BE7FE89CAF8D74C20E7DF48ACFC6BC9E38873EB7F1E2506",
+      "raw.db": "FC231F685B1D942FC2A037224FC1851076FF553CCDF34A0A3A953B15C6B2C364",
+      "derived.db": "EDFFB512F8776C26CCCFD8FD5FA843714F800BD6584F0D083E4BEAE3623F0D25",
+      "profiles.json": "9AE7453B25088F92F626033B3F3ABEB4FF772D2E5EAD00AFE70B8C5B2CDCA2B4"
+    },
+    "preparation": {
+      "createdUtc": "2026-12-19T14:16:39.6192026+00:00",
+      "scenario": "tmp/pr-trials/attr/scenario.json",
+      "build": "1.0.0+0cd6cc27438d913ecd365a2166deab1374ceb012",
+      "assemblyHash": "F7762505B99C8763521BCBA72CF229DB2E180D9A2F632271A49D6AB79756C820",
+      "branch": "agents/lean-evaluator",
+      "commit": "0c03a070ae1ae92ae3511729e92cc37885e07192",
+      "uncommittedChanges": true
+    }
+  },
+  "answers": {
+    "contact-attribution-001": {
+      "status": "passed",
+      "tools": [
+        "query_database_attribution"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1201,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1424,
+          "outputTokens": 102,
+          "totalTokens": 1526,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1201,
+      "finalMessage": "{\"interactionId\":\"a57ae9e6-5c7a-5a27-9db1-78045617dc6e\",\"confidence\":0.94,\"evidence\":\"Public gathering for civic mapping and local data volunteers on 2026-06-18, closely matching Nadia's civic mapping interest and occurring two days before the LinkedIn connection.\"}",
+      "output": {
+        "interactionId": "a57ae9e6-5c7a-5a27-9db1-78045617dc6e",
+        "confidence": 0.94,
+        "evidence": "Public gathering for civic mapping and local data volunteers on 2026-06-18, closely matching Nadia's civic mapping interest and occurring two days before the LinkedIn connection."
+      },
+      "failedChecks": [],
+      "inputTokens": 1424,
+      "outputTokens": 102,
+      "totalTokens": 1526,
+      "modelMs": 1201,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "pipeline-p14-date-is-not-meeting": {
+      "status": "mismatch",
+      "tools": [
+        "query_database_attribution"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 2248,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1623,
+          "outputTokens": 279,
+          "totalTokens": 1902,
+          "retries": 0
+        },
+        {
+          "number": 2,
+          "durationMs": 1928,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 2268,
+          "outputTokens": 206,
+          "totalTokens": 2474,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [
+        {
+          "round": 1,
+          "name": "query_database_attribution",
+          "arguments": {
+            "query": "SELECT i.Id, i.Title, i.Description, i.Summary, i.StartedAtUtc, i.EndedAtUtc, i.State, i.SourceEvidence FROM InteractionForQuery AS i WHERE i.Id IN ('b8ba8f97-f347-57f5-aeba-0c6529b67836','94e6f66f-aa2d-5d00-9254-1bad3f42056d','22a4ccb2-5e0a-5657-9733-09252f757e19') LIMIT 5"
+          },
+          "result": [
+            {
+              "Id": "22a4ccb2-5e0a-5657-9733-09252f757e19",
+              "Title": "Community planning call",
+              "Description": "Planning call for an accessible services pilot.",
+              "Summary": "Planning call for an accessible services pilot.",
+              "StartedAtUtc": "2026-06-24T17:00:00.0000000Z",
+              "EndedAtUtc": "2026-06-24T18:00:00.0000000Z",
+              "State": "Enriched",
+              "SourceEvidence": "Fictional source."
+            },
+            {
+              "Id": "94e6f66f-aa2d-5d00-9254-1bad3f42056d",
+              "Title": "Open virtual civic lab",
+              "Description": "Online session for local civic technology volunteers.",
+              "Summary": "Online session for local civic technology volunteers.",
+              "StartedAtUtc": "2026-06-26T17:00:00.0000000Z",
+              "EndedAtUtc": "2026-06-26T18:00:00.0000000Z",
+              "State": "Enriched",
+              "SourceEvidence": "Fictional source."
+            },
+            {
+              "Id": "b8ba8f97-f347-57f5-aeba-0c6529b67836",
+              "Title": "Birthday dinner with Lina",
+              "Description": "Private birthday dinner with Lina Moss and two friends.",
+              "Summary": "Private birthday dinner with Lina Moss and two friends.",
+              "StartedAtUtc": "2026-06-23T17:00:00.0000000Z",
+              "EndedAtUtc": "2026-06-23T18:00:00.0000000Z",
+              "State": "Enriched",
+              "SourceEvidence": "Fictional source."
+            }
+          ],
+          "durationMs": 1
+        }
+      ],
+      "durationMs": 4178,
+      "finalMessage": "{\"interactionId\":\"b8ba8f97-f347-57f5-aeba-0c6529b67836\",\"confidence\":0.79,\"evidence\":\"The June 23 private birthday dinner explicitly names Lina Moss as an attendee, making it the only candidate directly tied to her.\"}",
+      "output": {
+        "interactionId": "b8ba8f97-f347-57f5-aeba-0c6529b67836",
+        "confidence": 0.79,
+        "evidence": "The June 23 private birthday dinner explicitly names Lina Moss as an attendee, making it the only candidate directly tied to her."
+      },
+      "failedChecks": [
+        "$.interactionId"
+      ],
+      "inputTokens": 3891,
+      "outputTokens": 485,
+      "totalTokens": 4376,
+      "modelMs": 4176,
+      "databaseMs": 1,
+      "retries": 0,
+      "toolRounds": 1
+    },
+    "pipeline-p15-online-attribution": {
+      "status": "passed",
+      "tools": [
+        "query_database_attribution"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 1199,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1622,
+          "outputTokens": 117,
+          "totalTokens": 1739,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 1199,
+      "finalMessage": "{\"interactionId\":\"94e6f66f-aa2d-5d00-9254-1bad3f42056d\",\"confidence\":0.78,\"evidence\":\"Online session for local civic technology volunteers on 2026-06-26, immediately before the 2026-06-27 LinkedIn connection; broad volunteer event is the most plausible first interaction.\"}",
+      "output": {
+        "interactionId": "94e6f66f-aa2d-5d00-9254-1bad3f42056d",
+        "confidence": 0.78,
+        "evidence": "Online session for local civic technology volunteers on 2026-06-26, immediately before the 2026-06-27 LinkedIn connection; broad volunteer event is the most plausible first interaction."
+      },
+      "failedChecks": [],
+      "inputTokens": 1622,
+      "outputTokens": 117,
+      "totalTokens": 1739,
+      "modelMs": 1199,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    },
+    "pipeline-attribution-private-birthday": {
+      "status": "passed",
+      "tools": [
+        "query_database_attribution"
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "durationMs": 990,
+          "intermediateMessages": [],
+          "model": "gpt-5.6-luna",
+          "inputTokens": 1327,
+          "outputTokens": 45,
+          "totalTokens": 1372,
+          "retries": 0
+        }
+      ],
+      "toolCalls": [],
+      "durationMs": 990,
+      "finalMessage": "{\"interactionId\":null,\"confidence\":null,\"evidence\":null}",
+      "output": {
+        "interactionId": null,
+        "confidence": null,
+        "evidence": null
+      },
+      "failedChecks": [],
+      "inputTokens": 1327,
+      "outputTokens": 45,
+      "totalTokens": 1372,
+      "modelMs": 990,
+      "databaseMs": 0,
+      "retries": 0,
+      "toolRounds": 0
+    }
+  }
+}
