@@ -91,7 +91,7 @@ internal sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, ICon
     /// <summary>
     /// Builds grouped interaction-attribute aggregates for rollup prompt evidence.
     /// </summary>
-    private static IReadOnlyList<InteractionAttributeAggregate> BuildAggregatedInteractionAttributes(IEnumerable<InteractionEntity> interactions) =>
+    internal static IReadOnlyList<InteractionAttributeAggregate> BuildAggregatedInteractionAttributes(IEnumerable<InteractionEntity> interactions) =>
         interactions
             .SelectMany(interaction => interaction.Attributes)
             .Where(attribute => !string.IsNullOrWhiteSpace(attribute.Value))

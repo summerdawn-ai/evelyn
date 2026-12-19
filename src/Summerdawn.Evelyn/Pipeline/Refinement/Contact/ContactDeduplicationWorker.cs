@@ -69,7 +69,7 @@ internal sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContex
     /// <summary>
     /// Builds the agent context from the unresolved identity and its visible enriched interaction evidence.
     /// </summary>
-    private static ContactDeduplicationContext BuildContext(ContactIdentityEntity candidateIdentity)
+    internal static ContactDeduplicationContext BuildContext(ContactIdentityEntity candidateIdentity)
     {
         var candidateInteractions = candidateIdentity.Participations
             .Select(participation => participation.Interaction)
@@ -97,7 +97,7 @@ internal sealed class ContactDeduplicationWorker(EvelynDerivedDbContext dbContex
     /// <summary>
     /// Determines whether an unresolved identity can be deleted without preserving it as a durable source-backed contact.
     /// </summary>
-    private static bool IsEligibleForDeletion(ContactIdentityEntity identity) => identity.Type != ContactIdentityType.LinkedInProfileUrl;
+    internal static bool IsEligibleForDeletion(ContactIdentityEntity identity) => identity.Type != ContactIdentityType.LinkedInProfileUrl;
 
     /// <summary>
     /// Attaches the unresolved identity to the chosen target contact and queues enrichment for profile identities.
