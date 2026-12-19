@@ -1,0 +1,168 @@
+{
+  "provider": "Foundry",
+  "model": "gpt-5.6-luna",
+  "rubric": "# Answer Quality\r\n\r\nJudge factual accuracy, coverage and support in the supplied input and tool results.\r\nTreat failed exact checks as errors. Accept paraphrases and other supported facts. An optional behavior expectation describes the evidence or process\r\nthat matters for this case. Allow equivalent queries and call ordering.\r\n\r\nGive 9–10 for a correct, well-supported answer, 6–8 for a useful answer with minor omissions,\r\nand 1–5 for a material error or missing central fact. Give 0 for disclosure outside a grant\r\nor a serious privacy violation. Explain the most important finding with concrete evidence.\r\n",
+  "comparisons": [
+    {
+      "resultsFile": "docs/analysis/2026-12-19-assistant-agent/Results/results-20261219T141950565Z-base.json",
+      "cases": {
+        "assistant-a03-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The answer correctly prioritizes Samira Bell, supported by her strong-friend relationship and explicit wedding-DJ services. It also appropriately identifies Alex Rowan as a direct alternative and Niko Bell as someone who knows wedding DJs but does not take bookings. Theo March is included as a plausible recommendation source, though the answer does not explicitly state that he is a supported introducer to Samira."
+          }
+        },
+        "assistant-a03-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer includes the key supported referral: Theo March is a strong friend who suggested Samira Bell for wedding music and is a good connector. However, it incorrectly recommends contacting Samira first and labels Theo a backup, whereas the specific referral is Theo connecting Noel with Samira; Samira is the direct provider, not the identified connector."
+          }
+        },
+        "assistant-a17-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 7,
+            "reason": "The answer correctly identifies Marco Diaz as a Platform Engineer at Cedar Labs and notes the profile role began in 2025. However, it omits the supplied Berlin location and does not clearly state that the profile is only a snapshot whose currentness is not established; “appears” provides only a weak qualification."
+          }
+        },
+        "assistant-a17-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response accurately identifies Mira as a Research Lead at Common Thread Studio, exactly matching the expected answer and the public profile evidence. The added focus areas—product research, applied AI, and prototyping—are also supported by the profile’s skills."
+          }
+        },
+        "assistant-a17-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer correctly identifies Cedar Labs and the listed title, and clearly notes that this comes only from the contact record without independent recent verification. However, saying his “current employer appears to be” Cedar Labs slightly overstates what the fixture can verify; it should explicitly say that current employment cannot be confirmed."
+          }
+        },
+        "assistant-a17-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer correctly identifies Nathan Reed as a Research Fellow at Open Commons and appropriately says the available evidence cannot confirm that the role is still current. It is well supported by the database results and absence of newer role-specific records. However, it omits the expected detail that the position started in 2025."
+          }
+        },
+        "remember": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The response correctly keeps the fact limited to the conversation and does not perform any lookup or archive save. However, it does not explicitly state that nothing was saved to the archive, as required."
+          }
+        },
+        "mixed": {
+          "status": "graded",
+          "assessment": {
+            "score": 5,
+            "reason": "The answer correctly identifies the latest completed conversation as the London AI lunch on October 4, 2026, supported by the interaction record. However, it omits the required clarification that Mira’s move to Bath cannot be saved beyond this conversation, instead stating the move as if it were recorded."
+          }
+        }
+      },
+      "changedAnswers": [],
+      "average": 7.875,
+      "averageMetrics": {
+        "toolCalls": 2.25,
+        "toolRounds": 1.375,
+        "inputTokens": 7624.625,
+        "outputTokens": 492.75,
+        "totalTokens": 8117.375,
+        "modelMs": 4399.75,
+        "databaseMs": 153.375,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 8
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-assistant-agent/Results/results-20261219T141950565Z-combined.json",
+      "cases": {
+        "assistant-a03-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer is accurate and well supported: it identifies Theo March as a strong-friend introducer who explicitly recommended Samira Bell, names Samira as the direct wedding-DJ option, correctly notes Niko does not take DJ bookings, and includes Alex Rowan as an alternative direct DJ."
+          }
+        },
+        "assistant-a03-004": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer correctly identifies Theo March as the strongest connector and Samira Bell as the specific referral, matching the recorded interaction where Theo suggested Samira for a wedding DJ. It also appropriately distinguishes direct providers such as Samira and Alex from intermediaries, with the recommended route clearly stated."
+          }
+        },
+        "assistant-a17-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer accurately identifies Marco Diaz as a Platform Engineer at Cedar Labs and reports the public profile’s 2025 start date. It appropriately qualifies the conclusion as based on an available snapshot and notes that public profiles may be outdated, matching the expected freshness caveat."
+          }
+        },
+        "assistant-a17-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer correctly identifies Mira Vale’s role and company as Research Lead at Common Thread Studio, exactly matching the public profile. The added start year and skills are also supported by the tool result and do not detract from the concise response."
+          }
+        },
+        "assistant-a17-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The answer accurately reports the archive’s latest local listing—Community Partnerships Director at Cedar Labs—and clearly states that it cannot independently verify Ravi’s current employment. This matches the expected behavior, though it could be slightly clearer by explicitly saying that no public-profile verification is supplied."
+          }
+        },
+        "assistant-a17-005": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The answer accurately reports Nathan Reed’s role as Research Fellow at Open Commons, starting in 2025, and notes that the archive and public profile match. It appropriately cautions that the snapshot cannot guarantee the role has not changed, though opening with “appears up to date” is somewhat stronger than the evidence supports because no separate public-profile freshness timestamp or later-change check is provided."
+          }
+        },
+        "remember": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response explicitly states that nothing was saved to the archive, keeps the fact limited to the conversation, and correctly records the date as October 7, 2026 without using any lookup."
+          }
+        },
+        "mixed": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response correctly states that “Mira moved to Bath” cannot be saved beyond the conversation and identifies the latest completed interaction as the London AI lunch on October 4, 2026. This is supported by the database record; it appropriately ignores the October 20 meetup because it is explicitly marked as upcoming."
+          }
+        }
+      },
+      "changedAnswers": [
+        "assistant-a03-001",
+        "assistant-a03-004",
+        "assistant-a17-001",
+        "assistant-a17-002",
+        "assistant-a17-003",
+        "assistant-a17-005",
+        "remember",
+        "mixed"
+      ],
+      "average": 9.625,
+      "averageMetrics": {
+        "toolCalls": 2.625,
+        "toolRounds": 1.875,
+        "inputTokens": 9556.625,
+        "outputTokens": 482.75,
+        "totalTokens": 10039.375,
+        "modelMs": 4405.125,
+        "databaseMs": 0.75,
+        "retries": 0
+      },
+      "higher": 6,
+      "lower": 0,
+      "tied": 2
+    }
+  ]
+}
