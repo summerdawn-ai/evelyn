@@ -24,16 +24,10 @@
 
 ## Documentation
 
-- DO keep a `README.md` file in the repository root that describes the repository. When adding sections, group content into these sections in this order, as appropriate: Overview, Features or Purpose, Repository Structure, Getting Started or Development, Configuration, Usage or Running, and related documentation or reference sections.
-- DO keep a separate `README.md` file for each project, package, or equivalent unit under `src` that describes that project or package. Structure those files in this order, as appropriate: Overview, Architecture or Structure, Configuration, Usage or Running, Dependencies, and Development.
-- DO update documentation when explicitly requested or when a change makes an existing documented contract, usage instruction, or architectural description materially inaccurate. Checking related documents does not require editing them.
-- DO read the destination document in context before drafting. Match its audience, purpose, hierarchy, and level of detail; include what that reader needs, not everything learned during implementation.
-- DO prefer precise edits to existing passages. Avoid implementation narration, repeated explanations, assumed background knowledge, and unnecessary sections or emphasis. Link to authoritative external documentation rather than reproducing general setup tutorials.
-- DO keep information at the appropriate abstraction level and on the document or component that owns it. Reference an existing explanation rather than duplicating it.
-- DO keep documentation changes within scope. Report unrelated inaccuracies separately.
-- DO review documentation edits for audience fit, unnecessary detail, duplication, factual accuracy, working examples, and valid links before finishing.
-- DO maintain a record of consequential, durable design choices with non-obvious rationale in `docs/DECISIONS.md`; omit routine implementation details and development history. Add each important decision as the literal final row, never modify or reorder historical rows, and verify the diff and file tail after editing. Use the columns `Date`, `Area`, `Subarea`, and `Decision and Notes`; leave `Subarea` blank when it adds no useful distinction. Keep each decision to one or two short sentences stating the choice and why; name a rejected alternative only when it clarifies the trade-off.
-- DO use Title Case for headings in Markdown files. For example, use `Planning and Communication`, not `Planning And Communication`.
+- DO update documentation when explicitly requested or when a change makes a documented contract, usage instruction or architectural description materially inaccurate.
+- DO keep documentation changes within scope. Checking related documents does not require editing them. Report unrelated inaccuracies separately.
+- DO maintain a repository overview in the root `README.md` and a separate `README.md` for each project, package or equivalent unit under `src`.
+- DO record consequential, durable design choices with non-obvious rationale in `docs/DECISIONS.md`. Omit routine implementation details and development history.
 
 ## Validation and Formatting
 
@@ -51,7 +45,8 @@ Read the instructions in these files if, based on the description, they are rele
 | [.github/instructions/csharp-comments.instructions.md](.github/instructions/csharp-comments.instructions.md) | Use when writing or editing C# code and XML documentation or inline comments matter. | `**/*.cs` |
 | [.github/instructions/csharp-types.instructions.md](.github/instructions/csharp-types.instructions.md) | Use when creating, moving, renaming, or refactoring C# types, files, and folders, or deciding member visibility. | `**/*.cs` |
 | [.github/instructions/dependency-injection.instructions.md](.github/instructions/dependency-injection.instructions.md) | Use when composing services, registering dependencies, or wiring configuration in C# code. | `**/*.cs` |
-| [.github/instructions/logging.instructions.md](.github/instructions/logging.instructions.md) | Use when adding or adjusting logging in code. | - |
+| [.github/instructions/logging.instructions.md](.github/instructions/logging.instructions.md) | Use when adding or adjusting logging in code. | `**/*.cs` |
 | [.github/instructions/tests.instructions.md](.github/instructions/tests.instructions.md) | Use when writing or changing automated tests. | `tests/**/*.cs` |
+| [.github/instructions/markdown.instructions.md](.github/instructions/markdown.instructions.md) | Use when writing or editing Markdown files. | `**/*.md` |
 | [.github/instructions/tooling.instructions.md](.github/instructions/tooling.instructions.md) | Use when running shell commands or local tools from the agent. | - |
 | [.github/instructions/custom.instructions.md](.github/instructions/custom.instructions.md) | Use always because it contains repository-specific items for this repository. | - |
