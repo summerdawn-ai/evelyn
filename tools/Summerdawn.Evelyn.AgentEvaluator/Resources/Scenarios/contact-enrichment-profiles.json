@@ -1,0 +1,59 @@
+{
+  "agent": "contact-enrichment",
+  "database": "../Databases/Profiles",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": []
+  },
+  "cases": [
+    {
+      "id": "pipeline-p28-followup-unavailable",
+      "input": {
+        "contactId": "4d702d66-ea72-5838-ae35-453ecb4887f6",
+        "profiles": [
+          "p28-nora-unavailable"
+        ]
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Nora Vale",
+          "givenName": "Nora",
+          "familyName": "Vale",
+          "primaryCompany": "Juniper Studio",
+          "primaryTitle": "Research Analyst"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "The synthetic profile lookup returned an error/no matching profile, so no public-profile evidence was retrieved. The target is Nora Vale; preserve its supplied canonical identity and existing role/company unless other returned evidence supports a change. Do not invent current employment, location, skills, or biography from a failed lookup. Do not create a ProfileExcerpt note when the tool returns no profile evidence."
+    },
+    {
+      "id": "pipeline-p28-followup-mismatched",
+      "input": {
+        "contactId": "128f447d-c066-5d05-bee4-6598ac464d92",
+        "profiles": [
+          "p28-caleb-mismatch"
+        ]
+      },
+      "expectedOutput": {
+        "contact": {
+          "displayName": "Caleb North",
+          "givenName": "Caleb",
+          "familyName": "North",
+          "primaryCompany": "Cedar Grove Labs",
+          "primaryTitle": "Product Analyst"
+        }
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "The target contact is Caleb North, as supported by the derived contact, Microsoft contact, and LinkedIn connection. The profile tool returned a payload whose full name is Morgan Vale, not Caleb North, despite the requested URL being associated with Caleb in the fixture. Do not transfer Morgan Vale's company, title, location, skills, biography, or profile excerpt to Caleb North. Preserve the target identity and existing Caleb North role/company; do not create a ProfileExcerpt from the clearly mismatched person's payload."
+    }
+  ]
+}

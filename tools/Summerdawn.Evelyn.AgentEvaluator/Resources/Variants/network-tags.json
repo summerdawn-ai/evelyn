@@ -1,0 +1,9 @@
+{
+  "configuration": {
+    "systemMessages": {
+      "existing_tags": {
+        "contentFile": "network-tags.md"
+      }
+    }
+  }
+}

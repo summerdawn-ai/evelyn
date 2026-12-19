@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// </summary>
 internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, IContactAttributionProcessor attributionProcessor, ILogger<ContactAttributionWorker> logger)
 {
-    private const int AttributionWindowDays = 7;
+    internal const int AttributionWindowDays = 7;
     private const double DefaultAttributionConfidence = 0.75;
 
     /// <summary>
@@ -152,7 +152,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Chooses the earliest LinkedIn identity with a usable source-created timestamp.
     /// </summary>
-    private static ContactIdentityEntity? GetLinkedInIdentity(ContactEntity contact) =>
+    internal static ContactIdentityEntity? GetLinkedInIdentity(ContactEntity contact) =>
         contact.Identities
             .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl && identity.SourceCreatedUtc is not null)
             .OrderBy(identity => identity.SourceCreatedUtc)
@@ -161,7 +161,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Determines whether the contact has any non-selected identity dated before the LinkedIn connection day.
     /// </summary>
-    private static bool HasEarlierIdentity(ContactEntity contact, string linkedInIdentityId, DateTime connectionDayStartUtc) =>
+    internal static bool HasEarlierIdentity(ContactEntity contact, string linkedInIdentityId, DateTime connectionDayStartUtc) =>
         contact.Identities
             .Where(identity => identity.Id != linkedInIdentityId)
             .Select(identity => identity.SourceCreatedUtc?.Date)
@@ -170,7 +170,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Determines whether the contact already has an interaction dated before the LinkedIn connection day.
     /// </summary>
-    private static bool HasEarlierInteraction(IEnumerable<InteractionEntity> interactions, DateTime connectionDayStartUtc) =>
+    internal static bool HasEarlierInteraction(IEnumerable<InteractionEntity> interactions, DateTime connectionDayStartUtc) =>
         interactions
             .Select(ParseInteractionTimestamp)
             .Any(parsed => parsed is not null && parsed.Value < connectionDayStartUtc);
@@ -178,7 +178,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Determines whether the contact already has an interaction in the candidate window.
     /// </summary>
-    private static bool HasInteractionInWindow(IEnumerable<InteractionEntity> interactions, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
+    internal static bool HasInteractionInWindow(IEnumerable<InteractionEntity> interactions, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
         interactions
             .Select(ParseInteractionTimestamp)
             .Any(parsed => IsTimestampInWindow(parsed, windowStartUtc, windowEndExclusiveUtc));
@@ -186,7 +186,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Determines whether a participation is a provisional result from this worker.
     /// </summary>
-    private static bool IsInferredAttribution(ParticipationEntity participation, string linkedInIdentityId) =>
+    internal static bool IsInferredAttribution(ParticipationEntity participation, string linkedInIdentityId) =>
         participation.ContactIdentityId == linkedInIdentityId &&
         participation.SourceMethod == DataSourceMethod.Llm &&
         participation.SourceKind == DataSourceKind.LinkedInConnection;
@@ -194,7 +194,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Determines whether the parsed timestamp falls inside the candidate window.
     /// </summary>
-    private static bool IsTimestampInWindow(DateTime? timestamp, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
+    internal static bool IsTimestampInWindow(DateTime? timestamp, DateTime windowStartUtc, DateTime windowEndExclusiveUtc) =>
         timestamp is not null &&
         timestamp.Value >= windowStartUtc &&
         timestamp.Value < windowEndExclusiveUtc;
@@ -202,7 +202,7 @@ internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext,
     /// <summary>
     /// Parses the best available interaction timestamp into UTC.
     /// </summary>
-    private static DateTime? ParseInteractionTimestamp(InteractionEntity interaction) =>
+    internal static DateTime? ParseInteractionTimestamp(InteractionEntity interaction) =>
         interaction.StartedAtUtc ?? interaction.EndedAtUtc;
 
     /// <summary>

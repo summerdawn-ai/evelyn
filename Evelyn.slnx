@@ -13,4 +13,5 @@
   <Project Path="tests/Summerdawn.Evelyn.Database.Tests/Summerdawn.Evelyn.Database.Tests.csproj" />
   <Project Path="tests/Summerdawn.Evelyn.Tests/Summerdawn.Evelyn.Tests.csproj" />
   <Project Path="tests/Summerdawn.Evelyn.Server.Tests/Summerdawn.Evelyn.Server.Tests.csproj" />
+  <Project Path="tools/Summerdawn.Evelyn.AgentEvaluator/Summerdawn.Evelyn.AgentEvaluator.csproj" />
 </Solution>

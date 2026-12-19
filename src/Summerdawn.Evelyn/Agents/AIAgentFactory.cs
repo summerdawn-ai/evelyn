@@ -46,7 +46,7 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
     /// <summary>
     /// Dictionary of available system-message builders keyed by configured message name.
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, Func<IServiceProvider, CancellationToken, Task<ChatMessage>>> SystemMessageBuilders =
+    internal static readonly IReadOnlyDictionary<string, Func<IServiceProvider, CancellationToken, Task<ChatMessage>>> SystemMessageBuilders =
         new Dictionary<string, Func<IServiceProvider, CancellationToken, Task<ChatMessage>>>(StringComparer.OrdinalIgnoreCase)
         {
             ["federation_peers"] = FederationSystemMessageBuilder.BuildPeersMessageAsync,

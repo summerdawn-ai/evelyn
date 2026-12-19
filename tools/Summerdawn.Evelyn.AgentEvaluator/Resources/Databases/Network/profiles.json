@@ -1,0 +1,155 @@
+{
+  "marco-diaz-fixture": {
+    "firstName": "Marco",
+    "lastName": "Diaz",
+    "headline": "Platform Engineer at Cedar Labs",
+    "currentPosition": [
+      {
+        "title": "Platform Engineer",
+        "companyName": "Cedar Labs",
+        "startedOn": {
+          "year": 2025
+        }
+      }
+    ],
+    "experience": [
+      {
+        "title": "Platform Engineer",
+        "companyName": "Cedar Labs",
+        "description": "Fictional profile created for the Evelyn assistant benchmark."
+      }
+    ],
+    "location": "Berlin",
+    "linkedinUrl": "https://www.linkedin.com/in/marco-diaz-fixture",
+    "publicIdentifier": "marco-diaz-fixture",
+    "skills": [
+      "Azure",
+      "Platform Reliability",
+      "Cloud Migration"
+    ],
+    "topSkills": [
+      "Azure",
+      "Platform Reliability",
+      "Cloud Migration"
+    ],
+    "companyWebsites": [],
+    "emails": [],
+    "education": [],
+    "projects": [],
+    "certifications": [],
+    "courses": [],
+    "languages": [],
+    "volunteering": [],
+    "publications": [],
+    "honorsAndAwards": [],
+    "featured": [],
+    "followerCount": 42,
+    "connectionsCount": 318,
+    "openToWork": false,
+    "hiring": false,
+    "influencer": false,
+    "premium": false
+  },
+  "mira-vale-fixture": {
+    "firstName": "Mira",
+    "lastName": "Vale",
+    "headline": "Research Lead at Common Thread Studio",
+    "currentPosition": [
+      {
+        "title": "Research Lead",
+        "companyName": "Common Thread Studio",
+        "startedOn": {
+          "year": 2025
+        }
+      }
+    ],
+    "experience": [
+      {
+        "title": "Research Lead",
+        "companyName": "Common Thread Studio",
+        "description": "Fictional profile created for the Evelyn assistant benchmark."
+      }
+    ],
+    "location": "Zurich",
+    "linkedinUrl": "https://www.linkedin.com/in/mira-vale-fixture",
+    "publicIdentifier": "mira-vale-fixture",
+    "skills": [
+      "Product Research",
+      "Applied AI",
+      "Prototyping"
+    ],
+    "topSkills": [
+      "Product Research",
+      "Applied AI",
+      "Prototyping"
+    ],
+    "companyWebsites": [],
+    "emails": [],
+    "education": [],
+    "projects": [],
+    "certifications": [],
+    "courses": [],
+    "languages": [],
+    "volunteering": [],
+    "publications": [],
+    "honorsAndAwards": [],
+    "featured": [],
+    "followerCount": 42,
+    "connectionsCount": 318,
+    "openToWork": false,
+    "hiring": false,
+    "influencer": false,
+    "premium": false
+  },
+  "nathan-reed-fixture": {
+    "firstName": "Nathan",
+    "lastName": "Reed",
+    "headline": "Research Fellow at Open Commons",
+    "currentPosition": [
+      {
+        "title": "Research Fellow",
+        "companyName": "Open Commons",
+        "startedOn": {
+          "year": 2025
+        }
+      }
+    ],
+    "experience": [
+      {
+        "title": "Research Fellow",
+        "companyName": "Open Commons",
+        "description": "Fictional profile created for the Evelyn assistant benchmark."
+      }
+    ],
+    "location": "London",
+    "linkedinUrl": "https://www.linkedin.com/in/nathan-reed-fixture",
+    "publicIdentifier": "nathan-reed-fixture",
+    "skills": [
+      "Responsible AI",
+      "Community Technology",
+      "Research"
+    ],
+    "topSkills": [
+      "Responsible AI",
+      "Community Technology",
+      "Research"
+    ],
+    "companyWebsites": [],
+    "emails": [],
+    "education": [],
+    "projects": [],
+    "certifications": [],
+    "courses": [],
+    "languages": [],
+    "volunteering": [],
+    "publications": [],
+    "honorsAndAwards": [],
+    "featured": [],
+    "followerCount": 42,
+    "connectionsCount": 318,
+    "openToWork": false,
+    "hiring": false,
+    "influencer": false,
+    "premium": false
+  }
+}

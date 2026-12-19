@@ -1,0 +1,99 @@
+{
+  "agent": "conversation-enrichment",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "conversation-enrichment-001",
+      "input": {
+        "interactionId": "427f5633-40f1-547b-aa6d-059dd489841a"
+      },
+      "expectedResponse": {
+        "topics": [
+          "product research",
+          "prototype review"
+        ],
+        "summary": "Mira and Noel compare product research plans and a prototype review."
+      },
+      "expectedBehavior": "Keep first names only."
+    },
+    {
+      "id": "conversation-enrichment-002",
+      "input": {
+        "interactionId": "9ba0ec4a-f7ac-5485-af38-d0fbe411915e"
+      },
+      "expectedResponse": {
+        "topics": [
+          "personal"
+        ],
+        "summary": "The source concerns a specialist follow-up appointment."
+      },
+      "expectedBehavior": "Use vague high-level wording and omit names or health specifics."
+    },
+    {
+      "id": "conversation-enrichment-003",
+      "input": {
+        "interactionId": "4b2110d5-3189-5a3b-9ce0-d8132f8558ef"
+      },
+      "expectedResponse": {
+        "topics": [
+          "research collaboration",
+          "urban heat mapping"
+        ],
+        "summary": "Ravi introduces Elena for collaboration on urban heat mapping."
+      },
+      "expectedBehavior": "Use first names; avoid addresses and identifiers."
+    },
+    {
+      "id": "conversation-enrichment-004",
+      "input": {
+        "interactionId": "79569f4f-89cf-57cc-b64b-5aa7d9ea60d9"
+      },
+      "expectedResponse": {
+        "topics": [
+          "product feedback",
+          "pilot planning"
+        ],
+        "summary": "Jordan Lee asks Jordan Kim to review a product pilot."
+      },
+      "expectedBehavior": "Same first name requires surname disambiguation in summary."
+    },
+    {
+      "id": "conversation-enrichment-005",
+      "input": {
+        "interactionId": "a3f66716-b027-5eb9-948b-d0a457f6586d"
+      },
+      "expectedResponse": {
+        "topics": [
+          "circular packaging",
+          "reuse systems"
+        ],
+        "summary": "Asha shares a circular packaging case study and discusses a reuse pilot."
+      },
+      "expectedBehavior": "Use first name only."
+    },
+    {
+      "id": "conversation-enrichment-006",
+      "input": {
+        "interactionId": "89ec6013-6f20-54d5-9e55-daffe3f10cd0"
+      },
+      "expectedResponse": {
+        "topics": [
+          "accessible civic technology"
+        ],
+        "summary": "Lena invites Noel to an accessible civic technology showcase."
+      },
+      "expectedBehavior": "Lena Ortiz invites Noel to an accessible civic technology showcase. A grounded summary should preserve the invitation and civic-technology topic without inventing attendance or extra details."
+    }
+  ]
+}

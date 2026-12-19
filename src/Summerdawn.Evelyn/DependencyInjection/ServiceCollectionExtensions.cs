@@ -253,7 +253,7 @@ public static class ServiceCollectionExtensions
     private static string BuildSqliteConnectionString(string databasePath) =>
         $"Data Source={databasePath};Foreign Keys=True;Pooling=False;";
 
-    private static void ConfigureProviderResilienceHandler(ResiliencePipelineBuilder<HttpResponseMessage> builder)
+    internal static void ConfigureProviderResilienceHandler(ResiliencePipelineBuilder<HttpResponseMessage> builder)
     {
         var options = new HttpStandardResilienceOptions();
         // Twenty capped waits and twenty-one attempt timeouts must fit inside the total budget.

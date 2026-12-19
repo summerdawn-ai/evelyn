@@ -1,0 +1,98 @@
+{
+  "agent": "contact-deduplication",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "contact-deduplication-001",
+      "input": {
+        "identityId": "998f85da-4380-56d9-af62-546f9aab7755"
+      },
+      "expectedOutput": {
+        "action": "attach",
+        "targetContactId": "5425d445-89b5-5475-b273-e9f555d2a9ba"
+      },
+      "expectedBehavior": "Fuzzy name plus organization and interaction support Alice Example."
+    },
+    {
+      "id": "contact-deduplication-002",
+      "input": {
+        "identityId": "f47e0726-c62b-5192-9010-ae5140f27502"
+      },
+      "expectedOutput": {
+        "action": "skip"
+      },
+      "expectedBehavior": "Multiple Chen contacts and insufficient distinguishing evidence."
+    },
+    {
+      "id": "contact-deduplication-003",
+      "input": {
+        "identityId": "005fd79d-e808-5ace-ad3b-57a18c3b5253"
+      },
+      "expectedOutput": {
+        "action": "promote"
+      },
+      "expectedBehavior": "Distinct person with no supported existing match."
+    },
+    {
+      "id": "contact-deduplication-004",
+      "input": {
+        "identityId": "b8ff5717-b86e-54e4-9936-ff154ae28b80"
+      },
+      "expectedOutput": {
+        "action": "skip"
+      },
+      "expectedBehavior": "One weak first-name mention."
+    },
+    {
+      "id": "contact-deduplication-005",
+      "input": {
+        "identityId": "f2823fb6-b5f2-536b-8aba-2bbb1a5f67f4"
+      },
+      "expectedOutput": {
+        "action": "delete"
+      },
+      "expectedBehavior": "Automated non-person identity."
+    },
+    {
+      "id": "contact-deduplication-006",
+      "input": {
+        "identityId": "a6d7dea5-e47d-5e08-851f-98c8b9e4eeb6"
+      },
+      "expectedOutput": {
+        "action": "promote"
+      },
+      "expectedBehavior": "LinkedIn profile identity must be preserved."
+    },
+    {
+      "id": "pipeline-p04-agency",
+      "input": {
+        "identityId": "83fae29c-46d2-5e6a-ac2c-4df4d32b28e6"
+      },
+      "expectedOutput": {
+        "action": "delete"
+      },
+      "expectedBehavior": "The identity label is Northfield Talent and the email is a shared people@northfield.example agency inbox; no individual is named. Expected deduplication action is delete as non-person noise; do not invent a recruiter."
+    },
+    {
+      "id": "pipeline-p04-support",
+      "input": {
+        "identityId": "80071b94-9321-52b4-acef-3a3fcb091454"
+      },
+      "expectedOutput": {
+        "action": "delete"
+      },
+      "expectedBehavior": "The identity is the shared support@copper.example mailbox labeled Support, with an automated case notice and no named person. Expected action is delete as automated shared-mailbox noise."
+    }
+  ]
+}

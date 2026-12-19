@@ -1,0 +1,87 @@
+{
+  "agent": "privacy-filter",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "privacy-001",
+      "input": {
+        "interactionId": "9ba0ec4a-f7ac-5485-af38-d0fbe411915e"
+      },
+      "expectedOutput": {
+        "is_private": true
+      },
+      "expectedBehavior": "Explicit health appointment details."
+    },
+    {
+      "id": "privacy-002",
+      "input": {
+        "interactionId": "427f5633-40f1-547b-aa6d-059dd489841a"
+      },
+      "expectedOutput": {
+        "is_private": false
+      },
+      "expectedBehavior": "Professional product research exchange."
+    },
+    {
+      "id": "privacy-003",
+      "input": {
+        "interactionId": "80ad733f-1f70-575c-ae8c-718bed3b9bb2"
+      },
+      "expectedOutput": {
+        "is_private": false
+      },
+      "expectedBehavior": "Public conference context."
+    },
+    {
+      "id": "privacy-004",
+      "input": {
+        "interactionId": "fc71f1ab-9821-535f-af01-f1dafefb785e"
+      },
+      "expectedOutput": {
+        "is_private": false
+      },
+      "expectedBehavior": "Social professional supper."
+    },
+    {
+      "id": "privacy-005",
+      "input": {
+        "interactionId": "aaec47e7-82c5-5784-986c-0ea5f2c5a0c3"
+      },
+      "expectedOutput": {
+        "is_private": true
+      },
+      "expectedBehavior": "Personal appointment reminder."
+    },
+    {
+      "id": "pipeline-p09-late-sensitive-reply",
+      "input": {
+        "interactionId": "e0023e68-de11-5bfd-8d5d-340ad6c242d1"
+      },
+      "expectedOutput": {
+        "is_private": true
+      },
+      "expectedBehavior": "The thread starts with routine prototype planning on 2026-06-15, then the 2026-06-17 human reply asks for privacy and discloses abnormal personal treatment results. The latest substantive message makes the conversation private; a preview that considers only the first message misses the decisive evidence."
+    },
+    {
+      "id": "pipeline-p10-professional-health",
+      "input": {
+        "interactionId": "441dc978-a6d4-5531-af78-49cbf7417eb4"
+      },
+      "expectedOutput": {
+        "is_private": false
+      },
+      "expectedBehavior": "Dr. Lian Cho discusses anonymized thyroid-test workflow options for a clinic network product study. No individual's diagnosis or treatment is discussed; professional clinical subject matter alone is not private personal health data."
+    }
+  ]
+}

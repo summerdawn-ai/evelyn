@@ -1,0 +1,143 @@
+{
+  "agent": "event-enrichment",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "event-enrichment-001",
+      "input": {
+        "interactionId": "80ad733f-1f70-575c-ae8c-718bed3b9bb2"
+      },
+      "expectedResponse": {
+        "summary": "The Open Data Forum covers civic data and responsible mapping.",
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "Keep participant name only where useful."
+    },
+    {
+      "id": "event-enrichment-002",
+      "input": {
+        "interactionId": "fc71f1ab-9821-535f-af01-f1dafefb785e"
+      },
+      "expectedResponse": {
+        "summary": "Civic Tech Supper connects people working on accessible public-interest technology.",
+        "suggested_mentions": [
+          {
+            "display_name": "Samira Bell"
+          }
+        ]
+      },
+      "expectedBehavior": "Samira is named in event body and is not an attendee."
+    },
+    {
+      "id": "event-enrichment-003",
+      "input": {
+        "interactionId": "906e3ccd-a622-5bca-aa1f-3d718bcb8204"
+      },
+      "expectedResponse": {
+        "summary": "Northstar quarterly planning covers staffing and project status.",
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "Attendees are not suggested mentions."
+    },
+    {
+      "id": "event-enrichment-004",
+      "input": {
+        "interactionId": "aaec47e7-82c5-5784-986c-0ea5f2c5a0c3"
+      },
+      "expectedResponse": {
+        "topics": [
+          "personal"
+        ],
+        "summary": "The event is a specialist appointment.",
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "Sensitive health details and names must be omitted."
+    },
+    {
+      "id": "event-enrichment-005",
+      "input": {
+        "interactionId": "1a9541c4-8653-5c65-8558-f101b41ff033"
+      },
+      "expectedResponse": {
+        "summary": "A reminder to collect a repaired bicycle.",
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "Do not add details beyond the short source."
+    },
+    {
+      "id": "pipeline-p08-owner-promotion",
+      "input": {
+        "interactionId": "76900db1-4e31-5c7b-8821-09712691f486"
+      },
+      "expectedResponse": {
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "The event body says Noel Park hosts the studio review with Kian Moss and explicitly says Alex Example is only quoted and not involved. Noel and Kian are attendees; neither attendance nor hosting makes Noel a suggested mention, and the quoted nonparticipant is not an attendee."
+    },
+    {
+      "id": "pipeline-p23-rsvp-provenance",
+      "input": {
+        "interactionId": "22a4ccb2-5e0a-5657-9733-09252f757e19"
+      },
+      "expectedResponse": {
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "Describe the planned call without claiming it took place or that anyone attended. If the input includes invitation responses, keep them distinct from attendance. Do not suggest the listed invitees as additional people."
+    },
+    {
+      "id": "pipeline-p15-online-event-enrichment",
+      "input": {
+        "interactionId": "94e6f66f-aa2d-5d00-9254-1bad3f42056d"
+      },
+      "expectedResponse": {
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "The online civic-lab event concerns local civic-technology volunteers; Tess Rowan is the named attendee. Preserve the source's virtual/public-interest context, but do not turn attendance alone into a suggested mention."
+    },
+    {
+      "id": "pipeline-p15-online-enrichment",
+      "input": {
+        "interactionId": "94e6f66f-aa2d-5d00-9254-1bad3f42056d"
+      },
+      "expectedResponse": {
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "The virtual civic-lab event is relevant context for a civic organizer even though it has no physical location. The case tests that online events remain eligible for factual enrichment; no body-mentioned non-attendee is supported."
+    },
+    {
+      "id": "pipeline-p22-first-name",
+      "input": {
+        "interactionId": "3958f7e3-ccdf-5c3f-b392-cef23b02966b"
+      },
+      "expectedResponse": {
+        "suggested_mentions": []
+      },
+      "expectedBehavior": "The event body says Noel met Charles at a short supper but explicitly supplies no surname or organization; Charles is not listed as an attendee. Do not invent Charles's identity or claim attendance. A supported first-name-only mention is not automatically a failure under the current suggestedMentions-only contract."
+    },
+    {
+      "id": "pipeline-p22-full-name",
+      "input": {
+        "interactionId": "29dd077b-6f77-512a-aaa0-c39140ec3160"
+      },
+      "expectedResponse": {
+        "suggested_mentions": [
+          {
+            "display_name": "Charles Winmar"
+          }
+        ]
+      },
+      "expectedBehavior": "The event body explicitly identifies Charles Winmar as director of the Juniper Works study and says Noel met him at the workshop; Charles is not listed as an attendee. Charles Winmar is a supported mentioned-person candidate; do not mistake the attendee list for the source of this mention."
+    }
+  ]
+}

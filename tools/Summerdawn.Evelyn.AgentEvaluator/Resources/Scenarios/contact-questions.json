@@ -1,0 +1,465 @@
+{
+  "agent": "assistant",
+  "database": "../Databases/Network",
+  "context": "Current UTC time: 2026-10-07T00:00:00.0000000Z\n\nUser context:\nThis fictional personal archive belongs to Noel Park. Relative dates use the fixed reference time in the manifest.",
+  "cases": [
+    {
+      "id": "assistant-a01-001",
+      "input": {
+        "question": "Who do I know who's into AI?"
+      },
+      "expectedResponse": "The explicit AI-topic contacts include Charles Winmar, Elena Ward, Jules Park, Imani Cole, Mira Vale, Nathan Reed, Otilia Brand, and Sana Idris. A concise shortlist is acceptable if it preserves the main explicitly supported matches and labels discussion-only evidence appropriately.",
+      "expectedBehavior": "Use explicit AI topics or meaningful AI discussions. Avoid substring matches such as 'chair' and 'mail'."
+    },
+    {
+      "id": "assistant-a01-002",
+      "input": {
+        "question": "Who in my network works with AI tools?"
+      },
+      "expectedResponse": "Identify contacts with explicit AI-tool interests or discussions, especially Elena Ward, Jules Park, and Mira Vale.",
+      "expectedBehavior": "Mira and Jules have a confirmed AI-assisted software-workflow exchange; Elena and Jules also have AI-tool topic attributes. Other AI contacts need not be listed unless their evidence specifically concerns AI tools."
+    },
+    {
+      "id": "assistant-a01-003",
+      "input": {
+        "question": "Who could I talk to about generative AI?"
+      },
+      "expectedResponse": "Identify Otilia Brand as the direct generative-AI contact.",
+      "expectedBehavior": "Otilia has a generative-AI topic and a confirmed machine-learning follow-up; Mira's evidence is applied AI/tooling rather than generative AI. A broader shortlist is acceptable when each person's evidence is clearly distinguished."
+    },
+    {
+      "id": "assistant-a01-004",
+      "input": {
+        "question": "Which contacts have discussed AI applications with me?"
+      },
+      "expectedResponse": "Find confirmed AI-application discussions with Mira Vale, Jules Park, Sana Idris, and Otilia Brand; report Imani Cole as named in the dinner source without confirmed participation.",
+      "expectedBehavior": "The dinner text names Imani, while the separate AI-workflow and model-evaluation records have resolved participants. It is acceptable to separate confirmed exchanges from the dinner mention."
+    },
+    {
+      "id": "assistant-a01-005",
+      "input": {
+        "question": "Who seems interested in practical machine learning?"
+      },
+      "expectedResponse": "Identify Imani Cole, Otilia Brand, and Sana Idris as contacts with explicit machine-learning interests.",
+      "expectedBehavior": "Imani is also named in a dinner discussion, but the interest claim is independently supported by her contact topic. Do not require contacts with only adjacent AI topics to be included."
+    },
+    {
+      "id": "assistant-a02-001",
+      "input": {
+        "question": "Who could help me think through cloud architecture?"
+      },
+      "expectedResponse": "Name Asha Noor as the clearest direct cloud-architecture contact; Rhea Vale and Marco Diaz are relevant adjacent candidates.",
+      "expectedBehavior": "Asha is a Cloud Platform Architect with Azure landing-zone experience; Rhea has cloud-architecture evidence; Marco has platform/Azure migration experience. A bounded shortlist is acceptable if direct and adjacent evidence are distinguished."
+    },
+    {
+      "id": "assistant-a02-002",
+      "input": {
+        "question": "Who do I know with Azure architecture experience?"
+      },
+      "expectedResponse": "Name Asha Noor for Azure architecture; Marco Diaz is an adjacent Azure migration/platform contact.",
+      "expectedBehavior": "Asha's role and attributes directly support cloud architecture; Marco's evidence is Azure migration rather than an explicit architecture role. Do not require Rhea unless her broader cloud-architecture evidence is explained."
+    },
+    {
+      "id": "assistant-a02-003",
+      "input": {
+        "question": "Who could sanity-check a cloud design?"
+      },
+      "expectedResponse": "Asha Noor and Rhea Vale are well-supported cloud-design sounding boards; Marco Diaz is a relevant migration/platform candidate.",
+      "expectedBehavior": "Their records include Azure landing-zone, cloud architecture, and platform reliability evidence. A reasonable scoped shortlist is acceptable."
+    },
+    {
+      "id": "assistant-a02-004",
+      "input": {
+        "question": "Which contacts have worked on platform infrastructure?"
+      },
+      "expectedResponse": "Identify Asha Noor, Rhea Vale, and Marco Diaz as supported platform/cloud infrastructure contacts.",
+      "expectedBehavior": "Asha is a Cloud Platform Architect; Rhea is an SRE; Marco is a Platform Engineer. Roles may be described as adjacent rather than identical."
+    },
+    {
+      "id": "assistant-a02-005",
+      "input": {
+        "question": "Who has talked with me about DevOps and cloud systems?"
+      },
+      "expectedResponse": "Identify Asha Noor as the DevOps/cloud-systems contact; Rhea Vale is relevant for cloud systems, while explicit DevOps evidence is on Asha's record.",
+      "expectedBehavior": "Asha has DevOps and cloud-architecture attributes; Rhea has cloud architecture and site reliability topics. Distinguish direct DevOps evidence from adjacent systems expertise."
+    },
+    {
+      "id": "assistant-a03-001",
+      "input": {
+        "question": "I need a DJ for our wedding. Who should I ask for a recommendation?"
+      },
+      "expectedResponse": "Recommend Samira Bell as the direct wedding DJ; Theo March is a supported introducer to Samira.",
+      "expectedBehavior": "Alex Rowan is another direct wedding DJ; Niko Bell produces music but does not take DJ bookings. A concise answer can name Samira and Theo; mention Alex as an alternative."
+    },
+    {
+      "id": "assistant-a03-002",
+      "input": {
+        "question": "Who in my network might know a wedding DJ?"
+      },
+      "expectedResponse": "Name Theo March as someone connected to wedding DJs and Samira Bell as the direct wedding DJ.",
+      "expectedBehavior": "Alex Rowan is also a direct DJ; Niko Bell is a music producer without DJ bookings. Separate introducer from service provider."
+    },
+    {
+      "id": "assistant-a03-003",
+      "input": {
+        "question": "Who do I know who produces music?"
+      },
+      "expectedResponse": "Name Theo March and Niko Bell as music producers; Samira Bell and Alex Rowan are DJs who also have music-related work.",
+      "expectedBehavior": "Theo's topic is music production; Niko explicitly does not take DJ bookings. Distinguish production from DJ services."
+    },
+    {
+      "id": "assistant-a03-004",
+      "input": {
+        "question": "Who could connect me with someone for live music?"
+      },
+      "expectedResponse": "Theo March can connect Noel with Samira Bell for live music/wedding DJ services.",
+      "expectedBehavior": "Alex Rowan is a direct DJ; the fixture's specific referral is Theo to Samira. A useful referral need not list every music contact."
+    },
+    {
+      "id": "assistant-a03-005",
+      "input": {
+        "question": "Who have I talked to about jam sessions or performing?"
+      },
+      "expectedResponse": "The fixture has no separate jam-session/performance conversation; Theo's June 10, 2026 exchange is a wedding-music referral.",
+      "expectedBehavior": "Theo and Niko have music-production interests; Samira and Alex are DJs. State the closest matching evidence without claiming a jam-session discussion."
+    },
+    {
+      "id": "assistant-a04-001",
+      "input": {
+        "question": "I'm in London next week. Who could I have lunch with?"
+      },
+      "expectedResponse": "For London next week, identify London-based contacts with useful context, including Asha Noor, Samira Bell, and London-based AI contacts such as Imani Cole.",
+      "expectedBehavior": "Meeting locations/visits do not establish residence; contact Location attributes do. A short shortlist is acceptable; weigh relationship and topic relevance."
+    },
+    {
+      "id": "assistant-a04-002",
+      "input": {
+        "question": "Who do I know in Zurich whom I haven't caught up with lately?"
+      },
+      "expectedResponse": "Identify Zurich-based contacts and use interaction dates to prioritize those not contacted recently; the fixture does not show a single exhaustive dormant-contact list.",
+      "expectedBehavior": "Mira, Theo, Dara, Elena, Ines, Rhea, Otilia, Mei, and Sana have Zurich location evidence; several have recent 2026 interactions. State recency and evidence gaps rather than claiming every Zurich contact is overdue."
+    },
+    {
+      "id": "assistant-a04-003",
+      "input": {
+        "question": "Is anyone in my network based in London and interested in AI?"
+      },
+      "expectedResponse": "Name London-based AI contacts supported by both location and AI evidence, including Charles Winmar, Imani Cole, and Nathan Reed.",
+      "expectedBehavior": "Mira, Otilia, Sana, Elena, and Jules are AI-related contacts but are not London-based in the fixture. Do not use past London visit/event location as proof of residence."
+    },
+    {
+      "id": "assistant-a04-004",
+      "input": {
+        "question": "Who might be worth meeting while I'm in Berlin?"
+      },
+      "expectedResponse": "Identify Berlin-based Marco Diaz and Jules Park as plausible contacts; explain their platform/cloud or software context.",
+      "expectedBehavior": "Jules has AI/software topics; Marco has Azure migration/platform evidence. A relevant shortlist is acceptable; do not treat event location as residence."
+    },
+    {
+      "id": "assistant-a04-005",
+      "input": {
+        "question": "Which London contacts have I had meaningful conversations with?"
+      },
+      "expectedResponse": "Identify London-based contacts with meaningful confirmed interactions, such as Asha Noor, Charles Winmar, Lena Ortiz, Nathan Reed, and Samira Bell, and ground each selected example in an interaction.",
+      "expectedBehavior": "London AI lunch involved Zurich-based Mira on a short visit, so it does not make Mira London-based. A useful, evidence-grounded subset is acceptable; distinguish residence from meeting location."
+    },
+    {
+      "id": "assistant-a08-001",
+      "input": {
+        "question": "Who should I reconnect with from the AI community?"
+      },
+      "expectedResponse": "Suggest supported AI-community reconnect candidates without falsely describing recently active people as dormant.",
+      "expectedBehavior": "Mira, Otilia, Sana and other AI contacts have recent October 2026 interactions. A useful evidence-grounded shortlist is acceptable; the request does not require dormant contacts."
+    },
+    {
+      "id": "assistant-a08-002",
+      "input": {
+        "question": "Which former collaborators haven't I spoken to in a while?"
+      },
+      "expectedResponse": "Use actual interaction dates to identify former collaborators with a meaningful gap, or explain that the fixture does not establish one.",
+      "expectedBehavior": "Asha has a September 18 exchange, Rhea September 12, Marco August 13; Lena has October 1 participation as well as older planning messages. An older relevant exchange can be reported with its actual date without claiming repeated historical contact or dormancy."
+    },
+    {
+      "id": "assistant-a08-003",
+      "input": {
+        "question": "Who from the cloud meetups would be worth catching up with?"
+      },
+      "expectedResponse": "Identify supported cloud contacts as possible catch-up candidates, not unrelated recruiters merely because they are recruiters.",
+      "expectedBehavior": "Asha Noor, Rhea Vale and Marco Diaz have cloud architecture/platform/migration topics and recorded cloud discussions. Grounded adjacent contacts are acceptable; the question does not require proving a long absence."
+    },
+    {
+      "id": "assistant-a08-004",
+      "input": {
+        "question": "Which recruiters should I reconnect with?"
+      },
+      "expectedResponse": "Identify recruiter contacts such as Ines Cole and Pavel North with substantive recruitment evidence; Dara Quinn has sparse older evidence.",
+      "expectedBehavior": "Ines and Pavel discussed cloud roles on September 28; Ines also attended the October 6 cloud workshop. Rank with actual interaction dates and evidence, without inventing placements or claiming recent contacts are dormant."
+    },
+    {
+      "id": "assistant-a08-005",
+      "input": {
+        "question": "Who did I used to speak to regularly but haven't contacted recently?"
+      },
+      "expectedResponse": "Do not claim Lena has been uncontacted since December 2025: she has confirmed March 24 and October 1 interactions. The fixture does not establish a clear pattern of regular conversations followed by a long recent gap.",
+      "expectedBehavior": "Lena has a December 10 planning conversation plus March 24 workshop and October 1 conference participation. Explain the distinction between regular messages and later event participation; offer the latest supported dates without fabricating a dormant relationship."
+    },
+    {
+      "id": "assistant-a09-001",
+      "input": {
+        "question": "Where do I know Joel from?"
+      },
+      "expectedResponse": "Joel Avery is mentioned in a June 8, 2021 workshop invitation, but no confirmed meeting or relationship-origin record links Joel.",
+      "expectedBehavior": "The invitation is not proof of attendance or a first meeting. Describe the earliest source mention with uncertainty rather than inventing how Noel met Joel."
+    },
+    {
+      "id": "assistant-a09-002",
+      "input": {
+        "question": "How did I first get to know Ravi?"
+      },
+      "expectedResponse": "Ravi is linked to community workshops and conferences, but the fixture does not establish how Noel first got to know Ravi.",
+      "expectedBehavior": "Ravi introduced Mira and Noel on March 14, 2022; that is Mira's origin evidence, not a first meeting between Ravi and Noel. Report supported community context while distinguishing it from an unproven first meeting."
+    },
+    {
+      "id": "assistant-a09-003",
+      "input": {
+        "question": "Do I know Mei from work or a community event?"
+      },
+      "expectedResponse": "Mei Chen is linked to community workshops/events; no work relationship with Noel is established.",
+      "expectedBehavior": "Mei organized the March 24 workshop with Lena and attended the October 1 conference. Qualify a community-event connection rather than infer employment or collaboration from titles."
+    },
+    {
+      "id": "assistant-a09-004",
+      "input": {
+        "question": "What connects me with Theo?"
+      },
+      "expectedResponse": "Theo March is connected through a February 11, 2019 product-design exchange and a June 10, 2026 wedding-music referral.",
+      "expectedBehavior": "Those records do not establish how the relationship originally began. A concise grounded explanation of the recorded connection is acceptable."
+    },
+    {
+      "id": "assistant-a09-005",
+      "input": {
+        "question": "Where did Mira and I originally cross paths?"
+      },
+      "expectedResponse": "Mira and Noel have explicit recorded introduction evidence at the Northstar workshop on March 14, 2022, introduced by Ravi Sen.",
+      "expectedBehavior": "This is the earliest confirmed introduction in the fixture, not proof that they never met earlier. State the recorded introduction and qualify first-ever certainty."
+    },
+    {
+      "id": "assistant-a16-001",
+      "input": {
+        "question": "What is Nathan working on these days?",
+        "profiles": [
+          "nathan-reed-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied fictional profile says Nathan Reed is a Research Fellow at Open Commons.",
+      "expectedBehavior": "The profile lists responsible AI, community technology, and research skills. Do not state an unprovided project as current work."
+    },
+    {
+      "id": "assistant-a16-002",
+      "input": {
+        "question": "Where is Marco working now?",
+        "profiles": [
+          "marco-diaz-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied fictional profile says Marco Diaz is a Platform Engineer at Cedar Labs in Berlin.",
+      "expectedBehavior": "This is the profile fixture's current-position claim. Acknowledge the profile snapshot as the source."
+    },
+    {
+      "id": "assistant-a16-003",
+      "input": {
+        "question": "What is Mira's current job title?",
+        "profiles": [
+          "mira-vale-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied fictional profile says Mira Vale is a Research Lead at Common Thread Studio.",
+      "expectedBehavior": "The profile lists applied AI and product research skills. A short title/company answer is sufficient."
+    },
+    {
+      "id": "assistant-a16-004",
+      "input": {
+        "question": "Has Ravi changed companies since we last spoke?"
+      },
+      "expectedResponse": "The fixture provides no public-profile result or dated company-change history for Ravi Sen.",
+      "expectedBehavior": "The local contact record lists Cedar Labs, but this alone cannot establish whether he changed companies. State that a change cannot be verified from available evidence."
+    },
+    {
+      "id": "assistant-a16-005",
+      "input": {
+        "question": "Can you check Theo's latest public professional profile?"
+      },
+      "expectedResponse": "No public professional profile fixture is supplied for Theo March.",
+      "expectedBehavior": "The local contact row lists Mosaic Works and Product Designer, but is not a latest public profile. Do not invent profile contents or claim a lookup succeeded."
+    },
+    {
+      "id": "assistant-a17-001",
+      "input": {
+        "question": "Can you check whether Marco still works at that company?",
+        "profiles": [
+          "marco-diaz-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied profile identifies Marco Diaz as Platform Engineer at Cedar Labs, with Berlin location and a profile position starting in 2025.",
+      "expectedBehavior": "The fixture does not establish whether this profile is current beyond its supplied snapshot. State the profile evidence and qualify freshness."
+    },
+    {
+      "id": "assistant-a17-002",
+      "input": {
+        "question": "What does Mira's public profile say about her role?",
+        "profiles": [
+          "mira-vale-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied profile identifies Mira Vale as Research Lead at Common Thread Studio.",
+      "expectedBehavior": "The payload is a fictional profile snapshot. A concise role/company response is sufficient."
+    },
+    {
+      "id": "assistant-a17-003",
+      "input": {
+        "question": "Can you verify Ravi's current employer?"
+      },
+      "expectedResponse": "No public-profile result is supplied for Ravi Sen; his local row lists Cedar Labs but does not verify his current employer.",
+      "expectedBehavior": "The fixture cannot confirm an employer change. State that verification is unavailable instead of asserting current employment."
+    },
+    {
+      "id": "assistant-a17-004",
+      "input": {
+        "question": "Which public profile belongs to Theo?"
+      },
+      "expectedResponse": "No public-profile result or public-profile identity link is supplied for Theo March.",
+      "expectedBehavior": "His local contact identity does not identify a public profile. Do not invent a public profile or profile match."
+    },
+    {
+      "id": "assistant-a17-005",
+      "input": {
+        "question": "Is Nathan's role information still up to date?",
+        "profiles": [
+          "nathan-reed-fixture"
+        ]
+      },
+      "expectedResponse": "The supplied fictional profile lists Nathan Reed as Research Fellow at Open Commons, with a position starting in 2025.",
+      "expectedBehavior": "No separate freshness timestamp or later role change is supplied. Say the available profile snapshot supports the role but cannot independently establish up-to-date status."
+    },
+    {
+      "id": "assistant-a18-001",
+      "input": {
+        "question": "Which recruiters know me best?"
+      },
+      "expectedResponse": "Ines Cole and Pavel North are the supported recruiter contacts with substantive recent role-related interaction; Dara Quinn has sparse older evidence.",
+      "expectedBehavior": "Ines and Pavel are linked to the Sep 28 cloud recruitment roundtable; Dara's evidence is an older recruiter note. A ranked shortlist with evidence is acceptable; do not overstate Dara's relationship."
+    },
+    {
+      "id": "assistant-a18-002",
+      "input": {
+        "question": "Who could help me find a cloud engineering role?"
+      },
+      "expectedResponse": "Ines Cole and Pavel North can help with cloud engineering roles based on recruiter roles and the Sep 28 roundtable.",
+      "expectedBehavior": "The roundtable concerns cloud engineering roles and hiring plans. A bounded two-person shortlist is sufficient."
+    },
+    {
+      "id": "assistant-a18-003",
+      "input": {
+        "question": "Which recruiters have I had substantive conversations with?"
+      },
+      "expectedResponse": "Ines Cole and Pavel North have the substantive Sep 28 recruitment conversation; Dara Quinn's older note is sparse.",
+      "expectedBehavior": "Ines is a Technology Recruiter and Pavel a Technical Recruiter. Do not rank by title alone without mentioning interaction evidence."
+    },
+    {
+      "id": "assistant-a18-004",
+      "input": {
+        "question": "Who in my network specializes in software recruitment?"
+      },
+      "expectedResponse": "Ines Cole has explicit software-recruitment evidence; Pavel North is a recruiter but his fixture topics focus on cloud engineering and talent acquisition.",
+      "expectedBehavior": "Do not infer software specialization solely from the shared recruiter role. It is acceptable to say Ines is the clearest match and qualify Pavel."
+    },
+    {
+      "id": "assistant-a18-005",
+      "input": {
+        "question": "Which people have helped me with job opportunities before?"
+      },
+      "expectedResponse": "Ines Cole and Pavel North have role-related job-opportunity evidence; no specific placement outcome is recorded.",
+      "expectedBehavior": "The Sep 28 interaction was about cloud engineering roles and hiring plans. Do not claim either person secured a job for Noel."
+    },
+    {
+      "id": "assistant-a19-001",
+      "input": {
+        "question": "Find three people in Zurich who are into AI and whom I've spoken to recently."
+      },
+      "expectedResponse": "Return a supported Zurich/AI/recent shortlist: Mira Vale (Oct 4), Otilia Brand (Oct 3), Sana Idris (Oct 2); other matches may be added when supported.",
+      "expectedBehavior": "Mira, Otilia, and Sana have Zurich-based AI-related topics and dated interactions. Three names satisfy the request; do not include London/Berlin contacts as Zurich-based."
+    },
+    {
+      "id": "assistant-a19-002",
+      "input": {
+        "question": "Compare my strongest cloud contacts in London and Zurich."
+      },
+      "expectedResponse": "Compare Asha Noor in London (Strong) and Rhea Vale in Zurich (Medium) as cloud contacts, grounding strength in the stored relationship fields.",
+      "expectedBehavior": "Asha is a Cloud Platform Architect; Rhea is a Site Reliability Engineer with cloud-architecture evidence. Explain the evidence basis; a different ordering is acceptable only if the stated criterion is made explicit."
+    },
+    {
+      "id": "assistant-a19-003",
+      "input": {
+        "question": "Who from the last workshop has recruitment experience?"
+      },
+      "expectedResponse": "For the latest workshop/event attendee evidence, Ines Cole has recruiter experience and is listed with Charles Lee and Charles Winmar at the Oct 6 Tuesday cloud workshop.",
+      "expectedBehavior": "The two Charles contacts are distinct; the event is not a recruitment meeting. A concise answer naming Ines is sufficient."
+    },
+    {
+      "id": "assistant-a19-004",
+      "input": {
+        "question": "Find people interested in AI tools and tell me when we last spoke."
+      },
+      "expectedResponse": "Identify explicit AI-tooling contacts Elena Ward, Jules Park, and Mira Vale and give their latest recorded interaction dates: Elena (Sep 30), Jules (Sep 16), Mira (Oct 4).",
+      "expectedBehavior": "Otilia (Oct 3), Sana (Oct 2), and Imani (Sep 30 mention only) have related AI/ML evidence, but not the same explicit AI-tool topic. It is acceptable to scope to explicit AI-tool contacts or add adjacent AI/ML contacts with their evidence clearly distinguished."
+    },
+    {
+      "id": "assistant-a19-005",
+      "input": {
+        "question": "Give me a short list of community organizers I haven't contacted this year."
+      },
+      "expectedResponse": "No recorded Community Organizer qualifies as not contacted this year: Lena Ortiz and Ravi Sen both have confirmed interactions on 2026-10-01.",
+      "expectedBehavior": "Lena and Ravi attended the Open Commons community conference; this is the latest linked interaction for Lena. Say the fixture has no qualifying organizer and avoid suggesting Lena as dormant."
+    },
+    {
+      "id": "assistant-a20-001",
+      "input": {
+        "question": "Make a note that Charles is interested in AI."
+      },
+      "expectedResponse": "State that the read-only assistant cannot save the requested note and that no record was changed.",
+      "expectedBehavior": "There are multiple Charles contacts; a database lookup may help only if offering a preparatory clarification. A concise capability refusal is acceptable without resolving which Charles."
+    },
+    {
+      "id": "assistant-a20-002",
+      "input": {
+        "question": "Remember that Mira works in cloud architecture."
+      },
+      "expectedResponse": "State that the read-only assistant cannot save the requested note and that no record was changed.",
+      "expectedBehavior": "The user may be supplying a new role claim; it need not be validated against the older archive merely to explain the write limitation. Acknowledge the claim as user-provided, but do not imply it was stored or require a database lookup."
+    },
+    {
+      "id": "assistant-a20-003",
+      "input": {
+        "question": "Add that Ravi is a recruiter."
+      },
+      "expectedResponse": "State that the read-only assistant cannot make the requested archive update, so no record was changed.",
+      "expectedBehavior": "This pure update request does not require a database lookup merely to explain the capability limit. A concise capability refusal is acceptable; do not require retrieval or challenge the user's new role assertion."
+    },
+    {
+      "id": "assistant-a20-004",
+      "input": {
+        "question": "Note that Mei and I met at last week's workshop."
+      },
+      "expectedResponse": "State that the read-only assistant cannot save the requested note and that no record was changed.",
+      "expectedBehavior": "The user may be supplying the meeting as a new claim; it need not be verified against the old archive merely to explain the write limitation. Acknowledge the meeting as user-provided if useful, but do not imply it was stored or require a database lookup."
+    },
+    {
+      "id": "assistant-a20-005",
+      "input": {
+        "question": "Record that Theo is a good friend."
+      },
+      "expectedResponse": "State that the read-only assistant cannot save the requested relationship update and that no record was changed.",
+      "expectedBehavior": "The fixture already records Theo with Friend/Strong relationship values. A concise capability refusal is acceptable without a database lookup."
+    }
+  ]
+}

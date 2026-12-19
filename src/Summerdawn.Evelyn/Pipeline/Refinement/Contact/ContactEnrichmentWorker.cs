@@ -65,7 +65,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     /// <summary>
     /// Loads the raw source records that feed one contact-enrichment prompt.
     /// </summary>
-    private async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
+    internal static async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
         // Resolve the raw-source keys from derived identities before loading source records.
         string? microsoftContactId = GetIdentityValue(contact, ContactIdentityType.MicrosoftContactId);
@@ -80,7 +80,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     /// <summary>
     /// Determines whether the contact has enough raw or public source material to justify an LLM pass.
     /// </summary>
-    private static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
+    internal static bool HasContactSourceMaterial(ContactEnrichmentContext context) =>
         context.RawMicrosoftContact is not null ||
         context.RawLinkedInConnection is not null ||
         context.Contact.Identities.Any(identity =>

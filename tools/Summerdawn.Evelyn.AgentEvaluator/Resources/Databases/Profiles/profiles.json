@@ -1,0 +1,30 @@
+{
+  "p28-caleb-mismatch": {
+    "id": "fixture-p28-caleb-mismatch",
+    "publicIdentifier": "p28-caleb-fixture",
+    "linkedinUrl": "https://www.linkedin.com/in/p28-caleb-fixture",
+    "firstName": "Morgan",
+    "lastName": "Vale",
+    "emails": [],
+    "headline": "Chief Executive at Mercury Industries",
+    "location": {
+      "linkedinText": "Southport, Exampleland",
+      "countryCode": "EX"
+    },
+    "about": "Fictional public profile for Morgan Vale, a manufacturing executive. This page is explicitly unrelated to Caleb North.",
+    "currentPosition": [
+      {
+        "position": "Chief Executive",
+        "companyName": "Mercury Industries",
+        "description": "Leads fictional manufacturing operations."
+      }
+    ],
+    "skills": [
+      {
+        "name": "Manufacturing operations"
+      }
+    ],
+    "education": [],
+    "projects": []
+  }
+}

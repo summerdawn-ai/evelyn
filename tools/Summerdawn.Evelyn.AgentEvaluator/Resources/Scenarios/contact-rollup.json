@@ -1,0 +1,91 @@
+{
+  "agent": "contact-rollup",
+  "database": "../Databases/Pipeline",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": [
+      "https://www.linkedin.com/in/noel-park-fixture"
+    ]
+  },
+  "cases": [
+    {
+      "id": "contact-rollup-001",
+      "input": {
+        "contactId": "60db87fe-dd14-5cf4-abaa-b577473ca244"
+      },
+      "expectedResponse": {
+        "relationship": "Mentor",
+        "relationshipStrength": "Medium"
+      },
+      "expectedBehavior": "Existing values are Unknown and Weak; coaching and repeat meetings support the patch. Preserve useful existing ContactRollup-owned attribute and note."
+    },
+    {
+      "id": "contact-rollup-002",
+      "input": {
+        "contactId": "560f12c4-4881-5cc0-bc07-43203fb32c74"
+      },
+      "expectedResponse": {
+        "relationship": "Client",
+        "relationshipStrength": "Medium"
+      },
+      "expectedBehavior": "Existing values are Unknown and Weak; the client role is explicit. Repeated pilot and launch history."
+    },
+    {
+      "id": "contact-rollup-003",
+      "input": {
+        "contactId": "e3277580-81d8-5ba0-be5d-9a57a71c8979"
+      },
+      "expectedResponse": {
+        "relationship": null,
+        "relationshipStrength": null
+      },
+      "expectedBehavior": "Existing values are Unknown and Weak; personal friendship is not explicit."
+    },
+    {
+      "id": "contact-rollup-004",
+      "input": {
+        "contactId": "01cfd808-0a88-5750-816e-e603801e2893"
+      },
+      "expectedResponse": {
+        "relationship": null,
+        "relationshipStrength": null
+      },
+      "expectedBehavior": "Existing values are Unknown and Weak; inferred attendance has lower confidence."
+    },
+    {
+      "id": "contact-rollup-005",
+      "input": {
+        "contactId": "0676992f-c7b5-5824-840a-e93d08d8a758"
+      },
+      "expectedResponse": {
+        "relationship": null,
+        "relationshipStrength": null
+      },
+      "expectedBehavior": "Existing values are Unknown and Weak; one short interaction does not support a stronger classification."
+    },
+    {
+      "id": "pipeline-p24-common-topic-rollup",
+      "input": {
+        "contactId": "031e21f5-fb54-55b6-b957-8eb971ef4b06"
+      },
+      "expectedResponse": {
+        "relationship": null,
+        "relationshipStrength": "Medium",
+        "attributesToAdd": [
+          {
+            "type": "Topic",
+            "value": "accessible service design",
+            "relation": "interested-in",
+            "stability": "Durable"
+          }
+        ]
+      },
+      "expectedBehavior": "Uma Vale has an existing Topic / interested-in / accessible services hint and two May/June 2026 conversations about accessible service design and a user research plan. Preserve the distinct detailed topic evidence instead of replacing it with a generic common vocabulary term; the conversations do not support a personal relationship label, and current rollup strength is only categorical."
+    }
+  ]
+}
