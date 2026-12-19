@@ -20,6 +20,7 @@ internal sealed class EmailInteractionPromptBuilder
         var messages = rawContent.Messages;
         string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
         var builder = new StringBuilder();
+        builder.AppendSection("Interaction");
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
@@ -33,12 +34,13 @@ internal sealed class EmailInteractionPromptBuilder
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        builder.AppendList("Participant names", participantNames);
         if (participantNames.Length > 0)
         {
-            builder.AppendLine($"Participants: {string.Join(", ", participantNames)}");
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
+        builder.AppendSection("Conversation Preview");
         string? subject = InteractionHelper.SummarizeSubjects(messages.Select(message => message.Subject))
             ?? interaction.Title;
         builder.AppendIfPresent("Subject", subject);
@@ -48,7 +50,11 @@ internal sealed class EmailInteractionPromptBuilder
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
                 .Take(3));
-        if (preview.Length > 0)
+        if (preview.Length == 0)
+        {
+            builder.AppendLine(messages.Count == 0 ? "Messages: None." : "Preview: Unavailable.");
+        }
+        else
         {
             builder.AppendLine($"Preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
         }
@@ -84,21 +90,15 @@ internal sealed class EmailInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
+        builder.AppendSection("Interaction");
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
-        if (displayParticipants.Length > 0)
+        builder.AppendList("Participant names", displayParticipants);
+        if (displayParticipants.Length == 1)
         {
-            builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
-            if (displayParticipants.Length == 1)
-            {
-                builder.AppendLine($"Primary counterpart: {displayParticipants[0]}");
-            }
+            builder.AppendLine($"Primary counterpart: {displayParticipants[0]}");
         }
 
-        if (fullParticipantNames.Length > 0)
-        {
-            builder.AppendLine($"Participant full names: {string.Join(", ", fullParticipantNames)}");
-        }
-
+        builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
         builder.AppendIfPresent("Existing description", interaction.Description);
 
@@ -117,27 +117,9 @@ internal sealed class EmailInteractionPromptBuilder
         builder.AppendIfPresent("Subject", subject);
 
         var promptMessages = InteractionPromptHelper.SelectEmailMessagesForPrompt(messages);
-        if (promptMessages.Count > 0)
-        {
-            builder.AppendLine($"Message count: {messages.Count}");
-            builder.AppendLine("Messages:");
-            foreach (var message in promptMessages)
-            {
-                string sender = InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap);
-                string preview = (message.BodyPreview ?? string.Empty).Trim();
-                if (preview.Length == 0)
-                {
-                    continue;
-                }
-
-                if (preview.Length > InteractionPromptHelper.MaxEmailCharactersPerMessage)
-                {
-                    preview = preview[..InteractionPromptHelper.MaxEmailCharactersPerMessage];
-                }
-
-                builder.AppendLine($"  - {sender}: {preview}");
-            }
-        }
+        InteractionPromptHelper.AppendMessageExcerpts(builder, messages.Count, promptMessages.Select(message =>
+            (InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap), message.BodyPreview)),
+            InteractionPromptHelper.MaxEmailCharactersPerMessage);
 
         return builder.ToString().TrimEnd();
     }

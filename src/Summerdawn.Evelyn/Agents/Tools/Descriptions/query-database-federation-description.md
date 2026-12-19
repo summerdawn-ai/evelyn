@@ -6,7 +6,7 @@ The `query` parameter must contain exactly one valid SQLite `SELECT` statement, 
 
 If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
 
-The caller's approved federation grant and policy are supplied in separate runtime instructions. The policy is an agent-level instruction for deciding what to request and what to disclose; this tool currently shares the same read-only query executor as the other query capabilities.
+Use the policy in the caller's approved federation grant supplied by Evelyn to decide what to request and what to disclose. The agent enforces the policy; this tool shares the same read-only query executor as the other query capabilities.
 
 ## Queryable Tables
 

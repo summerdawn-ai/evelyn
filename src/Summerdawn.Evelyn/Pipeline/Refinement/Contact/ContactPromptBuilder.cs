@@ -20,7 +20,7 @@ internal sealed class ContactPromptBuilder
     public string BuildEnrichmentPrompt(ContactEnrichmentContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Current derived contact");
+        builder.AppendSection("Current Derived Contact");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
         builder.AppendIfPresent("Given name", context.Contact.GivenName);
         builder.AppendIfPresent("Family name", context.Contact.FamilyName);
@@ -37,28 +37,21 @@ internal sealed class ContactPromptBuilder
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        if (linkedInUrls.Length > 0)
-        {
-            builder.AppendLine($"LinkedIn profile URLs: {string.Join(", ", linkedInUrls)}");
-        }
+        builder.AppendList("LinkedIn profile URLs", linkedInUrls);
 
-        builder.AppendLine();
-        builder.AppendLine("Source-backed identities");
+        builder.AppendSection("Source-Backed Identities");
         AppendIdentities(builder, context.Contact.Identities);
 
-        builder.AppendLine();
-        builder.AppendLine("Current attributes");
+        builder.AppendSection("Current Attributes");
         AppendAttributes(builder, context.Contact.Attributes);
 
-        builder.AppendLine();
-        builder.AppendLine("Current notes");
+        builder.AppendSection("Current Notes");
         AppendNotes(builder, context.Contact.Notes);
 
-        builder.AppendLine();
-        builder.AppendLine("Microsoft contact");
+        builder.AppendSection("Microsoft Contact");
         if (context.RawMicrosoftContact is null)
         {
-            builder.AppendLine("No raw Microsoft contact was available.");
+            builder.AppendLine("Unavailable.");
         }
         else
         {
@@ -67,17 +60,20 @@ internal sealed class ContactPromptBuilder
             builder.AppendIfPresent("Family name", context.RawMicrosoftContact.Surname);
             builder.AppendIfPresent("Company", context.RawMicrosoftContact.CompanyName);
             builder.AppendIfPresent("Job title", context.RawMicrosoftContact.JobTitle);
-            builder.AppendIfPresent("Categories", JoinValues(ParseAndCleanStringArray(context.RawMicrosoftContact.CategoriesJson)));
+            if (!string.IsNullOrWhiteSpace(context.RawMicrosoftContact.CategoriesJson))
+            {
+                builder.AppendList("Categories", ParseAndCleanStringArray(context.RawMicrosoftContact.CategoriesJson));
+            }
+
             builder.AppendIfPresent("Created at UTC", context.RawMicrosoftContact.CreatedAtUtc, "O");
             builder.AppendIfPresent("Last modified at UTC", context.RawMicrosoftContact.LastModifiedAtUtc, "O");
             builder.AppendIfPresent("Personal notes", NormalizeMultiline(context.RawMicrosoftContact.PersonalNotes));
         }
 
-        builder.AppendLine();
-        builder.AppendLine("LinkedIn connection");
+        builder.AppendSection("LinkedIn Connection");
         if (context.RawLinkedInConnection is null)
         {
-            builder.AppendLine("No raw LinkedIn connection row was available.");
+            builder.AppendLine("Unavailable.");
         }
         else
         {
@@ -99,7 +95,7 @@ internal sealed class ContactPromptBuilder
     public string BuildDeduplicationPrompt(ContactDeduplicationContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Unresolved identity");
+        builder.AppendSection("Unresolved Identity");
         AppendDeduplicationIdentity(builder, context.CandidateIdentity, context.CandidateInteractions);
 
         return builder.ToString().TrimEnd();
@@ -111,26 +107,24 @@ internal sealed class ContactPromptBuilder
     public string BuildAttributionPrompt(ContactAttributionContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Contact attribution candidate");
-        builder.AppendLine($"Contact id: {context.Contact.Id}");
+        builder.AppendSection("Contact Attribution Candidate");
+        builder.AppendLine($"Contact ID: {context.Contact.Id}");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
         builder.AppendIfPresent("Given name", context.Contact.GivenName);
         builder.AppendIfPresent("Family name", context.Contact.FamilyName);
         builder.AppendIfPresent("Primary company", context.Contact.PrimaryCompany);
         builder.AppendIfPresent("Primary title", context.Contact.PrimaryTitle);
         builder.AppendIfPresent("Current summary", NormalizeMultiline(context.Contact.Summary));
-        builder.AppendLine($"LinkedIn identity id: {context.LinkedInIdentity.Id}");
+        builder.AppendLine($"LinkedIn identity ID: {context.LinkedInIdentity.Id}");
         builder.AppendIfPresent("LinkedIn profile URL", context.LinkedInIdentity.Value);
         builder.AppendLine($"LinkedIn connection date UTC: {context.LinkedInConnectionDateUtc}");
         builder.AppendLine($"Candidate window start UTC: {context.WindowStartUtc}");
         builder.AppendLine($"Candidate window end UTC (exclusive): {context.WindowEndExclusiveUtc}");
 
-        builder.AppendLine();
-        builder.AppendLine("Contact interests and durable hints");
+        builder.AppendSection("Contact Interests and Durable Hints");
         AppendAttributionHints(builder, context.Contact);
 
-        builder.AppendLine();
-        builder.AppendLine("Candidate calendar events");
+        builder.AppendSection("Candidate Calendar Events");
         AppendAttributionCandidateEvents(builder, context.CandidateEvents);
 
         return builder.ToString().TrimEnd();
@@ -142,35 +136,30 @@ internal sealed class ContactPromptBuilder
     public string BuildRollupPrompt(ContactRollupContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("Current contact rollup state");
-        builder.AppendLine($"Contact id: {context.Contact.Id}");
+        builder.AppendSection("Current Contact Rollup State");
+        builder.AppendLine($"Contact ID: {context.Contact.Id}");
         builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        builder.AppendIfPresent("Current history", NormalizeMultiline(context.Contact.History));
-        builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "null"}");
-        builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "null"}");
-        builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "null"}");
+        builder.AppendLine($"Current history: {NormalizeMultiline(context.Contact.History) ?? "Unavailable."}");
+        builder.AppendLine($"Current relationship: {context.Contact.Relationship?.ToString() ?? "Unavailable."}");
+        builder.AppendLine($"Current relationship strength: {context.Contact.RelationshipStrength?.ToString() ?? "Unavailable."}");
+        builder.AppendLine($"Last rollup UTC: {context.Contact.LastRollupUtc?.ToString("O") ?? "Unavailable."}");
         builder.AppendIfPresent("Earliest dated identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities), "O");
         builder.AppendIfPresent("Earliest Microsoft contact identity UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.MicrosoftContactId), "O");
         builder.AppendIfPresent("Earliest LinkedIn connection UTC", GetEarliestIdentityTimestamp(context.Contact.Identities, ContactIdentityType.LinkedInProfileUrl), "O");
 
-        builder.AppendLine();
-        builder.AppendLine("Identity timeline");
+        builder.AppendSection("Identity Timeline");
         AppendIdentityTimeline(builder, context.Contact.Identities);
 
-        builder.AppendLine();
-        builder.AppendLine("Current contact rollup attributes");
+        builder.AppendSection("Current Contact Rollup Attributes");
         AppendRollupOwnedAttributes(builder, context.Contact.Attributes);
 
-        builder.AppendLine();
-        builder.AppendLine("Current contact rollup notes");
+        builder.AppendSection("Current Contact Rollup Notes");
         AppendRollupOwnedNotes(builder, context.Contact.Notes);
 
-        builder.AppendLine();
-        builder.AppendLine("Aggregated interaction attributes (grouped with counts)");
+        builder.AppendSection("Aggregated Interaction Attributes");
         AppendAggregatedInteractionAttributes(builder, context.AggregatedInteractionAttributes);
 
-        builder.AppendLine();
-        builder.AppendLine("Interaction history");
+        builder.AppendSection("Interaction History");
         AppendInteractionHistory(builder, context.Contact.Id, context.VisibleInteractions);
 
         return builder.ToString().TrimEnd();
@@ -195,10 +184,11 @@ internal sealed class ContactPromptBuilder
 
         foreach (var identity in ordered)
         {
-            string label = identity.Type.ToString();
-            string details = JoinValues(identity.DisplayName, identity.Value, identity.SourceKind.ToString(),
-                identity.SourceCreatedUtc is null ? null : $"source-created {identity.SourceCreatedUtc}") ?? "Unspecified";
-            builder.AppendLine($"- {label}: {details}");
+            builder.AppendLine($"- Type: {identity.Type}");
+            builder.AppendIfPresent("  Display name", identity.DisplayName);
+            builder.AppendIfPresent("  Value", identity.Value);
+            builder.AppendLine($"  Source: {identity.SourceKind}");
+            builder.AppendIfPresent("  Source created UTC", identity.SourceCreatedUtc, "O");
         }
     }
 
@@ -221,7 +211,8 @@ internal sealed class ContactPromptBuilder
 
         foreach (var attribute in ordered)
         {
-            builder.AppendLine($"- [{attribute.SourceKind}] {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value} / {attribute.Stability}");
+            builder.AppendLine($"- Source: {attribute.SourceKind}; Type: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; " +
+                $"Value: {attribute.Value}; Stability: {attribute.Stability}");
         }
     }
 
@@ -244,7 +235,9 @@ internal sealed class ContactPromptBuilder
         foreach (var note in ordered)
         {
             // Include timestamps so the agent can decide if the note needs updating.
-            builder.AppendLine($"- [{note.SourceKind}] {note.Type} / created UTC: {note.CreatedUtc:O} / last updated UTC: {note.LastUpdatedUtc:O} / {Truncate(NormalizeMultiline(note.Text), 500)}");
+            builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
+            builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
+            builder.AppendLine($"  Text: {Truncate(NormalizeMultiline(note.Text), 500)}");
         }
     }
 
@@ -253,21 +246,22 @@ internal sealed class ContactPromptBuilder
     /// </summary>
     private static void AppendDeduplicationIdentity(StringBuilder builder, ContactIdentityEntity identity, IReadOnlyList<InteractionEntity> interactions)
     {
-        builder.AppendLine($"Id: {identity.Id}");
+        builder.AppendLine($"Identity ID: {identity.Id}");
         builder.AppendLine($"Type: {identity.Type}");
         builder.AppendIfPresent("Display name", identity.DisplayName);
         builder.AppendIfPresent("Value", identity.Value);
         builder.AppendLine($"Source: {identity.SourceKind} via {identity.SourceMethod}");
         builder.AppendIfPresent("Source evidence", identity.SourceEvidence);
-        builder.AppendLine($"Resolved contact id: {identity.ContactId ?? "null"}");
+        builder.AppendLine($"Resolved contact ID: {identity.ContactId ?? "None."}");
 
+        builder.AppendSection("Visible Interactions");
         if (interactions.Count == 0)
         {
-            builder.AppendLine("Visible interactions: none");
+            builder.AppendLine("None.");
             return;
         }
 
-        builder.AppendLine($"Visible interactions: {interactions.Count}");
+        builder.AppendLine($"Interaction count: {interactions.Count}");
         foreach (var interaction in interactions
             .OrderByDescending(candidate => candidate.StartedAtUtc ?? candidate.EndedAtUtc)
             .ThenBy(candidate => candidate.Id, StringComparer.Ordinal)
@@ -275,10 +269,9 @@ internal sealed class ContactPromptBuilder
         {
             string label = GetLabel(interaction);
             string? timeframe = BuildDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc);
-            builder.AppendLine(
-                timeframe is null
-                    ? $"- {interaction.Type}: {NormalizeWhitespace(label)}"
-                    : $"- {interaction.Type} ({timeframe}): {NormalizeWhitespace(label)}");
+            builder.AppendLine($"- Interaction type: {interaction.Type}");
+            builder.AppendIfPresent("  Date range", timeframe);
+            builder.AppendLine($"  Title: {NormalizeWhitespace(label)}");
         }
     }
 
@@ -301,7 +294,7 @@ internal sealed class ContactPromptBuilder
 
         foreach (var hint in hints)
         {
-            builder.AppendLine($"- {hint.Type} / {hint.Relation ?? "no-relation"} / {hint.Value}");
+            builder.AppendLine($"- Type: {hint.Type}; Relation: {hint.Relation ?? "None"}; Value: {hint.Value}");
         }
     }
 
@@ -319,8 +312,8 @@ internal sealed class ContactPromptBuilder
         foreach (var interaction in candidateEvents)
         {
             string label = GetLabel(interaction);
-            builder.AppendLine($"- Event id: {interaction.Id}");
-            builder.AppendLine($"  When: {(interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "unknown"}");
+            builder.AppendLine($"- Event ID: {interaction.Id}");
+            builder.AppendLine($"  Date UTC: {(interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "Unavailable."}");
             builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
@@ -336,7 +329,7 @@ internal sealed class ContactPromptBuilder
                          .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
                          .ThenBy(attribute => attribute.Value, StringComparer.OrdinalIgnoreCase))
             {
-                builder.AppendLine($"  Attribute: {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value}");
+                builder.AppendLine($"  - Attribute: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; Value: {attribute.Value}");
             }
 
             foreach (var note in interaction.Notes
@@ -344,7 +337,7 @@ internal sealed class ContactPromptBuilder
                          .OrderBy(note => note.Type)
                          .ThenBy(note => note.CreatedUtc))
             {
-                builder.AppendLine($"  Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
+                builder.AppendLine($"  - Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
             }
         }
     }
@@ -368,8 +361,9 @@ internal sealed class ContactPromptBuilder
 
         foreach (var identity in datedIdentities)
         {
-            string detail = JoinValues(identity.DisplayName, identity.Value) ?? "Unspecified";
-            builder.AppendLine($"- {identity.SourceCreatedUtc}: {identity.Type} / {detail}");
+            builder.AppendLine($"- Source created UTC: {identity.SourceCreatedUtc:O}; Type: {identity.Type}");
+            builder.AppendIfPresent("  Display name", identity.DisplayName);
+            builder.AppendIfPresent("  Value", identity.Value);
         }
     }
 
@@ -392,7 +386,7 @@ internal sealed class ContactPromptBuilder
 
         foreach (var attribute in rollupAttributes)
         {
-            builder.AppendLine($"- {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value} / {attribute.Stability}");
+            builder.AppendLine($"- Type: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; Value: {attribute.Value}; Stability: {attribute.Stability}");
         }
     }
 
@@ -414,7 +408,7 @@ internal sealed class ContactPromptBuilder
 
         foreach (var note in rollupNotes)
         {
-            builder.AppendLine($"- {note.Type}: {Truncate(NormalizeMultiline(note.Text), 500)}");
+            builder.AppendLine($"- Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
         }
     }
 
@@ -431,7 +425,7 @@ internal sealed class ContactPromptBuilder
 
         foreach (var aggregate in aggregatedAttributes)
         {
-            builder.AppendLine($"- {aggregate.Type} / {aggregate.Relation ?? "no-relation"} / {aggregate.Value} (count: {aggregate.Occurrences})");
+            builder.AppendLine($"- Type: {aggregate.Type}; Relation: {aggregate.Relation ?? "None"}; Value: {aggregate.Value}; Count: {aggregate.Occurrences}");
         }
     }
 
@@ -448,9 +442,10 @@ internal sealed class ContactPromptBuilder
 
         foreach (var interaction in interactions)
         {
-            string when = (interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "unknown";
+            string when = (interaction.StartedAtUtc ?? interaction.EndedAtUtc)?.ToString("O") ?? "Unavailable.";
             string label = GetLabel(interaction);
-            builder.AppendLine($"- [{when}] {interaction.Type}: {Truncate(NormalizeMultiline(label), 300)}");
+            builder.AppendLine($"- Date UTC: {when}; Interaction type: {interaction.Type}");
+            builder.AppendLine($"  Title: {Truncate(NormalizeMultiline(label), 300)}");
 
             string? summary = NormalizeMultiline(interaction.Summary);
             if (!string.IsNullOrWhiteSpace(summary))
@@ -466,7 +461,7 @@ internal sealed class ContactPromptBuilder
                 .ToArray();
             foreach (var attribute in interactionAttributes)
             {
-                builder.AppendLine($"  Attribute: {attribute.Type} / {attribute.Relation ?? "no-relation"} / {attribute.Value}");
+                builder.AppendLine($"  - Attribute: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; Value: {attribute.Value}");
             }
 
             var interactionNotes = interaction.Notes
@@ -476,7 +471,7 @@ internal sealed class ContactPromptBuilder
                 .ToArray();
             foreach (var note in interactionNotes)
             {
-                builder.AppendLine($"  Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
+                builder.AppendLine($"  - Note ({note.Type}): {Truncate(NormalizeMultiline(note.Text), 500)}");
             }
 
             var participations = interaction.Participations
@@ -487,13 +482,12 @@ internal sealed class ContactPromptBuilder
                 .ToArray();
             foreach (var participation in participations)
             {
-                string identityDetail = JoinValues(participation.ContactIdentity.Type.ToString(), participation.ContactIdentity.Value,
-                    participation.ContactIdentity.DisplayName) ?? "unknown";
-                string confidence = participation.SourceConfidence is null ? "unknown confidence" : $"confidence {participation.SourceConfidence:0.00}";
-                string evidence = string.IsNullOrWhiteSpace(participation.SourceEvidence)
-                    ? string.Empty
-                    : $" / {Truncate(NormalizeMultiline(participation.SourceEvidence), 300)}";
-                builder.AppendLine($"  Participation: {participation.SourceMethod} via {participation.SourceKind} / {identityDetail} / {confidence}{evidence}");
+                builder.AppendLine($"  - Participation: {participation.SourceMethod} via {participation.SourceKind}");
+                builder.AppendLine($"    Identity type: {participation.ContactIdentity.Type}");
+                builder.AppendIfPresent("    Value", participation.ContactIdentity.Value);
+                builder.AppendIfPresent("    Display name", participation.ContactIdentity.DisplayName);
+                builder.AppendLine($"    Confidence: {participation.SourceConfidence?.ToString("0.00") ?? "Unavailable."}");
+                builder.AppendIfPresent("    Evidence", Truncate(NormalizeMultiline(participation.SourceEvidence), 300));
             }
         }
     }
@@ -537,18 +531,6 @@ internal sealed class ContactPromptBuilder
         }
 
         return string.Join(" ", value.Split(['\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-    }
-
-    /// <summary>
-    /// Joins the supplied values into one comma-separated display string.
-    /// </summary>
-    private static string? JoinValues(params string?[] values)
-    {
-        string[] present = values
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Select(value => value!.Trim())
-            .ToArray();
-        return present.Length == 0 ? null : string.Join(", ", present);
     }
 
     /// <summary>

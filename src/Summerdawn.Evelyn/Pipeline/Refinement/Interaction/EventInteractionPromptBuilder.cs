@@ -22,6 +22,7 @@ internal sealed class EventInteractionPromptBuilder
         var calendarEvent = rawContent.CalendarEvent;
         string[] existingParticipantNames = InteractionPromptHelper.GetExistingParticipantNames(interaction);
         var builder = new StringBuilder();
+        builder.AppendSection("Interaction");
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
 
@@ -35,22 +36,26 @@ internal sealed class EventInteractionPromptBuilder
             .Select(name => name!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        builder.AppendList("Participant names", participantNames);
         if (participantNames.Length > 0)
         {
-            builder.AppendLine($"Participants: {string.Join(", ", participantNames)}");
             builder.AppendLine($"Participant count: {participantNames.Length}");
         }
 
-        if (calendarEvent is not null)
+        builder.AppendSection("Calendar Event");
+        if (calendarEvent is null)
+        {
+            builder.AppendLine("Unavailable.");
+        }
+        else
         {
             builder.AppendIfPresent("Subject", calendarEvent.Subject);
             builder.AppendIfPresent("Location", calendarEvent.LocationDisplayName);
 
             string preview = calendarEvent.BodyText ?? calendarEvent.BodyPreview ?? string.Empty;
-            if (preview.Length > 0)
-            {
-                builder.AppendLine($"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
-            }
+            builder.AppendLine(string.IsNullOrWhiteSpace(preview)
+                ? "Notes preview: Unavailable."
+                : $"Notes preview: {preview[..Math.Min(preview.Length, InteractionPromptHelper.MaxEmailCharactersPerMessage)]}");
         }
 
         return builder.ToString().TrimEnd();
@@ -84,21 +89,15 @@ internal sealed class EventInteractionPromptBuilder
             .ToArray();
 
         var builder = new StringBuilder();
+        builder.AppendSection("Interaction");
         builder.AppendLine($"Interaction type: {InteractionPromptHelper.FormatInteractionType(interaction.Type)}");
-        if (displayParticipants.Length > 0)
+        builder.AppendList("Participant names", displayParticipants);
+        if (displayParticipants.Length == 1)
         {
-            builder.AppendLine($"Participants: {string.Join(", ", displayParticipants)}");
-            if (displayParticipants.Length == 1)
-            {
-                builder.AppendLine($"Primary counterpart: {displayParticipants[0]}");
-            }
+            builder.AppendLine($"Primary counterpart: {displayParticipants[0]}");
         }
 
-        if (fullParticipantNames.Length > 0)
-        {
-            builder.AppendLine($"Participant full names: {string.Join(", ", fullParticipantNames)}");
-        }
-
+        builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
         builder.AppendIfPresent("Existing description", interaction.Description);
 
@@ -106,7 +105,12 @@ internal sealed class EventInteractionPromptBuilder
         builder.AppendLine(
             "Suggested mentions: Suggest only additional people who are not already listed in the participants, participant full names, or attendees. Use the most identifiable full human name available from the source.");
 
-        if (calendarEvent is not null)
+        builder.AppendSection("Calendar Event");
+        if (calendarEvent is null)
+        {
+            builder.AppendLine("Unavailable.");
+        }
+        else
         {
             string organizer = InteractionPromptHelper.PreferredDisplayName(calendarEvent.OrganizerName, displayNameMap);
             string[] attendees = (calendarEvent.Attendees ?? [])
@@ -118,7 +122,7 @@ internal sealed class EventInteractionPromptBuilder
             if (attendees.Length > 0)
             {
                 builder.AppendLine($"User role: {(calendarEvent.IsOrganizer ? "organizer" : "invitee")}");
-                builder.AppendLine($"Organizer: {organizer}");
+                builder.AppendLine($"Organizer: {(organizer.Length == 0 ? "Unavailable." : organizer)}");
             }
 
             builder.AppendIfPresent("Title", calendarEvent.Subject);
@@ -129,9 +133,13 @@ internal sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
-            if (attendees.Length > 0)
+            if (attendees.Length == 0 && calendarEvent.Attendees is not { Count: 0 })
             {
-                builder.AppendLine($"Attendees: {string.Join(", ", attendees)}");
+                builder.AppendLine("Attendee names: Unavailable.");
+            }
+            else
+            {
+                builder.AppendList("Attendee names", attendees);
             }
 
             string bodyWindow = InteractionPromptHelper.BuildCalendarBodyWindow(calendarEvent.BodyText);

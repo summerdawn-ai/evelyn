@@ -15,10 +15,12 @@ public sealed class FederationSystemMessageBuilderTests
         string prompt = FederationSystemMessageBuilder.BuildPeersText(
         [
             new FederationSystemMessageBuilder.FederationPeerPromptEntry("primary-instance", "Contacts approved by the owner"),
+            new FederationSystemMessageBuilder.FederationPeerPromptEntry("second-instance", null),
         ]);
 
         Assert.Contains("primary-instance", prompt);
         Assert.Contains("Contacts approved by the owner", prompt);
+        Assert.Contains("second-instance", prompt);
         Assert.DoesNotContain("ApiKey", prompt);
         Assert.DoesNotContain("EndpointUrl", prompt);
     }
@@ -52,6 +54,8 @@ public sealed class FederationSystemMessageBuilderTests
         Assert.Equal(ChatRole.System, message.Role);
         Assert.Contains(grantName, message.Text);
         Assert.Contains(policyText, message.Text);
+        Assert.DoesNotContain("contacts-key", message.Text);
+        Assert.DoesNotContain("interactions-key", message.Text);
     }
 
     private sealed class StubFederationContextAccessor(string federationGrantId) : IFederationContextAccessor
