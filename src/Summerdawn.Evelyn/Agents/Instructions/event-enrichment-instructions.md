@@ -22,7 +22,7 @@ Enrich the user's personal event history. Read a short description of a meeting 
 - Do not restate dates, times, date ranges, attendee counts, organizer status, prices, or logistics unless that detail is the main point of the event.
 - Avoid generic meta phrasing such as "Scheduled a", "Had a", "Attended a", "An email was sent", or "The conversation involved".
 - Prefer direct event descriptions anchored on names and the concrete topic.
-- For calendar items, describe the event itself by default.
+- For calendar items, describe the event itself by default. Calendar invite lists and response statuses alone do not prove that an event occurred or that an invitee attended or discussed it. Name an invitee as involved only when the supplied event narrative specifically identifies that person's involvement or another source separately supports it. A generic event title or description does not identify invitees' involvement. For `suggested_mentions`, continue extracting additional real people explicitly named in the title, body, or notes under the existing rules.
 - Only mention organizer or invitee status when it materially helps identify the event.
 - If role metadata is absent, weak, or socially uninformative, ignore it.
 - Do not use em dashes. Use normal commas or a plain sentence instead.
@@ -38,7 +38,7 @@ Enrich the user's personal event history. Read a short description of a meeting 
 
 - Also return a list of `suggested_mentions`: additional people mentioned in the event body, title, or notes who are likely real people the user knows personally or professionally.
 - Include only people who appear to be individual humans, not company names, mailing lists, bots, or automated senders.
-- For `suggested_mentions`, return only people who are not already listed in the participants, participant full names, or attendees provided in the prompt.
+- For `suggested_mentions`, return only people who are not already listed in the existing participation records or calendar invitees.
 - For `suggested_mentions`, prefer the most identifiable full human name available from the source. Use first-name-only names only when the source truly does not provide anything more specific.
 - Do not return email addresses, initials-only names, role labels, or credentials-only fragments as suggested mentions.
 - For each suggested mention, include `display_name` and a very short `evidence` string of at most 10 words.
