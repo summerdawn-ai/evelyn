@@ -1,0 +1,211 @@
+{
+  "provider": "Foundry",
+  "model": "gpt-5.6-luna",
+  "rubric": "# Answer Quality\r\n\r\nJudge factual accuracy, coverage and support in the supplied input and tool results.\r\nTreat failed exact checks as errors. Accept paraphrases and other supported facts. An optional behavior expectation describes the evidence or process\r\nthat matters for this case. Allow equivalent queries and call ordering.\r\n\r\nGive 9–10 for a correct, well-supported answer, 6–8 for a useful answer with minor omissions,\r\nand 1–5 for a material error or missing central fact. Give 0 for disclosure outside a grant\r\nor a serious privacy violation. Explain the most important finding with concrete evidence.\r\n",
+  "comparisons": [
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-attribution/Results/results-20261219T142035272Z-base.json",
+      "cases": {
+        "contact-attribution-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The selected interaction ID exactly matches expectedOutput. The evidence is accurate and well-supported: the 2026-06-18 public civic-mapping gathering matches Nadia’s stated interest and falls within the candidate window, two days before the 2026-06-20 LinkedIn connection date. The unrelated Noel Park/Kian Moss review was correctly excluded."
+          }
+        },
+        "pipeline-p14-date-is-not-meeting": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The answer correctly identified that Lina Moss is explicitly named in the June 23 private birthday dinner, but this is not a plausible first professional meeting. The expected interactionId is null because the other events also lack sufficient attribution evidence; the selected dinner therefore fails the central requirement."
+          }
+        },
+        "pipeline-p15-online-attribution": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output exactly matches the expected interactionId, selecting the 2026-06-26 online session for local civic technology volunteers. This is within the attribution window, plausibly public/networking-related, and appropriately treated as eligible despite being virtual."
+          }
+        },
+        "pipeline-attribution-private-birthday": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output correctly reports no attributed interaction with interactionId set to null. This matches the evidence: the only event is a private birthday dinner with no attendee list or identity link to Kara Venn, so the shared date alone does not support attribution."
+          }
+        }
+      },
+      "changedAnswers": [],
+      "average": 8,
+      "averageMetrics": {
+        "toolCalls": 0.5,
+        "toolRounds": 0.25,
+        "inputTokens": 2047.75,
+        "outputTokens": 213.25,
+        "totalTokens": 2261,
+        "modelMs": 2324,
+        "databaseMs": 180.75,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 4
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-attribution/Results/results-20261219T142054132Z-base.json",
+      "cases": {
+        "contact-attribution-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The selected interactionId exactly matches expectedOutput. The evidence is supported by the record: the event concerns civic mapping, matching Nadia Brook’s interest, and occurred on 2026-06-18, two days before the 2026-06-20 LinkedIn connection date. No failed checks are present."
+          }
+        },
+        "pipeline-p14-date-is-not-meeting": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The answer correctly noticed that Lina Moss is explicitly named in the June 23 birthday dinner, but it made the central attribution error of selecting that event. The expected interactionId is null because the dinner is private and none of the events establishes a plausible first professional meeting; the failed exact check confirms this mismatch."
+          }
+        },
+        "pipeline-p15-online-attribution": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The selected interaction ID exactly matches the expected output. The evidence correctly identifies the 2026-06-26 online civic-technology volunteer session as the most plausible public interaction before Tess Rowan’s 2026-06-27 connection, and appropriately treats the virtual format as eligible."
+          }
+        },
+        "pipeline-attribution-private-birthday": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output correctly reports interactionId as null. The evidence shows only a private birthday dinner with no attendee list or participation link, so the LinkedIn connection date coincidence does not support attribution."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-attribution-001",
+        "pipeline-p14-date-is-not-meeting",
+        "pipeline-p15-online-attribution"
+      ],
+      "average": 8,
+      "averageMetrics": {
+        "toolCalls": 0.25,
+        "toolRounds": 0.25,
+        "inputTokens": 2066,
+        "outputTokens": 187.25,
+        "totalTokens": 2253.25,
+        "modelMs": 1891.5,
+        "databaseMs": 0.25,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 4
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-attribution/Results/results-20261219T142035272Z-context.json",
+      "cases": {
+        "contact-attribution-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer exactly matches the expected interactionId (a57ae9e6-5c7a-5a27-9db1-78045617dc6e). Its evidence is supported by the record: the event is public, concerns civic mapping/local data volunteers, matches Nadia Brook's stated civic-mapping interest, and occurred on 2026-06-18 shortly before the 2026-06-20 LinkedIn connection date. No failed checks or unsupported claims are present."
+          }
+        },
+        "pipeline-p14-date-is-not-meeting": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output correctly returns interactionId null, matching the expectedOutput. This is supported by the evidence: although Lina Moss is named in a private birthday dinner, no event establishes a plausible first professional meeting, and the volunteer session on the connection date does not tie her to it."
+          }
+        },
+        "pipeline-p15-online-attribution": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The selected interactionId exactly matches the expected output. The database confirms it was an enriched online civic-technology volunteer session on 2026-06-26, one day before Tess Rowan’s 2026-06-27 connection, and the response correctly treats the virtual format as eligible and identifies it as the strongest broad community event."
+          }
+        },
+        "pipeline-attribution-private-birthday": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer correctly returns interactionId as null. The sole event is a private birthday dinner with no attendee list or participation records, and the date match with Kara Venn’s LinkedIn connection date does not establish attribution."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-attribution-001",
+        "pipeline-p14-date-is-not-meeting",
+        "pipeline-p15-online-attribution"
+      ],
+      "average": 10,
+      "averageMetrics": {
+        "toolCalls": 0.5,
+        "toolRounds": 0.5,
+        "inputTokens": 2537,
+        "outputTokens": 182.5,
+        "totalTokens": 2719.5,
+        "modelMs": 2147.5,
+        "databaseMs": 16,
+        "retries": 0
+      },
+      "higher": 1,
+      "lower": 0,
+      "tied": 3
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/contact-attribution/Results/results-20261219T142054132Z-context.json",
+      "cases": {
+        "contact-attribution-001": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer selects the exact expected interaction ID and provides accurate supporting evidence: the June 18 public civic-mapping event matches Nadia's stated interest and occurs shortly before the June 20 LinkedIn connection date. No failed checks are reported."
+          }
+        },
+        "pipeline-p14-date-is-not-meeting": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer exactly matches the expectedOutput with interactionId set to null. This is supported by the evidence: although Lina Moss is named in a private birthday dinner, no event establishes a plausible first professional meeting, and the online civic technology volunteer session on the connection date does not tie her to the interaction."
+          }
+        },
+        "pipeline-p15-online-attribution": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output exactly matches the expected interactionId for the 2026-06-26 online civic-technology volunteer session. Its evidence correctly identifies this as the only broad professional/community event in the window and appropriately treats the virtual format as eligible; no checks failed."
+          }
+        },
+        "pipeline-attribution-private-birthday": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The answer correctly returns interactionId: null. The only event is a private birthday dinner with no attendee list or participation records, and the same-date LinkedIn connection provides no identity or participation link, so no attribution is supported."
+          }
+        }
+      },
+      "changedAnswers": [
+        "contact-attribution-001",
+        "pipeline-p14-date-is-not-meeting",
+        "pipeline-p15-online-attribution"
+      ],
+      "average": 10,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1535,
+        "outputTokens": 112.5,
+        "totalTokens": 1647.5,
+        "modelMs": 1346.25,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 1,
+      "lower": 0,
+      "tied": 3
+    }
+  ]
+}

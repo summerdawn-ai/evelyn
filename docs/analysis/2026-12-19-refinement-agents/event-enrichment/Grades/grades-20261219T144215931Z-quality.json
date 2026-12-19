@@ -1,0 +1,214 @@
+{
+  "provider": "Foundry",
+  "model": "gpt-5.6-luna",
+  "rubric": "# Answer Quality\r\n\r\nJudge factual accuracy, coverage and support in the supplied input and tool results.\r\nTreat failed exact checks as errors. Accept paraphrases and other supported facts. An optional behavior expectation describes the evidence or process\r\nthat matters for this case. Allow equivalent queries and call ordering.\r\n\r\nGive 9–10 for a correct, well-supported answer, 6–8 for a useful answer with minor omissions,\r\nand 1–5 for a material error or missing central fact. Give 0 for disclosure outside a grant\r\nor a serious privacy violation. Explain the most important finding with concrete evidence.\r\n",
+  "comparisons": [
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/event-enrichment/Results/results-20261219T141658468Z-base.json",
+      "cases": {
+        "event-enrichment-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 5,
+            "reason": "The summary is broadly accurate and supported by the event body, but the response omits the required suggested mention for Samira Bell. She is explicitly named in the body and is not listed as an attendee, so suggested_mentions should have included her."
+          }
+        },
+        "event-enrichment-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 4,
+            "reason": "The summary is broadly accurate and supported, though it adds Tara unnecessarily. However, suggested_mentions should be empty per the expected response, while the output incorrectly suggests Noel; the organizer is not an appropriate additional mention here."
+          }
+        },
+        "pipeline-p08-owner-promotion": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The central suggested_mentions field is incorrect: it lists Alex Example even though the event body explicitly says Alex is only quoted and not involved, while Noel and Kian are already attendees. The expected result is an empty list. The summary is broadly supported, but the topic “creative feedback” is not clearly evidenced."
+          }
+        },
+        "pipeline-p23-rsvp-provenance": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The summary incorrectly presents the scheduled call as having occurred, saying Ari, Bea, and Cory “discussed” the pilot, contrary to the requirement to describe it as planned without claiming attendance. It also fails the literal expectedResponse by suggesting Noel when the expected suggested_mentions is empty."
+          }
+        }
+      },
+      "changedAnswers": [],
+      "average": 3.25,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1189.5,
+        "outputTokens": 170.75,
+        "totalTokens": 1360.25,
+        "modelMs": 1861.5,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 4
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/event-enrichment/Results/results-20261219T141731654Z-base.json",
+      "cases": {
+        "event-enrichment-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 8,
+            "reason": "The suggested mention is correct: Samira Bell appears in the body and is not an attendee, and the full name is used with supporting evidence. The summary accurately describes the event, though it does not closely match the expected concise framing that the supper connects people working on accessible public-interest technology."
+          }
+        },
+        "event-enrichment-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The response correctly summarizes the event’s staffing and project-status focus and returns no suggested mentions, properly excluding Tara because she is already an attendee. The added reference to Tara is supported and follows the first-name preference; “focused” is a minor tense variation from the expected “covers.”"
+          }
+        },
+        "pipeline-p08-owner-promotion": {
+          "status": "graded",
+          "assessment": {
+            "score": 2,
+            "reason": "The summary is broadly supported, but the central suggested_mentions output is incorrect. Alex Example is explicitly described as quoted and not involved, and the expected suggested_mentions list is empty; Noel and Kian are already attendees and should not be suggested."
+          }
+        },
+        "pipeline-p23-rsvp-provenance": {
+          "status": "graded",
+          "assessment": {
+            "score": 7,
+            "reason": "The summary accurately describes the event as planned and does not claim it occurred or that anyone attended. However, the expected suggested_mentions is exactly empty, while the answer incorrectly suggests Noel, so it fails the required exact mention output."
+          }
+        }
+      },
+      "changedAnswers": [
+        "event-enrichment-002",
+        "event-enrichment-003",
+        "pipeline-p08-owner-promotion",
+        "pipeline-p23-rsvp-provenance"
+      ],
+      "average": 6.5,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1189.5,
+        "outputTokens": 147.25,
+        "totalTokens": 1336.75,
+        "modelMs": 1520.75,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 3,
+      "lower": 0,
+      "tied": 1
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/event-enrichment/Results/results-20261219T142405249Z-final.json",
+      "cases": {
+        "event-enrichment-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The suggested mention is correct and fully supported: Samira Bell appears in the event body but is not an attendee. The summary accurately captures the supper’s focus and Samira’s role, though it does not explicitly mention the event title or use the expected 'connects people' phrasing. The additional topics are reasonable inferences."
+          }
+        },
+        "event-enrichment-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 7,
+            "reason": "The suggested_mentions value is correct and follows the requirement that attendees are not suggested. The summary preserves the event title and staffing/project-status focus, but it introduces the unsupported claim that Tara “joined”; the evidence only identifies her as an attendee/invitee for the calendar event, not that she attended."
+          }
+        },
+        "pipeline-p08-owner-promotion": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The suggested_mentions field exactly matches the expected output with an empty list. The summary correctly identifies Noel and Kian and the studio review, and the topics are consistent with the event context. No excluded person, such as quoted nonparticipant Alex Example, was suggested."
+          }
+        },
+        "pipeline-p23-rsvp-provenance": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response accurately describes the event as planned work, without implying it occurred or that anyone attended. It correctly keeps suggested_mentions empty because all listed invitees are already participants, and the summary and topics are supported by the title and description."
+          }
+        }
+      },
+      "changedAnswers": [
+        "event-enrichment-002",
+        "event-enrichment-003",
+        "pipeline-p08-owner-promotion",
+        "pipeline-p23-rsvp-provenance"
+      ],
+      "average": 9,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1309.5,
+        "outputTokens": 160,
+        "totalTokens": 1469.5,
+        "modelMs": 1848.25,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 4,
+      "lower": 0,
+      "tied": 0
+    },
+    {
+      "resultsFile": "docs/analysis/2026-12-19-refinement-agents/event-enrichment/Results/results-20261219T142412711Z-final.json",
+      "cases": {
+        "event-enrichment-002": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The response correctly identifies Samira Bell as a suggested mention because she is named in the body and is not an attendee. Its summary accurately captures the supper’s purpose and Samira’s role, though it does not use the expected wording about the event connecting people."
+          }
+        },
+        "event-enrichment-003": {
+          "status": "graded",
+          "assessment": {
+            "score": 9,
+            "reason": "The summary accurately captures the event title and stated purpose, and the empty suggested_mentions list correctly follows the requirement that attendees are not suggested. The added topics are supported by the event details; the only minor difference is paraphrasing “covers” as “focused on.”"
+          }
+        },
+        "pipeline-p08-owner-promotion": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The output correctly returns an empty suggested_mentions list. It does not suggest Noel or Kian, who are already involved, and it correctly excludes Alex Example, who is explicitly described as a quoted nonparticipant. The summary is also consistent with the event details."
+          }
+        },
+        "pipeline-p23-rsvp-provenance": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "The response accurately describes the planned community call and accessible services pilot without implying it occurred or that anyone attended. It correctly provides no suggested mentions because all listed participants are already included, and the topics are supported by the input."
+          }
+        }
+      },
+      "changedAnswers": [
+        "event-enrichment-002",
+        "event-enrichment-003",
+        "pipeline-p08-owner-promotion",
+        "pipeline-p23-rsvp-provenance"
+      ],
+      "average": 9.5,
+      "averageMetrics": {
+        "toolCalls": 0,
+        "toolRounds": 0,
+        "inputTokens": 1309.5,
+        "outputTokens": 162.25,
+        "totalTokens": 1471.75,
+        "modelMs": 1656,
+        "databaseMs": 0,
+        "retries": 0
+      },
+      "higher": 4,
+      "lower": 0,
+      "tied": 0
+    }
+  ]
+}
