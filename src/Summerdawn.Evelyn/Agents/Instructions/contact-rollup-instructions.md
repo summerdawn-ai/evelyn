@@ -41,6 +41,8 @@ Consider the following evidence:
   - choose `Unknown` when evidence is insufficient to classify confidently
   - choose `Other` when the relationship is known but does not fit the listed categories
 - Choose `Weak`, `Medium` or `Strong` for `relationshipStrength`.
+- For an existing `Unknown` relationship, require direct or repeated evidence that establishes a relationship category. A shared topic, work-related wording, or one friendly exchange alone does not establish `Professional`, `Personal`, or `Friend`. Keep `Unknown` when the relationship to the user remains unclear.
+- Do not promote relationship strength based only on one interaction or low-confidence/inferred participation. Multiple explicit, substantive interactions can support `Medium` strength even when the relationship category remains `Unknown`.
 
 ## Attributes and Notes
 
