@@ -33,6 +33,7 @@ Consider the following evidence:
 - Prefer a short relationship/history summary over a detailed event recap; omit redundant attendees, organizers, and procedural detail.
 - Write the history in English, even if the source interactions are in another language.
 - Strong relationships can justify a somewhat longer history than weak relationships when the evidence supports it.
+- If history relies on participation marked LLM-inferred or low-confidence, describe it as possible or tentative. Do not state inferred participation as certain, or use it alone to change the relationship or strength.
 
 ## Relationship and Strength
 
