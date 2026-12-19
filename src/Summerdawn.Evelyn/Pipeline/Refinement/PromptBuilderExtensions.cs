@@ -4,10 +4,44 @@ using System.Text;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Appends consistently formatted optional values to prompt text.
+/// Formats sections, lists and optional values in refinement prompts.
 /// </summary>
 internal static class PromptBuilderExtensions
 {
+    /// <summary>
+    /// Starts a distinct group of evidence, separated from the preceding group.
+    /// </summary>
+    internal static void AppendSection(this StringBuilder builder, string heading)
+    {
+        if (builder.Length > 0)
+        {
+            builder.AppendLine();
+        }
+
+        builder.AppendLine($"## {heading}");
+        builder.AppendLine();
+    }
+
+    /// <summary>
+    /// Lists the supplied values in order, distinguishing an empty list from an omitted property.
+    /// </summary>
+    internal static void AppendList(this StringBuilder builder, string label, IReadOnlyList<string> values)
+    {
+        if (values.Count == 0)
+        {
+            builder.AppendLine($"{label}: None.");
+            return;
+        }
+
+        builder.AppendLine($"{label}:");
+        foreach (string value in values)
+        {
+            builder.AppendLine($"- {value.ReplaceLineEndings(Environment.NewLine + "  ")}");
+        }
+
+        builder.AppendLine();
+    }
+
     /// <summary>
     /// Appends a labeled string when it contains non-whitespace content.
     /// </summary>

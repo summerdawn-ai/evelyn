@@ -100,7 +100,7 @@ public sealed class ContactPromptBuilderTests
                 null,
                 null,
                 null,
-                "[\"Recruiter\",\"AI\"]",
+                "[\"Recruiter\",\"Technology\"]",
                 null,
                 DateTime.ParseAsUtc("2024-01-02T00:00:00Z"),
                 DateTime.ParseAsUtc("2025-02-03T00:00:00Z")),
@@ -110,21 +110,41 @@ public sealed class ContactPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(context);
 
-        Assert.Contains("Personal notes: Met through the local AI meetup. Interested in applied ML tooling.", prompt);
-        Assert.Contains("LinkedIn profile URLs: https://www.linkedin.com/in/alice-example", prompt);
+        Assert.Contains("Met through the local AI meetup. Interested in applied ML tooling.", prompt);
+        Assert.Contains("https://www.linkedin.com/in/alice-example", prompt);
         Assert.DoesNotContain("Public LinkedIn profile", prompt);
         Assert.DoesNotContain("Founder at Example Corp", prompt);
-        Assert.Contains("Current attributes", prompt);
-        Assert.Contains("[ContactEnrichment] Topic / interested-in / Applied ML / Durable", prompt);
-        Assert.Contains("Source-backed identities", prompt);
+        Assert.Contains("Topic", prompt);
+        Assert.Contains("interested-in", prompt);
+        Assert.Contains("Applied ML", prompt);
+        Assert.Contains("Durable", prompt);
         Assert.DoesNotContain("InteractionParticipant", prompt);
-        Assert.DoesNotContain("Email identities:", prompt);
-        Assert.Contains("Current notes", prompt);
+        Assert.DoesNotContain("Alice Example (old participant label)", prompt);
         Assert.Contains("ProfileExcerpt", prompt);
-        Assert.Contains("Categories: Recruiter, AI", prompt);
-        Assert.Contains("Created at UTC: 2024-01-02T00:00:00.0000000Z", prompt);
-        Assert.Contains("Last modified at UTC: 2025-02-03T00:00:00.0000000Z", prompt);
-        Assert.Contains("Connected on: 2024-03-04", prompt);
-        Assert.Contains("Email address: alice@linkedin.example", prompt);
+        Assert.Contains("Public profile says Alice builds developer tools.", prompt);
+        Assert.Contains("Recruiter", prompt);
+        Assert.Contains("Technology", prompt);
+        Assert.Contains("2024-01-02", prompt);
+        Assert.Contains("2025-02-03", prompt);
+        Assert.Contains("2024-03-04", prompt);
+        Assert.Contains("alice@linkedin.example", prompt);
+    }
+
+    [Fact]
+    public void BuildEnrichmentPrompt_WithoutSources_DistinguishesEmptyCollectionsFromUnavailableRecords()
+    {
+        var contact = new ContactEntity
+        {
+            Id = "contact-1",
+            DisplayName = "Alice Example",
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.MicrosoftContact,
+        };
+
+        string prompt = builder.BuildEnrichmentPrompt(new ContactEnrichmentContext(contact, null, null));
+
+        Assert.Matches(@"(?i)current notes\W+none\b", prompt);
+        Assert.Matches(@"(?i)microsoft contact\W+unavailable\b", prompt);
+        Assert.Matches(@"(?i)linkedin connection\W+unavailable\b", prompt);
     }
 }

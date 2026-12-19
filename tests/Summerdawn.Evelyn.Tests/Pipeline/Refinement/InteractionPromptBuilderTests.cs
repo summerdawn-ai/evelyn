@@ -25,12 +25,15 @@ public sealed class InteractionPromptBuilderTests
     public void BuildFilterPrompt_EmailConversation_IncludesSubjectAndParticipants()
     {
         var interaction = CreateInteraction();
+        interaction.Title = "Email thread";
+        interaction.Description = null;
         var rawContent = CreateEmailRawContent();
 
         string prompt = builder.BuildFilterPrompt(interaction, rawContent);
 
-        Assert.Contains("Subject: Coffee next week", prompt);
-        Assert.Contains("Participants: Alice Example, Bob Example", prompt);
+        Assert.Contains("Coffee next week", prompt);
+        Assert.Contains("Alice Example", prompt);
+        Assert.Contains("Bob Example", prompt);
     }
 
     [Fact]
@@ -41,8 +44,22 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Messages:", prompt);
-        Assert.Contains("Let's grab coffee on Tuesday", prompt);
+        Assert.Contains("Let's grab coffee on Tuesday and catch up.", prompt);
+        Assert.Contains("Sounds good, see you there.", prompt);
+    }
+
+    [Theory]
+    [InlineData(false, "None")]
+    [InlineData(true, "Unavailable")]
+    public void BuildEnrichmentPrompt_WithoutExcerpts_DistinguishesMissingTextFromNoMessages(bool hasMessage, string expected)
+    {
+        var rawContent = CreateEmailRawContent();
+        var message = rawContent.Messages[0] with { BodyPreview = " " };
+        var input = rawContent with { Messages = hasMessage ? [message] : [] };
+
+        string prompt = builder.BuildEnrichmentPrompt(CreateInteraction(), input);
+
+        Assert.Contains(expected, prompt);
     }
 
     [Fact]
@@ -53,7 +70,8 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Participant full names: Alice Example, Bob Example", prompt);
+        Assert.Contains("Alice Example", prompt);
+        Assert.Contains("Bob Example", prompt);
     }
 
     [Fact]
@@ -64,7 +82,7 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.DoesNotContain("Suggested contacts:", prompt);
+        Assert.DoesNotContain("Suggested contacts", prompt);
     }
 
     [Fact]
@@ -75,7 +93,6 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Suggested mentions:", prompt);
         Assert.Contains("additional people", prompt);
         Assert.Contains("not already listed", prompt);
         Assert.Contains("participant full names", prompt);
@@ -108,8 +125,25 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Participants: Charles, Alice, Bob", prompt);
-        Assert.Contains("Participant full names: Charles Bennett, Alice Example, Bob Example", prompt);
+        Assert.Contains("Charles Bennett", prompt);
+        Assert.Contains("Alice Example", prompt);
+        Assert.Contains("Bob Example", prompt);
+    }
+
+    [Theory]
+    [InlineData(false, "None")]
+    [InlineData(true, "Unavailable")]
+    public void BuildEnrichmentPrompt_WithoutAttendeeNames_DistinguishesUnnamedAttendeesFromNoAttendees(bool hasAttendee, string expected)
+    {
+        var rawContent = CreateCalendarRawContent();
+        var calendarEvent = rawContent.CalendarEvent! with { OrganizerName = "Alice Example", OrganizerAddress = "organizer@example.com" };
+        var attendee = calendarEvent.Attendees[0] with { DisplayName = null };
+        var input = rawContent with { CalendarEvent = calendarEvent with { Attendees = hasAttendee ? [attendee] : [] } };
+
+        string prompt = builder.BuildEnrichmentPrompt(CreateCalendarInteraction(), input);
+
+        Assert.Contains(expected, prompt);
+        Assert.DoesNotContain("alice@example.com", prompt);
     }
 
     [Fact]
@@ -128,10 +162,8 @@ public sealed class InteractionPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
-        Assert.Contains("Body:", prompt);
         Assert.Contains(new string('A', 500), prompt);
         Assert.Contains(new string('Z', 500), prompt);
-        Assert.Contains(" ... ", prompt);
         Assert.DoesNotContain("MID", prompt);
     }
 

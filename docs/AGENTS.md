@@ -6,7 +6,9 @@ For the coding agent instructions on how to work in this repository, see [AGENTS
 
 ## Overview
 
-Agent definitions are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Each definition selects an embedded instruction resource, an agent type, runtime system messages, and model-facing tools.
+Agent definitions are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Each definition selects an embedded instruction resource, an agent type, runtime messages, and model-facing tools.
+
+Static instructions define the agent’s role, decision rules and response format. Runtime messages supply current information from Evelyn, such as the available sharing peers or the caller’s approved federation grant. A refinement prompt supplies the evidence for one pipeline decision as a user message. See [Input Data](../src/Summerdawn.Evelyn/Agents/Instructions/README.md#input-data) for how to present and reference these inputs.
 
 ### Agent Types
 
@@ -39,7 +41,7 @@ A provider tool is available only when its name is configured on the agent type'
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
-Answers natural-language questions about the owner's relationship history and contact network. It can use the owner's database, ask configured external peers within their approved policies, and manage inbound sharing grants. Peer names and policies are supplied through a fresh runtime system message.
+Answers natural-language questions about the owner's relationship history and contact network. It can use the owner's database, ask configured external peers within their approved policies, and manage inbound sharing grants. Peer names and policies are supplied through a fresh runtime message.
 
 The assistant returns self-contained natural-language answers. Dashboard tool activity is optional presentation; clients must not need it to understand the final response.
 
@@ -55,7 +57,7 @@ If MCP tools are configured, the assistant may use them to retrieve up-to-date p
 **MCP tools:** No  
 **Detailed tool errors:** No
 
-Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the assistant, so external callers cannot reach the internal toolset. The authenticated caller's approved grant is supplied in a fresh runtime system message.
+Answers external callers through the separate `/api/a2a/federation` endpoint. It is deliberately a second agent rather than a mode of the assistant, so external callers cannot reach the internal toolset. The authenticated caller's approved grant is supplied in a fresh runtime message.
 
 The federation query capability currently shares the same read-only executor as the other database query variants. Deterministic policy validation is not part of this tool-separation change; policy enforcement remains agent-based and the existing security decision for future validation still applies.
 

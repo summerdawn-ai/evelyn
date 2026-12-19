@@ -43,7 +43,8 @@ internal static class FederationSystemMessageBuilder
             ?? throw new InvalidOperationException("This request has no approved federation grant, so there is no policy to add to the agent context.");
 
         return new ChatMessage(ChatRole.System, $"""
-            The caller's approved federation grant is:
+            ## Caller’s Approved Federation Grant
+
             Grant name: {federationGrant.Name}
             Policy: {federationGrant.PolicyText}
             """);
@@ -54,21 +55,27 @@ internal static class FederationSystemMessageBuilder
     /// </summary>
     internal static string BuildPeersText(IReadOnlyList<FederationPeerPromptEntry> peers)
     {
+        const string heading = "## External Sharing Peers";
         if (peers.Count == 0)
         {
-            return """
+            return $"""
+                {heading}
+
                 No external sharing peers are currently configured. Do not call ask_another_agent.
                 """;
         }
 
         var lines = peers.Select(peer => string.IsNullOrWhiteSpace(peer.PolicyText)
-            ? $"- {peer.Name}"
-            : $"- {peer.Name}: {peer.PolicyText}");
+            ? $"- Peer name: {peer.Name}"
+            : $"- Peer name: {peer.Name}{Environment.NewLine}  Policy: {peer.PolicyText.ReplaceLineEndings(Environment.NewLine + "  ")}");
 
-        return """
-            The following external sharing peers are available to the ask_another_agent tool.
-            Use a peer name exactly as listed and do not invent peer names:
-            """ + Environment.NewLine + string.Join(Environment.NewLine, lines);
+        return $"""
+            {heading}
+
+            For ask_another_agent, use a peer name exactly as listed and do not invent peer names.
+
+            {string.Join(Environment.NewLine, lines)}
+            """;
     }
 
     internal sealed record FederationPeerPromptEntry(string Name, string? PolicyText);

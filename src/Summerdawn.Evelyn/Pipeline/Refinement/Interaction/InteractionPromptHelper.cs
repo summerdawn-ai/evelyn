@@ -1,3 +1,5 @@
+using System.Text;
+
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
 
@@ -57,6 +59,34 @@ internal static class InteractionPromptHelper
         }
 
         return $"{startedAtUtc.Value:yyyy-MM-dd} to {endedAtUtc.Value:yyyy-MM-dd}";
+    }
+
+    /// <summary>
+    /// Shows the full message count even when the selected messages have no usable text.
+    /// </summary>
+    internal static void AppendMessageExcerpts(StringBuilder builder, int messageCount, IEnumerable<(string Sender, string? Text)> messages, int maxCharacters)
+    {
+        builder.AppendSection("Message Excerpts");
+        builder.AppendLine($"Message count: {messageCount}");
+        bool hasExcerpts = false;
+        foreach (var (sender, text) in messages)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                continue;
+            }
+
+            string content = text.Trim();
+            string excerpt = content[..Math.Min(content.Length, maxCharacters)];
+            string name = sender.Length == 0 ? "Unknown sender" : sender;
+            builder.AppendLine($"- {name}: {excerpt.ReplaceLineEndings(Environment.NewLine + "  ")}");
+            hasExcerpts = true;
+        }
+
+        if (!hasExcerpts)
+        {
+            builder.AppendLine(messageCount == 0 ? "None." : "Unavailable.");
+        }
     }
 
     /// <summary>
