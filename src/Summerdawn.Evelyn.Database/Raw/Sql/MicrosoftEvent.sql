@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS MicrosoftEvent (
     RunReference        TEXT NOT NULL,
     RawJson             TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_RunReference ON MicrosoftEvent (RunReference);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_StartAtUtc ON MicrosoftEvent (StartAtUtc);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_EndAtUtc ON MicrosoftEvent (EndAtUtc);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEvent_IcalUid ON MicrosoftEvent (IcalUid);

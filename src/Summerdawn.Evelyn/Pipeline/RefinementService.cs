@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,7 +36,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
     /// </summary>
-    public async Task<RefinementResult> EnrichInteractionsAsync(CancellationToken cancellationToken = default)
+    public Task<RefinementResult> EnrichInteractionsAsync(CancellationToken cancellationToken = default) =>
+        RefineAsync("InteractionEnrichment", () => EnrichInteractionsCoreAsync(cancellationToken));
+
+    private async Task<RefinementResult> EnrichInteractionsCoreAsync(CancellationToken cancellationToken)
     {
         int startingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
         logger.LogInformation(
@@ -63,7 +67,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass for one chosen interaction id.
     /// </summary>
-    public async Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default)
+    public Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default) =>
+        RefineAsync("InteractionEnrichment", () => EnrichInteractionCoreAsync(interactionId, cancellationToken));
+
+    private async Task<RefinementResult> EnrichInteractionCoreAsync(string interactionId, CancellationToken cancellationToken)
     {
         logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
 
@@ -80,7 +87,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the contact-enrichment pass over all contacts that currently need it.
     /// </summary>
-    public async Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default)
+    public Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactEnrichment", () => EnrichContactsCoreAsync(cancellationToken));
+
+    private async Task<RefinementResult> EnrichContactsCoreAsync(CancellationToken cancellationToken)
     {
         int startingContactCount = await CountRemainingContactsAsync(cancellationToken);
         logger.LogInformation(
@@ -107,7 +117,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the contact-enrichment pass for one chosen contact id.
     /// </summary>
-    public async Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default)
+    public Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactEnrichment", () => EnrichContactCoreAsync(contactId, cancellationToken));
+
+    private async Task<RefinementResult> EnrichContactCoreAsync(string contactId, CancellationToken cancellationToken)
     {
         logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
 
@@ -124,7 +137,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the contact-deduplication pass over all unresolved identities that currently need it.
     /// </summary>
-    public async Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default)
+    public Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactDeduplication", () => DeduplicateContactsCoreAsync(cancellationToken));
+
+    private async Task<RefinementResult> DeduplicateContactsCoreAsync(CancellationToken cancellationToken)
     {
         int startingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
         logger.LogInformation(
@@ -151,7 +167,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs contact deduplication for one chosen unresolved identity id.
     /// </summary>
-    public async Task<RefinementResult> DeduplicateContactAsync(string identityId, CancellationToken cancellationToken = default)
+    public Task<RefinementResult> DeduplicateContactAsync(string identityId, CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactDeduplication", () => DeduplicateContactCoreAsync(identityId, cancellationToken));
+
+    private async Task<RefinementResult> DeduplicateContactCoreAsync(string identityId, CancellationToken cancellationToken)
     {
         logger.LogInformation("Starting contact deduplication for identity {IdentityId}.", identityId);
 
@@ -169,20 +188,21 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// </summary>
     public async Task<RefinementResult> RollupContactsAsync(CancellationToken cancellationToken = default)
     {
-        int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
-        int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
-        logger.LogInformation(
-            "Starting contact attribution and rollup for {AttributionCount} LinkedIn contacts with new attribution candidates and {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
-            startingAttributionContactCount,
-            startingContactCount,
-            MaxConcurrentWorkers);
-
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        // Attribution and rollup are orchestrated together because attribution only exists to improve rollup input.
-        // They still stay as separate workers because attribution mutates the graph, while rollup reads the graph and writes contact-level summary state.
-        var attributionStage = await ExecuteContactAttributionAsync(stats, cancellationToken);
+        // Keep the combined service result, but record each processor's own counts and time window.
+        var attributionStage = await DerivedPipelineRun.ExecuteAsync(dbContext, logger, "Refine", "ContactAttribution", async () =>
+        {
+            int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
+            int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
+            logger.LogInformation(
+                "Starting contact attribution and rollup for {AttributionCount} LinkedIn contacts with new attribution candidates and {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
+                startingAttributionContactCount, startingContactCount, MaxConcurrentWorkers);
+            return await ExecuteContactAttributionAsync(stats, cancellationToken);
+        }, stage => Summarize(stage.Result));
+
         // Run rollup only after the attribution prepass so any inferred first-meeting participation is visible in the same batch.
-        await ExecuteContactRollupAsync(stats, attributionStage.CompletedContactIds, attributionStage.StaleContactIds, cancellationToken);
+        await RefineAsync("ContactRollup", () => ExecuteContactRollupAsync(stats, attributionStage.CompletedContactIds, attributionStage.StaleContactIds,
+            cancellationToken));
         int remainingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
 
@@ -202,7 +222,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs contact rollup for one chosen contact id regardless of rollup timestamp eligibility.
     /// </summary>
-    public async Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default)
+    public Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactRollup", () => RollupContactCoreAsync(contactId, cancellationToken));
+
+    private async Task<RefinementResult> RollupContactCoreAsync(string contactId, CancellationToken cancellationToken)
     {
         logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
 
@@ -218,7 +241,10 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs contact attribution for one chosen contact id regardless of batch eligibility.
     /// </summary>
-    public async Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default)
+    public Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RefineAsync("ContactAttribution", () => AttributeContactCoreAsync(contactId, cancellationToken));
+
+    private async Task<RefinementResult> AttributeContactCoreAsync(string contactId, CancellationToken cancellationToken)
     {
         logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
 
@@ -233,6 +259,19 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
 
     /// <inheritdoc />
     public void Dispose() => interactionMutationGate.Dispose();
+
+    private Task<RefinementResult> RefineAsync(string type, Func<Task<RefinementResult>> run) =>
+        DerivedPipelineRun.ExecuteAsync(dbContext, logger, "Refine", type, run, Summarize);
+
+    private static (string State, string DetailsJson) Summarize(RefinementResult result) =>
+        (result.Errors == 0 ? "Completed" : "Partial", JsonSerializer.Serialize(new
+        {
+            processed = result.Processed + result.ContactsProcessed,
+            skipped = result.ContactsSkipped,
+            filteredPrivate = result.FilteredPrivate,
+            filteredIrrelevant = result.FilteredIrrelevant,
+            errors = result.Errors,
+        }));
 
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
@@ -445,13 +484,13 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             attributionResult.Errors,
             staleContactIds.Count + attributionResult.Errors);
 
-        return new ContactAttributionStageStats(completedContactIds.Keys.ToArray(), staleContactIds.Keys.ToArray());
+        return new ContactAttributionStageStats(completedContactIds.Keys.ToArray(), staleContactIds.Keys.ToArray(), attributionResult);
     }
 
     /// <summary>
     /// Runs the contact-rollup pass after interaction enrichment and deduplication have established visible contact evidence.
     /// </summary>
-    private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, IReadOnlyCollection<string> completedAttributionContactIds,
+    private async Task<RefinementResult> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, IReadOnlyCollection<string> completedAttributionContactIds,
         IReadOnlyCollection<string> staleAttributionContactIds, CancellationToken cancellationToken)
     {
         // A contact re-enters the rollup queue whenever a linked interaction, participation, or identity has a
@@ -519,7 +558,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             rollupResult.Errors,
             contactRows.Count - rollupResult.ContactsProcessed - rollupResult.ContactsSkipped - rollupResult.Errors);
 
-        return new ContactStageStats(rollupResult.ContactsProcessed, rollupResult.ContactsSkipped, rollupResult.Errors);
+        return rollupResult;
     }
 
     /// <summary>
@@ -822,7 +861,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Carries attribution outcomes used to decide which contacts can advance the rollup watermark.
     /// </summary>
-    private sealed record ContactAttributionStageStats(IReadOnlyCollection<string> CompletedContactIds, IReadOnlyCollection<string> StaleContactIds);
+    private sealed record ContactAttributionStageStats(IReadOnlyCollection<string> CompletedContactIds, IReadOnlyCollection<string> StaleContactIds,
+        RefinementResult Result);
 
     #endregion
 }

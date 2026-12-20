@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -9,10 +11,10 @@ namespace Summerdawn.Evelyn.Tests.Pipeline;
 public sealed class ConversionServiceTests
 {
     [Theory]
-    [InlineData(MicrosoftImportResource.Contacts, "Microsoft contacts")]
-    [InlineData(MicrosoftImportResource.Email, "Microsoft email")]
-    [InlineData(MicrosoftImportResource.Calendar, "Microsoft calendar")]
-    public async Task ConvertMicrosoftAsync_InvokesOnlySelectedResource(MicrosoftImportResource resource, string expectedResource)
+    [InlineData(MicrosoftImportResource.Contacts, "Microsoft contacts", "MicrosoftContact")]
+    [InlineData(MicrosoftImportResource.Email, "Microsoft email", "MicrosoftEmail")]
+    [InlineData(MicrosoftImportResource.Calendar, "Microsoft calendar", "MicrosoftEvent")]
+    public async Task ConvertMicrosoftAsync_InvokesOnlySelectedResource(MicrosoftImportResource resource, string expectedResource, string expectedType)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
@@ -24,12 +26,13 @@ public sealed class ConversionServiceTests
 
         Assert.Equal(new ConversionResult(0, 0, 0, 0), result);
         Assert.Equal(expectedResource, Assert.Single(repository.LoadedResources));
+        AssertCompletedRun(Assert.Single(await fixture.LoadPipelineRunsAsync()), expectedType, result);
     }
 
     [Theory]
-    [InlineData(LinkedInImportResource.Connections, "LinkedIn connections")]
-    [InlineData(LinkedInImportResource.Inbox, "LinkedIn inbox")]
-    public async Task ConvertLinkedInAsync_InvokesOnlySelectedResource(LinkedInImportResource resource, string expectedResource)
+    [InlineData(LinkedInImportResource.Connections, "LinkedIn connections", "LinkedInConnection")]
+    [InlineData(LinkedInImportResource.Inbox, "LinkedIn inbox", "LinkedInMessage")]
+    public async Task ConvertLinkedInAsync_InvokesOnlySelectedResource(LinkedInImportResource resource, string expectedResource, string expectedType)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
@@ -41,6 +44,7 @@ public sealed class ConversionServiceTests
 
         Assert.Equal(new ConversionResult(0, 0, 0, 0), result);
         Assert.Equal(expectedResource, Assert.Single(repository.LoadedResources));
+        AssertCompletedRun(Assert.Single(await fixture.LoadPipelineRunsAsync()), expectedType, result);
     }
 
     [Fact]
@@ -59,10 +63,55 @@ public sealed class ConversionServiceTests
         await using var contactManager = CreateContactManager(dbContext);
         var service = CreateService(repository, dbContext, contactManager);
 
+        var before = DateTime.UtcNow;
         var result = await service.ConvertMicrosoftAsync(MicrosoftImportResource.Email);
 
         Assert.Equal(new ConversionResult(2, 1, 0, 0), result);
         Assert.Equal("Microsoft email", Assert.Single(repository.LoadedResources));
+        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        AssertCompletedRun(run, "MicrosoftEmail", result);
+        var interaction = await dbContext.Interactions.SingleAsync();
+        Assert.InRange(DateTime.ParseAsUtc(run.CreatedAtUtc), before, interaction.CreatedUtc);
+        Assert.InRange(DateTime.ParseAsUtc(run.UpdatedAtUtc), interaction.CreatedUtc, DateTime.UtcNow);
+    }
+
+    [Theory]
+    [InlineData(false, "Faulted")]
+    [InlineData(true, "Canceled")]
+    public async Task ConvertMicrosoftAsync_WhenFinalSaveIsInterrupted_RecordsFailureWithoutRetryingChanges(bool cancel, string expectedState)
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var dbContext = fixture.CreateDbContext();
+        var repository = new ConversionWorkerTestSupport.FakeRawRepository { EmailMessages = [CreateEmail("message-1", "2025-01-01T10:00:00Z")] };
+        await using var contactManager = CreateContactManager(dbContext);
+        var service = CreateService(repository, dbContext, contactManager);
+        using var cancellation = new CancellationTokenSource();
+        int attempts = 0;
+        dbContext.SavingChanges += (_, _) =>
+        {
+            // Ignore earlier saves of participant identities; interrupt the final graph commit only.
+            if (dbContext.ChangeTracker.Entries<InteractionEntity>().Any() && ++attempts == 1)
+            {
+                if (cancel)
+                {
+                    cancellation.Cancel();
+                    cancellation.Token.ThrowIfCancellationRequested();
+                }
+
+                throw new InvalidOperationException("alice@example.com");
+            }
+        };
+
+        var error = await Record.ExceptionAsync(() => service.ConvertMicrosoftAsync(MicrosoftImportResource.Email, cancellation.Token));
+
+        Assert.IsType(cancel ? typeof(OperationCanceledException) : typeof(InvalidOperationException), error);
+        Assert.Equal(1, attempts);
+        Assert.False(dbContext.ChangeTracker.HasChanges());
+        Assert.Empty(await dbContext.Interactions.AsNoTracking().ToListAsync());
+        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        Assert.Equal("MicrosoftEmail", run.Type);
+        Assert.Equal(expectedState, run.State);
+        Assert.DoesNotContain("alice@example.com", run.DetailsJson + run.LastErrorResponseJson);
     }
 
     [Fact]
@@ -93,6 +142,19 @@ public sealed class ConversionServiceTests
         Assert.Empty(repository.LoadedResources);
     }
 
+    private static void AssertCompletedRun(DerivedDatabaseFixture.PipelineRunRow run, string type, ConversionResult result)
+    {
+        Assert.Equal("Convert", run.Operation);
+        Assert.Equal(type, run.Type);
+        Assert.Equal("Completed", run.State);
+        Assert.Null(run.LastErrorResponseJson);
+        var details = JsonSerializer.Deserialize<Dictionary<string, int>>(run.DetailsJson)!;
+        Assert.Equal(result.SourceCount, details["source"]);
+        Assert.Equal(result.CreatedCount, details["created"]);
+        Assert.Equal(result.UpdatedCount, details["updated"]);
+        Assert.Equal(result.SkippedCount, details["skipped"]);
+    }
+
     private static ContactManager CreateContactManager(EvelynDerivedDbContext dbContext) =>
         new(dbContext, new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions())));
 
@@ -111,7 +173,7 @@ public sealed class ConversionServiceTests
                 new LinkedInConversationConversionProcessor(contactManager, filter), NullLogger<LinkedInConversationConversionWorker>.Instance),
             new MicrosoftEventConversionWorker(repository, dbContext, new MicrosoftEventConversionProcessor(contactManager, filter),
                 NullLogger<MicrosoftEventConversionWorker>.Instance),
-            NullLogger<ConversionService>.Instance);
+            dbContext, NullLogger<ConversionService>.Instance);
     }
 
     private static MicrosoftEmailRecord CreateEmail(string id, string sentAtUtc) =>

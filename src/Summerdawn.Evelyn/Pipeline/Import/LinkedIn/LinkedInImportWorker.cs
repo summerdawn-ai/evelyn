@@ -101,9 +101,14 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     }
 
     /// <summary>
-    /// Builds the stable provider/resource discriminator stored on the raw run row.
+    /// Identifies the source table shared by import, conversion and cleanup.
     /// </summary>
-    private static string BuildRunType(LinkedInImportResource resource) => $"LinkedIn/{resource.ToString().ToLowerInvariant()}";
+    private static string BuildRunType(LinkedInImportResource resource) => resource switch
+    {
+        LinkedInImportResource.Inbox => "LinkedInMessage",
+        LinkedInImportResource.Connections => "LinkedInConnection",
+        _ => throw new ArgumentOutOfRangeException(nameof(resource)),
+    };
 
     #endregion
 
@@ -159,6 +164,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                         {
                             // Commit the raw import and the next cursor together so resume always starts from durable data.
                             importedItemCount = await rawRepository.ImportLinkedInPageAsync(CreateRunReference(runId), resourceName, importRoot, cancellationToken);
+                            checkpointDetails.ImportedItemCount += importedItemCount;
                             await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                                 SerializeDetails(checkpointDetails), null, cancellationToken);
                             await rawRepository.CommitTransactionAsync(cancellationToken);

@@ -132,9 +132,15 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     }
 
     /// <summary>
-    /// Builds the stable provider/resource discriminator stored on the raw run row.
+    /// Identifies the source table shared by import, conversion and cleanup.
     /// </summary>
-    private static string BuildRunType(MicrosoftImportResource resource) => $"Microsoft/{resource.ToString().ToLowerInvariant()}";
+    private static string BuildRunType(MicrosoftImportResource resource) => resource switch
+    {
+        MicrosoftImportResource.Email => "MicrosoftEmail",
+        MicrosoftImportResource.Calendar => "MicrosoftEvent",
+        MicrosoftImportResource.Contacts => "MicrosoftContact",
+        _ => throw new ArgumentOutOfRangeException(nameof(resource)),
+    };
 
     #endregion
 
@@ -172,7 +178,8 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                     try
                     {
                         // Store the imported data and its next cursor atomically so resume cannot skip an uncommitted page.
-                        await rawRepository.ImportMicrosoftPageAsync(CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
+                        checkpointDetails.ImportedItemCount += await rawRepository.ImportMicrosoftPageAsync(
+                            CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                             SerializeDetails(checkpointDetails), null, cancellationToken);
                         await rawRepository.CommitTransactionAsync(cancellationToken);

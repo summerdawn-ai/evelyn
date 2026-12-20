@@ -314,8 +314,8 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
     {
         return await ReadSingleOrDefaultAsync(
             """
-            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
-            FROM Run
+            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc, Operation
+            FROM PipelineRun
             WHERE Id = $id
             """,
             MapRunRecord,
@@ -425,7 +425,10 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
         reader.GetString(3),
         reader.IsDBNull(4) ? null : reader.GetString(4),
         GetUtcTimestamp(reader, 5),
-        GetUtcTimestamp(reader, 6));
+        GetUtcTimestamp(reader, 6))
+    {
+        Operation = reader.GetString(7),
+    };
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

@@ -15,7 +15,7 @@ Evelyn stores persistent data in SQLite databases. The data is separated by sens
 ```mermaid
 flowchart LR
   subgraph RAW["raw.db"]
-    IR["Run"]
+    IR["PipelineRun"]
     RC["MicrosoftContact"]
     EM["MicrosoftEmail"]
     CE["MicrosoftEvent"]
@@ -24,6 +24,7 @@ flowchart LR
   end
 
   subgraph DERIVED["derived.db"]
+    DR["PipelineRun"]
     C["Contact"]
     CI["ContactIdentity"]
     CN["ContactNote"]
@@ -39,6 +40,8 @@ flowchart LR
     FG["FederationGrant"]
     FP["FederationPeer"]
   end
+
+  RC & EM & CE & LC & LM -. "RunReference" .-> IR
 
   C --> CI
   C --> CN
@@ -75,13 +78,23 @@ Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-man
 
 SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
 
+## Pipeline Run History
+
+Both `raw.db` and `derived.db` have a `PipelineRun` table. Each row records one execution for a resource or processor, including passes that made no changes. `Operation` identifies the stage. `Type` is the PascalCase source table name (for example, `MicrosoftEmail`) for `Import` and `Convert`, or the processor name (for example, `ContactDeduplication`) for `Refine`.
+
+`State` records the current status or outcome. `DetailsJson` holds the import checkpoint or stage summary. A successful conversion covers a completed import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
+
+On insert, SQLite triggers retain the newest 100 runs per `(Operation, Type)` and all runs updated in the last 30 days. They also preserve referenced, active, or resumable imports and each resource's latest completed import and latest successful conversion.
+
 ## Raw Database
+
+Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`).
 
 ### Table List
 
 | Table | Record | Purpose |
 | --- | --- | --- |
-| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | Direct-import run state and provider-specific checkpoint; one row per import invocation |
+| [`PipelineRun`](../src/Summerdawn.Evelyn.Database/Raw/Sql/PipelineRun.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | `Import` checkpoints by source table |
 | [`MicrosoftContact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftContact.sql) | [`MicrosoftContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftContactRecord.cs) | Raw Microsoft contacts |
 | [`MicrosoftEmail`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEmail.sql) | [`MicrosoftEmailRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEmailRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
 | [`MicrosoftEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
@@ -94,6 +107,7 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 
 | Table | Entity | Purpose |
 | --- | --- | --- |
+| [`PipelineRun`](../src/Summerdawn.Evelyn.Database/Derived/Sql/PipelineRun.sql) | — | `Convert` results by source table and `Refine` results by processor |
 | [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
 | [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Microsoft IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
 | [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |

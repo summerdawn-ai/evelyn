@@ -25,8 +25,8 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
 
         await using var command = CreateCommand(
             """
-            INSERT INTO Run (Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
-            VALUES ($id, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
+            INSERT INTO PipelineRun (Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($id, 'Import', $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
             """,
             ("$id", run.Id.ToString("D", CultureInfo.InvariantCulture)),
             ("$type", run.Type),
@@ -47,8 +47,8 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         await using var command = CreateCommand(
             """
             SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
-            FROM Run
-            WHERE Id = $id
+            FROM PipelineRun
+            WHERE Operation = 'Import' AND Id = $id
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -77,11 +77,11 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
 
         await using var command = CreateCommand(
             $"""
-                        SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
-            FROM Run
-            WHERE Type = $type
+            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            FROM PipelineRun
+            WHERE Operation = 'Import' AND Type = $type
               AND ({statePredicate})
-            ORDER BY UpdatedAtUtc DESC
+            ORDER BY UpdatedAtUtc DESC, rowid DESC
             LIMIT 1
             """,
             parameters.ToArray());
@@ -96,12 +96,12 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         // Keep the run row as the single source of truth for checkpoint, state, and last failure details.
         await using var command = CreateCommand(
             """
-            UPDATE Run
+            UPDATE PipelineRun
             SET State = $state,
                 DetailsJson = $details_json,
                 LastErrorResponseJson = $last_error_response_json,
                 UpdatedAtUtc = $updated_at_utc
-            WHERE Id = $id
+            WHERE Operation = 'Import' AND Id = $id
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)),
             ("$state", state),

@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -6,6 +8,26 @@ namespace Summerdawn.Evelyn.Tests.Pipeline;
 
 public sealed class RefinementServiceTests
 {
+    [Fact]
+    public async Task DeduplicateContactsAsync_WithNoUnresolvedIdentities_RecordsCompletedPass()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        var attributionProcessor = new FakeContactAttributionProcessor(_ => throw new InvalidOperationException());
+        await using var provider = CreateServiceProvider(fixture, attributionProcessor, new FakeContactRollupProcessor());
+        await using var scope = provider.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<RefinementService>();
+
+        await service.DeduplicateContactsAsync();
+
+        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        Assert.Equal("Refine", run.Operation);
+        Assert.Equal("ContactDeduplication", run.Type);
+        Assert.Equal("Completed", run.State);
+        var details = JsonSerializer.Deserialize<Dictionary<string, int>>(run.DetailsJson)!;
+        Assert.Equal(0, details["processed"]);
+        Assert.Equal(0, details["errors"]);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(null)]
@@ -60,6 +82,37 @@ public sealed class RefinementServiceTests
         Assert.Equal(1, result.ContactsProcessed);
         Assert.Equal(1, result.ContactsSkipped);
         Assert.NotNull((await fixture.LoadContactAsync("contact-1"))!.LastRollupUtc);
+    }
+
+    [Fact]
+    public async Task RollupContactsAsync_WhenOneAttributionFails_RecordsPartialPrepassAndIndependentRollupCounts()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        var secondIdentity = CreateLinkedInIdentity("identity-2", "contact-2", "2026-06-20T00:00:00Z");
+        secondIdentity.Value = "https://www.linkedin.com/in/bob-example";
+        await fixture.SeedAsync(CreateContact("contact-1"), CreateLinkedInIdentity("identity-1", "contact-1", "2026-06-20T00:00:00Z"),
+            CreateContact("contact-2"), secondIdentity, CreateInteraction("event-1", "AI Meetup", "2026-06-19T18:00:00Z"));
+        var attributionProcessor = new FakeContactAttributionProcessor(context => context.Contact.Id == "contact-1"
+            ? new ContactAttributionDecision("event-1", 0.9, "seed")
+            : throw new InvalidOperationException("Private contact details"));
+        await using var provider = CreateServiceProvider(fixture, attributionProcessor, new FakeContactRollupProcessor());
+        await using var scope = provider.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<RefinementService>();
+
+        var result = await service.RollupContactsAsync();
+
+        Assert.Equal(2, result.ContactsProcessed);
+        Assert.Equal(1, result.Errors);
+        var runs = await fixture.LoadPipelineRunsAsync();
+        Assert.Equal(["ContactAttribution", "ContactRollup"], runs.Select(run => run.Type).ToArray());
+        Assert.Equal("Partial", runs[0].State);
+        var attribution = JsonSerializer.Deserialize<Dictionary<string, int>>(runs[0].DetailsJson)!;
+        Assert.Equal(1, attribution["processed"]);
+        Assert.Equal(1, attribution["errors"]);
+        Assert.Equal("Completed", runs[1].State);
+        var rollup = JsonSerializer.Deserialize<Dictionary<string, int>>(runs[1].DetailsJson)!;
+        Assert.Equal(1, rollup["processed"]);
+        Assert.Equal(0, rollup["errors"]);
     }
 
     [Fact]

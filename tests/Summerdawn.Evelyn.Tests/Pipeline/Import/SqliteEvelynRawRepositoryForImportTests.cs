@@ -1,0 +1,120 @@
+namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
+
+public sealed class SqliteEvelynRawRepositoryForImportTests
+{
+    [Theory]
+    [InlineData("Completed")]
+    [InlineData("Running")]
+    [InlineData("Faulted")]
+    public async Task LoadLatestRunAsync_NewerCleanupAndOtherResources_OnlyMatchesImportsForRequestedResource(string state)
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await connection.OpenAsync();
+        var now = DateTime.UtcNow;
+        var importId = await InsertRunAsync(connection, now.AddDays(-2), state);
+        await InsertRunAsync(connection, now.AddDays(-1), state, type: "MicrosoftContact");
+        var cleanupId = await InsertRunAsync(connection, now, state, operation: "Cleanup");
+
+        var latest = await fixture.ImportRepository.LoadLatestRunAsync("MicrosoftEmail", [state]);
+
+        Assert.NotNull(latest);
+        Assert.Equal(importId, latest.Id);
+        Assert.Null(await fixture.ImportRepository.LoadRunAsync(cleanupId));
+        await fixture.ImportRepository.UpdateRunAsync(cleanupId, "Running", "{\"page\":1}", null);
+        var cleanup = await fixture.LoadRunAsync(cleanupId);
+        Assert.Equal("Cleanup", cleanup.Operation);
+        Assert.Equal(state, cleanup.State);
+        Assert.Equal("{}", cleanup.DetailsJson);
+    }
+
+    [Theory]
+    [InlineData(31, 100)]
+    [InlineData(29, 102)]
+    public async Task CreateRunAsync_HistoryExceedsCountLimit_KeepsNewestHundredAndRecentActivityPerOperationAndType(int ageDays, int retained)
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await connection.OpenAsync();
+        var timestamp = DateTime.UtcNow.AddDays(-ageDays);
+        var cleanupId = await InsertRunAsync(connection, timestamp.AddDays(-2), operation: "Cleanup");
+        var contactId = await InsertRunAsync(connection, timestamp.AddDays(-2), type: "MicrosoftContact");
+        var oldestId = await InsertRunAsync(connection, timestamp);
+        await InsertHundredImportsAsync(connection, timestamp.AddHours(1));
+
+        await fixture.ImportRepository.CreateRunAsync("MicrosoftEmail", "{}");
+
+        Assert.Equal(retained + 2, await fixture.Repository.CountAsync("PipelineRun"));
+        Assert.Equal(ageDays <= 30, await fixture.Repository.LoadRunAsync(oldestId) is not null);
+        Assert.NotNull(await fixture.Repository.LoadRunAsync(cleanupId));
+        Assert.NotNull(await fixture.Repository.LoadRunAsync(contactId));
+    }
+
+    [Fact]
+    public async Task CreateRunAsync_ImportsOutsideBothLimits_ProtectsLiveReferencesResumableRunsAndLatestCheckpoint()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await connection.OpenAsync();
+        var start = DateTime.UtcNow.AddDays(-60);
+        var referencedId = await InsertRunAsync(connection, start);
+        var runningId = await InsertRunAsync(connection, start, "Running");
+        var faultedId = await InsertRunAsync(connection, start, "Faulted");
+        var checkpointId = await InsertRunAsync(connection, start, updatedAtUtc: start.AddDays(20));
+        await using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO MicrosoftEmail (MessageId, RunReference, RawJson) VALUES ('message-1', $reference, '{}')";
+        command.Parameters.AddWithValue("$reference", $"RunId={referencedId:D}");
+        await command.ExecuteNonQueryAsync();
+
+        await InsertHundredImportsAsync(connection, start.AddDays(10));
+
+        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(referencedId));
+        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(runningId));
+        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(faultedId));
+        var checkpoint = await fixture.ImportRepository.LoadLatestRunAsync("MicrosoftEmail", ["Completed"]);
+        Assert.Equal(checkpointId, checkpoint?.Id);
+
+        // A later import replaces the reference and becomes the new incremental checkpoint.
+        await fixture.ImportRepository.UpdateRunAsync(runningId, "Completed", "{}", null);
+        command.CommandText = "UPDATE MicrosoftEmail SET RunReference = $reference";
+        command.Parameters["$reference"].Value = $"RunId={runningId:D}";
+        await command.ExecuteNonQueryAsync();
+        await fixture.ImportRepository.CreateRunAsync("MicrosoftEmail", "{}");
+
+        Assert.Null(await fixture.ImportRepository.LoadRunAsync(referencedId));
+        Assert.Null(await fixture.ImportRepository.LoadRunAsync(checkpointId));
+        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(faultedId));
+    }
+
+    private static async Task<Guid> InsertRunAsync(SqliteConnection connection, DateTime createdAtUtc, string state = "Completed",
+        string operation = "Import", string type = "MicrosoftEmail", DateTime? updatedAtUtc = null)
+    {
+        var id = Guid.NewGuid();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO PipelineRun (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($id, $operation, $type, $state, '{}', $created, $updated)
+            """;
+        command.Parameters.AddWithValue("$id", id.ToString("D"));
+        command.Parameters.AddWithValue("$operation", operation);
+        command.Parameters.AddWithValue("$type", type);
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$created", createdAtUtc.ToString("O"));
+        command.Parameters.AddWithValue("$updated", (updatedAtUtc ?? createdAtUtc).ToString("O"));
+        await command.ExecuteNonQueryAsync();
+        return id;
+    }
+
+    private static async Task InsertHundredImportsAsync(SqliteConnection connection, DateTime timestamp)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH RECURSIVE imports(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM imports WHERE n < 100)
+            INSERT INTO PipelineRun (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+            SELECT printf('00000000-0000-4000-8000-%012d', n), 'Import', 'MicrosoftEmail', 'Completed', '{}', $timestamp, $timestamp
+            FROM imports
+            """;
+        command.Parameters.AddWithValue("$timestamp", timestamp.ToString("O"));
+        await command.ExecuteNonQueryAsync();
+    }
+}

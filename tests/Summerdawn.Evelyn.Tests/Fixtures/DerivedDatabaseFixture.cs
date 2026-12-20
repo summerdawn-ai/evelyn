@@ -20,6 +20,15 @@ internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase
         return new EvelynDerivedDbContext(optionsBuilder.Options);
     }
 
+    public sealed record PipelineRunRow(string Operation, string Type, string State, string DetailsJson, string? LastErrorResponseJson,
+        string CreatedAtUtc, string UpdatedAtUtc);
+
+    public async Task<List<PipelineRunRow>> LoadPipelineRunsAsync()
+    {
+        await using var dbContext = CreateDbContext();
+        return await dbContext.Database.SqlQueryRaw<PipelineRunRow>("SELECT * FROM PipelineRun ORDER BY rowid").ToListAsync();
+    }
+
     public async Task SeedAsync(params object[] entities)
     {
         await using var dbContext = CreateDbContext();

@@ -119,7 +119,7 @@ public sealed class PipelineOrchestratorTests
         }
 
         var repository = new SqliteEvelynRawRepositoryForImport(Path.Combine(fixture.DirectoryPath, "raw.db"));
-        var run = await repository.LoadLatestRunAsync(microsoft ? "Microsoft/contacts" : "LinkedIn/connections", ["Completed"]);
+        var run = await repository.LoadLatestRunAsync(microsoft ? "MicrosoftContact" : "LinkedInConnection", ["Completed"]);
         Assert.NotNull(run);
         using var details = JsonDocument.Parse(run.DetailsJson);
         Assert.Equal(JsonValueKind.Null, details.RootElement.GetProperty("incrementalBaselineUtc").ValueKind);
@@ -150,7 +150,7 @@ public sealed class PipelineOrchestratorTests
         Assert.EndsWith("/memberSnapshotData", new Uri(linkedInRequest).AbsolutePath, StringComparison.OrdinalIgnoreCase);
 
         var importRepository = new SqliteEvelynRawRepositoryForImport(Path.Combine(fixture.DirectoryPath, "raw.db"));
-        var linkedInRun = await importRepository.LoadLatestRunAsync("LinkedIn/inbox", ["Completed"]);
+        var linkedInRun = await importRepository.LoadLatestRunAsync("LinkedInMessage", ["Completed"]);
         Assert.NotNull(linkedInRun);
         using var details = JsonDocument.Parse(linkedInRun.DetailsJson);
         Assert.Equal("sentAtUtc gt 2024-06-01T00:00:00.0000000+00:00", details.RootElement.GetProperty("filter").GetString());

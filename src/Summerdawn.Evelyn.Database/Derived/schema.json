@@ -1,5 +1,6 @@
 [
   "Sql/Pragmas.sql",
+  "Sql/PipelineRun.sql",
   "Sql/Contact.sql",
   "Sql/ContactIdentity.sql",
   "Sql/ContactNote.sql",

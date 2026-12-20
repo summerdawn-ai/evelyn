@@ -73,7 +73,7 @@ Owns the direct-import workers that stream connector pages into `raw.db`. See th
 
 - `MicrosoftImportWorker` streams Microsoft Graph pages into `raw.db` one page at a time, committing each page and its checkpoint together in a single transaction
 - `LinkedInImportWorker` streams LinkedIn DMA pages into `raw.db` with the same page-per-transaction checkpoint pattern; accounts for the DMA API's broken paging and error-signaled end-of-data; filters downloaded snapshots by the configured resource-specific filter; and filters by incremental baseline because the DMA API does not provide data in order
-- `MicrosoftImportDetails` / `LinkedInImportDetails` are the serializable checkpoint shapes stored in the `Run.DetailsJson` column
+- `MicrosoftImportDetails` / `LinkedInImportDetails` are the serializable checkpoint shapes stored in `PipelineRun.DetailsJson` for `Import` runs
 
 #### Conversion
 
