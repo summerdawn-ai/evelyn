@@ -107,7 +107,7 @@ Filters personal tasks, reminders, and solo blockers while keeping social and pr
 **Provider tools:** No  
 **MCP tools:** No
 
-Produces a recognizable, privacy-safe English summary and reusable topic tags for email and LinkedIn conversations. It uses bounded source previews, keeps names recognizable without unnecessary surnames, and avoids technical identifiers and invented details.
+Revises the saved summary and topics of an email or LinkedIn conversation using the available message excerpts, even when earlier messages are missing.
 
 ### Event Enrichment
 
@@ -119,7 +119,7 @@ Produces a recognizable, privacy-safe English summary and reusable topic tags fo
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
-Produces a recognizable, privacy-safe event summary, reusable topic tags, and suggested mentions for real people named in event content who are not already participants. Suggested mentions become unresolved identities with explicit participation provenance.
+Revises the saved event summary and topics using the latest calendar entry and suggests additional people mentioned in the event.
 
 If MCP tools are configured, the agent may use them to retrieve additional information about a public event.
 
@@ -133,7 +133,7 @@ If MCP tools are configured, the agent may use them to retrieve additional infor
 **MCP tools:** Yes  
 **Detailed tool errors:** No
 
-Produces the desired objective contact state from derived contact data, source-backed identities, optional raw source material, and any additional available contact data. It owns canonical contact details, objective summaries, contact-enrichment attributes, and public-profile notes, not relationship history.
+Revises canonical contact details, the objective summary, attributes and public-profile notes while preserving facts that missing sources cannot confirm again.
 
 If MCP tools are configured, the agent may use them to retrieve public profile information about a contact.
 

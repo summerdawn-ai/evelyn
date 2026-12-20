@@ -41,6 +41,7 @@ internal sealed class PromptBuilder(IServiceProvider services)
     private async Task<string?> InteractionAsync(string agent, string id, CancellationToken token)
     {
         var interaction = await db.Interactions.AsNoTracking()
+            .Include(item => item.Attributes.Where(attribute => attribute.Type == AttributeType.Topic))
             .Include(i => i.Participations).ThenInclude(p => p.ContactIdentity).ThenInclude(i => i.Contact)
             .SingleAsync(i => i.Id == id, token);
         bool calendar = interaction.Type == InteractionType.CalendarEvent;

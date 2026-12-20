@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 
@@ -13,40 +14,25 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 internal sealed class ContactPromptBuilder
 {
     /// <summary>
-    /// Builds the full prompt for one contact-enrichment agent call.
+    /// Builds the contact enrichment prompt from the saved profile and available source evidence.
     /// </summary>
-    /// <param name="context">The source data bundle for the contact.</param>
-    /// <returns>The prompt text sent to the contact-enrichment agent.</returns>
+    /// <remarks>
+    /// The evidence includes profile identities, available Microsoft and LinkedIn records, and other sources' attributes and notes.
+    /// The final JSON contains the canonical details, summary, attributes and notes the agent replaces.
+    /// It preserves the full saved values even when cleanup has removed the original records.
+    /// </remarks>
     public string BuildEnrichmentPrompt(ContactEnrichmentContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendSection("Current Derived Contact");
-        builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        builder.AppendIfPresent("Given name", context.Contact.GivenName);
-        builder.AppendIfPresent("Family name", context.Contact.FamilyName);
-        builder.AppendIfPresent("Primary company", context.Contact.PrimaryCompany);
-        builder.AppendIfPresent("Primary title", context.Contact.PrimaryTitle);
-        builder.AppendIfPresent("Current summary", NormalizeMultiline(context.Contact.Summary));
-        builder.AppendLine($"Needs enrichment: {context.Contact.NeedsEnrichment}");
-        builder.AppendLine($"Row created UTC: {context.Contact.CreatedUtc:O}");
-        builder.AppendLine($"Row last updated UTC: {context.Contact.LastUpdatedUtc:O}");
-
-        string[] linkedInUrls = context.Contact.Identities
-            .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl)
-            .Select(identity => identity.Value)
-            .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        builder.AppendList("LinkedIn profile URLs", linkedInUrls);
-
+        var contact = context.Contact;
         builder.AppendSection("Source-Backed Identities");
-        AppendIdentities(builder, context.Contact.Identities);
+        AppendIdentities(builder, contact.Identities);
 
         builder.AppendSection("Current Attributes");
-        AppendAttributes(builder, context.Contact.Attributes);
+        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Current Notes");
-        AppendNotes(builder, context.Contact.Notes);
+        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Microsoft Contact");
         if (context.RawMicrosoftContact is null)
@@ -86,11 +72,29 @@ internal sealed class ContactPromptBuilder
             builder.AppendIfPresent("Email address", context.RawLinkedInConnection.EmailAddress);
         }
 
-        return builder.ToString().TrimEnd();
+        // Only include rows this agent replaces. Other sources remain evidence even if they describe the same fact.
+        builder.AppendSection("Saved Contact Profile");
+        builder.Append(JsonSerializer.Serialize(new
+        {
+            contact = new { contact.DisplayName, contact.GivenName, contact.FamilyName, contact.PrimaryCompany, contact.PrimaryTitle },
+            contact.Summary,
+            attributes = contact.Attributes
+                .Where(attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment)
+                .OrderBy(attribute => attribute.Type)
+                .ThenBy(attribute => attribute.Relation)
+                .ThenBy(attribute => attribute.Value)
+                .Select(attribute => new { type = attribute.Type.ToString(), attribute.Value, attribute.Relation, stability = attribute.Stability.ToString() }),
+            notes = contact.Notes
+                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
+                .OrderBy(note => note.CreatedUtc)
+                .Select(note => new { type = note.Type.ToString(), note.Text }),
+        }, JsonSerializerOptions.Web));
+
+        return builder.ToString();
     }
 
     /// <summary>
-    /// Builds the full prompt for one contact-deduplication agent call.
+    /// Builds the contact matching prompt from an unresolved identity, its source evidence and up to six recent visible interactions.
     /// </summary>
     public string BuildDeduplicationPrompt(ContactDeduplicationContext context)
     {
@@ -102,8 +106,12 @@ internal sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Builds the full prompt for one contact-attribution agent call.
+    /// Builds the attribution prompt from a LinkedIn contact and calendar events that might explain how the user met them.
     /// </summary>
+    /// <remarks>
+    /// The connection date and candidate window provide the timeline. The contact profile and selected attributes
+    /// help the agent compare the events using their summaries, participation counts, attributes and notes.
+    /// </remarks>
     public string BuildAttributionPrompt(ContactAttributionContext context)
     {
         var builder = new StringBuilder();
@@ -131,8 +139,12 @@ internal sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Builds the full prompt for one contact-rollup agent call.
+    /// Builds the rollup prompt from the saved relationship assessment, history and visible interactions.
     /// </summary>
+    /// <remarks>
+    /// Includes the identity timeline, attributes and notes owned by rollup, and occurrence counts for interaction attributes.
+    /// The history covers all supplied interactions, including evidence of how the contact was linked to each one.
+    /// </remarks>
     public string BuildRollupPrompt(ContactRollupContext context)
     {
         var builder = new StringBuilder();
@@ -159,6 +171,7 @@ internal sealed class ContactPromptBuilder
         builder.AppendSection("Aggregated Interaction Attributes");
         AppendAggregatedInteractionAttributes(builder, context.AggregatedInteractionAttributes);
 
+        // The last rollup date provides context. Earlier interactions still contribute to the relationship history.
         builder.AppendSection("Interaction History");
         AppendInteractionHistory(builder, context.Contact.Id, context.VisibleInteractions);
 
@@ -193,7 +206,7 @@ internal sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Appends the current attribute list so the agent can avoid duplicating structured facts and preserve stable phrasing.
+    /// Appends attributes from other sources so the agent can avoid duplicating them.
     /// </summary>
     private static void AppendAttributes(StringBuilder builder, IEnumerable<ContactAttributeEntity> attributes)
     {
@@ -217,7 +230,7 @@ internal sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Appends the current note list so the agent can preserve stable phrasing when the evidence did not change.
+    /// Appends notes from other sources as evidence the agent can use but cannot edit.
     /// </summary>
     private static void AppendNotes(StringBuilder builder, IEnumerable<ContactNoteEntity> notes)
     {
@@ -234,10 +247,10 @@ internal sealed class ContactPromptBuilder
 
         foreach (var note in ordered)
         {
-            // Include timestamps so the agent can decide if the note needs updating.
+            // Dates help the agent weigh conflicting notes about facts that can change over time.
             builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
             builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
-            builder.AppendLine($"  Text: {Truncate(NormalizeMultiline(note.Text), 500)}");
+            builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
         }
     }
 
@@ -276,7 +289,7 @@ internal sealed class ContactPromptBuilder
     }
 
     /// <summary>
-    /// Appends summary-derived hints that can help the attribution agent judge candidate-event fit.
+    /// Appends contact attributes that may connect the person to a candidate event.
     /// </summary>
     private static void AppendAttributionHints(StringBuilder builder, ContactEntity contact)
     {
@@ -508,7 +521,7 @@ internal sealed class ContactPromptBuilder
             .Min(identity => identity.SourceCreatedUtc);
 
     /// <summary>
-    /// Formats a compact date range for one interaction.
+    /// Builds a compact date range for one interaction.
     /// </summary>
     private static string? BuildDateRange(DateTime? startedOnUtc, DateTime? endedOnUtc)
     {

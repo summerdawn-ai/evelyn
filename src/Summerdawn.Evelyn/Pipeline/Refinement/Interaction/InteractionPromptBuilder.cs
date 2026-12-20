@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Routes interaction prompt-building work to the source-specific enrich builders.
+/// Builds filter and enrichment prompts using the builder for each interaction type.
 /// </summary>
 internal sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder emailBuilder, LinkedInInteractionPromptBuilder linkedInBuilder, EventInteractionPromptBuilder eventBuilder)
 {
@@ -25,20 +25,14 @@ internal sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder ema
             };
 
     /// <summary>
-    /// Builds the compact prompt used by the privacy and importance filters.
+    /// Builds a compact preview of the interaction and its participants for the privacy and importance filters.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw source material loaded for the interaction.</param>
-    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
     public string BuildFilterPrompt(InteractionEntity interaction, InteractionRawContent rawContent) =>
         Resolve(filterPromptBuilders, interaction.Type)(interaction, rawContent);
 
     /// <summary>
-    /// Builds the richer prompt sent to the interaction enrichment agent.
+    /// Builds the enrichment prompt from interaction details, source excerpts and any saved summary and generated topics.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw source material loaded for the interaction.</param>
-    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
     public string BuildEnrichmentPrompt(InteractionEntity interaction, InteractionRawContent rawContent) =>
         Resolve(enrichmentPromptBuilders, interaction.Type)(interaction, rawContent);
 

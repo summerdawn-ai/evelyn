@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 internal static class PromptBuilderExtensions
 {
     /// <summary>
-    /// Starts a distinct group of evidence, separated from the preceding group.
+    /// Appends a section heading separated from the preceding evidence by a blank line.
     /// </summary>
     internal static void AppendSection(this StringBuilder builder, string heading)
     {
@@ -23,7 +23,7 @@ internal static class PromptBuilderExtensions
     }
 
     /// <summary>
-    /// Lists the supplied values in order, distinguishing an empty list from an omitted property.
+    /// Appends the supplied values in order, distinguishing an empty list from an omitted property.
     /// </summary>
     internal static void AppendList(this StringBuilder builder, string label, IReadOnlyList<string> values)
     {

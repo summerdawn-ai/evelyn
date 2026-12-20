@@ -7,16 +7,13 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Builds prompts and participants for calendar-event enrichment.
+/// Builds filter and enrichment prompts for calendar events.
 /// </summary>
 internal sealed class EventInteractionPromptBuilder
 {
     /// <summary>
-    /// Builds the compact filter prompt for a calendar event.
+    /// Builds the event filter prompt from event details, participants and a short preview of any calendar notes.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw calendar source material for the interaction.</param>
-    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
     public string BuildFilterPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
         var calendarEvent = rawContent.CalendarEvent;
@@ -62,11 +59,13 @@ internal sealed class EventInteractionPromptBuilder
     }
 
     /// <summary>
-    /// Builds the enrichment prompt for a calendar event.
+    /// Builds the event enrichment prompt from calendar details, a body excerpt and any saved summary and generated topics.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw calendar source material for the interaction.</param>
-    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
+    /// <remarks>
+    /// Known participants and invitees help the agent identify additional people mentioned in the event.
+    /// The prompt ends with the saved summary and generated topics as JSON when either is available.
+    /// Suggested mentions are new proposals and are omitted from the saved state.
+    /// </remarks>
     public string BuildEnrichmentPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
         var calendarEvent = rawContent.CalendarEvent;
@@ -99,7 +98,7 @@ internal sealed class EventInteractionPromptBuilder
 
         builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        builder.AppendIfPresent("Existing description", interaction.Description);
+        builder.AppendIfPresent("Conversion description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
         builder.AppendLine(
@@ -133,6 +132,7 @@ internal sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
+            // Missing attendee names do not imply an empty invitee list.
             if (attendees.Length == 0 && calendarEvent.Attendees is not { Count: 0 })
             {
                 builder.AppendLine("Attendee names: Unavailable.");
@@ -149,6 +149,7 @@ internal sealed class EventInteractionPromptBuilder
             }
         }
 
+        InteractionPromptHelper.AppendPreviousEnrichment(builder, interaction);
         return builder.ToString().TrimEnd();
     }
 }

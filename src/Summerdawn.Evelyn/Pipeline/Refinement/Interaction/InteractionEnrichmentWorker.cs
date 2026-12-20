@@ -17,6 +17,7 @@ internal sealed class InteractionEnrichmentWorker(EvelynDerivedDbContext dbConte
         // Load the tracked interaction aggregate up front because the worker mutates the interaction itself,
         // and the existing participations are also needed later to suppress duplicate contact and identity links.
         var interaction = await dbContext.Interactions
+            .Include(item => item.Attributes.Where(attribute => attribute.Type == AttributeType.Topic))
             .Include(candidate => candidate.Participations)
             .ThenInclude(participation => participation.ContactIdentity)
             .ThenInclude(identity => identity.Contact)
