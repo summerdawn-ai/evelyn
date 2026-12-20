@@ -63,7 +63,7 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Supplies the saved state in response format. Suggested mentions are new proposals, so existing participants stay in the evidence.
+    /// Appends the saved summary and generated topics in response format. Suggested mentions are new proposals, so existing participants stay in the evidence.
     /// </summary>
     internal static void AppendPreviousEnrichment(StringBuilder builder, InteractionEntity interaction)
     {
@@ -88,7 +88,7 @@ internal static class InteractionPromptHelper
         messages.Count <= 2 * sampleSize ? messages : [.. messages.Take(sampleSize), .. messages.TakeLast(sampleSize)];
 
     /// <summary>
-    /// Counts only usable excerpts as shown, without moving the sample boundary when text is missing.
+    /// Appends timestamped excerpts and counts only usable messages as shown, keeping sample boundaries fixed when text is missing.
     /// </summary>
     internal static void AppendMessageExcerpts(StringBuilder builder, int availableCount, IReadOnlyList<(DateTime? TimestampUtc, string Sender, string? Text)> messages,
         int maxCharacters)
@@ -98,6 +98,7 @@ internal static class InteractionPromptHelper
         builder.AppendLine($"Messages shown: {messages.Count(message => !string.IsNullOrWhiteSpace(message.Text))}");
         if (messages.Count < availableCount)
         {
+            // Cleanup and reimports can leave a mix of old and new messages. Label the samples by time only.
             int half = messages.Count / 2;
             builder.AppendLine("Earliest available messages:");
             AppendRange(0, half);

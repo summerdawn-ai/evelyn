@@ -7,16 +7,13 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Builds prompts and participants for calendar-event enrichment.
+/// Builds filter and enrichment prompts for calendar events.
 /// </summary>
 internal sealed class EventInteractionPromptBuilder
 {
     /// <summary>
-    /// Builds the compact filter prompt for a calendar event.
+    /// Builds the event filter prompt from event details, participants and a short preview of any calendar notes.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw calendar source material for the interaction.</param>
-    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
     public string BuildFilterPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
         var calendarEvent = rawContent.CalendarEvent;
@@ -62,11 +59,12 @@ internal sealed class EventInteractionPromptBuilder
     }
 
     /// <summary>
-    /// Builds the enrichment prompt for a calendar event.
+    /// Builds the event enrichment prompt from calendar details, a body excerpt and any saved summary and generated topics.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw calendar source material for the interaction.</param>
-    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
+    /// <remarks>
+    /// Known participants and invitees help the agent identify additional people mentioned in the event.
+    /// The final JSON contains only the saved summary and topics because each suggested mention is a new proposal.
+    /// </remarks>
     public string BuildEnrichmentPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
         var calendarEvent = rawContent.CalendarEvent;
@@ -133,6 +131,7 @@ internal sealed class EventInteractionPromptBuilder
                 builder.AppendLine($"Location: {location}");
             }
 
+            // Missing attendee names do not imply an empty invitee list.
             if (attendees.Length == 0 && calendarEvent.Attendees is not { Count: 0 })
             {
                 builder.AppendLine("Attendee names: Unavailable.");

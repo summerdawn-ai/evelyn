@@ -5,16 +5,13 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Builds prompts and participants for LinkedIn-conversation enrichment.
+/// Builds filter and enrichment prompts for LinkedIn conversations.
 /// </summary>
 internal sealed class LinkedInInteractionPromptBuilder
 {
     /// <summary>
-    /// Builds the compact filter prompt for a LinkedIn conversation.
+    /// Builds a LinkedIn conversation preview for filtering from participant names, the subject and up to three message excerpts.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw LinkedIn source material for the interaction.</param>
-    /// <returns>The compact prompt text sent to the privacy and importance filters.</returns>
     public string BuildFilterPrompt(InteractionEntity interaction, LinkedInInteractionRawContent rawContent)
     {
         var messages = rawContent.Messages;
@@ -63,11 +60,12 @@ internal sealed class LinkedInInteractionPromptBuilder
     }
 
     /// <summary>
-    /// Builds the enrichment prompt for a LinkedIn conversation.
+    /// Builds the LinkedIn enrichment prompt from the conversation's date range, participants, subject and timestamped excerpts.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
-    /// <param name="rawContent">The raw LinkedIn source material for the interaction.</param>
-    /// <returns>The richer prompt text sent to the interaction enrichment agent.</returns>
+    /// <remarks>
+    /// Long conversations show samples from both ends of the available messages and the size of the gap.
+    /// The prompt ends with the saved summary and generated topics as JSON when either is available.
+    /// </remarks>
     public string BuildEnrichmentPrompt(InteractionEntity interaction, LinkedInInteractionRawContent rawContent)
     {
         var messages = rawContent.Messages;
