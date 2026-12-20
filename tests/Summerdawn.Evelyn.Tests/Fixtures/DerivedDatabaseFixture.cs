@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase
+internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase, IDbContextFactory<EvelynDerivedDbContext>
 {
     private readonly string databasePath;
 
@@ -20,13 +20,10 @@ internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase
         return new EvelynDerivedDbContext(optionsBuilder.Options);
     }
 
-    public sealed record PipelineRunRow(string Operation, string Type, string State, string DetailsJson, string? LastErrorResponseJson,
-        string CreatedAtUtc, string UpdatedAtUtc);
-
-    public async Task<List<PipelineRunRow>> LoadPipelineRunsAsync()
+    public async Task<List<RunEntity>> LoadRunsAsync()
     {
         await using var dbContext = CreateDbContext();
-        return await dbContext.Database.SqlQueryRaw<PipelineRunRow>("SELECT * FROM PipelineRun ORDER BY rowid").ToListAsync();
+        return await dbContext.Runs.AsNoTracking().OrderBy(run => run.CreatedAtUtc).ToListAsync();
     }
 
     public async Task SeedAsync(params object[] entities)

@@ -31,11 +31,11 @@ Stages and workers are designed to be able to run concurrently, but the orchestr
 
 An interval repeats the complete selected cycle after it finishes. An incomplete import stops that cycle before conversion; individual refinement worker errors are reported by their services without preventing later refinement passes.
 
-### Pipeline History
+### Run History
 
-Each stage records its own activity in `PipelineRun` in the database it writes: `Import` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion and refinement write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
+Each stage records its own activity in `Run` in the database it writes: `Import` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion and refinement write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
 
-For each operation and type, insert triggers keep the newest 100 entries and all activity from the last 30 days. Older entries survive while needed for raw references, resume, incremental checkpoints, or the latest successful conversion.
+See [Run Pruning](DATAMODEL.md#run-pruning) for which runs Evelyn keeps and why.
 
 ## Import Stage
 
@@ -51,11 +51,11 @@ Every import worker exposes distinct full, incremental, and resume operations:
 
 ### Run State
 
-An import creates a `PipelineRun` row in `raw.db` with `Operation = 'Import'` and `State = 'Running'`. Each committed page updates `DetailsJson` with the provider-specific checkpoint. The run ends as `Completed` or `Faulted`, with optional `LastErrorResponseJson` for fault diagnosis. Resume and incremental lookups consider only import rows.
+A fresh import creates a `Run` row in `raw.db` with `Operation = 'Import'` and `State = 'Running'`. Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, resume starts from the last committed checkpoint on that same row, so it cannot skip uncommitted data. The run ends as `Completed` or `Faulted`, with optional `LastErrorResponseJson` for fault diagnosis. Resume and incremental lookups consider only imports for the requested source table.
 
 ### Raw Table Upserts
 
-Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page replaces the previous snapshot. Conversion compares source references and versions against the derived graph to avoid unnecessary updates.
+The raw database is the durable source of truth for sensitive payloads. Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the derived graph, so replaying an unchanged page does not cause unnecessary derived updates.
 
 ### Microsoft Import
 
@@ -70,8 +70,8 @@ The moving window can reveal an old event for the first time even when its `last
 - **Input:** resource and optional OData filter/select for full or incremental imports; resume accepts only the resource and optional run identifier, restoring the saved request
 - **Client:** `MicrosoftGraphPageClient` — streams continuation-token-paged Graph responses; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — owns run lifecycle and transactional page writes to the raw tables
-- **Work:** initialize or restore a `PipelineRun` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
-- **Output:** upserted rows in `MicrosoftContact`, `MicrosoftEmail`, or `MicrosoftEvent` in `raw.db`, each tagged with the owning run reference; a final `PipelineRun` row in state `Completed` or `Faulted`
+- **Work:** initialize or restore a `Run` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
+- **Output:** upserted rows in `MicrosoftContact`, `MicrosoftEmail`, or `MicrosoftEvent` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
 - **Post-Condition:** a `Completed` run's cursor is `null`; a `Faulted` run retains the last successful checkpoint so it can be resumed
 
 ### LinkedIn Import
@@ -89,8 +89,8 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 - **Input:** resource and optional filter for full or incremental imports; resume accepts the resource and optional run identifier and restores the saved baseline, filter, and page cursor
 - **Client:** `LinkedInDmaPageClient` — streams offset-cursor-paged DMA responses with normalized end-of-data handling; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — same contract as the Microsoft worker
-- **Work:** initialize a `PipelineRun` row or restore a resumable run's baseline, filter, and cursor; validate that the filter targets the selected resource; for each non-empty page, parse the JSON and retain snapshots meeting both the filter and the persisted incremental baseline when present; begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
-- **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `PipelineRun` row in state `Completed` or `Faulted`
+- **Work:** initialize a `Run` row or restore a resumable run's baseline, filter, and cursor; validate that the filter targets the selected resource; for each non-empty page, parse the JSON and retain snapshots meeting both the filter and the persisted incremental baseline when present; begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
+- **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
 - **Post-Condition:** same as Microsoft; a later full or incremental import traverses every page, so gaps or partial pages left by a faulted or resumed run can be recovered
 
 ## Conversion Stage

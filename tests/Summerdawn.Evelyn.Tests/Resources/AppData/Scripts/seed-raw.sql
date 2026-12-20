@@ -1,12 +1,12 @@
 BEGIN;
 
-INSERT INTO PipelineRun (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
 VALUES
-    ('00000000-0000-4000-8000-000000000001', 'Import', 'MicrosoftContact', 'Completed', '{"userId":"synthetic","select":"id"}', '2026-09-14T08:00:00.0000000Z', '2026-09-14T08:00:00.0000000Z'),
-    ('00000000-0000-4000-8000-000000000002', 'Import', 'MicrosoftEmail', 'Completed', '{"userId":"synthetic","select":"id"}', '2026-09-14T08:00:00.0000000Z', '2026-09-14T08:00:00.0000000Z'),
-    ('00000000-0000-4000-8000-000000000003', 'Import', 'MicrosoftEvent', 'Completed', '{"userId":"synthetic","select":"id"}', '2026-09-14T08:00:00.0000000Z', '2026-09-14T08:00:00.0000000Z'),
-    ('00000000-0000-4000-8000-000000000004', 'Import', 'LinkedInConnection', 'Completed', '{"userId":"synthetic","select":"id"}', '2026-09-14T08:00:00.0000000Z', '2026-09-14T08:00:00.0000000Z'),
-    ('00000000-0000-4000-8000-000000000005', 'Import', 'LinkedInMessage', 'Completed', '{"userId":"synthetic","select":"id"}', '2026-09-14T08:00:00.0000000Z', '2026-09-14T08:00:00.0000000Z');
+    ('00000000-0000-4000-8000-000000000001', 'Import', 'MicrosoftContact', 'Completed', '{"userId":"synthetic","maxSourceTimestampUtc":"2026-09-14T08:01:00Z","select":"id","lastCompletedPageNumber":1,"importedItemCount":1,"pageSize":200}', '2026-09-14T08:20:00.0000000Z', '2026-09-14T08:20:01.0000000Z'),
+    ('00000000-0000-4000-8000-000000000002', 'Import', 'MicrosoftEmail', 'Completed', '{"userId":"synthetic","maxSourceTimestampUtc":"2026-09-14T08:05:00Z","select":"id","lastCompletedPageNumber":1,"importedItemCount":1,"pageSize":200}', '2026-09-14T08:20:01.0000000Z', '2026-09-14T08:20:02.0000000Z'),
+    ('00000000-0000-4000-8000-000000000003', 'Import', 'MicrosoftEvent', 'Completed', '{"userId":"synthetic","select":"id","lastCompletedPageNumber":1,"importedItemCount":1,"pageSize":200}', '2026-09-14T08:20:02.0000000Z', '2026-09-14T08:20:03.0000000Z'),
+    ('00000000-0000-4000-8000-000000000004', 'Import', 'LinkedInConnection', 'Completed', '{"userId":"synthetic","maxSourceTimestampUtc":"2026-09-14T00:00:00Z","lastCompletedPageNumber":1,"importedItemCount":1}', '2026-09-14T08:20:03.0000000Z', '2026-09-14T08:20:04.0000000Z'),
+    ('00000000-0000-4000-8000-000000000005', 'Import', 'LinkedInMessage', 'Completed', '{"userId":"synthetic","maxSourceTimestampUtc":"2026-09-14T08:15:00Z","lastCompletedPageNumber":1,"importedItemCount":1}', '2026-09-14T08:20:04.0000000Z', '2026-09-14T08:20:05.0000000Z');
 
 INSERT INTO MicrosoftContact (
     ContactId, DisplayName, GivenName, Surname, CompanyName, JobTitle, PersonalNotes,

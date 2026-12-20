@@ -489,7 +489,7 @@ public sealed class MicrosoftImportWorkerTests
         {
             await connection.OpenAsync();
             await using var command = connection.CreateCommand();
-            command.CommandText = "UPDATE PipelineRun SET CreatedAtUtc = $created_at_utc WHERE Id = $id";
+            command.CommandText = "UPDATE Run SET CreatedAtUtc = $created_at_utc WHERE Id = $id";
             command.Parameters.AddWithValue("$created_at_utc", originalDay.ToString("O"));
             command.Parameters.AddWithValue("$id", runId.ToString("D"));
             Assert.Equal(1, await command.ExecuteNonQueryAsync());

@@ -19,7 +19,7 @@ public sealed class RefinementServiceTests
 
         await service.DeduplicateContactsAsync();
 
-        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        var run = Assert.Single(await fixture.LoadRunsAsync());
         Assert.Equal("Refine", run.Operation);
         Assert.Equal("ContactDeduplication", run.Type);
         Assert.Equal("Completed", run.State);
@@ -103,7 +103,7 @@ public sealed class RefinementServiceTests
 
         Assert.Equal(2, result.ContactsProcessed);
         Assert.Equal(1, result.Errors);
-        var runs = await fixture.LoadPipelineRunsAsync();
+        var runs = await fixture.LoadRunsAsync();
         Assert.Equal(["ContactAttribution", "ContactRollup"], runs.Select(run => run.Type).ToArray());
         Assert.Equal("Partial", runs[0].State);
         var attribution = JsonSerializer.Deserialize<Dictionary<string, int>>(runs[0].DetailsJson)!;
@@ -229,6 +229,7 @@ public sealed class RefinementServiceTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<IDbContextFactory<EvelynDerivedDbContext>>(fixture);
         services.AddScoped(_ => fixture.CreateDbContext());
         services.AddScoped<ContactAttributionWorker>();
         services.AddScoped<ContactRollupWorker>();

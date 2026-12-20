@@ -32,7 +32,8 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter, select);
-        var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
+        string runType = RunHelper.GetSourceType(resource);
+        var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
         if (completedRun is not null)
         {
             var previousDetails = DeserializeDetails(completedRun.DetailsJson);
@@ -50,7 +51,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
             }
         }
 
-        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        var run = await rawRepository.CreateRunAsync(runType, SerializeDetails(details), cancellationToken);
         return await ImportPagesAsync(resource, run.Id, run.CreatedAtUtc, details, cancellationToken);
     }
 
@@ -66,7 +67,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter, select);
-        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        var run = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), SerializeDetails(details), cancellationToken);
         return await ImportPagesAsync(resource, run.Id, run.CreatedAtUtc, details, cancellationToken);
     }
 
@@ -82,7 +83,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// </remarks>
     public async Task<Guid> ResumeAsync(MicrosoftImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
     {
-        string runType = BuildRunType(resource);
+        string runType = RunHelper.GetSourceType(resource);
         var run = resumeRunId.HasValue
             ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
             : await rawRepository.LoadLatestRunAsync(runType,
@@ -131,17 +132,6 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         };
     }
 
-    /// <summary>
-    /// Identifies the source table shared by import, conversion and cleanup.
-    /// </summary>
-    private static string BuildRunType(MicrosoftImportResource resource) => resource switch
-    {
-        MicrosoftImportResource.Email => "MicrosoftEmail",
-        MicrosoftImportResource.Calendar => "MicrosoftEvent",
-        MicrosoftImportResource.Contacts => "MicrosoftContact",
-        _ => throw new ArgumentOutOfRangeException(nameof(resource)),
-    };
-
     #endregion
 
     #region Import
@@ -179,7 +169,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                     {
                         // Store the imported data and its next cursor atomically so resume cannot skip an uncommitted page.
                         checkpointDetails.ImportedItemCount += await rawRepository.ImportMicrosoftPageAsync(
-                            CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
+                            RunHelper.CreateRunReference(runId), resourceName, document.RootElement, cancellationToken);
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                             SerializeDetails(checkpointDetails), null, cancellationToken);
                         await rawRepository.CommitTransactionAsync(cancellationToken);
@@ -370,11 +360,6 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
         return JsonSerializer.Serialize(details);
     }
-
-    /// <summary>
-    /// Builds the synthetic import source reference stored on imported raw rows.
-    /// </summary>
-    private static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
 
     /// <summary>
     /// Computes the final UTC instant of the calendar day containing the supplied time.

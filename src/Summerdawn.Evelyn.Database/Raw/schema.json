@@ -5,5 +5,5 @@
   "Sql/MicrosoftContact.sql",
   "Sql/LinkedInConnection.sql",
   "Sql/LinkedInMessage.sql",
-  "Sql/PipelineRun.sql"
+  "Sql/Run.sql"
 ]

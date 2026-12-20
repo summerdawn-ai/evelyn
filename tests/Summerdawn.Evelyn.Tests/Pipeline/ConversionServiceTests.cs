@@ -20,13 +20,13 @@ public sealed class ConversionServiceTests
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
 
         var result = await service.ConvertMicrosoftAsync(resource);
 
         Assert.Equal(new ConversionResult(0, 0, 0, 0), result);
         Assert.Equal(expectedResource, Assert.Single(repository.LoadedResources));
-        AssertCompletedRun(Assert.Single(await fixture.LoadPipelineRunsAsync()), expectedType, result);
+        AssertCompletedRun(Assert.Single(await fixture.LoadRunsAsync()), expectedType, result);
     }
 
     [Theory]
@@ -38,13 +38,13 @@ public sealed class ConversionServiceTests
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
 
         var result = await service.ConvertLinkedInAsync(resource);
 
         Assert.Equal(new ConversionResult(0, 0, 0, 0), result);
         Assert.Equal(expectedResource, Assert.Single(repository.LoadedResources));
-        AssertCompletedRun(Assert.Single(await fixture.LoadPipelineRunsAsync()), expectedType, result);
+        AssertCompletedRun(Assert.Single(await fixture.LoadRunsAsync()), expectedType, result);
     }
 
     [Fact]
@@ -61,18 +61,18 @@ public sealed class ConversionServiceTests
             ],
         };
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
 
         var before = DateTime.UtcNow;
         var result = await service.ConvertMicrosoftAsync(MicrosoftImportResource.Email);
 
         Assert.Equal(new ConversionResult(2, 1, 0, 0), result);
         Assert.Equal("Microsoft email", Assert.Single(repository.LoadedResources));
-        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        var run = Assert.Single(await fixture.LoadRunsAsync());
         AssertCompletedRun(run, "MicrosoftEmail", result);
         var interaction = await dbContext.Interactions.SingleAsync();
-        Assert.InRange(DateTime.ParseAsUtc(run.CreatedAtUtc), before, interaction.CreatedUtc);
-        Assert.InRange(DateTime.ParseAsUtc(run.UpdatedAtUtc), interaction.CreatedUtc, DateTime.UtcNow);
+        Assert.InRange(run.CreatedAtUtc, before, interaction.CreatedUtc);
+        Assert.InRange(run.UpdatedAtUtc, interaction.CreatedUtc, DateTime.UtcNow);
     }
 
     [Theory]
@@ -84,7 +84,7 @@ public sealed class ConversionServiceTests
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository { EmailMessages = [CreateEmail("message-1", "2025-01-01T10:00:00Z")] };
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
         using var cancellation = new CancellationTokenSource();
         int attempts = 0;
         dbContext.SavingChanges += (_, _) =>
@@ -108,7 +108,7 @@ public sealed class ConversionServiceTests
         Assert.Equal(1, attempts);
         Assert.False(dbContext.ChangeTracker.HasChanges());
         Assert.Empty(await dbContext.Interactions.AsNoTracking().ToListAsync());
-        var run = Assert.Single(await fixture.LoadPipelineRunsAsync());
+        var run = Assert.Single(await fixture.LoadRunsAsync());
         Assert.Equal("MicrosoftEmail", run.Type);
         Assert.Equal(expectedState, run.State);
         Assert.DoesNotContain("alice@example.com", run.DetailsJson + run.LastErrorResponseJson);
@@ -121,7 +121,7 @@ public sealed class ConversionServiceTests
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertMicrosoftAsync((MicrosoftImportResource)int.MaxValue));
 
@@ -135,14 +135,14 @@ public sealed class ConversionServiceTests
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
-        var service = CreateService(repository, dbContext, contactManager);
+        var service = CreateService(repository, dbContext, contactManager, fixture);
 
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertLinkedInAsync((LinkedInImportResource)int.MaxValue));
 
         Assert.Empty(repository.LoadedResources);
     }
 
-    private static void AssertCompletedRun(DerivedDatabaseFixture.PipelineRunRow run, string type, ConversionResult result)
+    private static void AssertCompletedRun(RunEntity run, string type, ConversionResult result)
     {
         Assert.Equal("Convert", run.Operation);
         Assert.Equal(type, run.Type);
@@ -159,7 +159,7 @@ public sealed class ConversionServiceTests
         new(dbContext, new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions())));
 
     private static ConversionService CreateService(ConversionWorkerTestSupport.FakeRawRepository repository,
-        EvelynDerivedDbContext dbContext, ContactManager contactManager)
+        EvelynDerivedDbContext dbContext, ContactManager contactManager, DerivedDatabaseFixture fixture)
     {
         var filter = new InteractionFilter(new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions())));
         return new ConversionService(
@@ -173,7 +173,7 @@ public sealed class ConversionServiceTests
                 new LinkedInConversationConversionProcessor(contactManager, filter), NullLogger<LinkedInConversationConversionWorker>.Instance),
             new MicrosoftEventConversionWorker(repository, dbContext, new MicrosoftEventConversionProcessor(contactManager, filter),
                 NullLogger<MicrosoftEventConversionWorker>.Instance),
-            dbContext, NullLogger<ConversionService>.Instance);
+            dbContext, fixture, NullLogger<ConversionService>.Instance);
     }
 
     private static MicrosoftEmailRecord CreateEmail(string id, string sentAtUtc) =>

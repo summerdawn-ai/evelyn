@@ -3,8 +3,10 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Database.Raw;
@@ -233,6 +235,34 @@ public sealed class PipelineOrchestratorTests
             : orchestrator.RunMicrosoftImportAsync(cancellationToken: CancellationToken.None));
         Assert.Equal(0, microsoftHandler.RequestCount);
         Assert.Equal(0, linkedInHandler.RequestCount);
+    }
+
+    [Fact]
+    public async Task RunRefinementAsync_WithMalformedSourceReference_RecordsSkippedInteraction()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: false, linkedInConfigured: false,
+            configureServices: provider => provider.AddSingleton<IAIAgentFactory, UnexpectedAgentFactory>());
+        await using var dbContext = fixture.CreateDerivedDbContext();
+        dbContext.Interactions.Add(new InteractionEntity
+        {
+            Id = "event-1",
+            Type = InteractionType.CalendarEvent,
+            NeedsEnrichment = true,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.CalendarEvent,
+            SourceReference = "invalid",
+        });
+        await dbContext.SaveChangesAsync();
+
+        await services.GetRequiredService<PipelineOrchestrator>().RunRefinementAsync();
+
+        var run = await dbContext.Runs.SingleAsync(run => run.Type == "InteractionEnrichment");
+        using var details = JsonDocument.Parse(run.DetailsJson);
+        Assert.Equal(1, details.RootElement.GetProperty("skipped").GetInt32());
+        Assert.Equal(0, details.RootElement.GetProperty("processed").GetInt32());
     }
 
     [Fact]
@@ -504,6 +534,12 @@ public sealed class PipelineOrchestratorTests
 
         public override ValueTask<AccessToken> GetTokenAsync(TokenRequestContext requestContext, CancellationToken cancellationToken) =>
             ValueTask.FromResult(GetToken(requestContext, cancellationToken));
+    }
+
+    private sealed class UnexpectedAgentFactory : IAIAgentFactory
+    {
+        public Task<AIAgent> CreateAsync(string key, IServiceProvider scopedServices, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException($"Skipped interactions must not invoke the {key} agent.");
     }
 
     private sealed class TestContactEnrichmentProcessor : IContactEnrichmentProcessor
