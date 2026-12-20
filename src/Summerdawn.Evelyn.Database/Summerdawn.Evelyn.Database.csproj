@@ -17,6 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Summerdawn.Evelyn.Database.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="**\schema.json" />
     <EmbeddedResource Include="**\migrations.json" />
     <EmbeddedResource Include="**\Sql\**\*.sql" />
