@@ -69,5 +69,5 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve --settings $settings
 dotnet run --project src/Summerdawn.Evelyn.Server -- ask "Who does Alice Example work for?" --settings $settings
 
 # List federation peers using the DevHarness
-dotnet run --project src/Summerdawn.Evelyn.DevHarness -- federation-list-peers --settings $settings
+dotnet run --project tools/Summerdawn.Evelyn.DevHarness -- federation-list-peers --settings $settings
 ```

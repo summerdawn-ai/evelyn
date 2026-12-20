@@ -22,6 +22,18 @@ Summerdawn.Evelyn.DevHarness/
 └── Program.cs           # application entry point
 ```
 
+## Getting Started
+
+From the repository root in PowerShell, use the .NET 10 SDK to build the CLI, add it to the current session's `PATH` and list the available commands. No database or provider credentials are required.
+
+```powershell
+$tool = 'tools\Summerdawn.Evelyn.DevHarness'
+dotnet build $tool
+$env:PATH = (Resolve-Path "$tool\bin\Debug\net10.0").Path + [IO.Path]::PathSeparator + $env:PATH
+
+evelyn-dev --help
+```
+
 ## Usage
 
 All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--no-default-settings] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--no-default-settings`, and `--verbose`.
@@ -91,7 +103,7 @@ These commands always use the database files resolved from `Evelyn:DataDirectory
 |---|---|---|
 | `run-agent` | `<agent-key> <prompt...>` | Resolve a configured agent by key, create a fresh session, and print the model response text for the supplied prompt |
 
-For assistant questions and conversation follow-ups, use the [Server CLI ask command](../Summerdawn.Evelyn.Server/README.md#ask).
+For assistant questions and conversation follow-ups, use the [Server CLI ask command](../../src/Summerdawn.Evelyn.Server/README.md#ask).
 
 ### Admin
 
@@ -117,18 +129,20 @@ Federation commands manage application-database grants and peers. Grant create a
 
 ## Configuration
 
-Evelyn settings live under the `Evelyn` key and are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration).
+Evelyn settings live under the `Evelyn` key and are documented in the corresponding section of the [Core project README](../../src/Summerdawn.Evelyn/README.md#configuration).
 
 ### Configuration Precedence
 
-The harness uses [.NET Configuration providers](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration) to load settings from multiple sources in a specific order, with later sources overriding earlier ones:
+The harness loads settings in the following order, with later sources overriding earlier ones:
 
-1. **Embedded default settings** - Built-in defaults embedded in the application, unless skipped with `--no-default-settings`
-2. **Content-directory settings files** - Settings files provided by the host, when present
-3. **Application-data settings file** - `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present
-4. **Environment variables** - System or process environment variables
-5. **Explicit settings files** - Additional settings files specified with the `--settings` option, in argument order
-6. **Verbose logging settings** - Embedded logging settings, when `--verbose` is specified
+1. **Embedded default settings** — [Server defaults](../../src/Summerdawn.Evelyn.Server/appsettings.Default.json) embedded at build time, unless skipped with `--no-default-settings`.
+2. **Application-data settings file** — `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied.
+3. **Explicit settings files** — Files passed with `--settings`, in argument order.
+4. **Content-directory settings files** — `appsettings.json` and `appsettings.{Environment}.json` loaded by the .NET host, if present. These can override values from `--settings`.
+5. **Environment variables** — System or process environment variables.
+6. **Verbose logging settings** — [Harness logging overrides](appsettings.Verbose.json) embedded at build time and applied only with `--verbose`.
+
+Relative `--settings` paths must stay within the host's content directory (normally the current working directory) or its subdirectories. Use an absolute path for files outside that directory.
 
 ## Logging
 
