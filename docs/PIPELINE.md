@@ -76,7 +76,7 @@ The LinkedIn import worker follows the same page-at-a-time checkpoint pattern bu
 - **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
 - **No server-side timestamp filtering or ordering guarantee.** The API does not accept a date filter, and page order cannot safely identify a time boundary. Full and incremental runs therefore download every page from the first cursor and filter individual records locally when a baseline is available.
 
-**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Incremental imports retain inbox messages whose UTC `DATE` is on or after the baseline. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
+**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Inbox timestamps have second precision. Incremental imports include the baseline second so a distinct message with the same timestamp can still arrive. This can replay the last message after cleanup. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
 
 - **Worker:** `LinkedInImportWorker`
 - **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)
@@ -112,6 +112,14 @@ Contact conversion acts on one raw Microsoft contact at a time. It seeds the dis
 - **Output:** initial profile fields for new contacts, Microsoft-owned identities, imported Microsoft note rows, and any future Microsoft-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
 
+### Conversation Windows
+
+Email and LinkedIn conversion group messages by conversation ID. A gap of **more than seven days** between consecutive messages starts a new interaction. Exactly seven days still extends the earlier window. The gap is measured between message timestamps, regardless of when the messages arrive.
+
+A new batch can extend one earlier window. It stops before the next stored window, so two existing interactions never merge. Import can replay messages, for example after a metadata change. If the resulting bounds are unchanged, conversion skips the window and leaves its enrichment flag alone. This also applies to a late message entirely inside an existing window.
+
+An extension preserves the saved summary and topics and queues the interaction for enrichment. Earlier raw messages may have been removed by cleanup. The stored bounds describe the interaction but cannot establish which messages the previous enrichment saw.
+
 ### Microsoft Email Conversation Conversion
 
 Email conversation conversion acts on one split email conversation window at a time. It should run after contact conversion so Microsoft-backed identities are already available for participant resolution. It keeps the stored conversation windows valid and non-overlapping without trying to reconstruct a perfect historical source snapshot.
@@ -121,9 +129,9 @@ Interaction conversion uses `ContactManager` to reuse an existing participant id
 - **Worker:** `MicrosoftEmailConversionWorker`
 - **Scope:** one split email conversation window
 - **Criteria / Eligibility:** every split email conversation window is considered during a conversion run
-- **Input:** the worker's raw email-message batch from `IEvelynRawRepository`, after `EmailConversationSplitter` groups it into inactivity-bounded windows
+- **Input:** the worker's raw email-message batch from `IEvelynRawRepository`, after `MicrosoftEmailConversationSplitter` groups it into inactivity-bounded windows
 - **Loaded Context:** existing email-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants
-- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
+- **Work:** apply the [conversation window rules](#conversation-windows) to skip, extend or create an interaction
 - **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
 - **Post-Condition:** refinement-owned summaries and filtering flags stay intact, previously stored deterministic participations are kept unless the worker can replace them with a current match, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
 
@@ -164,7 +172,7 @@ LinkedIn conversation conversion follows the same incremental window policy as e
 - **Criteria / Eligibility:** every split LinkedIn conversation window is considered during a conversion run
 - **Input:** the worker's raw LinkedIn message batch from `IEvelynRawRepository`, after `LinkedInConversationSplitter` groups it into inactivity-bounded windows
 - **Loaded Context:** existing LinkedIn-conversation interactions, parsed stored window bounds, and any identities needed by `ContactManager` to resolve deterministic participants from sender/recipient profile URLs
-- **Work:** skip exact existing windows, extend one earlier stored window when the new window overlaps or sits within the inactivity gap, otherwise insert a new non-overlapping window; if a later stored window already starts inside the candidate range, stop the new window before that later window instead of merging multiple historical windows
+- **Work:** apply the [conversation window rules](#conversation-windows) to skip, extend or create an interaction
 - **Output:** window bounds, `SourceReference`, deterministic title/description, provenance, and deterministic participations for the kept window
 - **Post-Condition:** refinement-owned summaries and filtering flags stay intact, existing deterministic participations are only expanded or refreshed when conversion has current evidence, and `Interaction.NeedsEnrichment = 1` whenever deterministic interaction output changes
 
@@ -187,6 +195,8 @@ After successful discovery, tool metadata is cached until restart. If the server
 ### Interaction Enrichment
 
 Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processed first.
+
+Conversation and event enrichment receive the saved summary and generated topics as JSON after the source evidence. They return a complete revised summary and topic list. Conversations show timestamped excerpts from the available messages, which can overlap earlier evidence. Long threads show the first and last ten emails or eight LinkedIn messages per end, with the gap count. Calendar updates can supersede an earlier agenda. Suggested mentions are new proposals only.
 
 - **Worker:** `InteractionEnrichmentWorker`
 - **Scope:** one derived interaction
@@ -227,8 +237,8 @@ Because this worker depends on contact-local source material rather than on enri
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
 - **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and any additional available contact data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
-- **Work:** resolve source-backed material from the contact's attached identities, ask the contact-enrichment processor for a stable profile summary plus topic list when that source material exists, and let the existing contact data carry the result when raw rows are absent; this worker does not decide interaction-rollup eligibility
-- **Output:** updated `Contact.Summary`, replaced generated `ContactAttribute` topic rows from `ContactEnrichment`, and updated `Contact.NeedsEnrichment`
+- **Work:** when a raw record or LinkedIn profile URL is available, revise the saved profile using the available evidence. Missing records alone do not invalidate earlier facts. The final JSON input includes canonical details, the summary and all enrichment-owned attributes and notes. Notes and attributes from other sources remain separate evidence
+- **Output:** updated canonical fields and `Contact.Summary`, the complete replacement set of `ContactEnrichment` attributes and notes, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 
 ### Contact Attribution

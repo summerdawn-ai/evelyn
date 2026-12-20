@@ -9,6 +9,45 @@ public sealed class ContactPromptBuilderTests
     private readonly ContactPromptBuilder builder = new();
 
     [Fact]
+    public void BuildEnrichmentPrompt_MissingSources_RetainsCompleteOwnedStateAndSeparatesSupportingNotes()
+    {
+        string excerpt = new string('x', 510) + "Public profile.";
+        string userNote = new string('y', 510) + "Loves sitcoms.";
+        var contact = new ContactEntity
+        {
+            Id = "contact",
+            DisplayName = "Alice Example",
+            Summary = "Engineer in Zürich.\n\nBuilds developer tools.",
+            SourceKind = DataSourceKind.MicrosoftContact,
+            SourceMethod = DataSourceMethod.Deterministic,
+            Notes =
+            [
+                new ContactNoteEntity
+                {
+                    Id = "excerpt", ContactId = "contact", Type = NoteType.ProfileExcerpt, Text = excerpt,
+                    SourceKind = DataSourceKind.ContactEnrichment, SourceMethod = DataSourceMethod.Llm,
+                },
+                new ContactNoteEntity
+                {
+                    Id = "user", ContactId = "contact", Type = NoteType.UserNote, Text = userNote,
+                    SourceKind = DataSourceKind.User, SourceMethod = DataSourceMethod.Deterministic,
+                },
+            ],
+        };
+
+        string prompt = builder.BuildEnrichmentPrompt(new ContactEnrichmentContext(contact, null, null));
+
+        string[] sections = prompt.Split("## Saved Contact Profile");
+        Assert.Contains(userNote, sections[0]);
+        Assert.DoesNotContain(excerpt, sections[0]);
+        var saved = ContactResponseParser.TryParseEnrichmentResponse(sections[1]);
+        Assert.NotNull(saved);
+        Assert.Equal(contact.DisplayName, saved.Contact.DisplayName);
+        Assert.Equal(contact.Summary, saved.Summary);
+        Assert.Equal(excerpt, Assert.Single(saved.Notes).Text);
+    }
+
+    [Fact]
     public void BuildEnrichmentPrompt_WithNotesAndLinkedInIdentity_IncludesSourcesWithoutProfilePayload()
     {
         var context = new ContactEnrichmentContext(

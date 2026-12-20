@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
 
@@ -20,33 +21,15 @@ internal sealed class ContactPromptBuilder
     public string BuildEnrichmentPrompt(ContactEnrichmentContext context)
     {
         var builder = new StringBuilder();
-        builder.AppendSection("Current Derived Contact");
-        builder.AppendLine($"Display name: {context.Contact.DisplayName}");
-        builder.AppendIfPresent("Given name", context.Contact.GivenName);
-        builder.AppendIfPresent("Family name", context.Contact.FamilyName);
-        builder.AppendIfPresent("Primary company", context.Contact.PrimaryCompany);
-        builder.AppendIfPresent("Primary title", context.Contact.PrimaryTitle);
-        builder.AppendIfPresent("Current summary", NormalizeMultiline(context.Contact.Summary));
-        builder.AppendLine($"Needs enrichment: {context.Contact.NeedsEnrichment}");
-        builder.AppendLine($"Row created UTC: {context.Contact.CreatedUtc:O}");
-        builder.AppendLine($"Row last updated UTC: {context.Contact.LastUpdatedUtc:O}");
-
-        string[] linkedInUrls = context.Contact.Identities
-            .Where(identity => identity.Type == ContactIdentityType.LinkedInProfileUrl)
-            .Select(identity => identity.Value)
-            .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        builder.AppendList("LinkedIn profile URLs", linkedInUrls);
-
+        var contact = context.Contact;
         builder.AppendSection("Source-Backed Identities");
-        AppendIdentities(builder, context.Contact.Identities);
+        AppendIdentities(builder, contact.Identities);
 
         builder.AppendSection("Current Attributes");
-        AppendAttributes(builder, context.Contact.Attributes);
+        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Current Notes");
-        AppendNotes(builder, context.Contact.Notes);
+        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Microsoft Contact");
         if (context.RawMicrosoftContact is null)
@@ -86,7 +69,25 @@ internal sealed class ContactPromptBuilder
             builder.AppendIfPresent("Email address", context.RawLinkedInConnection.EmailAddress);
         }
 
-        return builder.ToString().TrimEnd();
+        // Only include rows this agent replaces. Other sources remain evidence even if they describe the same fact.
+        builder.AppendSection("Saved Contact Profile");
+        builder.Append(JsonSerializer.Serialize(new
+        {
+            contact = new { contact.DisplayName, contact.GivenName, contact.FamilyName, contact.PrimaryCompany, contact.PrimaryTitle },
+            contact.Summary,
+            attributes = contact.Attributes
+                .Where(attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment)
+                .OrderBy(attribute => attribute.Type)
+                .ThenBy(attribute => attribute.Relation)
+                .ThenBy(attribute => attribute.Value)
+                .Select(attribute => new { type = attribute.Type.ToString(), attribute.Value, attribute.Relation, stability = attribute.Stability.ToString() }),
+            notes = contact.Notes
+                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
+                .OrderBy(note => note.CreatedUtc)
+                .Select(note => new { type = note.Type.ToString(), note.Text }),
+        }, JsonSerializerOptions.Web));
+
+        return builder.ToString();
     }
 
     /// <summary>
@@ -237,7 +238,7 @@ internal sealed class ContactPromptBuilder
             // Include timestamps so the agent can decide if the note needs updating.
             builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
             builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
-            builder.AppendLine($"  Text: {Truncate(NormalizeMultiline(note.Text), 500)}");
+            builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
         }
     }
 

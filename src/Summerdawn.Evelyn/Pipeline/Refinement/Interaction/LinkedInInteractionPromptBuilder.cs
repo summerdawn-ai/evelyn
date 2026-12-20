@@ -45,7 +45,7 @@ internal sealed class LinkedInInteractionPromptBuilder
             ?? interaction.Title;
         builder.AppendIfPresent("Subject", subject);
 
-        string preview = string.Join(" ", InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages)
+        string preview = string.Join(" ", InteractionPromptHelper.SelectMessagesForPrompt(messages, InteractionPromptHelper.MaxLinkedInMessages)
                 .Select(message => message.Content)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
@@ -100,7 +100,7 @@ internal sealed class LinkedInInteractionPromptBuilder
 
         builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        builder.AppendIfPresent("Existing description", interaction.Description);
+        builder.AppendIfPresent("Conversion description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
@@ -114,11 +114,12 @@ internal sealed class LinkedInInteractionPromptBuilder
             ?? interaction.Title;
         builder.AppendIfPresent("Subject", subject);
 
-        var promptMessages = InteractionPromptHelper.SelectLinkedInMessagesForPrompt(messages);
+        var promptMessages = InteractionPromptHelper.SelectMessagesForPrompt(messages, InteractionPromptHelper.MaxLinkedInMessages);
         InteractionPromptHelper.AppendMessageExcerpts(builder, messages.Count, promptMessages.Select(message =>
-            (InteractionPromptHelper.PreferredDisplayName(message.FromName, displayNameMap), message.Content)),
+            ((DateTime?)message.SentAtUtc, InteractionPromptHelper.PreferredDisplayName(message.FromName, displayNameMap), message.Content)).ToArray(),
             InteractionPromptHelper.MaxLinkedInCharactersPerMessage);
 
+        InteractionPromptHelper.AppendPreviousEnrichment(builder, interaction);
         return builder.ToString().TrimEnd();
     }
 }

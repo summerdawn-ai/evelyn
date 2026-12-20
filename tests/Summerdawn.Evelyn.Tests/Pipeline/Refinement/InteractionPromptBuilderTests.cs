@@ -62,6 +62,46 @@ public sealed class InteractionPromptBuilderTests
         Assert.Contains(expected, prompt);
     }
 
+    [Theory]
+    [InlineData(InteractionType.EmailConversation, 10, 255)]
+    [InlineData(InteractionType.LinkedInConversation, 8, 300)]
+    public void BuildEnrichmentPrompt_SampledConversation_SeparatesGapFromMissingText(InteractionType type, int sampleSize, int characterLimit)
+    {
+        var interaction = CreateInteraction();
+        interaction.Type = type;
+        var start = interaction.StartedAtUtc!.Value;
+        int count = (2 * sampleSize) + 3;
+        var indices = Enumerable.Range(0, count);
+        string? Preview(int index) => index == 1 ? null : $"Excerpt {index:D2} " + new string('x', characterLimit);
+        var email = CreateEmailRawContent().Messages[0];
+        InteractionRawContent rawContent = type == InteractionType.EmailConversation
+            ? new EmailInteractionRawContent(indices.Select(i => email with
+            {
+                MessageId = $"message-{i}",
+                SentAtUtc = start.AddMinutes(i),
+                ReceivedAtUtc = null,
+                BodyPreview = Preview(i),
+            }).ToArray(), userIdentityHelper)
+            : new LinkedInInteractionRawContent(indices.Select(i => new LinkedInMessageRecord(i, "conversation-1", start.AddMinutes(i),
+                null, null, null, "Alice Example", null, null, null, Preview(i))).ToArray(), userIdentityHelper);
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
+
+        Assert.Contains($"Available messages: {count}", prompt);
+        Assert.Contains($"Messages shown: {count - 4}", prompt);
+        Assert.Contains(Preview(0)![..characterLimit], prompt);
+        Assert.DoesNotContain(Preview(0)![..(characterLimit + 1)], prompt);
+        Assert.DoesNotContain($"Excerpt {sampleSize:D2} ", prompt);
+        string[] samples = prompt.Split("Messages omitted between samples: 3");
+        Assert.Equal(2, samples.Length);
+        Assert.Contains("Earliest available messages", samples[0]);
+        Assert.Contains($"Excerpt {sampleSize - 1:D2} ", samples[0]);
+        Assert.Contains("Latest available messages", samples[1]);
+        Assert.Contains($"Excerpt {sampleSize + 3:D2} ", samples[1]);
+        Assert.Contains($"Excerpt {count - 1:D2} ", samples[1]);
+        Assert.Contains($"{start.AddMinutes(count - 1):yyyy-MM-dd HH:mm:ss} UTC", prompt);
+    }
+
     [Fact]
     public void BuildEnrichmentPrompt_EmailConversation_IncludesFullNameReference()
     {
@@ -83,6 +123,43 @@ public sealed class InteractionPromptBuilderTests
         string prompt = builder.BuildEnrichmentPrompt(interaction, rawContent);
 
         Assert.DoesNotContain("Suggested contacts", prompt);
+    }
+
+    [Fact]
+    public void BuildEnrichmentPrompt_CalendarEvent_EndsWithSavedSummaryAndGeneratedTopicsOnly()
+    {
+        var interaction = CreateCalendarInteraction();
+        interaction.Summary = "Alice invited Bob to a workshop.";
+        interaction.Attributes.Add(new InteractionAttributeEntity
+        {
+            Id = "generated",
+            InteractionId = interaction.Id,
+            Type = AttributeType.Topic,
+            Value = "workshop planning",
+            Stability = AttributeStability.Transient,
+            SourceKind = DataSourceKind.InteractionEnrichment,
+            SourceMethod = DataSourceMethod.Llm,
+        });
+        interaction.Attributes.Add(new InteractionAttributeEntity
+        {
+            Id = "other",
+            InteractionId = interaction.Id,
+            Type = AttributeType.Topic,
+            Value = "personal tag",
+            Stability = AttributeStability.Durable,
+            SourceKind = DataSourceKind.User,
+            SourceMethod = DataSourceMethod.Deterministic,
+        });
+
+        string prompt = builder.BuildEnrichmentPrompt(interaction, CreateCalendarRawContent());
+
+        string json = prompt.Split("## Previous Enrichment")[1];
+        var saved = InteractionResponseParser.TryParseEnrichmentResponse(json);
+        Assert.NotNull(saved);
+        Assert.Equal(interaction.Summary, saved.Summary);
+        Assert.Equal("workshop planning", Assert.Single(saved.Topics));
+        Assert.DoesNotContain("suggested_mentions", json);
+        Assert.DoesNotContain(interaction.Summary, builder.BuildFilterPrompt(interaction, CreateCalendarRawContent()));
     }
 
     [Fact]

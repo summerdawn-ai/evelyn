@@ -45,7 +45,7 @@ internal sealed class EmailInteractionPromptBuilder
             ?? interaction.Title;
         builder.AppendIfPresent("Subject", subject);
 
-        string preview = string.Join(" ", InteractionPromptHelper.SelectEmailMessagesForPrompt(messages)
+        string preview = string.Join(" ", InteractionPromptHelper.SelectMessagesForPrompt(messages, InteractionPromptHelper.MaxEmailMessages)
                 .Select(message => message.BodyPreview)
                 .Where(value => !string.IsNullOrWhiteSpace(value))
                 .Select(value => value!.Trim())
@@ -100,11 +100,12 @@ internal sealed class EmailInteractionPromptBuilder
 
         builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        builder.AppendIfPresent("Existing description", interaction.Description);
+        builder.AppendIfPresent("Conversion description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
 
-        string? direction = InteractionPromptHelper.InferDirection(InteractionPromptHelper.SelectEmailMessagesForPrompt(messages),
+        var promptMessages = InteractionPromptHelper.SelectMessagesForPrompt(messages, InteractionPromptHelper.MaxEmailMessages);
+        string? direction = InteractionPromptHelper.InferDirection(promptMessages,
             existingParticipantNames,
             static message => message.SenderName ?? message.FromName);
         if (direction is not null)
@@ -116,11 +117,12 @@ internal sealed class EmailInteractionPromptBuilder
             ?? interaction.Title;
         builder.AppendIfPresent("Subject", subject);
 
-        var promptMessages = InteractionPromptHelper.SelectEmailMessagesForPrompt(messages);
         InteractionPromptHelper.AppendMessageExcerpts(builder, messages.Count, promptMessages.Select(message =>
-            (InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap), message.BodyPreview)),
+            (message.SentAtUtc ?? message.ReceivedAtUtc ?? message.CreatedAtUtc,
+                InteractionPromptHelper.PreferredDisplayName(message.SenderName ?? message.FromName, displayNameMap), message.BodyPreview)).ToArray(),
             InteractionPromptHelper.MaxEmailCharactersPerMessage);
 
+        InteractionPromptHelper.AppendPreviousEnrichment(builder, interaction);
         return builder.ToString().TrimEnd();
     }
 }

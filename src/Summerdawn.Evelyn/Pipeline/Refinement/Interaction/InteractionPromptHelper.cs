@@ -1,7 +1,8 @@
+using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 using Summerdawn.Evelyn.Database.Derived;
-using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
 
@@ -62,79 +63,77 @@ internal static class InteractionPromptHelper
     }
 
     /// <summary>
-    /// Shows the full message count even when the selected messages have no usable text.
+    /// Supplies the saved state in response format. Suggested mentions are new proposals, so existing participants stay in the evidence.
     /// </summary>
-    internal static void AppendMessageExcerpts(StringBuilder builder, int messageCount, IEnumerable<(string Sender, string? Text)> messages, int maxCharacters)
+    internal static void AppendPreviousEnrichment(StringBuilder builder, InteractionEntity interaction)
+    {
+        string[] topics = interaction.Attributes
+            .Where(attribute => attribute.Type == AttributeType.Topic
+                && attribute.SourceKind == DataSourceKind.InteractionEnrichment
+                && attribute.SourceMethod == DataSourceMethod.Llm)
+            .Select(attribute => attribute.Value)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (!string.IsNullOrWhiteSpace(interaction.Summary) || topics.Length > 0)
+        {
+            builder.AppendSection("Previous Enrichment");
+            builder.Append(JsonSerializer.Serialize(new { interaction.Summary, topics }, JsonSerializerOptions.Web));
+        }
+    }
+
+    /// <summary>
+    /// Samples disjoint slices of the ordered raw rows, which are already unique by message ID.
+    /// </summary>
+    internal static IReadOnlyList<T> SelectMessagesForPrompt<T>(IReadOnlyList<T> messages, int sampleSize) =>
+        messages.Count <= 2 * sampleSize ? messages : [.. messages.Take(sampleSize), .. messages.TakeLast(sampleSize)];
+
+    /// <summary>
+    /// Counts only usable excerpts as shown, without moving the sample boundary when text is missing.
+    /// </summary>
+    internal static void AppendMessageExcerpts(StringBuilder builder, int availableCount, IReadOnlyList<(DateTime? TimestampUtc, string Sender, string? Text)> messages,
+        int maxCharacters)
     {
         builder.AppendSection("Message Excerpts");
-        builder.AppendLine($"Message count: {messageCount}");
-        bool hasExcerpts = false;
-        foreach (var (sender, text) in messages)
+        builder.AppendLine($"Available messages: {availableCount}");
+        builder.AppendLine($"Messages shown: {messages.Count(message => !string.IsNullOrWhiteSpace(message.Text))}");
+        if (messages.Count < availableCount)
         {
-            if (string.IsNullOrWhiteSpace(text))
+            int half = messages.Count / 2;
+            builder.AppendLine("Earliest available messages:");
+            AppendRange(0, half);
+            builder.AppendLine($"Messages omitted between samples: {availableCount - messages.Count}");
+            builder.AppendLine("Latest available messages:");
+            AppendRange(half, messages.Count);
+        }
+        else
+        {
+            AppendRange(0, messages.Count);
+        }
+
+        void AppendRange(int start, int end)
+        {
+            bool hasExcerpts = false;
+            for (int i = start; i < end; i++)
             {
-                continue;
+                var (timestampUtc, sender, text) = messages[i];
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    continue;
+                }
+
+                string timestamp = timestampUtc?.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture) ?? "Unknown time";
+                string content = text.Trim();
+                string excerpt = content[..Math.Min(content.Length, maxCharacters)];
+                string name = sender.Length == 0 ? "Unknown sender" : sender;
+                builder.AppendLine($"- {timestamp}, {name}: {excerpt.ReplaceLineEndings(Environment.NewLine + "  ")}");
+                hasExcerpts = true;
             }
 
-            string content = text.Trim();
-            string excerpt = content[..Math.Min(content.Length, maxCharacters)];
-            string name = sender.Length == 0 ? "Unknown sender" : sender;
-            builder.AppendLine($"- {name}: {excerpt.ReplaceLineEndings(Environment.NewLine + "  ")}");
-            hasExcerpts = true;
-        }
-
-        if (!hasExcerpts)
-        {
-            builder.AppendLine(messageCount == 0 ? "None." : "Unavailable.");
-        }
-    }
-
-    /// <summary>
-    /// Chooses a bounded set of email messages so prompts keep the opening and
-    /// closing context without exploding in size.
-    /// </summary>
-    internal static IReadOnlyList<MicrosoftEmailRecord> SelectEmailMessagesForPrompt(IReadOnlyList<MicrosoftEmailRecord> messages)
-    {
-        if (messages.Count <= MaxEmailMessages * 2)
-        {
-            return messages;
-        }
-
-        var selected = new List<MicrosoftEmailRecord>(MaxEmailMessages * 2);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var message in messages.Take(MaxEmailMessages).Concat(messages.TakeLast(MaxEmailMessages)))
-        {
-            if (seen.Add(message.MessageId))
+            if (!hasExcerpts)
             {
-                selected.Add(message);
+                builder.AppendLine(availableCount == 0 ? "None." : "Unavailable.");
             }
         }
-
-        return selected;
-    }
-
-    /// <summary>
-    /// Chooses a bounded set of LinkedIn messages so prompts preserve early and late context.
-    /// </summary>
-    internal static IReadOnlyList<LinkedInMessageRecord> SelectLinkedInMessagesForPrompt(IReadOnlyList<LinkedInMessageRecord> messages)
-    {
-        if (messages.Count <= MaxLinkedInMessages * 2)
-        {
-            return messages;
-        }
-
-        var selected = new List<LinkedInMessageRecord>(MaxLinkedInMessages * 2);
-        var seen = new HashSet<long>();
-        foreach (var message in messages.Take(MaxLinkedInMessages).Concat(messages.TakeLast(MaxLinkedInMessages)))
-        {
-            if (seen.Add(message.Id))
-            {
-                selected.Add(message);
-            }
-        }
-
-        return selected;
     }
 
     /// <summary>

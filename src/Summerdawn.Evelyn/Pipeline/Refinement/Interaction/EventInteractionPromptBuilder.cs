@@ -99,7 +99,7 @@ internal sealed class EventInteractionPromptBuilder
 
         builder.AppendList("Participant full names", fullParticipantNames);
         builder.AppendLine($"Date range: {InteractionPromptHelper.FormatDateRange(interaction.StartedAtUtc, interaction.EndedAtUtc)}");
-        builder.AppendIfPresent("Existing description", interaction.Description);
+        builder.AppendIfPresent("Conversion description", interaction.Description);
 
         builder.AppendLine("Name preference: Use first names in the summary unless a surname is required to avoid confusion.");
         builder.AppendLine(
@@ -149,6 +149,7 @@ internal sealed class EventInteractionPromptBuilder
             }
         }
 
+        InteractionPromptHelper.AppendPreviousEnrichment(builder, interaction);
         return builder.ToString().TrimEnd();
     }
 }
