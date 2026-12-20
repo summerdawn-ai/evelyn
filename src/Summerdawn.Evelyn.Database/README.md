@@ -87,7 +87,7 @@ Application data is kept out of `derived.db` so credentials and grants are never
 
 It also centralizes EF-managed audit timestamps so entities implementing the audit interfaces receive UTC `CreatedUtc` and `LastUpdatedUtc` values during `SaveChanges`.
 
-Those audit properties are modeled as `DateTime` in C#, while SQLite continues to store them in its normal text-compatible date/time representation through EF Core's SQLite mapping.
+Those audit properties, and every other `DateTime` property in the EF models, are modeled as `DateTime` in C# and persisted as invariant UTC round-trip text (`yyyy-MM-ddTHH:mm:ss.fffffffZ`) by `UtcDateTimeToStringConverter`, which `EvelynDbContextBase` registers for all `DateTime` properties. This matches the format the raw database writes, so timestamps compare and sort correctly as text across the databases. Unspecified values are treated as UTC, local values are converted to UTC, and nulls stay null.
 
 It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 

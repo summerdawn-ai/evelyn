@@ -71,7 +71,7 @@ Closed vocabularies that are modeled as enums in code are persisted to SQLite as
 
 Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
 
-Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values even though SQLite stores them via its text-based date/time representation.
+Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values that SQLite stores as invariant UTC round-trip text (`yyyy-MM-ddTHH:mm:ss.fffffffZ`), like every other timestamp column.
 
 SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
 
