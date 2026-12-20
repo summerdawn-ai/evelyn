@@ -186,22 +186,6 @@ evelyn-evaluator prepare "$cases/current-role.json" --output tmp/agent-evaluator
 
 Check the generated user message for the evidence you expect the agent to see. The evaluator builds the prompt without writing the answer back to the database. Use integration tests for persistence, conversion, scheduling and retries.
 
-## Configuration
-
-The evaluator reads provider credentials and agent defaults from the `Evelyn` section described in the [Core project README](../../src/Summerdawn.Evelyn/README.md#configuration). Fixture services use a separate synthetic configuration.
-
-### Configuration Precedence
-
-The evaluator loads settings in the following order, with later sources overriding earlier ones:
-
-1. **Embedded default settings** — [Server defaults](../../src/Summerdawn.Evelyn.Server/appsettings.Default.json) embedded at build time, unless skipped with `--no-default-settings`.
-2. **Working-directory settings file** — `appsettings.json` in the current working directory, if present.
-3. **Application-data settings file** — `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied.
-4. **Explicit settings files** — Files passed with `--settings`, in argument order.
-5. **Environment variables** — For example, `Evelyn__Agents__Types__Interactive__Model` overrides the interactive model in settings files.
-
-Pass `--settings` on each command that needs custom settings. Relative paths must stay within the current working directory or its subdirectories. Use an absolute path for files outside that directory.
-
 ## File Formats
 
 Follow the `current-role` case from a contact ID to a graded answer. The scenario and variant are complete examples. The generated files are shortened for readability, and the answer and score are illustrative.
@@ -339,3 +323,19 @@ The timestamp is in UTC. Each repetition shares one timestamp across its variant
 - **More lookups?** Compare the length of `toolCalls` with `toolRounds`. Several queries can happen in one round. `rounds` shows visible intermediate messages and token usage. Reasoning traces are excluded.
 
 Review prompts and tool results for sensitive data before sharing any files.
+
+## Configuration
+
+The evaluator reads provider credentials and agent defaults from the `Evelyn` section described in the [Core project README](../../src/Summerdawn.Evelyn/README.md#configuration). Fixture services use a separate synthetic configuration.
+
+### Configuration Precedence
+
+The evaluator loads settings in the following order, with later sources overriding earlier ones:
+
+1. **Embedded default settings** — [Server defaults](../../src/Summerdawn.Evelyn.Server/appsettings.Default.json) embedded at build time, unless skipped with `--no-default-settings`.
+2. **Working-directory settings file** — `appsettings.json` in the current working directory, if present.
+3. **Application-data settings file** — `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied.
+4. **Explicit settings files** — Files passed with `--settings`, in argument order.
+5. **Environment variables** — For example, `Evelyn__Agents__Types__Interactive__Model` overrides the interactive model in settings files.
+
+Pass `--settings` on each command that needs custom settings. Relative paths must stay within the current working directory or its subdirectories. Use an absolute path for files outside that directory.
