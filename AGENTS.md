@@ -35,6 +35,11 @@
 - DO run `dotnet build` and fix any reported code style (and other) warnings.
 - DO run `dotnet format` with `--include` scoped to changed C# files after the build succeeds and before submitting your changes, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
 
+## GitHub
+
+- When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type, apply the appropriate `area:` label and set Priority and Status in the Evelyn project.
+- When creating a pull request, DO follow the [pull request template](.github/pull_request_template.md), assign it to the responsible person and apply the appropriate [release notes label](.github/release.yml). DO NOT use `area:` labels on pull requests.
+
 ## Scoped Rules
 
 Read the instructions in these files if, based on the description, they are relevant to the current task.
