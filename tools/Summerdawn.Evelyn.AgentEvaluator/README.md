@@ -52,19 +52,9 @@ evelyn-evaluator grade "$experiment/Results/*.json"
 
 Use a fresh experiment directory for each question set. Output files are never overwritten.
 
-## Configuration
-
-The CLI loads the Server's embedded defaults and local Evelyn settings. Like the Server, `--settings a.json b.json` loads those files in order instead of AppData. Use `--no-default-settings` to omit embedded defaults. Supply custom settings on each command that needs them. Credentials stay in the provider configuration.
-
-`prepare` resolves the agent type's provider, deployment and reasoning effort. If the default provider is named `Default` but only one differently named provider exists, the CLI prints and uses that provider. Set `--provider` or `--model` to override the selection. `run` uses the saved selection and looks up its connection by provider name. `grade` defaults to the interactive provider and deployment and accepts its own `--provider` and `--model`.
-
-Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers, write tools and remote federation calls are excluded. Provider-hosted `web_search` can send queries externally. Preparation includes it when the agent, role and provider enable it. An explicit variant can opt in for a supported agent on a Responses or Foundry provider configured with that tool.
-
-`grade` reads `Resources/Rubrics/quality.md` beside the executable. The build copies the default rubric there. Pass `--rubric` to try an edited file directly.
-
 ## Usage
 
-Use `evelyn-evaluator prepare` to build the inputs, `run` to compare variants and `grade` to score the answers and print both comparison tables. All three commands accept `--settings` and `--no-default-settings`.
+Use `evelyn-evaluator prepare` to build the inputs, `run` to compare variants and `grade` to score the answers and print both comparison tables. All three commands accept `--settings` and `--no-default-settings`. See [Configuration](#configuration) for the loading order.
 
 The PowerShell examples run from the repository root with `evelyn-evaluator` on your path. If you skipped [Getting Started](#getting-started), set these paths once.
 
@@ -73,6 +63,18 @@ $tool = 'tools/Summerdawn.Evelyn.AgentEvaluator'
 $cases = "$tool/Resources/Scenarios"
 $variants = "$tool/Resources/Variants"
 ```
+
+### Data and Tool Access
+
+Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers, write tools and remote federation calls are excluded.
+
+Provider-hosted `web_search` can send queries externally. Preparation includes it when the agent, role and provider enable it. An explicit variant can opt in for a supported agent on a Responses or Foundry provider configured with that tool.
+
+### Selecting Providers and Models
+
+`prepare` resolves the agent type's provider, deployment and reasoning effort. If the default provider is named `Default` but only one differently named provider exists, the CLI prints and uses that provider. Set `--provider` or `--model` to override the selection.
+
+`run` uses the saved selection and looks up its connection by provider name. `grade` defaults to the interactive provider and deployment and accepts its own `--provider` and `--model`.
 
 ### Comparing Models
 
@@ -99,36 +101,16 @@ To keep the deployment, tools and messages fixed, save this as `high.jsonc` and 
 
 ### Comparing System Messages
 
-The Network assistant scenarios omit common tags. Compare two questions with and without the [sample vocabulary](Resources/Variants/network-tags.md), then regrade the same evidence for retrieval quality.
+The Network assistant scenarios omit common tags. Compare two questions with and without the [sample vocabulary](Resources/Variants/network-tags.md).
 
 ```powershell
 $experiment = 'tmp/agent-evaluator/tags'
 evelyn-evaluator prepare "$cases/contact-questions.json" --case assistant-a01-001 assistant-a03-001 --output "$experiment/inputs.json"
 evelyn-evaluator run "$experiment/inputs.json" --compare "$variants/network-tags.json"
 evelyn-evaluator grade "$experiment/Results/*.json"
-evelyn-evaluator grade "$experiment/Results/*.json" --rubric "$tool/Resources/Rubrics/retrieval.md"
 ```
 
 The sample contains 16 entries and hints at both AI and DJ bookings. To check whether the assistant treats the list as exhaustive, add a question about a rare topic present in the database but absent from the sample.
-
-### Comparing Scores and Performance
-
-`run` prints calls, tool rounds and elapsed time for each case. Several calls can happen in one round. After grading, the first table pairs the answers by case. The second averages each result file over the cases graded successfully in every run.
-
-```text
-Case               Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
-assistant-a01-001  base             10      1       1     6280     4640     564        0
-                   network-tags     10      3       3    14737     6195       3        0
-assistant-a03-001  base              8      2       2    13762     6509      74        0
-                   network-tags      8      3       2    11408     6409       2        0
-
-Averages over 2 cases graded in every run
-Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
-base            9.0    1.5     1.5  10021.0   5574.5   319.0      0.0
-network-tags    9.0    3.0     2.5  13072.5   6302.0     2.5      0.0
-```
-
-In this run, the tags doubled the average number of calls without changing the score. `ModelMs` includes network and retry time. `DbMs` measures local database calls. A dash means the score or token count was unavailable. Repeated variant names include the input file's position in brackets.
 
 ### Comparing Instructions, Tools or Messages
 
@@ -160,11 +142,39 @@ To prototype a shorter email prompt, prepare [conversation enrichment](Resources
 }
 ```
 
-### Compare Different Checkouts
+### Comparing Different Checkouts
 
 Prepare each implementation separately. To compare prompt builders with the same tool implementation, use `evelyn-evaluator run original.json --compare shortened.json`. To test different tool implementations, execute each run from the corresponding build. Pass both result paths to `grade`, baseline first.
 
 `run` checks fixture hashes before contacting a model. Prepare again after changing a database or profile snapshot. Comparing distinct prepared fixtures prints a warning.
+
+### Grading Answers
+
+`grade` uses the [answer quality rubric](Resources/Rubrics/quality.md) copied beside the executable at build time. Use `--rubric` to grade the same answers against different criteria without rerunning the agent. For example, regrade the [system message comparison](#comparing-system-messages) for retrieval quality:
+
+```powershell
+$experiment = 'tmp/agent-evaluator/tags'
+evelyn-evaluator grade "$experiment/Results/*.json" --rubric "$tool/Resources/Rubrics/retrieval.md"
+```
+
+### Comparing Scores and Performance
+
+`run` prints calls, tool rounds and elapsed time for each case. Several calls can happen in one round. After grading, the first table pairs the answers by case. The second averages each result file over the cases graded successfully in every run.
+
+```text
+Case               Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
+assistant-a01-001  base             10      1       1     6280     4640     564        0
+                   network-tags     10      3       3    14737     6195       3        0
+assistant-a03-001  base              8      2       2    13762     6509      74        0
+                   network-tags      8      3       2    11408     6409       2        0
+
+Averages over 2 cases graded in every run
+Variant       Score  Calls  Rounds   Tokens  ModelMs    DbMs  Retries
+base            9.0    1.5     1.5  10021.0   5574.5   319.0      0.0
+network-tags    9.0    3.0     2.5  13072.5   6302.0     2.5      0.0
+```
+
+In this run, the tags doubled the average number of calls without changing the score. `ModelMs` includes network and retry time. `DbMs` measures local database calls. A dash means the score or token count was unavailable. Repeated variant names include the input file's position in brackets.
 
 ### Adding a Scenario
 
@@ -175,6 +185,22 @@ evelyn-evaluator prepare "$cases/current-role.json" --output tmp/agent-evaluator
 ```
 
 Check the generated user message for the evidence you expect the agent to see. The evaluator builds the prompt without writing the answer back to the database. Use integration tests for persistence, conversion, scheduling and retries.
+
+## Configuration
+
+The evaluator reads provider credentials and agent defaults from the `Evelyn` section described in the [Core project README](../../src/Summerdawn.Evelyn/README.md#configuration). Fixture services use a separate synthetic configuration.
+
+### Configuration Precedence
+
+The evaluator loads settings in the following order, with later sources overriding earlier ones:
+
+1. **Embedded default settings** — [Server defaults](../../src/Summerdawn.Evelyn.Server/appsettings.Default.json) embedded at build time, unless skipped with `--no-default-settings`.
+2. **Working-directory settings file** — `appsettings.json` in the current working directory, if present.
+3. **Application-data settings file** — `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied.
+4. **Explicit settings files** — Files passed with `--settings`, in argument order.
+5. **Environment variables** — For example, `Evelyn__Agents__Types__Interactive__Model` overrides the interactive model in settings files.
+
+Pass `--settings` on each command that needs custom settings. Relative paths must stay within the current working directory or its subdirectories. Use an absolute path for files outside that directory.
 
 ## File Formats
 
@@ -240,7 +266,7 @@ To try another model with the same prompt, save this as `candidate.json` and pas
 { "configuration": { "model": "gpt-6-luna" } }
 ```
 
-Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence. You can change `configuration` or replace a case's [messages](#compare-instructions-tools-or-messages).
+Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages).
 
 Use inline `instructions`, `description` and `content` or their file equivalents, `instructionsFile`, `descriptionFile` and `contentFile`. Paths are relative to the file declaring them. A file containing `agent` replaces the entire baseline for that variant. Comparisons require the same agent, case IDs and expectations.
 

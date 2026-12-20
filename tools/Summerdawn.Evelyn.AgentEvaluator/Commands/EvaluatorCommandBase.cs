@@ -27,10 +27,15 @@ internal abstract class EvaluatorCommandBase
     /// <summary>
     /// Loads settings for provider selection only. Fixture services have a separate synthetic configuration.
     /// </summary>
-    public ConfigurationManager LoadSettings()
+    public ConfigurationRoot LoadSettings()
     {
-        var settings = new ConfigurationManager();
-        settings.AddEvelynSettings<ModelClients>(NoDefaultSettings, false, [.. Settings.Select(Path.GetFullPath)], false);
-        return settings;
+        var configBuilder = new ConfigurationBuilder().SetBasePath(Directory.GetCurrentDirectory());
+
+        // The evaluator starts with a fresh ConfigurationBuilder, so add default sources.
+        configBuilder.AddJsonFile(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"), optional: true);
+        configBuilder.AddEnvironmentVariables();
+
+        configBuilder.AddEvelynSettings<ModelClients>(NoDefaultSettings, noApplicationDataSettings: false, Settings, verboseSettings: false);
+        return (ConfigurationRoot)configBuilder.Build();
     }
 }
