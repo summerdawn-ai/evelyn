@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="DotMake.CommandLine" Version="3.7.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
