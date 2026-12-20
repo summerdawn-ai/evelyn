@@ -63,7 +63,8 @@ internal sealed class EventInteractionPromptBuilder
     /// </summary>
     /// <remarks>
     /// Known participants and invitees help the agent identify additional people mentioned in the event.
-    /// The final JSON contains only the saved summary and topics because each suggested mention is a new proposal.
+    /// The prompt ends with the saved summary and generated topics as JSON when either is available.
+    /// Suggested mentions are new proposals and are omitted from the saved state.
     /// </remarks>
     public string BuildEnrichmentPrompt(InteractionEntity interaction, CalendarInteractionRawContent rawContent)
     {
