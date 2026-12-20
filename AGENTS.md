@@ -22,11 +22,6 @@
 - DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
 - DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
 
-## GitHub
-
-- When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type, apply the appropriate `area:` label and set Priority and Status in the Evelyn project.
-- When creating a pull request, DO follow the [pull request template](.github/pull_request_template.md), assign it to the responsible person and apply the appropriate [release notes label](.github/release.yml). DO NOT use `area:` labels on pull requests.
-
 ## Documentation
 
 - DO update documentation when explicitly requested or when a change makes a documented contract, usage instruction or architectural description materially inaccurate.
@@ -39,6 +34,11 @@
 - DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
 - DO run `dotnet build` and fix any reported code style (and other) warnings.
 - DO run `dotnet format` with `--include` scoped to changed C# files after the build succeeds and before submitting your changes, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
+
+## GitHub
+
+- When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type, apply the appropriate `area:` label and set Priority and Status in the Evelyn project.
+- When creating a pull request, DO follow the [pull request template](.github/pull_request_template.md), assign it to the responsible person and apply the appropriate [release notes label](.github/release.yml). DO NOT use `area:` labels on pull requests.
 
 ## Scoped Rules
 
