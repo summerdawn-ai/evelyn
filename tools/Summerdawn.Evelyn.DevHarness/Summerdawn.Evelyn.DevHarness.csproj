@@ -16,17 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
+    <ProjectReference Include="..\..\src\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Embed appsettings.*.json as resources so they ship inside the executable -->
-    <Content Remove="appsettings.Default.json" />
-    <Content Remove="appsettings.Verbose.json" />
-    <EmbeddedResource Include="appsettings.Default.json" />
+    <EmbeddedResource Include="..\..\src\Summerdawn.Evelyn.Server\appsettings.Default.json" LogicalName="Summerdawn.Evelyn.DevHarness.appsettings.Default.json" />
     <EmbeddedResource Include="appsettings.Verbose.json" />
-    <!-- Exclude appsettings.*.json from packing and publishing -->
-    <Content Update="appsettings.*.json" CopyToOutputDirectory="PreserveNewest" Pack="false" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>

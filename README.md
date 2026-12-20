@@ -40,15 +40,16 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
   - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for all databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
   - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
-  - [Summerdawn.Evelyn.DevHarness](src/Summerdawn.Evelyn.DevHarness/README.md) — thin CLI developer surface
   - [Summerdawn.Evelyn.Server](src/Summerdawn.Evelyn.Server/README.md) — user-facing CLI for hosting, setup, pipeline operations, and assistant questions
 - `docs` — product and architecture reference documents
 - `tests`
   - [Summerdawn.Evelyn.Tests](tests/Summerdawn.Evelyn.Tests) — tests for the core library and its feature boundaries
   - [Summerdawn.Evelyn.Database.Tests](tests/Summerdawn.Evelyn.Database.Tests) — focused tests for database behavior
   - [Summerdawn.Evelyn.Server.Tests](tests/Summerdawn.Evelyn.Server.Tests) — tests for the Server CLI and its command handlers
-- `tools` — tools and MCP server examples
+- `tools`
   - [Agent Evaluator](tools/Summerdawn.Evelyn.AgentEvaluator/README.md) — compare models or instructions on fictional scenarios
+  - [Dev Harness](tools/Summerdawn.Evelyn.DevHarness/README.md) — CLI for testing pipeline and agent services
+  - [MCP](tools/Mcp/README.md) — example servers for retrieving additional information in Evelyn
 
 ## Versioning and Releases
 
@@ -72,7 +73,7 @@ Releases for macOS are currently unavailable due to issues with packaging Blazor
 ### Building from Source
 
 ```bash
-dotnet build src/
+dotnet build Evelyn.slnx
 ```
 
 ### Running the Server
@@ -92,10 +93,10 @@ For a manual run against the checked-in sample databases, see [tests/Summerdawn.
 The Dev Harness is for internal development commands:
 
 ```bash
-dotnet run --project src/Summerdawn.Evelyn.DevHarness
+dotnet run --project tools/Summerdawn.Evelyn.DevHarness -- --help
 ```
 
-See the [DevHarness README](src/Summerdawn.Evelyn.DevHarness/README.md) for more information.
+See the [Dev Harness README](tools/Summerdawn.Evelyn.DevHarness/README.md#getting-started) for more information.
 
 For a manual run against the checked-in sample databases, see [tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md](tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md).
 
