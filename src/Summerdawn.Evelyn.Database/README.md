@@ -8,11 +8,11 @@ Evelyn currently uses three local SQLite databases:
 
 | File | Purpose |
 |---|---|
-| `raw.db` | Imported Microsoft and LinkedIn source material |
-| `derived.db` | Contacts, contact identities, interactions, participations, attributes, and workflow state |
+| `raw.db` | Imported Microsoft and LinkedIn source material, plus import history |
+| `derived.db` | Contacts, contact identities, interactions, participations, attributes, workflow state, and conversion and refinement history |
 | `app.db` | Application state, including credentials, federation grants, and known federation peer agents |
 
-The raw database uses a lightweight record/repository boundary (`IEvelynRawRepository` / `SqliteEvelynRawRepository`) because raw import storage and conversion-time lookup fit that shape better than an EF Core entity graph. The derived and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+The raw database uses separate repositories for imports and reads. The derived and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
 For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
@@ -38,13 +38,10 @@ Summerdawn.Evelyn.Database/
 
 ### Raw Storage
 
-The raw database uses `IEvelynRawRepository` and `SqliteEvelynRawRepository` because raw import storage and conversion-time lookup still fit a lightweight record/repository boundary better than an EF Core entity graph.
+Raw import storage and conversion-time lookup fit a lightweight record/repository boundary better than an EF Core entity graph. The two repositories have different transaction requirements:
 
-It owns:
-
-- raw import storage
-- targeted raw lookup methods used by convert and enrich
-- per-source raw loaders such as `LoadContactsAsync`, `LoadLinkedInConnectionsAsync`, `LoadEmailMessagesAsync`, `LoadLinkedInMessagesAsync`, and `LoadCalendarEventsAsync`
+- `IEvelynRawRepositoryForImport` / `SqliteEvelynRawRepositoryForImport` owns import runs and transactional page writes. It commits the raw payloads and their `Run` checkpoint together so resume starts from the last committed page.
+- `IEvelynRawRepository` / `SqliteEvelynRawRepository` provides targeted lookups for conversion and enrichment, plus per-source loaders: `LoadContactsAsync`, `LoadLinkedInConnectionsAsync`, `LoadEmailMessagesAsync`, `LoadLinkedInMessagesAsync`, and `LoadCalendarEventsAsync`.
 
 Email-message participants and calendar-event attendees are stored on their parent raw rows as `ParticipantsJson` and `AttendeesJson` payloads rather than as separate raw child tables.
 
@@ -64,6 +61,9 @@ It owns:
 - `ParticipationForQuery` (view)
 - `InteractionNote`
 - `InteractionAttribute`
+- `Run` (conversion and refinement history)
+
+Conversion and refinement save each `RunEntity` in a separate EF Core context so recording an outcome cannot retry a failed graph save.
 
 Participations are stored canonically against `ContactIdentity`, not directly against `Contact`. Query-facing reads that need a resolved `ContactId` can use the `ParticipationForQuery` view, which joins through `ContactIdentity` and excludes unresolved identities. Query-facing interaction reads that should hide confidential or irrelevant rows can use the `InteractionForQuery` view.
 

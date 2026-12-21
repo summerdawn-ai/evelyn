@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS MicrosoftEmail (
     RunReference        TEXT NOT NULL,
     RawJson             TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_RunReference ON MicrosoftEmail (RunReference);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_ConversationId_SentAtUtc ON MicrosoftEmail (ConversationId, SentAtUtc);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_ReceivedAtUtc ON MicrosoftEmail (ReceivedAtUtc);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftEmail_SentAtUtc ON MicrosoftEmail (SentAtUtc);

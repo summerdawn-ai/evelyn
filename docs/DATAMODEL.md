@@ -24,6 +24,7 @@ flowchart LR
   end
 
   subgraph DERIVED["derived.db"]
+    DR["Run"]
     C["Contact"]
     CI["ContactIdentity"]
     CN["ContactNote"]
@@ -39,6 +40,8 @@ flowchart LR
     FG["FederationGrant"]
     FP["FederationPeer"]
   end
+
+  RC & EM & CE & LC & LM -. "RunReference" .-> IR
 
   C --> CI
   C --> CN
@@ -81,12 +84,16 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 
 | Table | Record | Purpose |
 | --- | --- | --- |
-| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | Direct-import run state and provider-specific checkpoint; one row per import invocation |
 | [`MicrosoftContact`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftContact.sql) | [`MicrosoftContactRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftContactRecord.cs) | Raw Microsoft contacts |
 | [`MicrosoftEmail`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEmail.sql) | [`MicrosoftEmailRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEmailRecord.cs) | Raw email messages, including embedded `ParticipantsJson` |
 | [`MicrosoftEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
 | [`LinkedInConnection`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInConnection.sql) | [`LinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInConnectionRecord.cs) | Raw LinkedIn connections |
 | [`LinkedInMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInMessage.sql) | [`LinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
+| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | `Import` checkpoints by source table |
+
+### Run References
+
+Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`). See the [Run table](#run-table) for the shared row definition and [Run Pruning](#run-pruning) for how these references protect import history.
 
 ## Derived Database
 
@@ -102,6 +109,7 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 | [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
 | [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
 | [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
+| [`Run`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Run.sql) | [`RunEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/RunEntity.cs) | `Convert` results by source table and `Refine` results by processor |
 
 ### View List
 
@@ -264,6 +272,38 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Stability` | `TEXT` | Yes | Enum stored as string |
 
 In addition, the following common columns are also defined: `Id`, `SourceMethod`, `SourceKind`, `SourceConfidence`, `SourceEvidence`, `CreatedUtc`, and `LastUpdatedUtc`.
+
+### Run Table
+
+`raw.db` and `derived.db` use the same `Run` columns. Each row represents one execution, including a pass that changed nothing. Imports update the same row as pages commit; conversion and refinement insert a row when the processor finishes.
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- | --- |
+| `Id` | `TEXT` | Yes | Run identifier (primary key) |
+| `Operation` | `TEXT` | Yes | `Import` in `raw.db`; `Convert` or `Refine` in `derived.db` |
+| `Type` | `TEXT` | Yes | PascalCase source table name for import and conversion (e.g. `MicrosoftEmail`), or refinement processor name (e.g. `ContactDeduplication`) |
+| `State` | `TEXT` | Yes | `Running`, `Completed`, or `Faulted` for imports; `Completed`, `Partial` (refinement item errors), `Faulted`, or `Canceled` for derived stages |
+| `DetailsJson` | `TEXT` | Yes | Provider-specific import checkpoint or stage summary with counts |
+| `LastErrorResponseJson` | `TEXT` | No | Failure details; derived stages record only the exception type |
+| `CreatedAtUtc` | `TEXT` | Yes | When the run started |
+| `UpdatedAtUtc` | `TEXT` | Yes | When the checkpoint or outcome was last written |
+
+A successful conversion covers a completed import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
+
+#### Run Pruning
+
+For each combination of `Operation` and `Type`, Evelyn keeps every run updated in the last 30 days and the 100 most recently started runs, regardless of age. A run is eligible for pruning only when it falls outside both groups.
+
+Evelyn also keeps:
+
+- Every run in the `Running` state, plus all `Faulted` imports so they can resume.
+- Any import still referenced by `RunReference` in one of the five raw payload tables.
+- The most recently completed import for each source, which supplies the incremental baseline even if another import started later.
+- The most recently started successful conversion for each source. Later failures do not supersede it. Refinement has no equivalent exception.
+
+The [raw](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) and [derived](../src/Summerdawn.Evelyn.Database/Derived/Sql/Run.sql) databases implement these rules with an `AFTER INSERT` trigger named `TR_Run_Retention`. Each insert prunes only the new row's `(Operation, Type)` group. Updates alone do not trigger pruning.
+
+The triggers rank the entire group by `CreatedAtUtc DESC, rowid DESC` before applying exceptions and use `UpdatedAtUtc` for the 30-day cutoff. The latest successful conversion uses the same start-time ordering, while the latest completed import uses `UpdatedAtUtc DESC, rowid DESC`.
 
 ## Application Database
 

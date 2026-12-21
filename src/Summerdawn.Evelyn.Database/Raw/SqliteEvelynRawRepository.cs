@@ -314,11 +314,11 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
     {
         return await ReadSingleOrDefaultAsync(
             """
-            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
             WHERE Id = $id
             """,
-            MapRunRecord,
+            RunRecord.Read,
             cancellationToken,
             ("$id", runId.ToString("D")));
     }
@@ -417,15 +417,6 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
         GetUtcTimestampOrNull(reader, 14),
         GetUtcTimestampOrNull(reader, 15),
         DeserializeEmbeddedList<MicrosoftEventRecord.Attendee>(reader, 16));
-
-    private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
-        Guid.Parse(reader.GetString(0)),
-        reader.GetString(1),
-        reader.GetString(2),
-        reader.GetString(3),
-        reader.IsDBNull(4) ? null : reader.GetString(4),
-        GetUtcTimestamp(reader, 5),
-        GetUtcTimestamp(reader, 6));
 
     private static string? GetStringOrNull(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

@@ -1,5 +1,18 @@
 BEGIN;
 
+-- These runs describe the existing graph, not the September imports still awaiting conversion.
+INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+VALUES
+    ('00000000-0000-4000-8000-000000000101', 'Convert', 'MicrosoftEvent', 'Completed', '{"source":1,"created":1,"updated":0,"skipped":0}', '2024-03-11T14:59:59.0000000Z', '2024-03-11T15:00:00.0000000Z'),
+    ('00000000-0000-4000-8000-000000000102', 'Refine', 'InteractionEnrichment', 'Completed', '{"processed":1,"skipped":0,"filteredPrivate":0,"filteredIrrelevant":0,"errors":0}', '2024-03-11T15:00:00.0000000Z', '2024-03-11T15:00:03.0000000Z'),
+    ('00000000-0000-4000-8000-000000000103', 'Convert', 'MicrosoftEmail', 'Completed', '{"source":1,"created":1,"updated":0,"skipped":0}', '2025-01-10T11:04:59.0000000Z', '2025-01-10T11:05:00.0000000Z'),
+    ('00000000-0000-4000-8000-000000000104', 'Refine', 'InteractionEnrichment', 'Completed', '{"processed":1,"skipped":0,"filteredPrivate":0,"filteredIrrelevant":0,"errors":0}', '2025-01-10T11:05:00.0000000Z', '2025-01-10T11:05:02.0000000Z'),
+    ('00000000-0000-4000-8000-000000000105', 'Convert', 'MicrosoftEvent', 'Completed', '{"source":2,"created":1,"updated":0,"skipped":1}', '2026-05-12T18:04:59.0000000Z', '2026-05-12T18:05:00.0000000Z'),
+    ('00000000-0000-4000-8000-000000000106', 'Refine', 'InteractionEnrichment', 'Completed', '{"processed":1,"skipped":0,"filteredPrivate":0,"filteredIrrelevant":0,"errors":0}', '2026-05-12T18:05:00.0000000Z', '2026-05-12T18:05:04.0000000Z'),
+    ('00000000-0000-4000-8000-000000000107', 'Convert', 'MicrosoftEvent', 'Completed', '{"source":3,"created":1,"updated":0,"skipped":2}', '2026-06-05T15:04:59.0000000Z', '2026-06-05T15:05:00.0000000Z'),
+    ('00000000-0000-4000-8000-000000000108', 'Refine', 'InteractionEnrichment', 'Completed', '{"processed":1,"skipped":0,"filteredPrivate":0,"filteredIrrelevant":0,"errors":0}', '2026-06-05T15:05:00.0000000Z', '2026-06-05T15:05:03.0000000Z'),
+    ('00000000-0000-4000-8000-000000000109', 'Refine', 'ContactRollup', 'Completed', '{"processed":1,"skipped":0,"filteredPrivate":0,"filteredIrrelevant":0,"errors":0}', '2026-08-15T11:59:57.0000000Z', '2026-08-15T12:00:00.0000000Z');
+
 INSERT INTO Contact (Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, NeedsEnrichment, LastRollupUtc, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)
 VALUES
     ('contact-alice', 'Alice Example', 'Alice', 'Example', 'Northstar Robotics', 'Product Director', 'Product leader interested in responsible AI and robotics.', 'Met at the Alpine Technology Forum in 2024 and stayed in touch through product-community events.', 'Professional', 'Strong', 0, '2026-08-15T12:00:00.0000000Z', 'Llm', 'MicrosoftContact', 0.95, 'Synthetic MCP spike data', '2024-03-11T09:00:00.0000000Z', '2026-08-15T12:00:00.0000000Z'),

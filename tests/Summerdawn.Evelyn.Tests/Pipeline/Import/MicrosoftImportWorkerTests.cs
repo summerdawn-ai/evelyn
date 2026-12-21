@@ -93,6 +93,9 @@ public sealed class MicrosoftImportWorkerTests
         var firstRun = await fixture.LoadRunAsync(await firstWorker.RunFullAsync(resource));
         var firstDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(firstRun.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(firstDetails);
+        Assert.Equal("Import", firstRun.Operation);
+        Assert.Equal(resource == MicrosoftImportResource.Email ? "MicrosoftEmail" : "MicrosoftContact", firstRun.Type);
+        Assert.Equal(2, firstDetails.ImportedItemCount);
         Assert.Equal(newestUtc, firstDetails.MaxSourceTimestampUtc);
 
         var emptyWorker = CreateMicrosoftWorker(fixture.ImportRepository,
@@ -101,6 +104,8 @@ public sealed class MicrosoftImportWorkerTests
         var emptyDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(emptyRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(emptyDetails);
+        Assert.Equal(0, emptyDetails.ImportedItemCount);
+        Assert.True(emptyRun.UpdatedAtUtc >= emptyRun.CreatedAtUtc);
         Assert.Contains($"lastModifiedDateTime ge {newestUtc:O}", Uri.UnescapeDataString(Assert.Single(recorder.RequestUris)));
         Assert.Equal(newestUtc, emptyDetails.IncrementalBaselineUtc);
         Assert.Equal(newestUtc, emptyDetails.MaxSourceTimestampUtc);
@@ -122,6 +127,7 @@ public sealed class MicrosoftImportWorkerTests
         var run = await fixture.LoadRunAsync(runId);
         var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(details);
+        Assert.Equal("MicrosoftEvent", run.Type);
         Assert.Null(details.Filter);
         Assert.Equal(fromTimestampUtc, details.IncrementalBaselineUtc);
         Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftEvent"));
@@ -428,6 +434,8 @@ public sealed class MicrosoftImportWorkerTests
         var resumedDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(resumedDetails);
+        Assert.Equal(1, firstDetails.ImportedItemCount);
+        Assert.Equal(2, resumedDetails.ImportedItemCount);
         Assert.Equal(firstDetails.MaxSourceTimestampUtc, resumedDetails.MaxSourceTimestampUtc);
     }
 

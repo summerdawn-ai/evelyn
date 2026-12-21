@@ -1,9 +1,9 @@
 [
   "Sql/Pragmas.sql",
-  "Sql/Run.sql",
   "Sql/MicrosoftEmail.sql",
   "Sql/MicrosoftEvent.sql",
   "Sql/MicrosoftContact.sql",
   "Sql/LinkedInConnection.sql",
-  "Sql/LinkedInMessage.sql"
+  "Sql/LinkedInMessage.sql",
+  "Sql/Run.sql"
 ]

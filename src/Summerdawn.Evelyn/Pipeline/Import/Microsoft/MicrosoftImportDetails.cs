@@ -41,6 +41,11 @@ public sealed record MicrosoftImportDetails
     public int LastCompletedPageNumber { get; set; }
 
     /// <summary>
+    /// Gets or sets the number of items written across all committed pages of this run.
+    /// </summary>
+    public int ImportedItemCount { get; set; }
+
+    /// <summary>
     /// Gets the requested page size.
     /// </summary>
     public int PageSize { get; init; }

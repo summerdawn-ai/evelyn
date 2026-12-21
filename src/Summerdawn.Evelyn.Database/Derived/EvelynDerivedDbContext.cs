@@ -48,6 +48,11 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
     /// </summary>
     public DbSet<InteractionNoteEntity> InteractionNotes => Set<InteractionNoteEntity>();
 
+    /// <summary>
+    /// Gets the conversion and refinement runs.
+    /// </summary>
+    public DbSet<RunEntity> Runs => Set<RunEntity>();
+
     /// <inheritdoc />
     protected override string ResourceNamespace => typeof(EvelynDerivedDbContext).Namespace
         ?? throw new InvalidOperationException($"{typeof(EvelynDerivedDbContext).FullName} does not have a namespace.");

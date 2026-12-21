@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS MicrosoftContact (
     RunReference       TEXT NOT NULL,
     RawJson            TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_RunReference ON MicrosoftContact (RunReference);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_DisplayName ON MicrosoftContact (DisplayName);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_Surname_GivenName ON MicrosoftContact (Surname, GivenName);
 CREATE INDEX IF NOT EXISTS IX_MicrosoftContact_CompanyName ON MicrosoftContact (CompanyName);

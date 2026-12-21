@@ -23,22 +23,22 @@ public interface IEvelynRawRepositoryForImport
     public Task RollbackTransactionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Creates one persisted run row in the raw database.
+    /// Starts an import run for the specified source table.
     /// </summary>
     public Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads one persisted run row by identifier.
+    /// Loads an import run by identifier.
     /// </summary>
     public Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads the latest persisted run row for the given type and states.
+    /// Loads the most recently updated import for the specified source table and states.
     /// </summary>
     public Task<RunRecord?> LoadLatestRunAsync(string type, IReadOnlyList<string> states, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates one persisted run row.
+    /// Updates an import run's state and checkpoint.
     /// </summary>
     public Task UpdateRunAsync(Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default);

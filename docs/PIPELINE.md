@@ -31,6 +31,12 @@ Stages and workers are designed to be able to run concurrently, but the orchestr
 
 An interval repeats the complete selected cycle after it finishes. An incomplete import stops that cycle before conversion; individual refinement worker errors are reported by their services without preventing later refinement passes.
 
+### Run History
+
+Each stage records its own activity in `Run` in the database it writes: `Import` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion and refinement write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
+
+See [Run Pruning](DATAMODEL.md#run-pruning) for which runs Evelyn keeps and why.
+
 ## Import Stage
 
 During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db`. The derived graph is not touched. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
@@ -45,11 +51,11 @@ Every import worker exposes distinct full, incremental, and resume operations:
 
 ### Run State
 
-Each import run is tracked by one row in the `Run` table in `raw.db`. A run row holds a `Type` discriminator in the form `Microsoft/contacts`, `Microsoft/email`, `Microsoft/calendar`, `LinkedIn/connections`, or `LinkedIn/inbox`, a `State` (`Running`, `Completed`, or `Faulted`), a `DetailsJson` payload with the provider-specific checkpoint, and an optional `LastErrorResponseJson` for fault diagnosis. Run rows are created when a fresh import starts and updated after every successful page so that resume can restart precisely from the last committed checkpoint.
+A fresh import creates a `Run` row in `raw.db` with `Operation = 'Import'` and `State = 'Running'`. Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, resume starts from the last committed checkpoint on that same row, so it cannot skip uncommitted data. The run ends as `Completed` or `Faulted`, with optional `LastErrorResponseJson` for fault diagnosis. Resume and incremental lookups consider only imports for the requested source table.
 
 ### Raw Table Upserts
 
-Import writes to `raw.db` using upsert semantics: reinserting a page that was already imported updates existing rows rather than creating duplicates. This is intentional and safe. Conversion reads `SourceReference` and `SourceVersion` from raw rows to decide whether a derived row needs updating; the derived graph is only rewritten when the incoming source basis actually differs. The raw database is the durable source of truth for sensitive payloads, and keeping it idempotent means failed or interrupted imports can be safely rerun without producing spurious derived churn.
+The raw database is the durable source of truth for sensitive payloads. Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the derived graph, so replaying an unchanged page does not cause unnecessary derived updates.
 
 ### Microsoft Import
 
@@ -65,7 +71,7 @@ The moving window can reveal an old event for the first time even when its `last
 - **Client:** `MicrosoftGraphPageClient` — streams continuation-token-paged Graph responses; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — owns run lifecycle and transactional page writes to the raw tables
 - **Work:** initialize or restore a `Run` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
-- **Output:** upserted rows in `Contact`, `EmailMessage`, or `CalendarEvent` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
+- **Output:** upserted rows in `MicrosoftContact`, `MicrosoftEmail`, or `MicrosoftEvent` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
 - **Post-Condition:** a `Completed` run's cursor is `null`; a `Faulted` run retains the last successful checkpoint so it can be resumed
 
 ### LinkedIn Import

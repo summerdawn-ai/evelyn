@@ -29,14 +29,15 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     public async Task<Guid> RunAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter);
-        var completedRun = await rawRepository.LoadLatestRunAsync(BuildRunType(resource), [ImportRunState.Completed.ToString()], cancellationToken);
+        string runType = RunHelper.GetSourceType(resource);
+        var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
         if (completedRun is not null)
         {
             var previousMaxUtc = DeserializeDetails(completedRun.DetailsJson).MaxSourceTimestampUtc;
             details = details with { IncrementalBaselineUtc = previousMaxUtc, MaxSourceTimestampUtc = previousMaxUtc };
         }
 
-        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        var run = await rawRepository.CreateRunAsync(runType, SerializeDetails(details), cancellationToken);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
 
@@ -50,7 +51,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     public async Task<Guid> RunFullAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter);
-        var run = await rawRepository.CreateRunAsync(BuildRunType(resource), SerializeDetails(details), cancellationToken);
+        var run = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), SerializeDetails(details), cancellationToken);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
 
@@ -64,7 +65,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <remarks>The baseline and page cursor are restored from the run and cannot be changed.</remarks>
     public async Task<Guid> ResumeAsync(LinkedInImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
     {
-        string runType = BuildRunType(resource);
+        string runType = RunHelper.GetSourceType(resource);
         var run = resumeRunId.HasValue
             ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
             : await rawRepository.LoadLatestRunAsync(runType,
@@ -99,11 +100,6 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             LastCompletedPageNumber = 0,
         };
     }
-
-    /// <summary>
-    /// Builds the stable provider/resource discriminator stored on the raw run row.
-    /// </summary>
-    private static string BuildRunType(LinkedInImportResource resource) => $"LinkedIn/{resource.ToString().ToLowerInvariant()}";
 
     #endregion
 
@@ -158,7 +154,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                         try
                         {
                             // Commit the raw import and the next cursor together so resume always starts from durable data.
-                            importedItemCount = await rawRepository.ImportLinkedInPageAsync(CreateRunReference(runId), resourceName, importRoot, cancellationToken);
+                            importedItemCount = await rawRepository.ImportLinkedInPageAsync(
+                                RunHelper.CreateRunReference(runId), resourceName, importRoot, cancellationToken);
+                            checkpointDetails.ImportedItemCount += importedItemCount;
                             await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
                                 SerializeDetails(checkpointDetails), null, cancellationToken);
                             await rawRepository.CommitTransactionAsync(cancellationToken);
@@ -409,11 +407,6 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// Builds the raw manifest resource name for one LinkedIn import resource.
     /// </summary>
     private static string GetManifestName(LinkedInImportResource resource) => resource == LinkedInImportResource.Inbox ? "inbox" : "connections";
-
-    /// <summary>
-    /// Builds the synthetic import source reference stored on imported raw rows.
-    /// </summary>
-    private static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
 
     #endregion
 }

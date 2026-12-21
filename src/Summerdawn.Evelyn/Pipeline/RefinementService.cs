@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,11 +12,12 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// <summary>
 /// Coordinates refinement by running per-item workers in parallel scopes.
 /// </summary>
-public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<PipelineOptions> options,
-    ILogger<RefinementService> logger) : IDisposable
+public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory,
+    IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<PipelineOptions> options, ILogger<RefinementService> logger) : IDisposable
 {
     private const string ProcessedStatKey = "Processed";
     private const string SkippedStatKey = "Skipped";
+    private const string InteractionSkippedStatKey = "Interaction:Skipped";
     private const string ErrorsStatKey = "Errors";
     private const string FilteredPrivateStatKey = "FilteredPrivate";
     private const string FilteredIrrelevantStatKey = "FilteredIrrelevant";
@@ -35,154 +37,165 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
     /// </summary>
-    public async Task<RefinementResult> EnrichInteractionsAsync(CancellationToken cancellationToken = default)
-    {
-        int startingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
-        logger.LogInformation(
-            "Starting interaction refinement for {InteractionCount} unenriched interactions with up to {WorkerCount} workers.",
-            startingInteractionCount,
-            MaxConcurrentWorkers);
+    public Task<RefinementResult> EnrichInteractionsAsync(CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
+        {
+            int startingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
+            logger.LogInformation(
+                "Starting interaction refinement for {InteractionCount} unenriched interactions with up to {WorkerCount} workers.",
+                startingInteractionCount,
+                MaxConcurrentWorkers);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await ExecuteInteractionRefinementAsync(stats, cancellationToken);
-        int remainingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await ExecuteInteractionRefinementAsync(stats, cancellationToken);
+            int remainingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
 
-        var result = BuildInteractionRefinementResult(stats);
+            var result = BuildInteractionRefinementResult(stats);
 
-        logger.LogInformation(
-            "Finished interaction refinement with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, {Errors} errors, and {RemainingInteractions} interactions remaining.",
-            result.Processed,
-            result.FilteredPrivate,
-            result.FilteredIrrelevant,
-            result.Errors,
-            remainingInteractionCount);
+            logger.LogInformation(
+                "Finished interaction refinement with {Processed} processed interactions, {FilteredPrivate} private filters, {FilteredIrrelevant} irrelevant filters, {Errors} errors, and {RemainingInteractions} interactions remaining.",
+                result.Processed,
+                result.FilteredPrivate,
+                result.FilteredIrrelevant,
+                result.Errors,
+                remainingInteractionCount);
 
-        return result;
-    }
+            return result;
+        }, Summarize);
 
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass for one chosen interaction id.
     /// </summary>
-    public async Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
+    public Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
+        {
+            logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        await using var scope = serviceScopeFactory.CreateAsyncScope();
-        var worker = CreateInteractionWorker(scope.ServiceProvider, contactManager);
-        var result = await worker.RunAsync(interactionId, interactionMutationGate, cancellationToken);
-        UpdateInteractionStats(stats, result.Status, result.InteractionType);
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = CreateInteractionWorker(scope.ServiceProvider, contactManager);
+            var result = await worker.RunAsync(interactionId, interactionMutationGate, cancellationToken);
+            UpdateInteractionStats(stats, result.Status, result.InteractionType);
 
-        return BuildInteractionRefinementResult(stats);
-    }
+            return BuildInteractionRefinementResult(stats);
+        }, Summarize);
 
     /// <summary>
     /// Runs the contact-enrichment pass over all contacts that currently need it.
     /// </summary>
-    public async Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default)
-    {
-        int startingContactCount = await CountRemainingContactsAsync(cancellationToken);
-        logger.LogInformation(
-            "Starting contact refinement for {ContactCount} unenriched contacts with up to {WorkerCount} workers.",
-            startingContactCount,
-            MaxConcurrentWorkers);
+    public Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
+        {
+            int startingContactCount = await CountRemainingContactsAsync(cancellationToken);
+            logger.LogInformation(
+                "Starting contact refinement for {ContactCount} unenriched contacts with up to {WorkerCount} workers.",
+                startingContactCount,
+                MaxConcurrentWorkers);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await ExecuteContactRefinementAsync(stats, cancellationToken);
-        int remainingContactCount = await CountRemainingContactsAsync(cancellationToken);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await ExecuteContactRefinementAsync(stats, cancellationToken);
+            int remainingContactCount = await CountRemainingContactsAsync(cancellationToken);
 
-        var result = BuildContactRefinementResult(stats);
+            var result = BuildContactRefinementResult(stats);
 
-        logger.LogInformation(
-            "Finished contact refinement with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
-            result.ContactsProcessed,
-            result.ContactsSkipped,
-            result.Errors,
-            remainingContactCount);
+            logger.LogInformation(
+                "Finished contact refinement with {ContactsProcessed} processed contacts, {ContactsSkipped} skipped contacts, {Errors} errors, and {RemainingContacts} contacts remaining.",
+                result.ContactsProcessed,
+                result.ContactsSkipped,
+                result.Errors,
+                remainingContactCount);
 
-        return result;
-    }
+            return result;
+        }, Summarize);
 
     /// <summary>
     /// Runs the contact-enrichment pass for one chosen contact id.
     /// </summary>
-    public async Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
+    public Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
+        {
+            logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        await using var scope = serviceScopeFactory.CreateAsyncScope();
-        var worker = scope.ServiceProvider.GetRequiredService<ContactEnrichmentWorker>();
-        var result = await worker.RunAsync(contactId, cancellationToken);
-        UpdateContactEnrichmentStats(stats, result.Status, result.SourceKind);
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactEnrichmentWorker>();
+            var result = await worker.RunAsync(contactId, cancellationToken);
+            UpdateContactEnrichmentStats(stats, result.Status, result.SourceKind);
 
-        return BuildContactRefinementResult(stats);
-    }
+            return BuildContactRefinementResult(stats);
+        }, Summarize);
 
     /// <summary>
     /// Runs the contact-deduplication pass over all unresolved identities that currently need it.
     /// </summary>
-    public async Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default)
-    {
-        int startingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
-        logger.LogInformation(
-            "Starting contact deduplication for {IdentityCount} unresolved identities with up to {WorkerCount} workers.",
-            startingIdentityCount,
-            MaxConcurrentWorkers);
+    public Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
+        {
+            int startingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
+            logger.LogInformation(
+                "Starting contact deduplication for {IdentityCount} unresolved identities with up to {WorkerCount} workers.",
+                startingIdentityCount,
+                MaxConcurrentWorkers);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await ExecuteContactDeduplicationAsync(stats, cancellationToken);
-        int remainingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await ExecuteContactDeduplicationAsync(stats, cancellationToken);
+            int remainingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
 
-        var result = BuildContactRefinementResult(stats);
+            var result = BuildContactRefinementResult(stats);
 
-        logger.LogInformation(
-            "Finished contact deduplication with {ContactsProcessed} processed identities, {ContactsSkipped} skipped identities, {Errors} errors, and {RemainingIdentities} identities remaining.",
-            result.ContactsProcessed,
-            result.ContactsSkipped,
-            result.Errors,
-            remainingIdentityCount);
+            logger.LogInformation(
+                "Finished contact deduplication with {ContactsProcessed} processed identities, {ContactsSkipped} skipped identities, {Errors} errors, and {RemainingIdentities} identities remaining.",
+                result.ContactsProcessed,
+                result.ContactsSkipped,
+                result.Errors,
+                remainingIdentityCount);
 
-        return result;
-    }
+            return result;
+        }, Summarize);
 
     /// <summary>
     /// Runs contact deduplication for one chosen unresolved identity id.
     /// </summary>
-    public async Task<RefinementResult> DeduplicateContactAsync(string identityId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Starting contact deduplication for identity {IdentityId}.", identityId);
+    public Task<RefinementResult> DeduplicateContactAsync(string identityId, CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
+        {
+            logger.LogInformation("Starting contact deduplication for identity {IdentityId}.", identityId);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await using var scope = serviceScopeFactory.CreateAsyncScope();
-        var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
-        var result = await worker.RunAsync(identityId, cancellationToken);
-        UpdateContactDeduplicationStats(stats, result.Status);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactDeduplicationWorker>();
+            var result = await worker.RunAsync(identityId, cancellationToken);
+            UpdateContactDeduplicationStats(stats, result.Status);
 
-        return BuildContactRefinementResult(stats);
-    }
+            return BuildContactRefinementResult(stats);
+        }, Summarize);
 
     /// <summary>
     /// Runs the LinkedIn-timed attribution prepass and then the contact-rollup pass.
     /// </summary>
     public async Task<RefinementResult> RollupContactsAsync(CancellationToken cancellationToken = default)
     {
-        int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
-        int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
-        logger.LogInformation(
-            "Starting contact attribution and rollup for {AttributionCount} LinkedIn contacts with new attribution candidates and {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
-            startingAttributionContactCount,
-            startingContactCount,
-            MaxConcurrentWorkers);
-
         var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
         // Attribution and rollup are orchestrated together because attribution only exists to improve rollup input.
         // They still stay as separate workers because attribution mutates the graph, while rollup reads the graph and writes contact-level summary state.
-        var attributionStage = await ExecuteContactAttributionAsync(stats, cancellationToken);
+        var attributionStage = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
+        {
+            int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
+            int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
+            logger.LogInformation(
+                "Starting contact attribution and rollup for {AttributionCount} LinkedIn contacts with new attribution candidates and {ContactCount} contacts with newer visible interaction evidence using up to {WorkerCount} workers.",
+                startingAttributionContactCount,
+                startingContactCount,
+                MaxConcurrentWorkers);
+            return await ExecuteContactAttributionAsync(stats, cancellationToken);
+        }, stage => Summarize(stage.Result));
+
         // Run rollup only after the attribution prepass so any inferred first-meeting participation is visible in the same batch.
-        await ExecuteContactRollupAsync(stats, attributionStage.CompletedContactIds, attributionStage.StaleContactIds, cancellationToken);
+        await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup",
+            () => ExecuteContactRollupAsync(stats, attributionStage.CompletedContactIds, attributionStage.StaleContactIds, cancellationToken), Summarize);
         int remainingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
 
@@ -202,37 +215,49 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Runs contact rollup for one chosen contact id regardless of rollup timestamp eligibility.
     /// </summary>
-    public async Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
+    public Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup", async () =>
+        {
+            logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await using var scope = serviceScopeFactory.CreateAsyncScope();
-        var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
-        var result = await worker.RunAsync(contactId, cancellationToken);
-        UpdateContactRollupStats(stats, result.Status, result.SourceKind);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactRollupWorker>();
+            var result = await worker.RunAsync(contactId, cancellationToken);
+            UpdateContactRollupStats(stats, result.Status, result.SourceKind);
 
-        return BuildContactRefinementResult(stats);
-    }
+            return BuildContactRefinementResult(stats);
+        }, Summarize);
 
     /// <summary>
     /// Runs contact attribution for one chosen contact id regardless of batch eligibility.
     /// </summary>
-    public async Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
+    public Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default) =>
+        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
+        {
+            logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
 
-        var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await using var scope = serviceScopeFactory.CreateAsyncScope();
-        var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
-        var result = await worker.RunAsync(contactId, cancellationToken);
-        UpdateContactAttributionStats(stats, result.Status, result.SourceKind);
+            var stats = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            await using var scope = serviceScopeFactory.CreateAsyncScope();
+            var worker = scope.ServiceProvider.GetRequiredService<ContactAttributionWorker>();
+            var result = await worker.RunAsync(contactId, cancellationToken);
+            UpdateContactAttributionStats(stats, result.Status, result.SourceKind);
 
-        return BuildContactRefinementResult(stats);
-    }
+            return BuildContactRefinementResult(stats);
+        }, Summarize);
 
     /// <inheritdoc />
     public void Dispose() => interactionMutationGate.Dispose();
+
+    private static (string State, string DetailsJson) Summarize(RefinementResult result) =>
+        (result.Errors == 0 ? "Completed" : "Partial", JsonSerializer.Serialize(new
+        {
+            processed = result.Processed + result.ContactsProcessed,
+            skipped = result.ContactsSkipped + result.Stats.GetValueOrDefault(InteractionSkippedStatKey),
+            filteredPrivate = result.FilteredPrivate,
+            filteredIrrelevant = result.FilteredIrrelevant,
+            errors = result.Errors,
+        }));
 
     /// <summary>
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
@@ -445,13 +470,13 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             attributionResult.Errors,
             staleContactIds.Count + attributionResult.Errors);
 
-        return new ContactAttributionStageStats(completedContactIds.Keys.ToArray(), staleContactIds.Keys.ToArray());
+        return new ContactAttributionStageStats(completedContactIds.Keys.ToArray(), staleContactIds.Keys.ToArray(), attributionResult);
     }
 
     /// <summary>
     /// Runs the contact-rollup pass after interaction enrichment and deduplication have established visible contact evidence.
     /// </summary>
-    private async Task<ContactStageStats> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, IReadOnlyCollection<string> completedAttributionContactIds,
+    private async Task<RefinementResult> ExecuteContactRollupAsync(ConcurrentDictionary<string, int> stats, IReadOnlyCollection<string> completedAttributionContactIds,
         IReadOnlyCollection<string> staleAttributionContactIds, CancellationToken cancellationToken)
     {
         // A contact re-enters the rollup queue whenever a linked interaction, participation, or identity has a
@@ -519,7 +544,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
             rollupResult.Errors,
             contactRows.Count - rollupResult.ContactsProcessed - rollupResult.ContactsSkipped - rollupResult.Errors);
 
-        return new ContactStageStats(rollupResult.ContactsProcessed, rollupResult.ContactsSkipped, rollupResult.Errors);
+        return rollupResult;
     }
 
     /// <summary>
@@ -693,6 +718,9 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
                 IncrementStat(stats, FilteredIrrelevantStatKey);
                 IncrementStat(stats, $"Filtered:{interactionType?.ToString() ?? "Unknown"}");
                 break;
+            case InteractionEnrichmentWorker.InteractionWorkStatus.Skipped:
+                IncrementStat(stats, InteractionSkippedStatKey);
+                break;
             case InteractionEnrichmentWorker.InteractionWorkStatus.Error:
                 IncrementStat(stats, ErrorsStatKey);
                 break;
@@ -822,7 +850,8 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IContact
     /// <summary>
     /// Carries attribution outcomes used to decide which contacts can advance the rollup watermark.
     /// </summary>
-    private sealed record ContactAttributionStageStats(IReadOnlyCollection<string> CompletedContactIds, IReadOnlyCollection<string> StaleContactIds);
+    private sealed record ContactAttributionStageStats(IReadOnlyCollection<string> CompletedContactIds, IReadOnlyCollection<string> StaleContactIds,
+        RefinementResult Result);
 
     #endregion
 }

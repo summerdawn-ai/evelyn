@@ -50,10 +50,13 @@ public sealed class LinkedInImportWorkerTests
         var run = await fixture.LoadRunAsync(runId);
         Assert.NotNull(run);
         Assert.Equal("Completed", run.State);
+        Assert.Equal("Import", run.Operation);
+        Assert.Equal("LinkedInMessage", run.Type);
         Assert.Equal(2, await fixture.Repository.CountAsync("LinkedInMessage"));
         var details = JsonSerializer.Deserialize<LinkedInImportDetails>(run.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(details);
+        Assert.Equal(2, details.ImportedItemCount);
         Assert.Equal(fromTimestampUtc, details.IncrementalBaselineUtc);
     }
 
@@ -239,6 +242,7 @@ public sealed class LinkedInImportWorkerTests
         var run = await fixture.LoadRunAsync(runId);
         Assert.NotNull(run);
         Assert.Equal("Completed", run.State);
+        Assert.Equal("LinkedInConnection", run.Type);
         Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInConnection"));
     }
 
@@ -335,6 +339,8 @@ public sealed class LinkedInImportWorkerTests
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(resumedDetails);
         Assert.Equal(baselineUtc, resumedDetails.IncrementalBaselineUtc);
+        Assert.Equal(1, firstDetails.ImportedItemCount);
+        Assert.Equal(2, resumedDetails.ImportedItemCount);
         Assert.Equal(secondTimestamp, resumedDetails.MaxSourceTimestampUtc);
     }
 

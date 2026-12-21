@@ -1,4 +1,9 @@
+using System.Text.Json;
+
+using Microsoft.EntityFrameworkCore;
+
 using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Database.Derived;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
 namespace Summerdawn.Evelyn.Pipeline;
@@ -9,7 +14,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 public sealed class ConversionService(MicrosoftContactConversionWorker microsoftContactWorker,
     LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker microsoftEmailWorker,
     LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker microsoftEventWorker,
-    ILogger<ConversionService> logger)
+    EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Converts all available raw records for the selected Microsoft resource type.
@@ -17,13 +22,15 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
     public async Task<ConversionResult> ConvertMicrosoftAsync(MicrosoftImportResource resource, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting Microsoft conversion for {Resource}.", resource);
-        var result = resource switch
+        Func<CancellationToken, Task<ConversionResult>> convert = resource switch
         {
-            MicrosoftImportResource.Contacts => await ConvertMicrosoftContactsAsync(cancellationToken),
-            MicrosoftImportResource.Email => await ConvertMicrosoftEmailAsync(cancellationToken),
-            MicrosoftImportResource.Calendar => await ConvertMicrosoftEventsAsync(cancellationToken),
+            MicrosoftImportResource.Contacts => ConvertMicrosoftContactsAsync,
+            MicrosoftImportResource.Email => ConvertMicrosoftEmailAsync,
+            MicrosoftImportResource.Calendar => ConvertMicrosoftEventsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported Microsoft conversion resource."),
         };
+        var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
+            () => convert(cancellationToken), Summarize);
         logger.LogInformation(
             "Finished Microsoft conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",
             resource, result.SourceCount, result.CreatedCount, result.UpdatedCount, result.SkippedCount);
@@ -36,17 +43,28 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
     public async Task<ConversionResult> ConvertLinkedInAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting LinkedIn conversion for {Resource}.", resource);
-        var result = resource switch
+        Func<CancellationToken, Task<ConversionResult>> convert = resource switch
         {
-            LinkedInImportResource.Connections => await ConvertLinkedInConnectionsAsync(cancellationToken),
-            LinkedInImportResource.Inbox => await ConvertLinkedInConversationsAsync(cancellationToken),
+            LinkedInImportResource.Connections => ConvertLinkedInConnectionsAsync,
+            LinkedInImportResource.Inbox => ConvertLinkedInConversationsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported LinkedIn conversion resource."),
         };
+        var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
+            () => convert(cancellationToken), Summarize);
         logger.LogInformation(
             "Finished LinkedIn conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",
             resource, result.SourceCount, result.CreatedCount, result.UpdatedCount, result.SkippedCount);
         return result;
     }
+
+    private static (string State, string DetailsJson) Summarize(ConversionResult result) =>
+        ("Completed", JsonSerializer.Serialize(new
+        {
+            source = result.SourceCount,
+            created = result.CreatedCount,
+            updated = result.UpdatedCount,
+            skipped = result.SkippedCount,
+        }));
 
     private async Task<ConversionResult> ConvertMicrosoftContactsAsync(CancellationToken cancellationToken)
     {

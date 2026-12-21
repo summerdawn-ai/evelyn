@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 
 namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase
+internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase, IDbContextFactory<EvelynDerivedDbContext>
 {
     private readonly string databasePath;
 
@@ -18,6 +18,12 @@ internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase
         var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
         optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
         return new EvelynDerivedDbContext(optionsBuilder.Options);
+    }
+
+    public async Task<List<RunEntity>> LoadRunsAsync()
+    {
+        await using var dbContext = CreateDbContext();
+        return await dbContext.Runs.AsNoTracking().OrderBy(run => run.CreatedAtUtc).ToListAsync();
     }
 
     public async Task SeedAsync(params object[] entities)

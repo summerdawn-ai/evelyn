@@ -21,14 +21,15 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
     {
         // Persist the initial run state before any page import starts so resume logic always has a durable row to read.
         var now = DateTime.UtcNow;
-        var run = new RunRecord(Guid.NewGuid(), type, "Running", detailsJson, null, now, now);
+        var run = new RunRecord(Guid.NewGuid(), "Import", type, "Running", detailsJson, null, now, now);
 
         await using var command = CreateCommand(
             """
-            INSERT INTO Run (Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
-            VALUES ($id, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
+            INSERT INTO Run (Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($id, $operation, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
             """,
             ("$id", run.Id.ToString("D", CultureInfo.InvariantCulture)),
+            ("$operation", run.Operation),
             ("$type", run.Type),
             ("$state", run.State),
             ("$details_json", run.DetailsJson),
@@ -46,13 +47,13 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
         // Resume and status updates both read the same persisted run row, so keep this lookup narrow and direct.
         await using var command = CreateCommand(
             """
-            SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
-            WHERE Id = $id
+            WHERE Operation = 'Import' AND Id = $id
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? MapRunRecord(reader) : null;
+        return await reader.ReadAsync(cancellationToken) ? RunRecord.Read(reader) : null;
     }
 
     /// <inheritdoc />
@@ -77,16 +78,16 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
 
         await using var command = CreateCommand(
             $"""
-                        SELECT Id, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run
-            WHERE Type = $type
+            WHERE Operation = 'Import' AND Type = $type
               AND ({statePredicate})
-            ORDER BY UpdatedAtUtc DESC
+            ORDER BY UpdatedAtUtc DESC, rowid DESC
             LIMIT 1
             """,
             parameters.ToArray());
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? MapRunRecord(reader) : null;
+        return await reader.ReadAsync(cancellationToken) ? RunRecord.Read(reader) : null;
     }
 
     /// <inheritdoc />
@@ -101,7 +102,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 DetailsJson = $details_json,
                 LastErrorResponseJson = $last_error_response_json,
                 UpdatedAtUtc = $updated_at_utc
-            WHERE Id = $id
+            WHERE Operation = 'Import' AND Id = $id
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)),
             ("$state", state),
@@ -127,15 +128,6 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             "inbox" => ImportLinkedInMessagePageAsync(runReference, root, cancellationToken),
             _ => ImportLinkedInConnectionPageAsync(runReference, root, cancellationToken),
         };
-
-    private static RunRecord MapRunRecord(SqliteDataReader reader) => new(
-        Guid.Parse(reader.GetString(0)),
-        reader.GetString(1),
-        reader.GetString(2),
-        reader.GetString(3),
-        reader.IsDBNull(4) ? null : reader.GetString(4),
-        NormalizeToUtc(DateTime.Parse(reader.GetString(5), CultureInfo.InvariantCulture)),
-        NormalizeToUtc(DateTime.Parse(reader.GetString(6), CultureInfo.InvariantCulture)));
 
     private async Task<int> ImportMicrosoftEmailPageAsync(string runReference, JsonElement root, CancellationToken cancellationToken)
     {
@@ -562,13 +554,6 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             command.Parameters[name].Value = value ?? DBNull.Value;
         }
     }
-
-    private static DateTime NormalizeToUtc(DateTime value) => value.Kind switch
-    {
-        DateTimeKind.Utc => value,
-        DateTimeKind.Local => value.ToUniversalTime(),
-        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
-    };
 
     private static int Bool(JsonElement element, string propertyName) =>
         element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.True ? 1 : 0;

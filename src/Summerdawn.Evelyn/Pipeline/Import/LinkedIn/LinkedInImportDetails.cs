@@ -34,4 +34,9 @@ public sealed record LinkedInImportDetails
     /// Gets or sets the last fully persisted page number.
     /// </summary>
     public int LastCompletedPageNumber { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of items written across all committed pages of this run.
+    /// </summary>
+    public int ImportedItemCount { get; set; }
 }
