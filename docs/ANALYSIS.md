@@ -15,6 +15,7 @@ Investigation details and evaluation artifacts live in [`docs/analysis`](analysi
 | 2026-12-19 | [Assistant Agent Performance Report](analysis/2026-12-19-assistant-agent.md) | Archival | Answer quality and tool use for unsaved notes, referrals and employment questions. |
 | 2026-12-19 | [Refinement Agent Performance Report](analysis/2026-12-19-refinement-agents.md) | Archival | How refinement agents interpret invitations, infer first meetings and update relationship histories. |
 | 2026-12-20 | [Enrichment After Raw Data Cleanup](analysis/2026-12-20-incremental-enrichment.md) | Archival | How saved profiles, conversations and events change when source records are missing or superseded. |
+| 2026-12-20 | [Contact Rollup With Partial History](analysis/2026-12-20-contact-rollup.md) | Archival | How recent and full reviews preserve a relationship history, correct a venue and incorporate a new project. |
 
 ## Format
 
