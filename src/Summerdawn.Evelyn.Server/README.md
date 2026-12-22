@@ -209,7 +209,7 @@ evelyn config connector update microsoft --credential "TenantId=<tenant-id-or-do
 evelyn config connector update microsoft --credential TenantId=consumers
 ```
 
-Only set `Credential:Type`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
+Only set credential `Type`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
 
 ```bash
 evelyn config connector update microsoft --credential Type=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>" "ClientSecret=<secret>"

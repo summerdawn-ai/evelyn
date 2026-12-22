@@ -128,7 +128,7 @@ Host projects reference this library for Evelyn's assistant, federation, pipelin
 
 ## Configuration
 
-Evelyn's configuration is read with `configuration.GetSection("Evelyn").GetEvelynSection()` at composition time. Sections live in `Configuration`; agent and credential definitions and runtime options live with their owning features. The JSON layout is structured as follows:
+Evelyn's configuration is read through the public `EvelynSection` class at composition time. Sections live in `Configuration`; agent and credential definitions and runtime options live with their owning features. The JSON layout is structured as follows:
 
 ```jsonc
 {
@@ -150,22 +150,31 @@ Evelyn's configuration is read with `configuration.GetSection("Evelyn").GetEvely
         }
       },
       "Providers": {
-        "my-chat-provider": {
+        "MyChatProvider": {
           "Type": "Chat",
           "BaseUrl": "https://openrouter.ai/api/v1",
           "Credential": {
+            "Type": "ApiKeyCredential",
             "ApiKey": "example-key"
           }
         },
-        "my-provider": {
+        "MyResponsesProvider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
           "Credential": {
+            "Type": "ApiKeyCredential",
             "ApiKey": "example-key"
           },
           "Tools": [ "web_search" ]
         },
-        "my-foundry-project": {
+        "MyLocalModel": {
+          "Type": "Responses",
+          "BaseUrl": "http://localhost:11434/v1",
+          "Credential": {
+            "Type": "None"
+          }
+        },
+        "MyFoundryProject": {
           "Type": "FoundryProject",
           "BaseUrl": "https://myfoundryaccount.services.ai.azure.com/api/projects/default",
           "Credential": {
@@ -262,12 +271,10 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |----|----|-----------|-------|
 |Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses, or `FoundryProject` for a Foundry project endpoint|`"Responses"`|
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
-|Credential|object|Defaults to `ApiKeyCredential` for `Chat` and `Responses`, or `DefaultAzureCredential` for `FoundryProject`.|`{ "ApiKey": "example-key" }`|
+|Credential|object|`Type` defaults to `ApiKeyCredential` for `Chat` and `Responses`, or `DefaultAzureCredential` for `FoundryProject`.|`{ "ApiKey": "example-key" }`|
 |Tools|`string[]` (optional)|Provider-hosted tools available to agent types that allow them; empty by default. |`["web_search"]`|
 
-For `Chat` and `Responses`, set `Credential:ApiKey` or use `"Credential": { "Type": "None" }` for an unauthenticated endpoint. Only `Responses` and `FoundryProject` support provider-hosted tools.
-
-`FoundryProject` supports `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
+For `Chat` and `Responses`, set `Credential:ApiKey` or use `"Credential": { "Type": "None" }` for an unauthenticated endpoint. `FoundryProject` supports `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Only `Responses` and `FoundryProject` support provider-hosted tools.
 
 Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
 
