@@ -9,6 +9,9 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// </summary>
 public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(databasePath), IEvelynRawRepository
 {
+    // Keep the received-time preference and placeholder fallback in sync with GetCanonicalTimestampUtc.
+    private const string EmailTimestampSql = "CASE WHEN ReceivedAtUtc >= '1970-01-01' THEN ReceivedAtUtc ELSE COALESCE(SentAtUtc, CreatedAtUtc) END";
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<MicrosoftContactRecord>> LoadContactsAsync(CancellationToken cancellationToken = default)
     {
@@ -62,7 +65,7 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
     public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(CancellationToken cancellationToken = default)
     {
         return await ReadAllAsync(
-            """
+            $"""
             SELECT
                 MessageId,
                 ConversationId,
@@ -79,7 +82,7 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
                 ParticipantsJson
             FROM MicrosoftEmail
             WHERE ConversationId IS NOT NULL
-            ORDER BY ConversationId, COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc), MessageId
+            ORDER BY ConversationId, {EmailTimestampSql}, MessageId
             """,
             MapEmailMessageRecord,
             cancellationToken);
@@ -143,7 +146,7 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
     public async Task<IReadOnlyList<MicrosoftEmailRecord>> LoadEmailMessagesAsync(string conversationId, string? firstUtc, string? lastUtc, CancellationToken cancellationToken = default)
     {
         return await ReadAllAsync(
-            """
+            $"""
             SELECT
                 MessageId,
                 ConversationId,
@@ -160,15 +163,16 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
                 ParticipantsJson
             FROM MicrosoftEmail
             WHERE ConversationId = @conversationId
-              AND (@firstUtc IS NULL OR COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc) >= @firstUtc)
-              AND (@lastUtc IS NULL OR COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc) <= @lastUtc)
-            ORDER BY COALESCE(SentAtUtc, ReceivedAtUtc, CreatedAtUtc), MessageId
+              AND ({EmailTimestampSql} IS NULL OR (
+                  (@firstUtc IS NULL OR {EmailTimestampSql} >= @firstUtc)
+                  AND (@lastUtc IS NULL OR {EmailTimestampSql} <= @lastUtc)))
+            ORDER BY {EmailTimestampSql}, MessageId
             """,
             MapEmailMessageRecord,
             cancellationToken,
             ("@conversationId", conversationId),
-            ("@firstUtc", firstUtc),
-            ("@lastUtc", lastUtc));
+            ("@firstUtc", DecanonicalizeTimestamp(firstUtc)),
+            ("@lastUtc", DecanonicalizeTimestamp(lastUtc, upperBound: true)));
     }
 
     /// <inheritdoc />
@@ -197,8 +201,8 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
             MapLinkedInMessageRecord,
             cancellationToken,
             ("@conversationId", conversationId),
-            ("@firstUtc", firstUtc),
-            ("@lastUtc", lastUtc));
+            ("@firstUtc", DecanonicalizeTimestamp(firstUtc)),
+            ("@lastUtc", DecanonicalizeTimestamp(lastUtc, upperBound: true)));
     }
 
     /// <inheritdoc />
@@ -321,6 +325,25 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
             RunRecord.Read,
             cancellationToken,
             ("$id", runId.ToString("D")));
+    }
+
+    /// <summary>
+    /// Formats a conversation window bound for comparison with whole-second timestamps in the raw database.
+    /// </summary>
+    /// <remarks>
+    /// SQLite sorts the trailing <c>Z</c> after a decimal point, so a whole-second timestamp sorts after
+    /// the same instant written with <c>.0000000Z</c>. An inclusive upper bound can also end one tick
+    /// before the next second (<c>.9999999Z</c>) and must include the message at the start of that second.
+    /// </remarks>
+    private static string? DecanonicalizeTimestamp(string? value, bool upperBound = false)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string timestamp = value.Replace(".0000000Z", "Z", StringComparison.Ordinal);
+        return upperBound ? timestamp.Replace(".9999999Z", "Z", StringComparison.Ordinal) : timestamp;
     }
 
     private async Task<List<T>> ReadAllAsync<T>(string sql, Func<SqliteDataReader, T> map, CancellationToken cancellationToken, params (string Name, object? Value)[] parameters)
