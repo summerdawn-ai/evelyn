@@ -92,14 +92,18 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
+            if (provider is ChatProviderDefinition or ResponsesProviderDefinition)
+            {
+                GetOpenAICredential(provider).Validate($"Evelyn:Agents:Providers:{providerKey}:Credential");
+            }
 
             // Resolve a client for each provider with the retry policy that was defined during dependency injection.
             var httpClient = httpClientFactory.CreateClient($"agents-{providerKey}");
 
             registrations[providerKey] = provider switch
             {
-                ChatProviderDefinition chat => CreateChatRegistration(providerKey, chat, httpClient, loggerFactory),
-                ResponsesProviderDefinition responses => CreateResponsesRegistration(providerKey, responses, httpClient, loggerFactory),
+                ChatProviderDefinition chat => CreateChatRegistration(chat, httpClient, loggerFactory),
+                ResponsesProviderDefinition responses => CreateResponsesRegistration(responses, httpClient, loggerFactory),
                 FoundryProjectProviderDefinition foundry => CreateFoundryProjectRegistration(foundry, httpClient, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
@@ -111,20 +115,18 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(string providerKey, ChatProviderDefinition provider, HttpClient httpClient,
-        ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateChatRegistration(ChatProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(providerKey, provider, provider.Credential, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
     }
 
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(string providerKey, ResponsesProviderDefinition provider, HttpClient httpClient,
-        ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateResponsesRegistration(ResponsesProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(providerKey, provider, provider.Credential, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
     }
 
@@ -154,11 +156,17 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
             httpClient);
     }
 
+    private static CredentialDefinition GetOpenAICredential(IAgentProviderDefinition provider) => provider switch
+    {
+        ChatProviderDefinition chat => chat.Credential,
+        ResponsesProviderDefinition responses => responses.Credential,
+        _ => throw new InvalidOperationException($"Provider type '{provider.Type}' does not support OpenAI credentials."),
+    };
+
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(string providerKey, IAgentProviderDefinition provider, CredentialDefinition credential,
-        HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static OpenAIClient CreateOpenAIClient(IAgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var options = new OpenAIClientOptions
         {
@@ -171,8 +179,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
             NetworkTimeout = Timeout.InfiniteTimeSpan,
         };
 
-        credential.Validate($"Evelyn:Agents:Providers:{providerKey}:Credential");
-
+        var credential = GetOpenAICredential(provider);
         return string.Equals(credential.Type, "None", StringComparison.OrdinalIgnoreCase)
             ? new OpenAIClient(new AnonymousAuthenticationPolicy(), options)
             : new OpenAIClient(new ApiKeyCredential(credential.ApiKey!), options);

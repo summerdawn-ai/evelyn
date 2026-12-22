@@ -496,7 +496,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     }
 
     /// <summary>
-    /// Allows interactive login only for Microsoft connectors.
+    /// Parses a replacement Azure credential subsection using the supported typed properties.
     /// </summary>
     private static AzureCredentialDefinition AzureCredential(string[] values, bool interactive)
     {
