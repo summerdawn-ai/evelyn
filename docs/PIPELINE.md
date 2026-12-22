@@ -124,7 +124,7 @@ Email and LinkedIn conversion group messages by conversation ID. A gap of **more
 
 A new batch can extend one earlier window. It stops before the next stored window, so two existing interactions never merge. Import can replay messages, for example after a metadata change. If the resulting bounds are unchanged, conversion skips the window and leaves its enrichment flag alone. This also applies to a late message entirely inside an existing window.
 
-An extension preserves the saved summary and topics and queues the interaction for enrichment. Earlier raw messages may have been removed by cleanup. The stored bounds describe the interaction but cannot establish which messages the previous enrichment saw.
+An extension preserves the saved summary, topics, and earlier participants and queues the interaction for enrichment. Cleanup may have removed earlier messages, so a reply need not contain the whole participant list. The stored bounds describe the interaction but cannot establish which messages the previous enrichment saw.
 
 ### Microsoft Email Conversation Conversion
 
