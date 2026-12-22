@@ -170,6 +170,8 @@ public sealed class ConfigCommandTests
     }
 
     [Theory]
+    [InlineData("Expected Type", "remote", "update", "--credential", "Type=AzureCliCredential")]
+    [InlineData("--endpoint", "remote", "update", "--endpoint", "https://example.test/api/a2a?query=1")]
     [InlineData("Expected Type", "provider", "update", "Chat", "--credential", "Type=AzureCliCredential")]
     [InlineData("Unknown property 'ApiKey'.", "provider", "update", "Foundry", "--credential", "ApiKey=key")]
     [InlineData("Unknown property 'TenantId'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--credential", "TenantId=tenant")]
@@ -400,6 +402,27 @@ public sealed class ConfigCommandTests
             Assert.Equal(1, exitCode);
             Assert.Contains("--api-key", error);
             Assert.Equal(json, await File.ReadAllTextAsync(path));
+        });
+    }
+
+    #endregion
+
+    #region Remote
+
+    [Fact]
+    public async Task RemoteUpdate_CreatesAndEditsRemoteWithoutChangingHostedAuthentication()
+    {
+        const string json = """{"Authentication":{"Mode":"ApiKey","ApiKey":"host-key"},"Evelyn":{}}""";
+        await WithSettingsAsync(json, async path =>
+        {
+            Assert.Equal(0, (await RunAsync(path, "remote", "update", "--endpoint", "https://example.test/api/a2a")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "remote", "update", "--credential", "ApiKey=remote-key")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "remote", "show")).ExitCode);
+            AssertJsonEqual("""{"Endpoint":"https://example.test/api/a2a","Credential":{"ApiKey":"remote-key"}}""",
+                JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Remote"]!.ToJsonString());
+
+            Assert.Equal(0, (await RunAsync(path, "remote", "update", "--clear-endpoint", "--clear-credential")).ExitCode);
+            AssertJsonEqual("""{"Authentication":{"Mode":"ApiKey","ApiKey":"host-key"},"Evelyn":{"Remote":{}}}""", await File.ReadAllTextAsync(path));
         });
     }
 

@@ -6,7 +6,8 @@ namespace Summerdawn.Evelyn.Server.Commands;
 /// Manages persisted Evelyn configuration.
 /// </summary>
 [CliCommand(Name = "config", Description = "Manage persisted Evelyn configuration",
-    Children = [typeof(ConfigConnectorCommand), typeof(ConfigUserCommand), typeof(ConfigProviderCommand), typeof(ConfigAgentCommand), typeof(ConfigMcpCommand), typeof(ConfigPipelineCommand), typeof(ConfigAuthCommand)])]
+    Children = [typeof(ConfigConnectorCommand), typeof(ConfigUserCommand), typeof(ConfigProviderCommand), typeof(ConfigAgentCommand), typeof(ConfigMcpCommand), typeof(ConfigPipelineCommand),
+        typeof(ConfigAuthCommand), typeof(ConfigRemoteCommand)])]
 internal sealed class ConfigCommand
 {
     /// <summary>

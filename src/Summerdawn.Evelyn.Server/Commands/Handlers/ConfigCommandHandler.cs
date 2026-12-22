@@ -81,8 +81,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         };
         if (clearCredential || credential.Length > 0)
         {
-            var fields = Credential(credential, ["Type", "ApiKey"], ["ApiKeyCredential", "None"]);
-            modelCredential = new() { Type = fields.GetValueOrDefault("Type"), ApiKey = fields.GetValueOrDefault("ApiKey") };
+            modelCredential = ApiKeyCredential(credential);
         }
 
         return type == AgentProviderType.Chat
@@ -227,6 +226,38 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 "Option '--api-key' is required if '--mode' is 'ApiKey'.");
         }
     }
+
+    #endregion
+
+    #region Remote
+
+    /// <summary>
+    /// Shows the saved remote settings with secrets redacted.
+    /// </summary>
+    internal Task ShowRemoteAsync(string path, CancellationToken cancellationToken) => ShowAsync(path, ["Evelyn", "Remote"], cancellationToken);
+
+    /// <summary>
+    /// Creates or updates the remote endpoint and credential used by ask --remote.
+    /// </summary>
+    internal Task UpdateRemoteAsync(string path, string? endpoint, bool clearEndpoint, string[] credential, bool clearCredential,
+        CancellationToken cancellationToken) => MutateAsync(path, document =>
+    {
+        if (endpoint is not null)
+        {
+            CommandValidationException.ThrowIf(!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+                || uri.Query.Length > 0 || uri.Fragment.Length > 0 || uri.UserInfo.Length > 0,
+                "Option '--endpoint' must be an absolute HTTP or HTTPS URL without user information, a query string or a fragment.");
+        }
+
+        var remote = document.Read<A2AClientOptions>(required: false, "Evelyn", "Remote");
+        remote.Endpoint = clearEndpoint ? null : endpoint ?? remote.Endpoint;
+        if (clearCredential || credential.Length > 0)
+        {
+            remote.Credential = ApiKeyCredential(credential);
+        }
+
+        document.Update(remote, "Evelyn", "Remote");
+    }, cancellationToken);
 
     #endregion
 
@@ -493,6 +524,15 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Parses a replacement credential for a model or remote endpoint.
+    /// </summary>
+    private static CredentialDefinition ApiKeyCredential(string[] values)
+    {
+        var fields = Credential(values, ["Type", "ApiKey"], ["ApiKeyCredential", "None"]);
+        return new() { Type = fields.GetValueOrDefault("Type"), ApiKey = fields.GetValueOrDefault("ApiKey") };
     }
 
     /// <summary>
