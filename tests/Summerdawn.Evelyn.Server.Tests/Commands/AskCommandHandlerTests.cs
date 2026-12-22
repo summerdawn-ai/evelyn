@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
 public sealed class AskCommandHandlerTests
 {

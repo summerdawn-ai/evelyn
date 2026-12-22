@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Helpers;
 
 public sealed class ConfigSettingsDocumentTests
 {

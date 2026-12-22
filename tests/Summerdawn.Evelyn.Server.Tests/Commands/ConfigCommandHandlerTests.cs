@@ -8,7 +8,7 @@ using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Security;
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
 public sealed class ConfigCommandHandlerTests
 {

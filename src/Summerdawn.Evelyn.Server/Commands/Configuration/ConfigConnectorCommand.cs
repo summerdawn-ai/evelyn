@@ -98,7 +98,7 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the LinkedIn credential properties.
             /// </summary>
-            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential AccessToken=<token>]",
+            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential Type=AccessTokenCredential]",
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
             public string[] Credential { get; set; } = [];
 
@@ -202,7 +202,7 @@ internal sealed class ConfigConnectorCommand
             /// <summary>
             /// Gets or sets the LinkedIn credential properties.
             /// </summary>
-            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential AccessToken=<token>]",
+            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential Type=AccessTokenCredential]",
                 AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Credential")]
             public string[] Credential { get; set; } = [];
 

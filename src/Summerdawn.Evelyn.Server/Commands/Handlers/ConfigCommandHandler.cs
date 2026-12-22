@@ -318,7 +318,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         connector.UserId = userId ?? connector.UserId;
         if (clearCredential || credential.Length > 0)
         {
-            var fields = Credential(credential, ["Type", "AccessToken"], ["AccessTokenCredential"]);
+            var fields = Credential(credential, ["Type", "AccessToken"], ["InteractiveLoginCredential", "AccessTokenCredential"]);
             connector.Credential = new() { Type = fields.GetValueOrDefault("Type"), AccessToken = fields.GetValueOrDefault("AccessToken") };
         }
 

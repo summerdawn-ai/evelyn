@@ -56,6 +56,7 @@ public sealed class ServiceCollectionExtensionsTests
             ["Evelyn:Connectors:Microsoft:Filter:Resources:0"] = "Email",
             ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = "P1Y",
             ["Evelyn:Connectors:LinkedIn:UserId"] = "owner",
+            ["Evelyn:Connectors:LinkedIn:Credential:Type"] = "AccessTokenCredential",
             ["Evelyn:Connectors:LinkedIn:Credential:AccessToken"] = "token",
             ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = "P6M",
             ["Evelyn:Pipeline:MaxConcurrentWorkers"] = "7",

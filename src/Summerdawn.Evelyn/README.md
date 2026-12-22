@@ -331,8 +331,8 @@ The settings in the `Connectors:LinkedIn` section provide credentials for Linked
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |UserId|`string` (required)|LinkedIn user identifier|`"alice@contoso.com"`|
-|Credential:Type|`string`|Defaults to `AccessTokenCredential`|`"AccessTokenCredential"`|
-|Credential:AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
+|Credential:Type|`string` (optional)|Defaults to `InteractiveLoginCredential`.|`"AccessTokenCredential"`|
+|Credential:AccessToken|`string` (required for `AccessTokenCredential`)|Personal application access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
 
 #### Remote
 

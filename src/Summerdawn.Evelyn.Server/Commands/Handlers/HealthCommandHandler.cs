@@ -169,9 +169,9 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
     private async Task CheckLinkedInAsync(CancellationToken cancellationToken)
     {
         var options = linkedInOptions.Value;
-        if (string.IsNullOrWhiteSpace(options.AccessToken))
+        if (string.IsNullOrWhiteSpace(options.UserId))
         {
-            throw new InvalidOperationException("The LinkedIn connector is missing its access token.");
+            throw new InvalidOperationException("The LinkedIn connector is missing its user ID.");
         }
 
         await services.GetRequiredService<LinkedInDmaPageClient>().CheckHealthAsync(cancellationToken);
@@ -182,7 +182,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
         !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.Credential.Type);
 
     private static bool IsLinkedInConfigured(LinkedInConnectorOptions options) =>
-        !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.AccessToken);
+        !string.IsNullOrWhiteSpace(options.UserId);
 
     /// <summary>
     /// Records a health-check failure while allowing remaining checks to run.

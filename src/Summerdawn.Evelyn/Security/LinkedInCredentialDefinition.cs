@@ -15,21 +15,25 @@ public sealed class LinkedInCredentialDefinition
     /// </summary>
     public string? AccessToken { get; set; }
 
+    internal bool IsInteractive => Type is null || string.Equals(Type, "InteractiveLoginCredential", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
-    /// Validates the effective credential before use and returns it for the caller.
+    /// Validates the selected credential before connecting to LinkedIn.
     /// </summary>
-    internal LinkedInCredentialDefinition Validate(string path)
+    internal void Validate()
     {
-        if (Type is not null && !string.Equals(Type, "AccessTokenCredential", StringComparison.OrdinalIgnoreCase))
+        const string path = "Evelyn:Connectors:LinkedIn:Credential";
+        if (IsInteractive)
+        {
+            return;
+        }
+        if (!string.Equals(Type, "AccessTokenCredential", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"Unsupported '{path}:Type' value '{Type}'.");
         }
-
         if (string.IsNullOrWhiteSpace(AccessToken))
         {
             throw new InvalidOperationException($"Missing '{path}:AccessToken' configuration.");
         }
-
-        return this;
     }
 }

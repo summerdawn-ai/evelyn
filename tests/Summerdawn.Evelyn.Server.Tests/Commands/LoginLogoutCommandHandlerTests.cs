@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
 public sealed class LoginLogoutCommandHandlerTests
 {
@@ -28,7 +28,24 @@ public sealed class LoginLogoutCommandHandlerTests
 
     [Theory]
     [InlineData("LinkedIn", false)]
-    [InlineData("LinkedIn", true)]
+    [InlineData("linkedin", true)]
+    public async Task LoginAsyncAndLogoutAsync_WithLinkedIn_ResolvesSessionCaseInsensitively(string connectorName, bool logout)
+    {
+        var expected = new InvalidOperationException("The LinkedIn session was resolved.");
+        var services = new ServiceCollection();
+        services.AddTransient<LinkedInAuthenticationSession>(_ => throw expected);
+        using var provider = services.BuildServiceProvider();
+        var handler = new LoginLogoutCommandHandler(provider);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => logout
+            ? handler.LogoutAsync(connectorName, CancellationToken.None)
+            : handler.LoginAsync(connectorName, deviceCode: false, unencrypted: false, CancellationToken.None));
+
+        Assert.Same(expected, exception);
+    }
+
+    [Theory]
+    [InlineData("LinkedIn", false)]
     [InlineData("unknown", false)]
     [InlineData("unknown", true)]
     public async Task LoginAsyncAndLogoutAsync_WithUnsupportedConnector_RejectsBeforeResolvingMicrosoftSession(string connectorName, bool logout)

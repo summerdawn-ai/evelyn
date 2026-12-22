@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text;
 
 using Azure.Core;
 
@@ -54,7 +55,7 @@ public static class ServiceCollectionExtensions
         services.Configure<LinkedInConnectorOptions>(linkedInOptions =>
         {
             linkedInOptions.UserId = settings.Connectors.LinkedIn.UserId;
-            linkedInOptions.AccessToken = settings.Connectors.LinkedIn.Credential.AccessToken;
+            linkedInOptions.Credential = settings.Connectors.LinkedIn.Credential;
             linkedInOptions.Filter = settings.Connectors.LinkedIn.Filter;
         });
         services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
@@ -68,8 +69,7 @@ public static class ServiceCollectionExtensions
             pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.UserId)
                 && !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.Credential.Type);
             pipelineOptions.MicrosoftFilter = settings.Connectors.Microsoft.Filter;
-            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.UserId)
-                && !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.Credential.AccessToken);
+            pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.UserId);
             pipelineOptions.LinkedInFilter = settings.Connectors.LinkedIn.Filter;
         });
         services.Configure<AgentFactoryOptions>(agentOptions =>
@@ -84,9 +84,6 @@ public static class ServiceCollectionExtensions
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
         string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
         string appDatabasePath = Path.Combine(dataDirectory, "app.db");
-
-        // --- Pull the remaining runtime settings from the bound Evelyn section. ---
-        var linkedInCredential = settings.Connectors.LinkedIn.Credential;
 
         // --- Register database access. ---
         services.AddDbContextFactory<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
@@ -132,8 +129,7 @@ public static class ServiceCollectionExtensions
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
-            .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
-                linkedInCredential.Validate("Evelyn:Connectors:LinkedIn:Credential").AccessToken!))
+            .AddHttpMessageHandler<LinkedInDmaAuthenticationHandler>()
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.
@@ -144,8 +140,8 @@ public static class ServiceCollectionExtensions
             .AddHttpMessageHandler<MicrosoftGraphAuthenticationHandler>()
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
-        // Register Microsoft connector auth.
-        services.AddMicrosoftAuthentication();
+        // Register Microsoft and LinkedIn connector auth.
+        services.AddMicrosoftAndLinkedInAuthentication();
 
         // --- Register the assistant and pipeline services. ---
         services.AddScoped<AssistantService>();
@@ -189,10 +185,28 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers Microsoft credentials, explicit login sessions, protected cache persistence, and Graph authentication.
+    /// Registers Microsoft and LinkedIn authentication services and shared credential storage.
     /// </summary>
-    private static void AddMicrosoftAuthentication(this IServiceCollection services)
+    private static void AddMicrosoftAndLinkedInAuthentication(this IServiceCollection services)
     {
+        // Both connectors use the same database and OS protection for local logins.
+        services.AddSingleton<CredentialStore>();
+        services.AddSingleton<CredentialProtection>();
+
+        // Windows protection operates on database bytes; Linux/macOS use their OS secret service.
+        // The keyring or Keychain holds the payload; the temporary cache path only satisfies the storage API.
+        services.AddSingleton<Func<CredentialEntity, Storage>>(_ => credential =>
+        {
+            string secretName = Guid.Parse(Encoding.UTF8.GetString(credential.Value)).ToString("N");
+            var properties = new StorageCreationPropertiesBuilder($"{secretName}.cache", Path.GetTempPath())
+                .WithMacKeyChain($"Summerdawn.Evelyn.{credential.Key}", secretName)
+                .WithLinuxKeyring($"ai.summerdawn.evelyn.{credential.Key.ToLowerInvariant()}", MsalCacheHelper.LinuxKeyRingDefaultCollection,
+                    $"Evelyn {credential.Key} login", new KeyValuePair<string, string>("CacheName", secretName),
+                    new KeyValuePair<string, string>("Product", "Evelyn"))
+                .Build();
+            return Storage.Create(properties);
+        });
+
         // Share one MSAL application across explicit login and silent token acquisition, using the configured application and tenant.
         services.AddSingleton<IPublicClientApplication>(provider =>
         {
@@ -212,27 +226,10 @@ public static class ServiceCollectionExtensions
                 .Build();
         });
 
-        // Database transactions coordinate saved cache updates across independent CLI and server processes.
-        services.AddSingleton<CredentialStore>();
-        services.AddSingleton<CredentialProtection>();
         services.AddSingleton<MicrosoftGraphAuthenticationSession>();
 
         // Supply MSAL's system-browser options for the localhost callback flow.
         services.AddSingleton<SystemWebViewOptions>();
-
-        // Windows protection operates on database bytes; Linux/macOS use their OS secret service.
-        // The keyring or Keychain holds the payload; the temporary cache path only satisfies the storage API.
-        services.AddSingleton<Func<string, Storage>>(_ => reference =>
-        {
-            string secretName = Guid.Parse(reference).ToString("N");
-            var properties = new StorageCreationPropertiesBuilder($"{secretName}.cache", Path.GetTempPath())
-                .WithMacKeyChain("Summerdawn.Evelyn.Microsoft", secretName)
-                .WithLinuxKeyring("ai.summerdawn.evelyn.microsoft", MsalCacheHelper.LinuxKeyRingDefaultCollection,
-                    "Evelyn Microsoft login", new KeyValuePair<string, string>("CacheName", secretName),
-                    new KeyValuePair<string, string>("Product", "Evelyn"))
-                .Build();
-            return Storage.Create(properties);
-        });
 
         // Adapt the authenticated session to Azure's TokenCredential interface without triggering interactive login.
         services.AddSingleton<InteractiveLoginCredential>();
@@ -248,6 +245,14 @@ public static class ServiceCollectionExtensions
 
         // Attach tokens from the selected credential to outgoing Graph requests.
         services.AddTransient<MicrosoftGraphAuthenticationHandler>();
+
+        // Authorization codes are single-use. Never forward them to a redirect or retry the exchange.
+        services.AddHttpClient<LinkedInAuthenticationSession>(client => client.Timeout = TimeSpan.FromSeconds(35))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
+
+        // Attach LinkedIn authentication tokens to outgoing DMA API requests.
+        services.AddTransient<LinkedInDmaAuthenticationHandler>();
     }
 
     private static string BuildSqliteConnectionString(string databasePath) =>

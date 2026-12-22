@@ -1,6 +1,6 @@
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
 public sealed class PipelineCommandBaseTests
 {
