@@ -231,7 +231,7 @@ evelyn config user update --email-addresses me@example.com %@example.com --names
 Use `config provider` to manage named agent providers:
 
 ```bash
-evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
+evelyn config provider add Default --type Chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
 evelyn config provider add OpenAI --type Responses --base-url https://api.openai.com/v1 --api-key "<secret>" --tools web_search
 evelyn config provider list
 evelyn config provider show Default
