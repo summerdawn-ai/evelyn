@@ -170,7 +170,7 @@ Infers one likely first calendar-event interaction for an eligible LinkedIn cont
 **Provider tools:** No  
 **MCP tools:** No
 
-Applies interaction-derived relationship-history patches and add-only contact attributes or notes. It runs after interaction enrichment, identity assignment, and any eligible first-meeting attribution so the relationship view is based on the latest visible evidence.
+Reviews the saved relationship against recent or full interaction history. Returns the complete history, relationship category, strength and rollup-owned attributes.
 
 ## Built-In Tools
 

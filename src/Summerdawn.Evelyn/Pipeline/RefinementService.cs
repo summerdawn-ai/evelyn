@@ -13,7 +13,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// Coordinates refinement by running per-item workers in parallel scopes.
 /// </summary>
 public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory,
-    IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<PipelineOptions> options, ILogger<RefinementService> logger) : IDisposable
+    IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options, ILogger<RefinementService> logger) : IDisposable
 {
     private const string ProcessedStatKey = "Processed";
     private const string SkippedStatKey = "Skipped";

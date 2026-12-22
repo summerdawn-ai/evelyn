@@ -196,7 +196,8 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
     },
     // Pipeline settings
     "Pipeline": {
-      "MaxConcurrentWorkers": 20
+      "MaxConcurrentWorkers": 20,
+      "FullRollupIntervalDays": 7
     },
     // Known user identity filters
     "User": {
@@ -300,6 +301,7 @@ The `Pipeline` section controls custom pipeline settings:
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |MaxConcurrentWorkers|`int` (optional)|Maximum number of simultaneous workers per refinement pass|`50`|
+|FullRollupIntervalDays|`int` (optional)|Full contact rollup interval in days (`0` for every review)|`7`|
 
 Setting a custom value for `MaxConcurrentWorkers` also applies to the maximum number of concurrent refinement pipeline agent requests, and can help reduce model-provider `429` responses.
 

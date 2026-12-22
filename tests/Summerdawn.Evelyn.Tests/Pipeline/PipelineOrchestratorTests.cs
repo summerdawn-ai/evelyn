@@ -570,7 +570,7 @@ public sealed class PipelineOrchestratorTests
 
     private sealed class TestContactRollupProcessor : IContactRollupProcessor
     {
-        public Task<ContactRollupPatch> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ContactRollupPatch(null, null, null, [], []));
+        public Task<ContactRollupResult> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ContactRollupResult("Reviewed the interaction.", ContactRelationship.Unknown, RelationshipStrength.Weak, []));
     }
 }

@@ -268,17 +268,21 @@ Contact rollup is the interaction-derived contact worker. It runs after interact
 
 This is where interaction propagation belongs. A contact can accumulate durable facts, recent-topic signals, relationship cues, and user-facing summary text from the interactions linked to that contact. That result should stay separate from source-profile enrichment so the system can preserve a stable "who this person is" summary alongside a dynamic "what your relationship with them currently looks like" summary.
 
-**Scheduling note:** Contact attribution and contact rollup should run in the same refinement area, immediately one after the other for a given contact. Attribution should run first, then rollup should use the updated interaction graph, including any inferred first-meeting participation, when it updates relationship strength, history, and rollup-owned notes or attributes.
+**Scheduling note:** Contact attribution and contact rollup should run in the same refinement area, immediately one after the other for a given contact. Attribution should run first, then rollup should use the updated interaction graph, including any inferred first-meeting participation, when it updates relationship strength, history, and rollup-owned attributes.
 
 They intentionally share one orchestration pass but remain different workers. Attribution is graph mutation: it may create one inferred `Participation`. Rollup is graph interpretation: it reads the now-visible interaction graph and writes contact-level relationship state. Keeping them separate preserves single-responsibility workers while still guaranteeing the right batch order.
 
-Incremental reruns matter here. The worker can see the current interaction-derived summary, notes, and attributes as prior state, plus the newly relevant interactions, and decide that no material change is needed. That is the cleanest way to avoid rewriting the contact story every time an email thread gets one more message.
+Incremental reruns use recent interactions to keep the relationship history current. The first eligible review in each period uses full history to check the relationship against older evidence. The interval alone never schedules a review.
 
 - **Worker:** `ContactRollupWorker`
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
 - **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc` or, after an initial rollup, an identity where `Identity.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies; a successful attribution outcome also queues the contact so no-evidence outcomes receive the same completed-review watermark
 - **Input:** `contactId`
-- **Loaded Context:** tracked contact aggregate (including existing rollup-owned notes and attributes), all linked visible interactions, grouped interaction attributes with occurrence counts, and per-interaction summaries + notes
-- **Work:** skip when linked interactions still need enrichment; otherwise call the `contact-rollup` processor with current rollup state plus interaction-derived evidence, parse patch output, apply top-level changes (`History`, `Relationship`, `RelationshipStrength`) and add-only deduped `ContactRollup` attributes/notes
-- **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, added rollup-owned `ContactAttribute` rows, added rollup-owned `ContactNote` rows, and updated `Contact.LastRollupUtc`
+- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions. The prompt includes the identity timeline, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON.
+  - Use full history for the first rollup, missing history, or up to ten visible interactions.
+  - Use full history when `Contact.LastRollupUtc` falls in an earlier period. `Evelyn:Pipeline:FullRollupIntervalDays` sets the period length from `Contact.CreatedUtc` (default seven days, zero for full history every time).
+  - Otherwise use the latest ten by start time. A reply to an older conversation can wait until the next full review.
+  - Keep the newest complete interactions and their counts within 1 MiB of UTF-8 text. Mark any subset as partial.
+- **Work:** skip when linked interactions still need enrichment. With visible evidence, request a complete rollup that preserves unchanged facts. Reject incomplete responses before saving.
+- **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, the complete set of rollup-owned `ContactAttribute` rows, and `Contact.LastRollupUtc`
 - **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence, including when there are no visible interactions, so unchanged snapshots are no longer eligible

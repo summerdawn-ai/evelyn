@@ -46,28 +46,34 @@ internal static class ContactResponseParser
     }
 
     /// <summary>
-    /// Parses a raw contact-rollup response into the expected patch contract.
+    /// Parses the complete relationship assessment and rollup attributes.
     /// </summary>
-    public static ContactRollupPatch? TryParseRollupResponse(string response)
+    public static ContactRollupResult? TryParseRollupResponse(string response)
     {
-        string trimmed = StripCodeFence(response);
-
         try
         {
-            using var document = JsonDocument.Parse(trimmed);
+            using var document = JsonDocument.Parse(StripCodeFence(response));
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object ||
+                NormalizeNull(ReadOptionalString(root, "history")) is not { } history ||
+                !TryParseEnum(root, "relationship", out ContactRelationship relationship) || !Enum.IsDefined(relationship) ||
+                !TryParseEnum(root, "relationshipStrength", out RelationshipStrength strength) || !Enum.IsDefined(strength) ||
+                !root.TryGetProperty("attributes", out var items) || items.ValueKind != JsonValueKind.Array)
             {
                 return null;
             }
 
-            string? history = NormalizeNull(ReadOptionalString(root, "history"));
-            var relationship = TryParseNullableEnum<ContactRelationship>(root, "relationship");
-            var relationshipStrength = TryParseNullableEnum<RelationshipStrength>(root, "relationshipStrength");
-            var attributesToAdd = ParseAttributes(root, "attributesToAdd");
-            var notesToAdd = ParseNotes(root, "notesToAdd");
+            // If parsing skipped an invalid or duplicate attribute, saving the remaining list could erase a valid attribute.
+            var attributes = ParseAttributes(root);
+            if (attributes.Count != items.GetArrayLength() ||
+                attributes.Any(item => !Enum.IsDefined(item.Type) || !Enum.IsDefined(item.Stability)) ||
+                items.EnumerateArray().Any(item => !item.TryGetProperty("relation", out var relation) ||
+                    relation.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)))
+            {
+                return null;
+            }
 
-            return new ContactRollupPatch(history, relationship, relationshipStrength, attributesToAdd, notesToAdd);
+            return new ContactRollupResult(history, relationship, strength, attributes);
         }
         catch (JsonException)
         {
@@ -168,11 +174,9 @@ internal static class ContactResponseParser
             NormalizeNull(ReadOptionalString(contactElement, "primaryTitle")));
     }
 
-    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root) => ParseAttributes(root, "attributes");
-
-    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root, string propertyName)
+    private static List<ContactEnrichmentAttribute> ParseAttributes(JsonElement root)
     {
-        if (!root.TryGetProperty(propertyName, out var attributesElement) || attributesElement.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("attributes", out var attributesElement) || attributesElement.ValueKind != JsonValueKind.Array)
         {
             return [];
         }
@@ -195,7 +199,7 @@ internal static class ContactResponseParser
             }
 
             string? relation = NormalizeNull(ReadOptionalString(attributeElement, "relation"));
-            string key = BuildAttributeKey(type, relation, value);
+            string key = ContactAttributeSynchronizer.Key(type, relation, value);
             if (!seen.Add(key))
             {
                 continue;
@@ -224,7 +228,7 @@ internal static class ContactResponseParser
             }
 
             string? topic = NormalizeNull(topicElement.GetString());
-            if (topic is null || !seen.Add(BuildAttributeKey(AttributeType.Topic, "about", topic)))
+            if (topic is null || !seen.Add(ContactAttributeSynchronizer.Key(AttributeType.Topic, "about", topic)))
             {
                 continue;
             }
@@ -235,11 +239,9 @@ internal static class ContactResponseParser
         return attributes;
     }
 
-    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root) => ParseNotes(root, "notes");
-
-    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root, string propertyName)
+    private static List<ContactEnrichmentNote> ParseNotes(JsonElement root)
     {
-        if (!root.TryGetProperty(propertyName, out var notesElement) || notesElement.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("notes", out var notesElement) || notesElement.ValueKind != JsonValueKind.Array)
         {
             return [];
         }
@@ -276,17 +278,6 @@ internal static class ContactResponseParser
         value = default;
         string? raw = ReadOptionalString(element, propertyName);
         return raw is not null && Enum.TryParse<T>(raw, ignoreCase: true, out value);
-    }
-
-    private static T? TryParseNullableEnum<T>(JsonElement element, string propertyName) where T : struct, Enum
-    {
-        string? raw = ReadOptionalString(element, propertyName);
-        if (raw is null || !Enum.TryParse<T>(raw, ignoreCase: true, out var value))
-        {
-            return null;
-        }
-
-        return value;
     }
 
     private static string? ReadOptionalString(JsonElement element, string propertyName) =>
@@ -338,9 +329,6 @@ internal static class ContactResponseParser
                 return false;
         }
     }
-
-    private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
-        $"{type}|{(NormalizeWhitespace(relation) ?? string.Empty).ToLowerInvariant()}|{(NormalizeWhitespace(value) ?? string.Empty).ToLowerInvariant()}";
 
     private static string BuildNoteKey(NoteType type, string text) =>
         $"{type}|{(NormalizeWhitespace(text) ?? string.Empty).ToLowerInvariant()}";

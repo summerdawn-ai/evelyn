@@ -9,6 +9,7 @@ using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Pipeline;
+using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.Tests.DependencyInjection;
 
@@ -60,6 +61,7 @@ public sealed class ServiceCollectionExtensionsTests
             ["Evelyn:Connectors:LinkedIn:Credential:AccessToken"] = "token",
             ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = "P6M",
             ["Evelyn:Pipeline:MaxConcurrentWorkers"] = "7",
+            ["Evelyn:Pipeline:FullRollupIntervalDays"] = "3",
         }).Build();
 
         var section = configuration.GetSection("Evelyn").GetEvelynSection();
@@ -87,8 +89,10 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Equal(section.Connectors.Microsoft.Filter.InteractionMaxAge, microsoft.Filter.InteractionMaxAge);
         var linkedIn = provider.GetRequiredService<IOptions<LinkedInConnectorOptions>>().Value;
         Assert.Equal(section.Connectors.LinkedIn.Filter.InteractionMaxAge, linkedIn.Filter.InteractionMaxAge);
-        var pipeline = provider.GetRequiredService<IOptions<PipelineOptions>>().Value;
-        Assert.Equal(section.Pipeline.MaxConcurrentWorkers, pipeline.MaxConcurrentWorkers);
+        var refinement = provider.GetRequiredService<IOptions<RefinementServiceOptions>>().Value;
+        Assert.Equal(section.Pipeline.MaxConcurrentWorkers, refinement.MaxConcurrentWorkers);
+        var rollup = provider.GetRequiredService<IOptions<ContactPromptBuilderOptions>>().Value;
+        Assert.Equal(3, rollup.FullRollupIntervalDays);
         var orchestrator = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value;
         Assert.True(orchestrator.RunMicrosoft);
         Assert.True(orchestrator.RunLinkedIn);
