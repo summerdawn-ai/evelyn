@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Security;
 /// <summary>
 /// Creates Azure Identity credentials from credential definitions.
 /// </summary>
-internal static class CredentialDefinitionExtensions
+internal static class AzureCredentialDefinitionExtensions
 {
     /// <summary>
     /// Creates the credential selected by the configured credential type.
@@ -18,7 +18,7 @@ internal static class CredentialDefinitionExtensions
     /// </remarks>
     /// <param name="options">The credential configuration.</param>
     /// <returns>The configured Azure Identity credential.</returns>
-    internal static TokenCredential CreateCredential(this CredentialDefinition options)
+    internal static TokenCredential CreateCredential(this AzureCredentialDefinition options)
     {
         if (options.Type is null || string.Equals(options.Type, nameof(DefaultAzureCredential), StringComparison.OrdinalIgnoreCase))
         {

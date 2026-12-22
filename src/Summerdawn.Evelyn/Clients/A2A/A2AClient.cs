@@ -15,7 +15,8 @@ public sealed class A2AClient(HttpClient httpClient, IOptions<A2AClientOptions> 
     public Task<A2AAskResult> AskAsync(string question, string? conversationId, CancellationToken cancellationToken)
     {
         string endpointUrl = RequireConfiguredEndpoint(options.Value.Endpoint);
-        string? apiKey = options.Value.Credential.GetApiKey();
+        var credential = options.Value.Credential.Validate("Evelyn:Remote:Credential");
+        string? apiKey = string.Equals(credential.Type, "None", StringComparison.OrdinalIgnoreCase) ? null : credential.ApiKey;
 
         return AskAsync(endpointUrl, apiKey, question, conversationId, cancellationToken);
     }

@@ -1,9 +1,8 @@
 using System.Diagnostics;
 
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Configuration;
 
 namespace Summerdawn.Evelyn.AgentEvaluator.Commands;
 
@@ -48,7 +47,7 @@ internal static class RunCommandHandler
                     throw new InvalidDataException($"Fixture changed since preparation of '{variant.Name}'. Prepare it again.");
                 }
 
-                var provider = settings.GetSection($"Evelyn:Agents:Providers:{request.Configuration.Provider}").Get<AgentProviderDefinition>()!;
+                var provider = settings.GetSection($"Evelyn:Agents:Providers:{request.Configuration.Provider}").GetAgentProviderDefinition();
                 await using var scope = data.Services.CreateAsyncScope();
                 EvaluationTools.Resolve(request, data.Fixture, scope.ServiceProvider, provider);
                 using var probe = clients.Create(request.Configuration.Provider, request.Configuration.Model);

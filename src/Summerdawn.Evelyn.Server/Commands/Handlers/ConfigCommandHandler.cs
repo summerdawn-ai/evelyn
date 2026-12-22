@@ -33,9 +33,8 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task AddProviderAsync(string path, string name, AgentProviderType type, string baseUrl, string[] credential, string[] tools,
         CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var provider = new AgentProviderDefinition();
-        AddOrUpdateProvider(provider, type, baseUrl, credential, false, tools, false);
-        document.Add(provider, "Evelyn", "Agents", "Providers", name);
+        var provider = CreateProvider(null, type, baseUrl, credential, false, tools);
+        document.Add<object>(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
 
     /// <summary>
@@ -44,9 +43,10 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     internal Task UpdateProviderAsync(string path, string name, AgentProviderType? type, string? baseUrl,
         string[] credential, bool clearCredential, string[] tools, bool clearTools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
-        var provider = document.Read<AgentProviderDefinition>(required: true, "Evelyn", "Agents", "Providers", name);
-        AddOrUpdateProvider(provider, type, baseUrl, credential, clearCredential, tools, clearTools);
-        document.Update(provider, "Evelyn", "Agents", "Providers", name);
+        var (stored, storedTools) = document.ReadProvider(name);
+        string[] selectedTools = clearTools ? [] : tools.Length > 0 ? tools : storedTools;
+        var provider = CreateProvider(stored, type ?? stored.Type, baseUrl ?? stored.BaseUrl, credential, clearCredential, selectedTools);
+        document.Update<object>(provider, "Evelyn", "Agents", "Providers", name);
     }, cancellationToken);
 
     /// <summary>
@@ -58,26 +58,36 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Applies a provider change, discarding incompatible credentials when switching to or from Foundry.
     /// </summary>
-    private static void AddOrUpdateProvider(AgentProviderDefinition provider, AgentProviderType? type, string? baseUrl, string[] credential,
-        bool clearCredential, string[] tools, bool clearTools)
+    private static IAgentProviderDefinition CreateProvider(IAgentProviderDefinition? stored, AgentProviderType type, string baseUrl,
+        string[] credential, bool clearCredential, string[] tools)
     {
-        type ??= provider.Type;
-        CommandValidationException.ThrowIf(type == AgentProviderType.Chat && !clearTools && (tools.Length > 0 || provider.Tools.Length > 0),
-            "Option '--tools' is not allowed if '--type' is 'Chat'.");
-
-        bool foundry = type == AgentProviderType.FoundryProject;
-        if (credential.Length > 0)
+        CommandValidationException.ThrowIf(type == AgentProviderType.Chat && tools.Length > 0, "Option '--tools' is not allowed if '--type' is 'Chat'.");
+        if (type == AgentProviderType.FoundryProject)
         {
-            provider.Credential = Credential(credential, foundry ? "FoundryProject" : "Model");
-        }
-        else if (clearCredential || foundry != (provider.Type == AgentProviderType.FoundryProject))
-        {
-            provider.Credential = new();
+            return new FoundryProjectProviderDefinition
+            {
+                BaseUrl = baseUrl,
+                Credential = credential.Length > 0 ? AzureCredential(credential, interactive: false)
+                    : clearCredential ? new() : (stored as FoundryProjectProviderDefinition)?.Credential ?? new(),
+                Tools = tools,
+            };
         }
 
-        provider.Type = type.Value;
-        provider.BaseUrl = baseUrl ?? provider.BaseUrl;
-        provider.Tools = clearTools ? [] : tools.Length > 0 ? tools : provider.Tools;
+        var modelCredential = stored switch
+        {
+            ChatProviderDefinition chat => chat.Credential,
+            ResponsesProviderDefinition responses => responses.Credential,
+            _ => new CredentialDefinition(),
+        };
+        if (clearCredential || credential.Length > 0)
+        {
+            var fields = Credential(credential, ["Type", "ApiKey"], ["ApiKeyCredential", "None"]);
+            modelCredential = new() { Type = fields.GetValueOrDefault("Type"), ApiKey = fields.GetValueOrDefault("ApiKey") };
+        }
+
+        return type == AgentProviderType.Chat
+            ? new ChatProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential }
+            : new ResponsesProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential, Tools = tools };
     }
 
     #endregion
@@ -263,10 +273,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     private static void AddOrUpdateMicrosoftConnector(MicrosoftConnectorSection connector, string? userId, string[] credential, bool clearCredential,
         string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
     {
-        // Parse the replacement before mutation; an empty array keeps the current credential subsection.
-        var replacementCredential = credential.Length > 0 ? Credential(credential, "Microsoft") : null;
         connector.UserId = userId ?? connector.UserId;
-        connector.Credential = clearCredential ? new() : replacementCredential ?? connector.Credential;
+        if (clearCredential || credential.Length > 0)
+        {
+            connector.Credential = AzureCredential(credential, interactive: true);
+        }
 
         // Clearing a filter override restores import defaults, while omission keeps the configured filter.
         connector.Filter ??= new();
@@ -305,7 +316,11 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         string[] resources, bool clearResources, string? interactionMaxAge, bool clearInteractionMaxAge)
     {
         connector.UserId = userId ?? connector.UserId;
-        connector.Credential = clearCredential ? new() : credential.Length > 0 ? Credential(credential, "LinkedIn") : connector.Credential;
+        if (clearCredential || credential.Length > 0)
+        {
+            var fields = Credential(credential, ["Type", "AccessToken"], ["AccessTokenCredential"]);
+            connector.Credential = new() { Type = fields.GetValueOrDefault("Type"), AccessToken = fields.GetValueOrDefault("AccessToken") };
+        }
 
         // Empty resource arrays preserve the selection; explicit clears restore unrestricted import.
         connector.Filter ??= new();
@@ -481,34 +496,35 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     }
 
     /// <summary>
+    /// Allows interactive login only for Microsoft connectors.
+    /// </summary>
+    private static AzureCredentialDefinition AzureCredential(string[] values, bool interactive)
+    {
+        string[] types = ["DefaultAzureCredential", "ManagedIdentityCredential", "AzureCliCredential", "ClientSecretCredential"];
+        var fields = Credential(values, ["Type", "TenantId", "ClientId", "ClientSecret"], interactive ? [.. types, "InteractiveLoginCredential"] : types);
+        return new()
+        {
+            Type = fields.GetValueOrDefault("Type"),
+            TenantId = fields.GetValueOrDefault("TenantId"),
+            ClientId = fields.GetValueOrDefault("ClientId"),
+            ClientSecret = fields.GetValueOrDefault("ClientSecret"),
+        };
+    }
+
+    /// <summary>
     /// Parses a complete credential override without requiring secrets supplied by other configuration sources.
     /// </summary>
-    private static CredentialDefinition Credential(string[] values, string target)
+    private static Dictionary<string, string?> Credential(string[] values, string[] properties, string[] types)
     {
-        var result = new CredentialDefinition();
-        bool azure = target is "Microsoft" or "FoundryProject";
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in KeyValues(values, "credential"))
         {
-            switch (key.ToLowerInvariant())
-            {
-                case "type": result.Type = value; break;
-                case "tenantid" when azure: result.TenantId = value; break;
-                case "clientid" when azure: result.ClientId = value; break;
-                case "clientsecret" when azure: result.ClientSecret = value; break;
-                case "apikey" when target == "Model": result.ApiKey = value; break;
-                case "accesstoken" when target == "LinkedIn": result.AccessToken = value; break;
-                default: throw new CommandValidationException($"Option '--credential' is invalid. Unknown property '{key}'.");
-            }
+            string property = properties.FirstOrDefault(name => name.Equals(key, StringComparison.OrdinalIgnoreCase))
+                ?? throw new CommandValidationException($"Option '--credential' is invalid. Unknown property '{key}'.");
+            result.Add(property, value);
         }
 
-        string[] types = target switch
-        {
-            "LinkedIn" => ["AccessTokenCredential"],
-            "Model" => ["ApiKeyCredential", "None"],
-            "Microsoft" => ["DefaultAzureCredential", "ManagedIdentityCredential", "AzureCliCredential", "ClientSecretCredential", "InteractiveLoginCredential"],
-            _ => ["DefaultAzureCredential", "ManagedIdentityCredential", "AzureCliCredential", "ClientSecretCredential"],
-        };
-        CommandValidationException.ThrowIf(result.Type is not null && !types.Contains(result.Type, StringComparer.OrdinalIgnoreCase),
+        CommandValidationException.ThrowIf(result.TryGetValue("Type", out string? type) && !types.Contains(type, StringComparer.OrdinalIgnoreCase),
             $"Option '--credential' is invalid. Expected Type to be one of {string.Join(", ", types)}.");
 
         return result;

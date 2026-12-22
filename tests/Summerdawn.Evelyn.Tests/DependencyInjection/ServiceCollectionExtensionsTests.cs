@@ -61,10 +61,12 @@ public sealed class ServiceCollectionExtensionsTests
             ["Evelyn:Pipeline:MaxConcurrentWorkers"] = "7",
         }).Build();
 
-        var section = configuration.GetSection("Evelyn").Get<EvelynSection>()!;
-        Assert.Equal(AgentProviderType.FoundryProject, section.Agents.Providers["Foundry"].Type);
-        Assert.Equal("AzureCliCredential", section.Agents.Providers["Foundry"].Credential.Type);
-        Assert.Equal("tenant", section.Agents.Providers["Foundry"].Credential.TenantId);
+        var section = configuration.GetSection("Evelyn").GetEvelynSection();
+        var foundry = Assert.IsType<FoundryProjectProviderDefinition>(section.Agents.Providers["Foundry"]);
+        Assert.Equal("AzureCliCredential", foundry.Credential.Type);
+        Assert.Equal("tenant", foundry.Credential.TenantId);
+        var selected = configuration.GetSection("Evelyn:Agents:Providers:Foundry").GetAgentProviderDefinition();
+        Assert.Equal(foundry.Credential.TenantId, Assert.IsType<FoundryProjectProviderDefinition>(selected).Credential.TenantId);
         Assert.Equal("model", section.Agents.Types[AgentType.Interactive].Model);
         Assert.Equal([MicrosoftImportResource.Email], section.Connectors.Microsoft.Filter.Resources);
         Assert.Equal("P1Y", section.Connectors.Microsoft.Filter.InteractionMaxAge);
@@ -77,7 +79,7 @@ public sealed class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
 
         var agents = provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
-        Assert.Equal(section.Agents.Providers["Foundry"].Credential.TenantId, agents.Providers["Foundry"].Credential.TenantId);
+        Assert.Equal(foundry.Credential.TenantId, Assert.IsType<FoundryProjectProviderDefinition>(agents.Providers["Foundry"]).Credential.TenantId);
         Assert.Equal(section.Agents.Types[AgentType.Interactive].Model, agents.Types[AgentType.Interactive].Model);
         var microsoft = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
         Assert.Equal(section.Connectors.Microsoft.Filter.Resources, microsoft.Filter.Resources);

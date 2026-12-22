@@ -18,7 +18,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
-internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
+internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
     ILoggerFactory loggerFactory) : IDisposable
 {
     private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, httpClientFactory, loggerFactory);
@@ -78,7 +78,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Builds the provider registrations from configuration.
     /// </summary>
-    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderDefinition> configuredProviders,
+    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, IAgentProviderDefinition> configuredProviders,
         IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory)
     {
         if (configuredProviders.Count == 0)
@@ -96,11 +96,11 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
             // Resolve a client for each provider with the retry policy that was defined during dependency injection.
             var httpClient = httpClientFactory.CreateClient($"agents-{providerKey}");
 
-            registrations[providerKey] = provider.Type switch
+            registrations[providerKey] = provider switch
             {
-                AgentProviderType.Chat => CreateChatRegistration(provider, httpClient, loggerFactory),
-                AgentProviderType.Responses => CreateResponsesRegistration(provider, httpClient, loggerFactory),
-                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, httpClient, loggerFactory),
+                ChatProviderDefinition chat => CreateChatRegistration(providerKey, chat, httpClient, loggerFactory),
+                ResponsesProviderDefinition responses => CreateResponsesRegistration(providerKey, responses, httpClient, loggerFactory),
+                FoundryProjectProviderDefinition foundry => CreateFoundryProjectRegistration(foundry, httpClient, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
         }
@@ -111,25 +111,27 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateChatRegistration(string providerKey, ChatProviderDefinition provider, HttpClient httpClient,
+        ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(providerKey, provider, provider.Credential, httpClient, loggerFactory);
         return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
     }
 
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateResponsesRegistration(string providerKey, ResponsesProviderDefinition provider, HttpClient httpClient,
+        ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(providerKey, provider, provider.Credential, httpClient, loggerFactory);
         return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
     }
 
     /// <summary>
     /// Creates the registration for a Microsoft Foundry project provider.
     /// </summary>
-    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateFoundryProjectRegistration(FoundryProjectProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential(),
             new AIProjectClientOptions(AIProjectClientOptions.ServiceVersion.V1)
@@ -155,7 +157,8 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static OpenAIClient CreateOpenAIClient(string providerKey, IAgentProviderDefinition provider, CredentialDefinition credential,
+        HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var options = new OpenAIClientOptions
         {
@@ -168,13 +171,15 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
             NetworkTimeout = Timeout.InfiniteTimeSpan,
         };
 
-        return provider.Credential.GetApiKey() is { } key
-            ? new OpenAIClient(new ApiKeyCredential(key), options)
-            : new OpenAIClient(new AnonymousPolicy(), options);
+        credential.Validate($"Evelyn:Agents:Providers:{providerKey}:Credential");
+
+        return string.Equals(credential.Type, "None", StringComparison.OrdinalIgnoreCase)
+            ? new OpenAIClient(new AnonymousAuthenticationPolicy(), options)
+            : new OpenAIClient(new ApiKeyCredential(credential.ApiKey!), options);
     }
 
     // The SDK requires an authentication policy even when the endpoint accepts anonymous requests.
-    private sealed class AnonymousPolicy : AuthenticationPolicy
+    private sealed class AnonymousAuthenticationPolicy : AuthenticationPolicy
     {
         public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index) =>
             ProcessNext(message, pipeline, index);

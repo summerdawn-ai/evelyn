@@ -15,7 +15,7 @@ public class MicrosoftConnectorOptions
     /// <summary>
     /// Gets or sets the Microsoft Graph credential configuration.
     /// </summary>
-    public CredentialDefinition Credential { get; set; } = new() { Type = "DefaultAzureCredential" };
+    public AzureCredentialDefinition Credential { get; set; } = new() { Type = "DefaultAzureCredential" };
 
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.

@@ -42,7 +42,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddEvelynServices(this IServiceCollection services, IConfiguration configuration)
     {
         // --- Bind section-shaped configuration once, then map it to the runtime options consumed by services. ---
-        var settings = configuration.GetSection("Evelyn").Get<EvelynSection>() ?? new EvelynSection();
+        var settings = configuration.GetSection("Evelyn").GetEvelynSection();
         services.Configure<PipelineOptions>(pipelineOptions =>
         {
             pipelineOptions.MaxConcurrentWorkers = settings.Pipeline.MaxConcurrentWorkers;
@@ -132,16 +132,8 @@ public static class ServiceCollectionExtensions
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
-            .AddHttpMessageHandler(() =>
-            {
-                if (linkedInCredential.Type is not null && !string.Equals(linkedInCredential.Type, "AccessTokenCredential", StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException($"Unsupported LinkedIn credential type '{linkedInCredential.Type}'.");
-                }
-
-                return new LinkedInDmaAuthenticationHandler(linkedInCredential.AccessToken
-                    ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:Credential:AccessToken' configuration."));
-            })
+            .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
+                linkedInCredential.Validate("Evelyn:Connectors:LinkedIn:Credential").AccessToken!))
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.

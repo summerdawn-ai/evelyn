@@ -49,10 +49,10 @@ public sealed class ChatClientFactoryTests
                 [AgentType.Pipeline] = new() { Provider = "first", Model = "test-model" },
                 [AgentType.Interactive] = new() { Provider = "second", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderDefinition>
+            Providers = new Dictionary<string, IAgentProviderDefinition>
             {
-                ["first"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
-                ["second"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
+                ["first"] = new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
+                ["second"] = new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
             },
         }));
         using var first = factory.CreateChatClient(AgentType.Pipeline, "test-model");
@@ -87,7 +87,12 @@ public sealed class ChatClientFactoryTests
         using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
             Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
-            Providers = new Dictionary<string, AgentProviderDefinition> { ["test"] = new() { Type = type, BaseUrl = "https://example.invalid", Credential = new() { Type = "None" } } },
+            Providers = new Dictionary<string, IAgentProviderDefinition>
+            {
+                ["test"] = type == AgentProviderType.Chat
+                    ? new ChatProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { Type = "None" } }
+                    : new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { Type = "None" } },
+            },
         }));
         using var client = factory.CreateChatClient(AgentType.Pipeline, "test-model");
 
@@ -211,11 +216,10 @@ public sealed class ChatClientFactoryTests
                 [AgentType.Interactive] = new() { Provider = "test", Model = "test-model" },
                 [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderDefinition>
+            Providers = new Dictionary<string, IAgentProviderDefinition>
             {
-                ["test"] = new()
+                ["test"] = new ChatProviderDefinition
                 {
-                    Type = AgentProviderType.Chat,
                     BaseUrl = "https://example.invalid",
                     Credential = new() { ApiKey = "test-key" },
                 },

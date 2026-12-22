@@ -16,7 +16,7 @@ public sealed class LinkedInConnectorSection
     /// <summary>
     /// Gets or sets the LinkedIn credential.
     /// </summary>
-    public CredentialDefinition Credential { get; set; } = new();
+    public LinkedInCredentialDefinition Credential { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.

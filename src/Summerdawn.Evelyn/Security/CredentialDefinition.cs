@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
-/// Represents the credential supplied to an outgoing connection.
+/// Represents an API key or anonymous access for a model or remote endpoint.
 /// </summary>
 public sealed class CredentialDefinition
 {
@@ -16,40 +16,25 @@ public sealed class CredentialDefinition
     public string? ApiKey { get; set; }
 
     /// <summary>
-    /// Gets or sets the LinkedIn access token.
+    /// Validates the effective credential before use and returns it for the caller.
     /// </summary>
-    public string? AccessToken { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Microsoft Entra tenant identifier.
-    /// </summary>
-    public string? TenantId { get; set; }
-
-    /// <summary>
-    /// Gets or sets the application client identifier.
-    /// </summary>
-    public string? ClientId { get; set; }
-
-    /// <summary>
-    /// Gets or sets the application client secret.
-    /// </summary>
-    public string? ClientSecret { get; set; }
-
-    /// <summary>
-    /// Resolves the API key for a model or remote endpoint. Only explicit None permits anonymous requests.
-    /// </summary>
-    internal string? GetApiKey()
+    internal CredentialDefinition Validate(string path)
     {
         if (string.Equals(Type, "None", StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return this;
         }
 
         if (Type is not null && !string.Equals(Type, "ApiKeyCredential", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"Unsupported API key credential type '{Type}'.");
+            throw new InvalidOperationException($"Unsupported '{path}:Type' value '{Type}'.");
         }
 
-        return !string.IsNullOrWhiteSpace(ApiKey) ? ApiKey : throw new InvalidOperationException("Missing Credential:ApiKey configuration.");
+        if (string.IsNullOrWhiteSpace(ApiKey))
+        {
+            throw new InvalidOperationException($"Missing '{path}:ApiKey' configuration.");
+        }
+
+        return this;
     }
 }

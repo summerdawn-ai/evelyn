@@ -128,7 +128,7 @@ Host projects reference this library for Evelyn's assistant, federation, pipelin
 
 ## Configuration
 
-Evelyn's configuration is read through the public `EvelynSection` class at composition time. Sections live in `Configuration`; agent and credential definitions and runtime options live with their owning features. The JSON layout is structured as follows:
+Evelyn's configuration is read with `configuration.GetSection("Evelyn").GetEvelynSection()` at composition time. Sections live in `Configuration`; agent and credential definitions and runtime options live with their owning features. The JSON layout is structured as follows:
 
 ```jsonc
 {
@@ -153,12 +153,16 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "my-chat-provider": {
           "Type": "Chat",
           "BaseUrl": "https://openrouter.ai/api/v1",
-          "Credential": { "ApiKey": "example-key" }
+          "Credential": {
+            "ApiKey": "example-key"
+          }
         },
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "Credential": { "ApiKey": "example-key" },
+          "Credential": {
+            "ApiKey": "example-key"
+          },
           "Tools": [ "web_search" ]
         },
         "my-foundry-project": {
@@ -204,7 +208,10 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
       },
       "LinkedIn": {
         "UserId": "alice@contoso.com",
-        "Credential": { "Type": "AccessTokenCredential", "AccessToken": "ABC123" }
+        "Credential": {
+          "Type": "AccessTokenCredential",
+          "AccessToken": "ABC123"
+        }
       }
     },
     // The designated remote Evelyn used by `evelyn ask --remote`
