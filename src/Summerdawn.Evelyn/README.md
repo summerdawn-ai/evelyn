@@ -150,6 +150,11 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         }
       },
       "Providers": {
+        "my-chat-provider": {
+          "Type": "Chat",
+          "BaseUrl": "https://openrouter.ai/api/v1",
+          "ApiKey": "example-key"
+        },
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
