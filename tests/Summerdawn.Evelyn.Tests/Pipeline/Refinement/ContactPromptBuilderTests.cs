@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
 
 public sealed class ContactPromptBuilderTests
 {
-    private readonly ContactPromptBuilder builder = new();
+    private readonly ContactPromptBuilder builder = new(Options.Create(new ContactPromptBuilderOptions()));
 
     [Fact]
     public void BuildEnrichmentPrompt_MissingSources_RetainsCompleteOwnedStateAndSeparatesSupportingNotes()
@@ -186,4 +186,79 @@ public sealed class ContactPromptBuilderTests
         Assert.Matches(@"(?i)microsoft contact\W+unavailable\b", prompt);
         Assert.Matches(@"(?i)linkedin connection\W+unavailable\b", prompt);
     }
+
+    [Theory]
+    [InlineData(13, null, 6, 7, 13)]
+    [InlineData(10, 5, 6, 7, 10)]
+    [InlineData(13, 5, 6, 0, 13)]
+    [InlineData(13, 5, 6, 7, 10)]
+    [InlineData(13, 6, 7, 7, 13)]
+    [InlineData(13, 7, 8, 7, 10)]
+    [InlineData(13, 5, 6, 3, 13)]
+    public void BuildRollupPrompt_ReviewPeriod_SelectsMatchingHistoryAndCounts(int count, int? lastDay, int reviewDay, int interval, int shown)
+    {
+        var builder = new ContactPromptBuilder(Options.Create(new ContactPromptBuilderOptions { FullRollupIntervalDays = interval }));
+        var contact = new ContactEntity
+        {
+            Id = "contact",
+            SourceKind = DataSourceKind.MicrosoftContact,
+            SourceMethod = DataSourceMethod.Deterministic,
+            History = "Met at a workshop.",
+            Relationship = ContactRelationship.Professional,
+            RelationshipStrength = RelationshipStrength.Medium,
+            Attributes = [Attribute("maps", DataSourceKind.ContactRollup), Attribute("art", DataSourceKind.ContactEnrichment)],
+        };
+        var created = DateTime.SpecifyKind(contact.CreatedUtc, DateTimeKind.Utc);
+        contact.LastRollupUtc = lastDay is { } day ? created.AddDays(day) : null;
+        var interactions = Enumerable.Range(1, count).Select(index => new InteractionEntity
+        {
+            Id = $"email-{index}",
+            Title = $"Update {index:D2}",
+            Type = InteractionType.EmailConversation,
+            SourceKind = DataSourceKind.EmailConversation,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceReference = $"email:{index}",
+            Attributes =
+            [
+                new InteractionAttributeEntity
+                {
+                    Id = $"topic-{index}",
+                    InteractionId = $"email-{index}",
+                    Type = AttributeType.Topic,
+                    Value = "design",
+                    Stability = AttributeStability.Durable,
+                    SourceKind = DataSourceKind.EmailConversation,
+                    SourceMethod = DataSourceMethod.Llm,
+                },
+            ],
+        }).ToArray();
+
+        string prompt = builder.BuildRollupPrompt(new ContactRollupContext(contact, interactions, created.AddDays(reviewDay)));
+
+        Assert.Contains(count == shown ? "History: Full" : "History: Partial", prompt);
+        Assert.Contains($"Value: design; Count: {shown}", prompt);
+        Assert.Contains($"Update {count:D2}", prompt);
+        Assert.Contains($"Update {count - shown + 1:D2}", prompt);
+        if (shown < count)
+        {
+            Assert.DoesNotContain($"Update {count - shown:D2}", prompt);
+        }
+
+        var saved = ContactResponseParser.TryParseRollupResponse(prompt.Split("## Saved Contact Rollup")[1]);
+        Assert.NotNull(saved);
+        Assert.Equal(contact.History, saved.History);
+        Assert.Equal("maps", Assert.Single(saved.Attributes).Value);
+    }
+
+    private static ContactAttributeEntity Attribute(string value, DataSourceKind source) =>
+        new()
+        {
+            Id = value,
+            ContactId = "contact",
+            Type = AttributeType.Topic,
+            Value = value,
+            Stability = AttributeStability.Durable,
+            SourceKind = source,
+            SourceMethod = DataSourceMethod.Llm,
+        };
 }

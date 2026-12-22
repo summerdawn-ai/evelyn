@@ -224,6 +224,68 @@ public sealed class RefinementServiceTests
         Assert.Equal(["interaction-1"], (await fixture.LoadParticipationsAsync()).Select(participation => participation.InteractionId).ToArray());
     }
 
+    [Fact]
+    public async Task RollupContactsAsync_CompleteResult_ReplacesOnlyRollupAttributesAndPreservesNotes()
+    {
+        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        var contact = CreateContact("contact-1");
+        contact.Attributes =
+        [
+            CreateAttribute("maps", DataSourceKind.ContactRollup),
+            CreateAttribute("obsolete", DataSourceKind.ContactRollup),
+            CreateAttribute("art", DataSourceKind.ContactEnrichment),
+        ];
+        contact.Notes =
+        [
+            new ContactNoteEntity
+            {
+                Id = "memo",
+                ContactId = contact.Id,
+                Type = NoteType.MeetingMemo,
+                Text = "Old memo",
+                SourceKind = DataSourceKind.ContactRollup,
+                SourceMethod = DataSourceMethod.Llm,
+            },
+        ];
+        await fixture.SeedAsync(contact,
+            CreateLinkedInIdentity("identity", contact.Id, "2026-06-20T00:00:00Z"),
+            CreateInteraction("email", "Maps", "2026-06-10T09:00:00Z", InteractionType.EmailConversation),
+            CreateParticipation("participation", "identity", "email"));
+        var result = new ContactRollupResult("Collaborated on maps.", ContactRelationship.Professional, RelationshipStrength.Medium,
+        [
+            new(AttributeType.Topic, "maps", null, AttributeStability.Durable),
+            new(AttributeType.Topic, "wayfinding", null, AttributeStability.Durable),
+        ]);
+        await using var provider = CreateServiceProvider(fixture, new FakeContactAttributionProcessor(_ => throw new InvalidOperationException()),
+            new FakeContactRollupProcessor(result));
+        await using var scope = provider.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<RefinementService>().RollupContactsAsync();
+
+        var saved = await fixture.LoadContactAsync(contact.Id);
+        Assert.NotNull(saved);
+        Assert.Equal(result.History, saved.History);
+        Assert.Equal(result.Relationship, saved.Relationship);
+        Assert.Equal(result.RelationshipStrength, saved.RelationshipStrength);
+        Assert.Equal("Old memo", Assert.Single(saved.Notes).Text);
+        Assert.Equal(3, saved.Attributes.Count);
+        Assert.Contains(saved.Attributes, row => row.Id == "maps" && row.Stability == AttributeStability.Durable);
+        Assert.Contains(saved.Attributes, row => row.Id == "art" && row.SourceKind == DataSourceKind.ContactEnrichment);
+        Assert.Contains(saved.Attributes, row => row.Value == "wayfinding" && row.SourceKind == DataSourceKind.ContactRollup);
+
+        static ContactAttributeEntity CreateAttribute(string value, DataSourceKind source) =>
+            new()
+            {
+                Id = value,
+                ContactId = "contact-1",
+                Type = AttributeType.Topic,
+                Value = value,
+                Stability = AttributeStability.Transient,
+                SourceKind = source,
+                SourceMethod = DataSourceMethod.Llm,
+            };
+    }
+
     private static ServiceProvider CreateServiceProvider(DerivedDatabaseFixture fixture, IContactAttributionProcessor attributionProcessor,
         IContactRollupProcessor rollupProcessor, int? maxConcurrentWorkers = 1)
     {
@@ -237,7 +299,7 @@ public sealed class RefinementServiceTests
         services.AddSingleton(attributionProcessor);
         services.AddSingleton(rollupProcessor);
         services.AddSingleton<IContactManager>(new FakeContactManager());
-        services.AddSingleton<IOptions<PipelineOptions>>(Options.Create(new PipelineOptions { MaxConcurrentWorkers = maxConcurrentWorkers }));
+        services.AddSingleton<IOptions<RefinementServiceOptions>>(Options.Create(new RefinementServiceOptions { MaxConcurrentWorkers = maxConcurrentWorkers }));
         return services.BuildServiceProvider();
     }
 
@@ -332,10 +394,10 @@ public sealed class RefinementServiceTests
         public void Release() => released.TrySetResult();
     }
 
-    private sealed class FakeContactRollupProcessor : IContactRollupProcessor
+    private sealed class FakeContactRollupProcessor(ContactRollupResult? result = null) : IContactRollupProcessor
     {
-        public Task<ContactRollupPatch> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ContactRollupPatch(null, null, null, [], []));
+        public Task<ContactRollupResult> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(result ?? new ContactRollupResult("Reviewed the interaction.", ContactRelationship.Unknown, RelationshipStrength.Weak, []));
     }
 
     private sealed class FakeContactManager : IContactManager

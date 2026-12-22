@@ -5,7 +5,7 @@ using Summerdawn.Evelyn.Agents;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Calls the contact-rollup agent and parses the structured patch result.
+/// Calls the contact-rollup agent and parses the complete assessment.
 /// </summary>
 internal sealed class ContactRollupProcessor(IAIAgentFactory factory, IServiceProvider services, ContactPromptBuilder promptBuilder, ILogger<ContactRollupProcessor> logger)
     : IContactRollupProcessor, IDisposable
@@ -14,7 +14,7 @@ internal sealed class ContactRollupProcessor(IAIAgentFactory factory, IServicePr
     private bool disposed;
 
     /// <inheritdoc />
-    public async Task<ContactRollupPatch> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default)
+    public async Task<ContactRollupResult> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default)
     {
         string rollupPrompt = promptBuilder.BuildRollupPrompt(context);
         var agent = await agentLazy.Value;
@@ -25,7 +25,6 @@ internal sealed class ContactRollupProcessor(IAIAgentFactory factory, IServicePr
             logger.LogWarning("Failed to parse contact rollup payload for contact {ContactId}.", context.Contact.Id);
             throw new InvalidOperationException($"Contact rollup returned an invalid payload for contact '{context.Contact.Id}'.");
         }
-
 
         return result;
     }

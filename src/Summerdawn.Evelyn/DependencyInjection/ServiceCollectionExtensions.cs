@@ -44,9 +44,17 @@ public static class ServiceCollectionExtensions
     {
         // --- Bind section-shaped configuration once, then map it to the runtime options consumed by services. ---
         var settings = configuration.GetSection("Evelyn").GetEvelynSection();
-        services.Configure<PipelineOptions>(pipelineOptions =>
+        services.Configure<RefinementServiceOptions>(refinementOptions =>
         {
-            pipelineOptions.MaxConcurrentWorkers = settings.Pipeline.MaxConcurrentWorkers;
+            refinementOptions.MaxConcurrentWorkers = settings.Pipeline.MaxConcurrentWorkers;
+        });
+        services.Configure<ContactPromptBuilderOptions>(rollupOptions =>
+        {
+            if (settings.Pipeline.FullRollupIntervalDays is int days)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(days);
+                rollupOptions.FullRollupIntervalDays = days;
+            }
         });
         services.Configure<UserIdentityHelperOptions>(userIdentityOptions =>
         {

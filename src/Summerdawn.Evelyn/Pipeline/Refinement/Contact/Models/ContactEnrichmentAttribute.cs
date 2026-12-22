@@ -3,7 +3,7 @@ using Summerdawn.Evelyn.Database.Derived;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Represents one desired contact attribute returned by contact enrichment.
+/// Represents one desired contact attribute returned by contact enrichment or rollup.
 /// </summary>
 /// <param name="Type">The broad attribute type.</param>
 /// <param name="Value">The canonical attribute value.</param>

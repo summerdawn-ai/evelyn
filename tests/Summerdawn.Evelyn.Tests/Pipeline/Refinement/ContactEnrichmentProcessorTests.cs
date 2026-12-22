@@ -38,7 +38,8 @@ public sealed class ContactEnrichmentProcessorTests
     public async Task RunAsync_CancellationDuringAgentCreationCancelsDiscoveryWait()
     {
         var factory = new PendingAgentFactory();
-        using var processor = new ContactEnrichmentProcessor(factory, null!, new(), NullLogger<ContactEnrichmentProcessor>.Instance);
+        var builder = new ContactPromptBuilder(Options.Create(new ContactPromptBuilderOptions()));
+        using var processor = new ContactEnrichmentProcessor(factory, null!, builder, NullLogger<ContactEnrichmentProcessor>.Instance);
         using var cancellation = new CancellationTokenSource();
         var operation = processor.RunAsync("Synthetic enrichment prompt", cancellation.Token);
         try
@@ -55,7 +56,7 @@ public sealed class ContactEnrichmentProcessorTests
 
     private static ContactEnrichmentProcessor CreateProcessor(string response) =>
         new(new StubAgentFactory(new MiddlewareRecordingAgent { Response = new AgentResponse(new ChatMessage(ChatRole.Assistant, response)) }),
-            null!, new(), NullLogger<ContactEnrichmentProcessor>.Instance);
+            null!, new(Options.Create(new ContactPromptBuilderOptions())), NullLogger<ContactEnrichmentProcessor>.Instance);
 
     private sealed class PendingAgentFactory : IAIAgentFactory
     {

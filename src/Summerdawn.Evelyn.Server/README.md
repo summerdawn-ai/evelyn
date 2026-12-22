@@ -619,7 +619,8 @@ The server applies these embedded default settings unless default settings are d
       }
     },
     "Pipeline": {
-      "MaxConcurrentWorkers": 20
+      "MaxConcurrentWorkers": 20,
+      "FullRollupIntervalDays": 7
     }
   },
   "AllowedHosts": "*",

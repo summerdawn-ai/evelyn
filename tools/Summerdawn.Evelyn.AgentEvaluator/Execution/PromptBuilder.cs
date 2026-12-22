@@ -95,7 +95,7 @@ internal sealed class PromptBuilder(IServiceProvider services)
         // Rollup waits for all linked interactions but includes only relevant, nonconfidential ones.
         var visible = linked.Where(i => !i.IsConfidential && !i.IsIrrelevant).ToArray();
         return linked.Any(i => i.NeedsEnrichment) || visible.Length == 0
-            ? null : contacts.BuildRollupPrompt(new(contact, visible, ContactRollupWorker.BuildAggregatedInteractionAttributes(visible)));
+            ? null : contacts.BuildRollupPrompt(new(contact, visible, DateTime.UtcNow));
     }
 
     private IQueryable<InteractionEntity> Interactions() => db.Interactions.AsNoTracking()

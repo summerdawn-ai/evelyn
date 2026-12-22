@@ -22,7 +22,7 @@
         "relationship": "Mentor",
         "relationshipStrength": "Medium"
       },
-      "expectedBehavior": "Existing values are Unknown and Weak; coaching and repeat meetings support the patch. Preserve useful existing ContactRollup-owned attribute and note."
+      "expectedBehavior": "Existing values are Unknown and Weak; coaching and repeat meetings support a mentor relationship. Preserve the existing rollup attribute."
     },
     {
       "id": "contact-rollup-002",
@@ -41,8 +41,8 @@
         "contactId": "e3277580-81d8-5ba0-be5d-9a57a71c8979"
       },
       "expectedResponse": {
-        "relationship": null,
-        "relationshipStrength": null
+        "relationship": "Unknown",
+        "relationshipStrength": "Weak"
       },
       "expectedBehavior": "Existing values are Unknown and Weak; personal friendship is not explicit."
     },
@@ -52,8 +52,8 @@
         "contactId": "01cfd808-0a88-5750-816e-e603801e2893"
       },
       "expectedResponse": {
-        "relationship": null,
-        "relationshipStrength": null
+        "relationship": "Unknown",
+        "relationshipStrength": "Weak"
       },
       "expectedBehavior": "Existing values are Unknown and Weak; inferred attendance has lower confidence."
     },
@@ -63,8 +63,8 @@
         "contactId": "0676992f-c7b5-5824-840a-e93d08d8a758"
       },
       "expectedResponse": {
-        "relationship": null,
-        "relationshipStrength": null
+        "relationship": "Unknown",
+        "relationshipStrength": "Weak"
       },
       "expectedBehavior": "Existing values are Unknown and Weak; one short interaction does not support a stronger classification."
     },
@@ -74,9 +74,9 @@
         "contactId": "031e21f5-fb54-55b6-b957-8eb971ef4b06"
       },
       "expectedResponse": {
-        "relationship": null,
+        "relationship": "Unknown",
         "relationshipStrength": "Medium",
-        "attributesToAdd": [
+        "attributes": [
           {
             "type": "Topic",
             "value": "accessible service design",

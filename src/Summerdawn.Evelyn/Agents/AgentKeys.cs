@@ -51,7 +51,7 @@ public static class AgentKeys
     public const string ContactDeduplication = "contact-deduplication";
 
     /// <summary>
-    /// Identifies the contact-rollup agent that applies interaction-derived patches to one contact.
+    /// Identifies the contact-rollup agent that assesses one contact's relationship from interaction history.
     /// </summary>
     public const string ContactRollup = "contact-rollup";
 

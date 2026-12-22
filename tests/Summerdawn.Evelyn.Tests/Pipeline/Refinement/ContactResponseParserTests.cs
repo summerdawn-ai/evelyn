@@ -125,6 +125,28 @@ public sealed class ContactResponseParserTests
         Assert.Empty(result.Notes);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"history":"Met.","relationship":"Unknown","relationshipStrength":"Weak"}""")]
+    [InlineData("""{"history":"Met.","relationship":"Unknown","relationshipStrength":"Weak","attributes":[{}]}""")]
+    [InlineData("""{"history":"Met.","relationship":"Unknown","relationshipStrength":"Weak","attributes":[{"type":"Topic","value":"AI","stability":"Durable"}]}""")]
+    [InlineData("""{"history":"Met.","relationship":"Unknown","attributes":[]}""")]
+    [InlineData("""{"history":"Met.","relationship":"Invalid","relationshipStrength":"Weak","attributes":[]}""")]
+    public void TryParseRollupResponse_IncompleteReplacement_ReturnsNull(string response)
+    {
+        Assert.Null(ContactResponseParser.TryParseRollupResponse(response));
+    }
+
+    [Fact]
+    public void TryParseRollupResponse_ExplicitEmptyList_AllowsClearingOwnedAttributes()
+    {
+        var result = ContactResponseParser.TryParseRollupResponse(
+            """{"history":"Met.","relationship":"Unknown","relationshipStrength":"Weak","attributes":[]}""");
+
+        Assert.NotNull(result);
+        Assert.Empty(result.Attributes);
+    }
+
     [Fact]
     public void TryParseDeduplicationResponse_WithValidPayload_ReturnsDecision()
     {

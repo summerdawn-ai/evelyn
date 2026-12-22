@@ -107,7 +107,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
         contact.Summary = NormalizeNull(result.Summary);
         contact.NeedsEnrichment = false;
 
-        SyncAttributes(contact, result.Attributes);
+        ContactAttributeSynchronizer.Apply(dbContext, contact, result.Attributes, DataSourceKind.ContactEnrichment, AttributeSourceEvidence);
         SyncNotes(contact, result.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -129,52 +129,6 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
         contact.FamilyName = NormalizeNull(desired.FamilyName);
         contact.PrimaryCompany = NormalizeNull(desired.PrimaryCompany);
         contact.PrimaryTitle = NormalizeNull(desired.PrimaryTitle);
-    }
-
-    /// <summary>
-    /// Synchronizes the ContactEnrichment-owned attribute rows to the desired state without recreating unchanged rows.
-    /// </summary>
-    private void SyncAttributes(ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> desiredAttributes)
-    {
-        var existingByKey = contact.Attributes
-            .Where(attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment)
-            .GroupBy(BuildAttributeKey)
-            .ToDictionary(group => group.Key, group => group.OrderBy(attribute => attribute.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
-
-        foreach (var desired in desiredAttributes)
-        {
-            string key = BuildAttributeKey(desired);
-            if (existingByKey.TryGetValue(key, out var existing))
-            {
-                UpdateAttribute(existing[0], desired);
-                foreach (var duplicate in existing.Skip(1))
-                {
-                    dbContext.ContactAttributes.Remove(duplicate);
-                }
-
-                existingByKey.Remove(key);
-                continue;
-            }
-
-            dbContext.ContactAttributes.Add(new ContactAttributeEntity
-            {
-                Id = Guid.NewGuid().ToString("D"),
-                ContactId = contact.Id,
-                Type = desired.Type,
-                Value = desired.Value,
-                Relation = desired.Relation,
-                Stability = desired.Stability,
-                SourceKind = DataSourceKind.ContactEnrichment,
-                SourceMethod = DataSourceMethod.Llm,
-                SourceConfidence = 0.9,
-                SourceEvidence = AttributeSourceEvidence,
-            });
-        }
-
-        foreach (var stale in existingByKey.SelectMany(group => group.Value))
-        {
-            dbContext.ContactAttributes.Remove(stale);
-        }
     }
 
     /// <summary>
@@ -221,21 +175,6 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     }
 
     /// <summary>
-    /// Updates one existing attribute row in place when its metadata changed.
-    /// </summary>
-    private static void UpdateAttribute(ContactAttributeEntity existing, ContactEnrichmentAttribute desired)
-    {
-        existing.Type = desired.Type;
-        existing.Value = desired.Value;
-        existing.Relation = desired.Relation;
-        existing.Stability = desired.Stability;
-        existing.SourceKind = DataSourceKind.ContactEnrichment;
-        existing.SourceMethod = DataSourceMethod.Llm;
-        existing.SourceEvidence = AttributeSourceEvidence;
-        existing.SourceConfidence = 0.9;
-    }
-
-    /// <summary>
     /// Updates one existing note row in place when its metadata changed.
     /// </summary>
     private static void UpdateNote(ContactNoteEntity existing, ContactEnrichmentNote desired)
@@ -249,16 +188,6 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     }
 
     /// <summary>
-    /// Builds a normalized comparison key for one contact attribute.
-    /// </summary>
-    private static string BuildAttributeKey(ContactAttributeEntity attribute) => BuildAttributeKey(attribute.Type, attribute.Relation, attribute.Value);
-
-    /// <summary>
-    /// Builds a normalized comparison key for one desired contact attribute.
-    /// </summary>
-    private static string BuildAttributeKey(ContactEnrichmentAttribute attribute) => BuildAttributeKey(attribute.Type, attribute.Relation, attribute.Value);
-
-    /// <summary>
     /// Builds a normalized comparison key for one contact note.
     /// </summary>
     private static string BuildNoteKey(ContactNoteEntity note) => BuildNoteKey(note.Type, note.Text);
@@ -267,12 +196,6 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     /// Builds a normalized comparison key for one desired contact note.
     /// </summary>
     private static string BuildNoteKey(ContactEnrichmentNote note) => BuildNoteKey(note.Type, note.Text);
-
-    /// <summary>
-    /// Builds a normalized comparison key for one attribute payload.
-    /// </summary>
-    private static string BuildAttributeKey(AttributeType type, string? relation, string value) =>
-        $"{type}|{NormalizeComparisonValue(relation)}|{NormalizeComparisonValue(value)}";
 
     /// <summary>
     /// Builds a normalized comparison key for one note payload.

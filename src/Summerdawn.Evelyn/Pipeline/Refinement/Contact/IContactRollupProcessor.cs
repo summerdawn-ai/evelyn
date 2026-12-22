@@ -8,6 +8,6 @@ public interface IContactRollupProcessor
     /// <summary>
     /// Builds and rolls up one contact from its interaction-derived evidence.
     /// </summary>
-    public Task<ContactRollupPatch> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default);
+    public Task<ContactRollupResult> RollupAsync(ContactRollupContext context, CancellationToken cancellationToken = default);
 }
 
