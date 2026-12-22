@@ -114,7 +114,7 @@ Contact conversion acts on one raw Microsoft contact at a time. It seeds the dis
 - **Criteria / Eligibility:** every raw Microsoft contact row is considered during a conversion run
 - **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
 - **Loaded Context:** current source-backed contacts plus Microsoft-owned identities and notes used to find existing rows by `SourceReference` or durable Microsoft contact identity
-- **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
+- **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update an existing row only when Microsoft supplies a nonblank `ChangeKey` that differs from the stored version; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
 - **Output:** initial profile fields for new contacts, Microsoft-owned identities, imported Microsoft note rows, and any future Microsoft-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
 
@@ -150,7 +150,7 @@ Event conversion acts on one raw calendar event at a time and owns the determini
 - **Criteria / Eligibility:** every raw calendar event row is considered during a conversion run
 - **Input:** the worker's raw calendar-event batch from `IEvelynRawRepository`
 - **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
-- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update an existing row only when Microsoft supplies a nonblank `ChangeKey` that differs from the stored version
 - **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
 - **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
 

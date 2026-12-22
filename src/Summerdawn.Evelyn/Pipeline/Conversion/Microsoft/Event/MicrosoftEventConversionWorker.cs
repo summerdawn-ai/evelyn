@@ -36,14 +36,7 @@ public sealed class MicrosoftEventConversionWorker(IEvelynRawRepository rawRepos
         {
             string sourceReference = SourceReferenceCodec.CalendarEvent(calendarEvent.EventId);
             existingBySourceReference.TryGetValue(sourceReference, out var existing);
-            string? incomingSourceVersion = calendarEvent.ChangeKey;
-
-            // If the import omitted a change key, still refresh the row so any previously stored version token is cleared instead of becoming misleading.
-            bool shouldUpdate = existing is not null
-                && (string.IsNullOrWhiteSpace(incomingSourceVersion)
-                    || SourceVersionDecider.ShouldReplace(existing.SourceVersion, incomingSourceVersion)
-                    || SourceVersionDecider.ShouldBackfillTracking(existing.SourceReference, existing.SourceVersion, sourceReference, incomingSourceVersion));
-            if (existing is not null && !shouldUpdate)
+            if (existing is not null && !SourceVersionDecider.ShouldReplace(existing.SourceVersion, calendarEvent.ChangeKey))
             {
                 skippedCount++;
                 continue;
