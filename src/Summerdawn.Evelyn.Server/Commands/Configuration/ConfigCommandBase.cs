@@ -32,7 +32,7 @@ internal abstract class ConfigCommandBase : ServerCommandBase
     protected async Task<int> RunAsync(CliContext context, Func<ConfigCommandHandler, string, CancellationToken, Task> action)
     {
         string settingsPath = GetSettingsPath();
-        await using var provider = ServiceProviderFactory.Build(
+        await using var provider = ServiceProviderFactory.BuildForSetup(
             Settings is null ? [] : [Settings],
             NoDefaultSettings,
             Verbose);

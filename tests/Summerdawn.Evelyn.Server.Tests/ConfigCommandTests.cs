@@ -218,6 +218,20 @@ public sealed class ConfigCommandTests
 
     #region Provider
 
+    [Fact]
+    public async Task ProviderRemove_IncompleteProvider_DoesNotRequireRuntimeBinding()
+    {
+        const string json = """{"Evelyn":{"Agents":{"Providers":{"Incomplete":{"Credential":{"Type":"None"}}}}}}""";
+        await WithSettingsAsync(json, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "provider", "remove", "Incomplete");
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            Assert.Null(JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]!["Incomplete"]);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

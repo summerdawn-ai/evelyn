@@ -13,8 +13,14 @@ internal static class ServiceProviderFactory
     /// <summary>
     /// Builds one configured service provider for a command invocation.
     /// </summary>
-    internal static ServiceProvider Build(string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings = false)
-        => Build(Features.Evelyn, settings, noDefaultSettings, verbose, noApplicationDataSettings);
+    internal static ServiceProvider Build(string[] settings, bool noDefaultSettings, bool verbose)
+        => Build(Features.Core, settings, noDefaultSettings, verbose, noApplicationDataSettings: false);
+
+    /// <summary>
+    /// Builds services for initializing or editing settings before providers are fully configured.
+    /// </summary>
+    internal static ServiceProvider BuildForSetup(string[] settings, bool noDefaultSettings, bool verbose, bool noApplicationDataSettings = false)
+        => Build(Features.Setup, settings, noDefaultSettings, verbose, noApplicationDataSettings);
 
     /// <summary>
     /// Builds a service provider for a configured remote A2A request without local Evelyn services.
@@ -30,18 +36,23 @@ internal static class ServiceProviderFactory
 
         builder.Logging.AddEvelynLogging(builder.Configuration);
 
-        if (features.HasFlag(Features.Evelyn))
+        if (features.HasFlag(Features.Core))
         {
             // Register core Evelyn services.
             builder.Services.AddEvelynServices(builder.Configuration);
 
             // Register command handlers.
-            builder.Services.AddTransient<InitCommandHandler>();
-            builder.Services.AddTransient<ConfigCommandHandler>();
             builder.Services.AddTransient<HealthCommandHandler>();
             builder.Services.AddTransient<LoginLogoutCommandHandler>();
             builder.Services.AddTransient<PipelineCommandHandler>();
             builder.Services.AddTransient<AskCommandHandler>();
+        }
+
+        if (features.HasFlag(Features.Setup))
+        {
+            // Register setup command handlers.
+            builder.Services.AddTransient<InitCommandHandler>();
+            builder.Services.AddTransient<ConfigCommandHandler>();
         }
 
         if (features.HasFlag(Features.A2A))
@@ -60,7 +71,8 @@ internal static class ServiceProviderFactory
     [Flags]
     private enum Features
     {
-        Evelyn = 1,
-        A2A = 2,
+        Core = 1,
+        Setup = 2,
+        A2A = 4,
     }
 }
