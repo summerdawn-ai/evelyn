@@ -174,7 +174,7 @@ evelyn serve --settings /path/to/EvelynData/appsettings.json
 
 ### Config
 
-Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `mcp`, `pipeline`, and `auth`.
+Use `config` to manage the settings file. Its subcommands are `connector`, `user`, `provider`, `agent`, `mcp`, `pipeline`, `auth`, and `remote`.
 
 Commands read or modify one settings file: the default local application-data file, or the file selected with `--settings <path>`.
 
@@ -307,6 +307,16 @@ evelyn config auth update --mode ApiKey --api-key "<server-api-key>"
 ```
 
 This controls access to Evelyn, not authentication to Microsoft or other external providers. Use `--mode None` to disable user-facing API authentication and remove the persisted key.
+
+#### Remote
+
+Use `config remote` to set the endpoint for [`ask --remote`](#ask). The API key can come from `Evelyn__Remote__Credential__ApiKey`.
+
+```bash
+evelyn config remote update --endpoint https://evelyn.example/api/a2a --credential Type=ApiKeyCredential
+evelyn config remote show
+evelyn config remote update --clear-endpoint --clear-credential
+```
 
 ### Login and Logout
 
