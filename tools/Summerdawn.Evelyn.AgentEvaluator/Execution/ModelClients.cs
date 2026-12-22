@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Summerdawn.Evelyn.Agents;
+using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.AgentEvaluator;
@@ -20,11 +21,12 @@ internal sealed class ModelClients : IDisposable
 
     public ModelClients(IConfiguration config, IEnumerable<string> providers)
     {
-        var selected = new Dictionary<string, AgentProviderDefinition>(StringComparer.OrdinalIgnoreCase);
+        var selected = new Dictionary<string, IAgentProviderDefinition>(StringComparer.OrdinalIgnoreCase);
         foreach (string key in providers.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            selected[key] = config.GetSection($"Evelyn:Agents:Providers:{key}").Get<AgentProviderDefinition>()
-                ?? throw new InvalidDataException($"Provider '{key}' is missing from the selected settings.");
+            var section = config.GetSection($"Evelyn:Agents:Providers:{key}");
+            selected[key] = section.Exists() ? section.GetAgentProviderDefinition()
+                : throw new InvalidDataException($"Provider '{key}' is missing from the selected settings.");
         }
 
         var collection = new ServiceCollection();

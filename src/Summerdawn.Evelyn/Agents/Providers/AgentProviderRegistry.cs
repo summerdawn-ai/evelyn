@@ -18,7 +18,7 @@ namespace Summerdawn.Evelyn.Agents;
 /// <summary>
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
-internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
+internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
     ILoggerFactory loggerFactory) : IDisposable
 {
     private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, httpClientFactory, loggerFactory);
@@ -78,7 +78,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Builds the provider registrations from configuration.
     /// </summary>
-    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, AgentProviderDefinition> configuredProviders,
+    private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, IAgentProviderDefinition> configuredProviders,
         IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory)
     {
         if (configuredProviders.Count == 0)
@@ -92,19 +92,19 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
-            if (provider.Type is not AgentProviderType.FoundryProject)
+            if (provider is ChatProviderDefinition or ResponsesProviderDefinition)
             {
-                ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
+                GetOpenAICredential(provider).Validate($"Evelyn:Agents:Providers:{providerKey}:Credential");
             }
 
             // Resolve a client for each provider with the retry policy that was defined during dependency injection.
             var httpClient = httpClientFactory.CreateClient($"agents-{providerKey}");
 
-            registrations[providerKey] = provider.Type switch
+            registrations[providerKey] = provider switch
             {
-                AgentProviderType.Chat => CreateChatRegistration(provider, httpClient, loggerFactory),
-                AgentProviderType.Responses => CreateResponsesRegistration(provider, httpClient, loggerFactory),
-                AgentProviderType.FoundryProject => CreateFoundryProjectRegistration(provider, httpClient, loggerFactory),
+                ChatProviderDefinition chat => CreateChatRegistration(chat, httpClient, loggerFactory),
+                ResponsesProviderDefinition responses => CreateResponsesRegistration(responses, httpClient, loggerFactory),
+                FoundryProjectProviderDefinition foundry => CreateFoundryProjectRegistration(foundry, httpClient, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
         }
@@ -115,7 +115,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the registration for an OpenAI-compatible chat-completions provider.
     /// </summary>
-    private static AgentProviderRegistration CreateChatRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateChatRegistration(ChatProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
@@ -124,7 +124,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the registration for an OpenAI-compatible Responses provider.
     /// </summary>
-    private static AgentProviderRegistration CreateResponsesRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateResponsesRegistration(ResponsesProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
         return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
@@ -133,7 +133,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the registration for a Microsoft Foundry project provider.
     /// </summary>
-    private static AgentProviderRegistration CreateFoundryProjectRegistration(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static AgentProviderRegistration CreateFoundryProjectRegistration(FoundryProjectProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var projectClient = new AIProjectClient(new Uri(provider.BaseUrl, UriKind.Absolute), provider.Credential.CreateCredential(),
             new AIProjectClientOptions(AIProjectClientOptions.ServiceVersion.V1)
@@ -156,21 +156,44 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
             httpClient);
     }
 
+    private static CredentialDefinition GetOpenAICredential(IAgentProviderDefinition provider) => provider switch
+    {
+        ChatProviderDefinition chat => chat.Credential,
+        ResponsesProviderDefinition responses => responses.Credential,
+        _ => throw new InvalidOperationException($"Provider type '{provider.Type}' does not support OpenAI credentials."),
+    };
+
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory) =>
-        new(new ApiKeyCredential(provider.ApiKey),
-            new OpenAIClientOptions
-            {
-                Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
-                ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
+    private static OpenAIClient CreateOpenAIClient(IAgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    {
+        var options = new OpenAIClientOptions
+        {
+            Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
+            ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
 
-                // The factory's HTTP resilience handler owns retries and request timeouts.
-                Transport = new HttpClientPipelineTransport(httpClient),
-                RetryPolicy = new ClientRetryPolicy(0),
-                NetworkTimeout = Timeout.InfiniteTimeSpan,
-            });
+            // The factory's HTTP resilience handler owns retries and request timeouts.
+            Transport = new HttpClientPipelineTransport(httpClient),
+            RetryPolicy = new ClientRetryPolicy(0),
+            NetworkTimeout = Timeout.InfiniteTimeSpan,
+        };
+
+        var credential = GetOpenAICredential(provider);
+        return string.Equals(credential.Type, "None", StringComparison.OrdinalIgnoreCase)
+            ? new OpenAIClient(new AnonymousAuthenticationPolicy(), options)
+            : new OpenAIClient(new ApiKeyCredential(credential.ApiKey!), options);
+    }
+
+    // The SDK requires an authentication policy even when the endpoint accepts anonymous requests.
+    private sealed class AnonymousAuthenticationPolicy : AuthenticationPolicy
+    {
+        public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index) =>
+            ProcessNext(message, pipeline, index);
+
+        public override ValueTask ProcessAsync(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index) =>
+            ProcessNextAsync(message, pipeline, index);
+    }
 
     #endregion
 

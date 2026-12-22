@@ -13,7 +13,7 @@ public sealed class A2AClientOptions
     public string? Endpoint { get; set; }
 
     /// <summary>
-    /// Gets or sets authentication for the remote endpoint.
+    /// Gets or sets the credential for the remote endpoint.
     /// </summary>
-    public AuthenticationOptions Authentication { get; set; } = new();
+    public CredentialDefinition Credential { get; set; } = new();
 }

@@ -1,16 +1,14 @@
-using Azure.Identity;
-
 namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
-/// Represents the type and authentication parameters used to construct an Azure Identity credential.
+/// Represents an Azure Identity credential for Microsoft Graph or Foundry.
 /// </summary>
 public sealed class AzureCredentialDefinition
 {
     /// <summary>
-    /// Gets or sets the Azure Identity credential type.
+    /// Gets or sets the credential type, or null to use the connection default.
     /// </summary>
-    public string CredentialType { get; set; } = nameof(DefaultAzureCredential);
+    public string? Type { get; set; }
 
     /// <summary>
     /// Gets or sets the Microsoft Entra tenant identifier.

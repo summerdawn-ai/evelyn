@@ -20,7 +20,7 @@ internal static class AzureCredentialDefinitionExtensions
     /// <returns>The configured Azure Identity credential.</returns>
     internal static TokenCredential CreateCredential(this AzureCredentialDefinition options)
     {
-        if (string.Equals(options.CredentialType, nameof(DefaultAzureCredential), StringComparison.OrdinalIgnoreCase))
+        if (options.Type is null || string.Equals(options.Type, nameof(DefaultAzureCredential), StringComparison.OrdinalIgnoreCase))
         {
             return new DefaultAzureCredential(new DefaultAzureCredentialOptions
             {
@@ -28,19 +28,19 @@ internal static class AzureCredentialDefinitionExtensions
                 ManagedIdentityClientId = options.ClientId,
             });
         }
-        if (string.Equals(options.CredentialType, nameof(ManagedIdentityCredential), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(options.Type, nameof(ManagedIdentityCredential), StringComparison.OrdinalIgnoreCase))
         {
             return new ManagedIdentityCredential(new ManagedIdentityCredentialOptions());
         }
-        if (string.Equals(options.CredentialType, nameof(AzureCliCredential), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(options.Type, nameof(AzureCliCredential), StringComparison.OrdinalIgnoreCase))
         {
             return new AzureCliCredential(new AzureCliCredentialOptions { TenantId = options.TenantId });
         }
-        if (string.Equals(options.CredentialType, nameof(ClientSecretCredential), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(options.Type, nameof(ClientSecretCredential), StringComparison.OrdinalIgnoreCase))
         {
             return new ClientSecretCredential(options.TenantId!, options.ClientId!, options.ClientSecret!);
         }
 
-        throw new ArgumentException($"Unsupported credential type '{options.CredentialType}'.", nameof(options));
+        throw new ArgumentException($"Unsupported credential type '{options.Type}'.", nameof(options));
     }
 }

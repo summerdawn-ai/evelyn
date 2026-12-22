@@ -16,7 +16,7 @@ public sealed class AgentsSection
     /// <summary>
     /// Gets or sets the named provider endpoint definitions.
     /// </summary>
-    public Dictionary<string, AgentProviderDefinition> Providers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, IAgentProviderDefinition> Providers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets or sets the named external MCP server definitions.

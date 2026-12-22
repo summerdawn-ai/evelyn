@@ -49,10 +49,10 @@ public sealed class ChatClientFactoryTests
                 [AgentType.Pipeline] = new() { Provider = "first", Model = "test-model" },
                 [AgentType.Interactive] = new() { Provider = "second", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderDefinition>
+            Providers = new Dictionary<string, IAgentProviderDefinition>
             {
-                ["first"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", ApiKey = "test-key" },
-                ["second"] = new() { Type = AgentProviderType.Responses, BaseUrl = "https://example.invalid", ApiKey = "test-key" },
+                ["first"] = new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
+                ["second"] = new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { ApiKey = "test-key" } },
             },
         }));
         using var first = factory.CreateChatClient(AgentType.Pipeline, "test-model");
@@ -87,12 +87,18 @@ public sealed class ChatClientFactoryTests
         using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
             Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
-            Providers = new Dictionary<string, AgentProviderDefinition> { ["test"] = new() { Type = type, BaseUrl = "https://example.invalid", ApiKey = "test-key" } },
+            Providers = new Dictionary<string, IAgentProviderDefinition>
+            {
+                ["test"] = type == AgentProviderType.Chat
+                    ? new ChatProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { Type = "None" } }
+                    : new ResponsesProviderDefinition { BaseUrl = "https://example.invalid", Credential = new() { Type = "None" } },
+            },
         }));
         using var client = factory.CreateChatClient(AgentType.Pipeline, "test-model");
 
         var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Synthetic question")]);
         Assert.Equal("OK", response.Text);
+        Assert.False(handler.SentAuthorization);
         Assert.Equal(2, handler.Calls);
 
         handler.AlwaysRateLimited = true;
@@ -113,7 +119,7 @@ public sealed class ChatClientFactoryTests
             ["Evelyn:Agents:Types:Pipeline:Model"] = "test-model",
             ["Evelyn:Agents:Providers:test:Type"] = type.ToString(),
             ["Evelyn:Agents:Providers:test:BaseUrl"] = "https://example.invalid",
-            ["Evelyn:Agents:Providers:test:ApiKey"] = "test-key",
+            ["Evelyn:Agents:Providers:test:Credential:ApiKey"] = "test-key",
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -159,7 +165,7 @@ public sealed class ChatClientFactoryTests
             ["Evelyn:Agents:Types:Pipeline:Model"] = "test-model",
             ["Evelyn:Agents:Providers:test:Type"] = type.ToString(),
             ["Evelyn:Agents:Providers:test:BaseUrl"] = "https://example.invalid",
-            ["Evelyn:Agents:Providers:test:ApiKey"] = "test-key",
+            ["Evelyn:Agents:Providers:test:Credential:ApiKey"] = "test-key",
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -210,13 +216,12 @@ public sealed class ChatClientFactoryTests
                 [AgentType.Interactive] = new() { Provider = "test", Model = "test-model" },
                 [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" },
             },
-            Providers = new Dictionary<string, AgentProviderDefinition>
+            Providers = new Dictionary<string, IAgentProviderDefinition>
             {
-                ["test"] = new()
+                ["test"] = new ChatProviderDefinition
                 {
-                    Type = AgentProviderType.Chat,
                     BaseUrl = "https://example.invalid",
-                    ApiKey = "test-key",
+                    Credential = new() { ApiKey = "test-key" },
                 },
             },
         });
@@ -273,6 +278,7 @@ public sealed class ChatClientFactoryTests
     private sealed class ModelHandler(AgentProviderType type) : HttpMessageHandler
     {
         private int calls;
+        public bool SentAuthorization { get; private set; }
 
         public int Calls => calls;
         public bool AlwaysRateLimited { get; set; }
@@ -284,6 +290,7 @@ public sealed class ChatClientFactoryTests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            SentAuthorization |= request.Headers.Authorization is not null;
             int currentCall = Interlocked.Increment(ref calls);
             bool rateLimited = currentCall <= RateLimitedCalls || AlwaysRateLimited || Stopwatch.GetTimestamp() < RateLimitedUntil;
             var response = new HttpResponseMessage(rateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.OK);

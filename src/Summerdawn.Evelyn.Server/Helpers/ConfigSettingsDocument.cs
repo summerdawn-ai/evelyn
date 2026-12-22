@@ -6,7 +6,6 @@ using System.Text.Json.Serialization.Metadata;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Server;
 
@@ -45,6 +44,26 @@ internal sealed class ConfigSettingsDocument(JsonObject root)
         }
 
         return node.Deserialize<T>(JsonOptions)!;
+    }
+
+    /// <summary>
+    /// Reads the stored provider type before applying any requested type change.
+    /// </summary>
+    internal (IAgentProviderDefinition Provider, string[] Tools) ReadProvider(string name)
+    {
+        string[] path = ["Evelyn", "Agents", "Providers", name];
+        var node = Find(path) ?? throw MissingEntry(path);
+        IAgentProviderDefinition provider = node["Type"]?.Deserialize<AgentProviderType>(JsonOptions) switch
+        {
+            AgentProviderType.Chat => node.Deserialize<ChatProviderDefinition>(JsonOptions)!,
+            AgentProviderType.Responses => node.Deserialize<ResponsesProviderDefinition>(JsonOptions)!,
+            AgentProviderType.FoundryProject => node.Deserialize<FoundryProjectProviderDefinition>(JsonOptions)!,
+            _ => throw new CommandValidationException($"Provider '{name}' has a missing or unsupported type."),
+        };
+
+        // Preserve unsupported tools in a hand-edited Chat entry until the caller explicitly clears them.
+        string[] tools = provider is ChatProviderDefinition ? node["Tools"]?.Deserialize<string[]>(JsonOptions) ?? [] : provider.Tools;
+        return (provider, tools);
     }
 
     /// <summary>
@@ -173,17 +192,9 @@ internal sealed class ConfigSettingsDocument(JsonObject root)
         resolver.Modifiers.Add(type =>
         {
             // Runtime initializers are fallbacks, not persisted overrides. Preserve omission when reading a subsection.
-            if (type.Type == typeof(AzureCredentialDefinition))
-            {
-                type.OnDeserializing = value => ((AzureCredentialDefinition)value).CredentialType = null!;
-            }
-            else if (type.Type == typeof(MicrosoftConnectorSection))
+            if (type.Type == typeof(MicrosoftConnectorSection))
             {
                 type.OnDeserializing = value => ((MicrosoftConnectorSection)value).Credential = null!;
-            }
-            else if (type.Type == typeof(AgentProviderDefinition))
-            {
-                type.OnDeserializing = value => ((AgentProviderDefinition)value).Credential = null!;
             }
 
             foreach (var property in type.Properties)

@@ -16,7 +16,7 @@ public sealed class MicrosoftConnectorSection
     /// <summary>
     /// Gets or sets the Microsoft Graph credential configuration.
     /// </summary>
-    public AzureCredentialDefinition Credential { get; set; } = new();
+    public AzureCredentialDefinition Credential { get; set; } = new() { Type = "DefaultAzureCredential" };
 
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.

@@ -68,7 +68,7 @@ Releases for macOS are currently unavailable due to issues with packaging Blazor
 ### Prerequisites
 
 - .NET 10 SDK
-- API keys for configured chat or Responses providers, or an Azure credential for a configured Foundry Project provider
+- API keys for Chat or Responses endpoints that require them, or an Azure credential for a Foundry project
 
 ### Building from Source
 

@@ -299,9 +299,9 @@ public sealed class PipelineOrchestratorTests
         {
             ["Evelyn:DataDirectory"] = fixture.DirectoryPath,
             ["Evelyn:Connectors:Microsoft:UserId"] = microsoftConfigured ? "test-user@example.com" : null,
-            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = microsoftConfigured ? "ClientSecretCredential" : null,
+            ["Evelyn:Connectors:Microsoft:Credential:Type"] = microsoftConfigured ? "ClientSecretCredential" : null,
             ["Evelyn:Connectors:LinkedIn:UserId"] = linkedInConfigured ? "test-linkedin-user" : null,
-            ["Evelyn:Connectors:LinkedIn:AccessToken"] = linkedInConfigured ? "test-linkedin-token" : null,
+            ["Evelyn:Connectors:LinkedIn:Credential:AccessToken"] = linkedInConfigured ? "test-linkedin-token" : null,
             ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = microsoftInteractionMaxAge,
             ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = linkedInInteractionMaxAge,
         };

@@ -88,7 +88,12 @@ public sealed class AIAgentFactoryTests
         using var handler = new McpHandler();
         using var services = CreateServices(handler);
         var options = CreateOptions("tool_a");
-        options.Value.Providers["test"].Tools = [toolName];
+        options.Value.Providers["test"] = new ResponsesProviderDefinition
+        {
+            BaseUrl = "https://model.invalid",
+            Credential = new() { ApiKey = "test-key" },
+            Tools = [toolName],
+        };
         using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
         await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
 
@@ -104,8 +109,12 @@ public sealed class AIAgentFactoryTests
         using var handler = new McpHandler { Available = true, ToolName = "web_search" };
         await using var services = CreateServices(handler);
         var options = CreateOptions("web_search");
-        options.Value.Providers["test"].Type = AgentProviderType.Responses;
-        options.Value.Providers["test"].Tools = ["web_search"];
+        options.Value.Providers["test"] = new ResponsesProviderDefinition
+        {
+            BaseUrl = "https://model.invalid",
+            Credential = new() { ApiKey = "test-key" },
+            Tools = ["web_search"],
+        };
         options.Value.Types[AgentType.Pipeline].Model = string.Empty;
         using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
         await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
@@ -210,9 +219,9 @@ public sealed class AIAgentFactoryTests
             [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
             [AgentType.Interactive] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
         },
-        Providers = new Dictionary<string, AgentProviderDefinition>
+        Providers = new Dictionary<string, IAgentProviderDefinition>
         {
-            ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", ApiKey = "test-key" },
+            ["test"] = new ChatProviderDefinition { BaseUrl = "https://model.invalid", Credential = new() { ApiKey = "test-key" } },
         },
         McpServers = new Dictionary<string, McpServerDefinition>
         {

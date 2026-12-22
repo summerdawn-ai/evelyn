@@ -66,17 +66,9 @@ internal sealed class ConfigProviderCommand
         public string BaseUrl { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the API key for chat or responses providers.
+        /// Gets or sets the provider credential properties.
         /// </summary>
-        [CliOption(Required = false, Description = "API key required for Chat or Responses providers",
-            ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
-        public string? ApiKey { get; set; }
-
-        /// <summary>
-        /// Gets or sets credential properties for a Foundry project provider.
-        /// </summary>
-        [CliOption(Required = false, Description = "Azure credential properties for FoundryProject as KEY=VALUE entries "
-            + "[example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
+        [CliOption(Required = false, Description = "Provider credential as KEY=VALUE entries [example: --credential Type=None]",
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
         public string[] Credential { get; set; } = [];
 
@@ -91,7 +83,7 @@ internal sealed class ConfigProviderCommand
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, Credential, Tools, cancellationToken));
+            (handler, path, cancellationToken) => handler.AddProviderAsync(path, ProviderName, Type, BaseUrl, Credential, Tools, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one named agent provider")]
@@ -117,30 +109,16 @@ internal sealed class ConfigProviderCommand
         public string? BaseUrl { get; set; }
 
         /// <summary>
-        /// Gets or sets the replacement API key.
+        /// Gets or sets replacement provider credential properties.
         /// </summary>
-        [CliOption(Required = false, Description = "Replacement API key required when changing to Chat or Responses",
-            ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.", Group = "ApiKey")]
-        public string? ApiKey { get; set; }
-
-        /// <summary>
-        /// Gets or sets whether the API key is cleared.
-        /// </summary>
-        [CliOption(Required = false, Description = "Clear the API key", Group = "ApiKey")]
-        public bool ClearApiKey { get; set; }
-
-        /// <summary>
-        /// Gets or sets replacement Foundry credential properties.
-        /// </summary>
-        [CliOption(Required = false, Description = "Azure credential properties for FoundryProject as KEY=VALUE entries "
-            + "[example: --credential CredentialType=ClientSecretCredential TenantId=<tenant> ClientId=<client> ClientSecret=<secret>]",
+        [CliOption(Required = false, Description = "Provider credential as KEY=VALUE entries [example: --credential Type=None]",
             AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Credential")]
         public string[] Credential { get; set; } = [];
 
         /// <summary>
-        /// Gets or sets whether the Azure credential is cleared.
+        /// Gets or sets whether the provider credential is cleared.
         /// </summary>
-        [CliOption(Required = false, Description = "Clear the Azure credential", Group = "Credential")]
+        [CliOption(Required = false, Description = "Clear the provider credential", Group = "Credential")]
         public bool ClearCredential { get; set; }
 
         /// <summary>
@@ -160,8 +138,7 @@ internal sealed class ConfigProviderCommand
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, ApiKey, ClearApiKey,
-                Credential, ClearCredential, Tools, ClearTools, cancellationToken));
+            (handler, path, cancellationToken) => handler.UpdateProviderAsync(path, ProviderName, Type, BaseUrl, Credential, ClearCredential, Tools, ClearTools, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one named agent provider")]

@@ -35,7 +35,7 @@ public sealed class PipelineBackgroundServiceTests
                     {
                         Providers = new
                         {
-                            Default = new { Type = "Chat", BaseUrl = "http://127.0.0.1:1/v1", ApiKey = "test-only" },
+                            Default = new { Type = "Chat", BaseUrl = "http://127.0.0.1:1/v1", Credential = new { ApiKey = "test-only" } },
                         },
                     },
                 },

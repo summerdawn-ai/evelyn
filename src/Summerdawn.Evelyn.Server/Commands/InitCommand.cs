@@ -28,7 +28,7 @@ internal sealed class InitCommand : ServerCommandBase
     /// </summary>
     public async Task RunAsync(CliContext context)
     {
-        await using var provider = ServiceProviderFactory.Build(Settings, NoDefaultSettings, Verbose, noApplicationDataSettings: true);
+        await using var provider = ServiceProviderFactory.BuildForSetup(Settings, NoDefaultSettings, Verbose, noApplicationDataSettings: true);
         await provider.GetRequiredService<InitCommandHandler>().InitializeAsync(Directory, context.CancellationToken);
     }
 }

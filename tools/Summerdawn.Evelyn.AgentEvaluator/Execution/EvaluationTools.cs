@@ -34,7 +34,7 @@ internal static class EvaluationTools
     }
 
     // Resolve the schema from this checkout. Text is frozen in the prepared file, implementations are deliberately local.
-    public static void Resolve(PreparedRun run, Fixture fixture, IServiceProvider services, AgentProviderDefinition provider)
+    public static void Resolve(PreparedRun run, Fixture fixture, IServiceProvider services, IAgentProviderDefinition provider)
     {
         var agent = AIAgentFactory.AgentConfigs[run.Agent];
         var tools = run.Configuration.Tools;

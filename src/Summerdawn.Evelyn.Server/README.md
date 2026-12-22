@@ -46,8 +46,8 @@ Summerdawn.Evelyn.Server/
 3. Configure the source connectors and default agent provider and login, for example:
 
    ```bash
-   evelyn config connector add Microsoft --user-id me@example.com
-   evelyn config connector add LinkedIn --user-id me@example.com --access-token "<linkedin-permanent-token>"
+   evelyn config connector add microsoft --user-id me@example.com
+   evelyn config connector add linkedin --user-id me@example.com --credential "AccessToken=<linkedin-permanent-token>"
 
    evelyn login connector Microsoft
    ```
@@ -209,10 +209,10 @@ evelyn config connector update microsoft --credential "TenantId=<tenant-id-or-do
 evelyn config connector update microsoft --credential TenantId=consumers
 ```
 
-Only set `CredentialType`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
+Only set credential `Type`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
 
 ```bash
-evelyn config connector update microsoft --credential CredentialType=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>" "ClientSecret=<secret>"
+evelyn config connector update microsoft --credential Type=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>" "ClientSecret=<secret>"
 ```
 
 See [Custom Credentials](#custom-credentials) for app registration and permission requirements.
@@ -231,15 +231,21 @@ evelyn config user update --email-addresses me@example.com %@example.com --names
 Use `config provider` to manage named agent providers:
 
 ```bash
-evelyn config provider add Default --type chat --base-url https://openrouter.ai/api/v1 --api-key "<secret>"
-evelyn config provider add OpenAI --type Responses --base-url https://api.openai.com/v1 --api-key "<secret>" --tools web_search
+evelyn config provider add Default --type Chat --base-url https://openrouter.ai/api/v1
+evelyn config provider add OpenAI --type Responses --base-url https://api.openai.com/v1 --tools web_search
 evelyn config provider list
 evelyn config provider show Default
-evelyn config provider update Default --base-url https://openrouter.ai/api/v1
+evelyn config provider update Default --credential "ApiKey=<secret>"
 evelyn config provider remove Default
 ```
 
-Supported provider types are `Chat`, `Responses`, and `FoundryProject`. Chat and Responses providers use an API key; Foundry project providers use the Azure credential properties described in [Agent Providers](#agent-providers) in `KEY=VALUE` format. Provider `show` and `list` redact API keys and credential values.
+`Chat` and `Responses` default to `ApiKeyCredential`. For an unauthenticated endpoint such as [local Ollama](https://docs.ollama.com/api/openai-compatibility), select `None` explicitly.
+
+```bash
+evelyn config provider add Local --type Responses --base-url http://localhost:11434/v1 --credential Type=None
+```
+
+`FoundryProject` uses the Azure credentials described in [Agent Providers](#agent-providers). For both providers and connectors, `--credential` replaces the entire credential section with the supplied `KEY=VALUE` entries. Omit it to preserve existing settings or use `--clear-credential` to remove the override. The `show` and `list` commands redact credentials.
 
 Providers of type `Responses` and `FoundryProject` can use `--tools` to register provider-hosted tools. Currently, the only supported tool is `web_search`, which is disabled by default due to privacy implications.
 
@@ -404,12 +410,12 @@ evelyn ask "Who did I meet last week?"
 evelyn ask "What else happened then?" --conversation-id "conv_..."
 ```
 
-To ask a designated remote Evelyn instance, set the remote A2A endpoint and authentication in the same session and use `--remote`:
+To ask a designated remote Evelyn instance, set the remote A2A endpoint and credential in the same session and use `--remote`:
 
 ```bash
 export Evelyn__Remote__Endpoint="https://evelyn.example/api/a2a"
-export Evelyn__Remote__Authentication__Mode=ApiKey
-export Evelyn__Remote__Authentication__ApiKey="<remote-api-key>"
+export Evelyn__Remote__Credential__Type=ApiKeyCredential
+export Evelyn__Remote__Credential__ApiKey="<remote-api-key>"
 
 evelyn ask "Who knows Sam?" --remote
 ```
@@ -530,14 +536,14 @@ See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-u
 
 ### LinkedIn
 
-Create a LinkedIn developer app with access to the Member Data Portability API and obtain the long-lived access token for the account being imported (the current workflow's "permanent token"). Evelyn expects that token in configuration and does not perform the LinkedIn authorization or token-renewal flow, so any token expiration or revocation must be handled manually.
+Create a LinkedIn developer app with access to the Member Data Portability API and obtain the long-lived access token for the account being imported (the current workflow's "permanent token"). Evelyn reads `Credential:AccessToken` and does not perform the LinkedIn authorization or token-renewal flow, so any token expiration or revocation must be handled manually.
 
 ### Agent Providers
 
 At least one agent provider is required. Configure either:
 
 - a Foundry project endpoint and an Azure credential with access to that project; or
-- an OpenAI-compatible endpoint and its API key.
+- an OpenAI-compatible endpoint and its API key, or `Credential:Type` set to `None` for anonymous access.
 
 Foundry project authentication uses the configured Azure credential, or `DefaultAzureCredential` when no custom credential is configured. See [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
 
@@ -575,7 +581,7 @@ The server applies these embedded default settings unless default settings are d
     "Connectors": {
       "Microsoft": {
         "Credential": {
-          "CredentialType": "InteractiveLoginCredential",
+          "Type": "InteractiveLoginCredential",
           "ClientId": "cfd41d5c-3902-4a98-8d74-f6a548a16270"
         }
       }

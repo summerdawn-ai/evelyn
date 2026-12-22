@@ -38,7 +38,7 @@ Configure the provider you want to use with this data. For example, to use a Mic
 evelyn config provider add Default --settings $settings `
     --type FoundryProject `
     --base-url "https://<resource>.services.ai.azure.com/api/projects/<project>" `
-    --credential "CredentialType=ClientSecretCredential" `
+    --credential "Type=ClientSecretCredential" `
                  "TenantId=<tenant-id>" `
                  "ClientId=<client-id>" `
                  "ClientSecret=$env:AZURE_CLIENT_SECRET"
@@ -49,7 +49,7 @@ Alternatively, use environment variables.
 ```powershell
 $env:Evelyn__Agents__Providers__Default__Type = "FoundryProject"
 $env:Evelyn__Agents__Providers__Default__BaseUrl = "https://<resource>.services.ai.azure.com/api/projects/<project>"
-$env:Evelyn__Agents__Providers__Default__Credential__CredentialType = "ClientSecretCredential"
+$env:Evelyn__Agents__Providers__Default__Credential__Type = "ClientSecretCredential"
 $env:Evelyn__Agents__Providers__Default__Credential__TenantId = "<tenant-id>"
 $env:Evelyn__Agents__Providers__Default__Credential__ClientId = "<client-id>"
 $env:Evelyn__Agents__Providers__Default__Credential__ClientSecret = $env:AZURE_CLIENT_SECRET

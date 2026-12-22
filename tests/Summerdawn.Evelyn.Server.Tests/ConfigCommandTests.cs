@@ -22,10 +22,10 @@ public sealed class ConfigCommandTests
             "User":{"EmailAddresses":["me@example.com"],"Names":["Name"],"ProfileUrls":["https://profile.example/me"]},
             "Connectors":{
                 "Microsoft":{"UserId":"me","Credential":{"TenantId":"tenant"},"Filter":{"Resources":["Email"],"InteractionMaxAge":"P90D"}},
-                "LinkedIn":{"UserId":"me","AccessToken":"token","Filter":{"Resources":["Inbox"],"InteractionMaxAge":"P30D"}}},
+                "LinkedIn":{"UserId":"me","Credential":{"AccessToken":"token"},"Filter":{"Resources":["Inbox"],"InteractionMaxAge":"P30D"}}},
             "Agents":{
                 "Providers":{
-                    "Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"model-key"},
+                    "Chat":{"Type":"Chat","BaseUrl":"https://example.test","Credential":{"ApiKey":"model-key"}},
                     "Foundry":{"Type":"FoundryProject","BaseUrl":"https://foundry.example.test","Credential":{"TenantId":"tenant"},"Tools":["web_search"]}},
                 "Types":{"Interactive":{"Provider":"Chat","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}},
             "Other":{"Extra":"preserve"}}
@@ -125,13 +125,11 @@ public sealed class ConfigCommandTests
     }
 
     [Theory]
-    [InlineData("--api-key", "provider", "update", "Chat", "--api-key", "   ")]
     [InlineData("--model", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "")]
     [InlineData("--provider", "agent", "update", "Interactive", "--provider", "   ")]
     [InlineData("--max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "0")]
     [InlineData("--api-key", "auth", "update", "--api-key", "")]
     [InlineData("--user-id", "connector", "update", "microsoft", "--user-id", "   ")]
-    [InlineData("--access-token", "connector", "update", "linkedin", "--access-token", "")]
     public async Task UpdateOrAdd_InvalidScalar_IsRejectedByParser(string option, params string[] arguments)
     {
         await WithSettingsAsync(ConfigSettings, async path =>
@@ -145,7 +143,6 @@ public sealed class ConfigCommandTests
     }
 
     [Theory]
-    [InlineData("--api-key", "--clear-api-key", "provider", "update", "Chat", "--api-key", "new", "--clear-api-key")]
     [InlineData("--credential", "--clear-credential", "provider", "update", "Foundry", "--credential", "TenantId=new", "--clear-credential")]
     [InlineData("--tools", "--clear-tools", "provider", "update", "Foundry", "--tools", "web_search", "--clear-tools")]
     [InlineData("--reasoning-effort", "--clear-reasoning-effort", "agent", "update", "Interactive", "--reasoning-effort", "High", "--clear-reasoning-effort")]
@@ -173,16 +170,12 @@ public sealed class ConfigCommandTests
     }
 
     [Theory]
-    [InlineData("Option '--api-key' is required if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test")]
-    [InlineData("Option '--api-key' is required if '--type' is 'Responses'.", "provider", "add", "New", "--type", "Responses", "--base-url", "https://example.test")]
-    [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "add", "New", "--type", "FoundryProject", "--base-url", "https://example.test", "--api-key", "key")]
-    [InlineData("Option '--credential' is not allowed if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--api-key", "key", "--credential", "TenantId=tenant")]
-    [InlineData("Option '--tools' is not allowed if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--api-key", "key", "--tools", "web_search")]
+    [InlineData("Expected Type", "provider", "update", "Chat", "--credential", "Type=AzureCliCredential")]
+    [InlineData("Unknown property 'ApiKey'.", "provider", "update", "Foundry", "--credential", "ApiKey=key")]
+    [InlineData("Unknown property 'TenantId'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--credential", "TenantId=tenant")]
+    [InlineData("Option '--tools' is not allowed if '--type' is 'Chat'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--tools", "web_search")]
     [InlineData("Option '--tools' is not allowed if '--type' is 'Chat'.", "provider", "update", "Chat", "--tools", "web_search")]
-    [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "update", "Foundry", "--api-key", "key")]
-    [InlineData("Option '--api-key' is required if '--type' is 'Chat'.", "provider", "update", "Foundry", "--type", "Chat")]
-    [InlineData("Option '--api-key' is not allowed if '--type' is 'FoundryProject'.", "provider", "update", "Chat", "--type", "FoundryProject", "--api-key", "key")]
-    [InlineData("Option '--credential' is not allowed if '--type' is 'Responses'.", "provider", "update", "Chat", "--type", "Responses", "--credential", "TenantId=tenant")]
+    [InlineData("Unknown property 'TenantId'.", "provider", "update", "Chat", "--type", "Responses", "--credential", "TenantId=tenant")]
     [InlineData("Option '--api-key' is required if '--mode' is 'ApiKey'.", "auth", "update", "--clear-api-key")]
     [InlineData("Option '--api-key' is not allowed if '--mode' is 'None'.", "auth", "update", "--mode", "None", "--api-key", "key")]
     public async Task UpdateOrAdd_ConditionalOptions_ValidateBeforeWriting(string expectedError, params string[] arguments)
@@ -198,9 +191,8 @@ public sealed class ConfigCommandTests
     }
 
     [Theory]
-    [InlineData("--api-key", "provider", "update", "Chat", "--clear-api-key")]
     [InlineData("Argument 'Missing' not valid. Must be one of:", "provider", "update", "Missing", "--base-url", "https://example.test")]
-    [InlineData("Option '--credential' is not allowed if '--type' is 'Chat'.", "provider", "update", "Chat", "--credential", "TenantId=test")]
+    [InlineData("Unknown property 'TenantId'.", "provider", "update", "Chat", "--credential", "TenantId=test")]
     [InlineData("--clear-names", "user", "update", "--names", "New Name", "--clear-names")]
     [InlineData("Option '--api-key' is not allowed if '--mode' is 'None'.", "auth", "update", "--api-key", "new-key")]
     [InlineData("Option '--args' is not allowed if '--type' is 'Http'.", "mcp", "update", "Http", "--args", "child-argument")]
@@ -208,7 +200,7 @@ public sealed class ConfigCommandTests
     {
         const string json = """
             {"Authentication":{"Mode":"None"},"Evelyn":{"Agents":{
-                "Providers":{"Chat":{"Type":"Chat","BaseUrl":"https://example.test","ApiKey":"secret"}},
+                "Providers":{"Chat":{"Type":"Chat","BaseUrl":"https://example.test","Credential":{"ApiKey":"secret"}}},
                 "McpServers":{"Http":{"Url":"https://example.test/mcp","Tools":["foo"]}}}}}
             """;
         await WithSettingsAsync(json, async path =>
@@ -226,6 +218,20 @@ public sealed class ConfigCommandTests
 
     #region Provider
 
+    [Fact]
+    public async Task ProviderRemove_IncompleteProvider_DoesNotRequireRuntimeBinding()
+    {
+        const string json = """{"Evelyn":{"Agents":{"Providers":{"Incomplete":{"Credential":{"Type":"None"}}}}}}""";
+        await WithSettingsAsync(json, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "provider", "remove", "Incomplete");
+
+            Assert.Equal(0, exitCode);
+            Assert.Empty(error);
+            Assert.Null(JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]!["Incomplete"]);
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -234,8 +240,8 @@ public sealed class ConfigCommandTests
         await WithSettingsAsync("{}", async path =>
         {
             string[] arguments = selectSearch
-                ? ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1", "--api-key", "key", "--tools", "web_search"]
-                : ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1", "--api-key", "key"];
+                ? ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1", "--tools", "web_search"]
+                : ["provider", "add", "OpenAI", "--type", "Responses", "--base-url", "https://api.openai.com/v1"];
             var (exitCode, error) = await RunAsync(path, arguments);
 
             Assert.Equal(0, exitCode);
@@ -291,7 +297,7 @@ public sealed class ConfigCommandTests
         string json = settings.ToJsonString();
         await WithSettingsAsync(json, async path =>
         {
-            string[] typeOptions = providerName == "Foundry" ? ["--type", "Chat", "--api-key", "key"] : [];
+            string[] typeOptions = providerName == "Foundry" ? ["--type", "Chat"] : [];
             string[] clearOptions = clearTools ? ["--clear-tools"] : [];
             var (exitCode, error) = await RunAsync(path, ["provider", "update", providerName, .. typeOptions, .. clearOptions]);
 

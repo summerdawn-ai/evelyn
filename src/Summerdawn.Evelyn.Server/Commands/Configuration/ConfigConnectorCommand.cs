@@ -96,11 +96,11 @@ internal sealed class ConfigConnectorCommand
             public string UserId { get; set; } = string.Empty;
 
             /// <summary>
-            /// Gets or sets the LinkedIn access token.
+            /// Gets or sets the LinkedIn credential properties.
             /// </summary>
-            [CliOption(Required = true, Description = "LinkedIn access token used to authenticate requests",
-                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
-            public string AccessToken { get; set; } = string.Empty;
+            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential AccessToken=<token>]",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore)]
+            public string[] Credential { get; set; } = [];
 
             /// <summary>
             /// Gets or sets the filter selecting which LinkedIn resources to import.
@@ -119,7 +119,7 @@ internal sealed class ConfigConnectorCommand
             /// Runs the configuration command and reports validation errors.
             /// </summary>
             public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
-                handler.AddLinkedInConnectorAsync(path, UserId, AccessToken, Resources, InteractionMaxAge, cancellationToken));
+                handler.AddLinkedInConnectorAsync(path, UserId, Credential, Resources, InteractionMaxAge, cancellationToken));
         }
 
     }
@@ -200,11 +200,17 @@ internal sealed class ConfigConnectorCommand
             public string? UserId { get; set; }
 
             /// <summary>
-            /// Gets or sets the replacement LinkedIn access token.
+            /// Gets or sets the LinkedIn credential properties.
             /// </summary>
-            [CliOption(Required = false, Description = "New LinkedIn access token used to authenticate requests",
-                ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
-            public string? AccessToken { get; set; }
+            [CliOption(Required = false, Description = "LinkedIn credential as KEY=VALUE entries [example: --credential AccessToken=<token>]",
+                AllowMultipleArgumentsPerToken = true, Arity = CliArgumentArity.OneOrMore, Group = "Credential")]
+            public string[] Credential { get; set; } = [];
+
+            /// <summary>
+            /// Gets or sets whether the LinkedIn credential is cleared.
+            /// </summary>
+            [CliOption(Required = false, Description = "Clear the LinkedIn credential", Group = "Credential")]
+            public bool ClearCredential { get; set; }
 
             /// <summary>
             /// Gets or sets the filter selecting which LinkedIn resources to import.
@@ -236,7 +242,7 @@ internal sealed class ConfigConnectorCommand
             /// Runs the configuration command and reports validation errors.
             /// </summary>
             public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, path, cancellationToken) =>
-                handler.UpdateLinkedInConnectorAsync(path, UserId, AccessToken, Resources, ClearResources, InteractionMaxAge, ClearInteractionMaxAge,
+                handler.UpdateLinkedInConnectorAsync(path, UserId, Credential, ClearCredential, Resources, ClearResources, InteractionMaxAge, ClearInteractionMaxAge,
                     cancellationToken));
         }
 

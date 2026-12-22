@@ -14,8 +14,8 @@ public sealed class A2AClientTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Evelyn:Remote:Endpoint"] = "https://remote.example/api/a2a",
-            ["Evelyn:Remote:Authentication:Mode"] = "ApiKey",
-            ["Evelyn:Remote:Authentication:ApiKey"] = "remote-key",
+            ["Evelyn:Remote:Credential:Type"] = "ApiKeyCredential",
+            ["Evelyn:Remote:Credential:ApiKey"] = "remote-key",
         }).Build();
         var services = new ServiceCollection();
         services.Configure<A2AClientOptions>(configuration.GetSection("Evelyn:Remote"));
@@ -37,9 +37,8 @@ public sealed class A2AClientTests
         var options = Options.Create(new A2AClientOptions
         {
             Endpoint = "https://remote.example/api/a2a",
-            Authentication = new AuthenticationOptions
+            Credential = new CredentialDefinition
             {
-                Mode = AuthenticationMode.ApiKey,
                 ApiKey = "remote-key",
             },
         });
@@ -70,6 +69,7 @@ public sealed class A2AClientTests
         var options = Options.Create(new A2AClientOptions
         {
             Endpoint = "https://remote.example/api/a2a",
+            Credential = new() { Type = "None" },
         });
         var client = new A2AClient(new HttpClient(handler), options);
 

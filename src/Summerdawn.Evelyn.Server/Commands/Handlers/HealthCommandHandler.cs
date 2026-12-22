@@ -179,7 +179,7 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
     }
 
     private static bool IsMicrosoftConfigured(MicrosoftConnectorOptions options) =>
-        !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.Credential.CredentialType);
+        !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.Credential.Type);
 
     private static bool IsLinkedInConfigured(LinkedInConnectorOptions options) =>
         !string.IsNullOrWhiteSpace(options.UserId) && !string.IsNullOrWhiteSpace(options.AccessToken);
