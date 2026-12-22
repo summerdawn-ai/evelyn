@@ -4,7 +4,7 @@ using DotMake.CommandLine;
 
 using Summerdawn.Evelyn.Server.Commands;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
 public sealed class ConfigCommandTests
 {

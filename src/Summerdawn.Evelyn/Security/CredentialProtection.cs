@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Security;
 /// <summary>
 /// Protects external credential payloads with OS services or explicit unencrypted storage.
 /// </summary>
-public sealed class CredentialProtection(Func<string, Storage> createSecretStorage)
+public sealed class CredentialProtection(Func<CredentialEntity, Storage> createSecretStorage)
 {
     /// <summary>
     /// Encodes a payload using the selected protection method.
@@ -33,7 +33,7 @@ public sealed class CredentialProtection(Func<string, Storage> createSecretStora
             // A fresh reference prevents a failed database write from overwriting the previous secret.
             string reference = Guid.NewGuid().ToString("N");
             credential.Value = Encoding.UTF8.GetBytes(reference);
-            createSecretStorage(reference).WriteData(payload);
+            createSecretStorage(credential).WriteData(payload);
         }
         else
         {
@@ -56,7 +56,7 @@ public sealed class CredentialProtection(Func<string, Storage> createSecretStora
 
     private byte[] ReadSecret(CredentialEntity credential)
     {
-        byte[] payload = createSecretStorage(Encoding.UTF8.GetString(credential.Value)).ReadData();
+        byte[] payload = createSecretStorage(credential).ReadData();
         return payload.Length > 0 ? payload : throw new InvalidOperationException("The saved credential's OS-protected secret is missing. Sign in again.");
     }
 
@@ -73,7 +73,7 @@ public sealed class CredentialProtection(Func<string, Storage> createSecretStora
                 throw new PlatformNotSupportedException($"Credential storage method '{credential.StorageMethod}' is unavailable on this operating system.");
             }
 
-            createSecretStorage(Encoding.UTF8.GetString(credential.Value)).Clear(ignoreExceptions: false);
+            createSecretStorage(credential).Clear(ignoreExceptions: false);
         }
     }
 

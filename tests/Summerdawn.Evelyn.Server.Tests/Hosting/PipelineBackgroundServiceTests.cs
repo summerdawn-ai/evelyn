@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 using Summerdawn.Evelyn.Server.DependencyInjection;
 using Summerdawn.Evelyn.Server.Hosting;
 
-namespace Summerdawn.Evelyn.Server.Tests;
+namespace Summerdawn.Evelyn.Server.Tests.Hosting;
 
 public sealed class PipelineBackgroundServiceTests
 {

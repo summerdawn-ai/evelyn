@@ -21,13 +21,13 @@ internal sealed class LoginCommand
         /// <summary>
         /// Gets or sets the connector to sign in to.
         /// </summary>
-        [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft"])]
+        [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets whether login uses device code instead of the default browser and localhost callback.
         /// </summary>
-        [CliOption(Required = false, Description = "Use device-code login for headless installations instead of opening a browser with a localhost callback")]
+        [CliOption(Required = false, Description = "Use device-code login for headless installations (Microsoft only)")]
         public bool DeviceCode { get; set; }
 
         /// <summary>

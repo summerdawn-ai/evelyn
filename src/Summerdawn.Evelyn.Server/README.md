@@ -47,9 +47,10 @@ Summerdawn.Evelyn.Server/
 
    ```bash
    evelyn config connector add microsoft --user-id me@example.com
-   evelyn config connector add linkedin --user-id me@example.com --credential "AccessToken=<linkedin-permanent-token>"
+   evelyn config connector add linkedin --user-id me@example.com
 
    evelyn login connector Microsoft
+   evelyn login connector LinkedIn
    ```
 
    See [Config](#config) and [Login and Logout](#login-and-logout) for details, and see [Authorization](#authorization) for provider requirements and custom credentials.
@@ -195,7 +196,7 @@ evelyn config connector remove microsoft
 
 Options `--resources` and `--interaction-max-age` are optional and default to all resources and all interactions, respectively. Connector `show` and `list` redact access tokens and credential values.
 
-Evelyn uses its built-in Microsoft app registration and interactive login with delegated permissions, and your LinkedIn developer account token for LinkedIn. See [Authorization](#authorization) for authorization details, and [Login and Logout](#login-and-logout) for interactive login commands.
+Microsoft and LinkedIn use browser login by default. See [Authorization](#authorization) for authorization details, and [Login and Logout](#login-and-logout) for interactive login commands.
 
 ##### Microsoft Credentials
 
@@ -309,7 +310,7 @@ This controls access to Evelyn, not authentication to Microsoft or other externa
 
 ### Login and Logout
 
-Use `login` and `logout` to manage connector sign-in. Currently, only Microsoft supports these commands; configure it first as described under [Microsoft Credentials](#microsoft-credentials).
+Use `login` and `logout` to manage connector sign-in. Configure the [connector](#config) first. Login and logout require `InteractiveLoginCredential`.
 
 ```bash
 evelyn login connector Microsoft
@@ -319,13 +320,17 @@ evelyn login connector Microsoft --device-code
 evelyn login connector Microsoft --unencrypted
 evelyn health connector Microsoft
 evelyn logout connector Microsoft
+
+evelyn login connector LinkedIn
+evelyn health connector LinkedIn
+evelyn logout connector LinkedIn
 ```
 
-By default, `login` opens a browser on the same machine as Evelyn. With `--device-code`, open the printed URL on any device and enter the code. Use Ctrl+C to cancel. After signing in, use `health connector Microsoft` to check access to the configured mailbox.
+By default, `login` opens a browser on the same machine as Evelyn. For Microsoft only, use `--device-code` to open the printed URL on another device and enter the code. Use Ctrl+C to cancel. After signing in, use `health connector Microsoft` to check access to the configured mailbox.
 
 Evelyn reuses the saved sign-in for health checks and imports without prompting. If it asks you to sign in again, rerun `login` with the same settings.
 
-Stop running Evelyn processes before using `logout`. Logout removes the saved local sign-in, but does not delete imported data or configuration, sign you out of your browser, or revoke permissions granted to the Microsoft application.
+Stop running Evelyn processes before using `logout`. Logout removes the saved local sign-in, but does not delete imported data or configuration, sign you out of your browser, or revoke permissions granted to the application.
 
 #### Token Storage
 
@@ -536,7 +541,15 @@ See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-u
 
 ### LinkedIn
 
-Create a LinkedIn developer app with access to the Member Data Portability API and obtain the long-lived access token for the account being imported (the current workflow's "permanent token"). Evelyn reads `Credential:AccessToken` and does not perform the LinkedIn authorization or token-renewal flow, so any token expiration or revocation must be handled manually.
+Run `evelyn login connector LinkedIn` on the machine with your browser. Approve Member Data Portability access for Evelyn. After saving the login, Evelyn logs the LinkedIn member name. Evelyn receives the browser callback at `https://localhost:52381/linkedin/callback`. This requires a trusted localhost certificate available to ASP.NET Core. With the .NET SDK installed, you can use `dotnet dev-certs https --trust`.
+
+Evelyn exchanges the authorization code through the [LinkedIn OAuth bridge](https://github.com/summerdawn-ai/linkedin-oauth-bridge) and saves the token and expiry locally. Run login again if access expires or LinkedIn revokes it. Logout removes the saved login from this installation.
+
+To use a personal application token instead, select `AccessTokenCredential` and supply `Evelyn__Connectors__LinkedIn__Credential__AccessToken` through the environment.
+
+```bash
+evelyn config connector update linkedin --credential Type=AccessTokenCredential
+```
 
 ### Agent Providers
 

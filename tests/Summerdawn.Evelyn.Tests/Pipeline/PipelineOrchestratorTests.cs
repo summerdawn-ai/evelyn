@@ -301,6 +301,7 @@ public sealed class PipelineOrchestratorTests
             ["Evelyn:Connectors:Microsoft:UserId"] = microsoftConfigured ? "test-user@example.com" : null,
             ["Evelyn:Connectors:Microsoft:Credential:Type"] = microsoftConfigured ? "ClientSecretCredential" : null,
             ["Evelyn:Connectors:LinkedIn:UserId"] = linkedInConfigured ? "test-linkedin-user" : null,
+            ["Evelyn:Connectors:LinkedIn:Credential:Type"] = linkedInConfigured ? "AccessTokenCredential" : null,
             ["Evelyn:Connectors:LinkedIn:Credential:AccessToken"] = linkedInConfigured ? "test-linkedin-token" : null,
             ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = microsoftInteractionMaxAge,
             ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = linkedInInteractionMaxAge,

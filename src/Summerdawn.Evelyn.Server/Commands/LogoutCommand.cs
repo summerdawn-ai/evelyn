@@ -21,7 +21,7 @@ internal sealed class LogoutCommand
         /// <summary>
         /// Gets or sets the connector to sign out of.
         /// </summary>
-        [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft"])]
+        [CliArgument(Required = true, Description = "Configured connector name", AllowedValues = ["Microsoft", "LinkedIn"])]
         public string ConnectorName { get; set; } = string.Empty;
 
         public async Task RunAsync(CliContext context)

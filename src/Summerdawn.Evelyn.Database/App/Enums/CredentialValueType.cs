@@ -9,4 +9,9 @@ public enum CredentialValueType
     /// Specifies MSAL's serialized token-cache document.
     /// </summary>
     MsalCache,
+
+    /// <summary>
+    /// Specifies a LinkedIn access token, local account and expiry.
+    /// </summary>
+    LinkedInAccessToken,
 }

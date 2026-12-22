@@ -123,6 +123,7 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
             {
                 if (existing is not null)
                 {
+                    // Delete the secret first to avoid orphaning it. Retrying logout is safe if the secret is already gone.
                     protection.Delete(existing);
                     context.Credentials.Remove(existing);
                 }
