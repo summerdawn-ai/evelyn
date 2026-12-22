@@ -47,23 +47,23 @@ public sealed class ServiceCollectionExtensionsTests
         {
             ["Evelyn:Agents:Providers:Foundry:Type"] = "FoundryProject",
             ["Evelyn:Agents:Providers:Foundry:BaseUrl"] = "https://foundry.example/api/projects/default",
-            ["Evelyn:Agents:Providers:Foundry:Credential:CredentialType"] = "AzureCliCredential",
+            ["Evelyn:Agents:Providers:Foundry:Credential:Type"] = "AzureCliCredential",
             ["Evelyn:Agents:Providers:Foundry:Credential:TenantId"] = "tenant",
             ["Evelyn:Agents:Types:Interactive:Provider"] = "Foundry",
             ["Evelyn:Agents:Types:Interactive:Model"] = "model",
             ["Evelyn:Connectors:Microsoft:UserId"] = "owner@example.com",
-            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = "DefaultAzureCredential",
+            ["Evelyn:Connectors:Microsoft:Credential:Type"] = "DefaultAzureCredential",
             ["Evelyn:Connectors:Microsoft:Filter:Resources:0"] = "Email",
             ["Evelyn:Connectors:Microsoft:Filter:InteractionMaxAge"] = "P1Y",
             ["Evelyn:Connectors:LinkedIn:UserId"] = "owner",
-            ["Evelyn:Connectors:LinkedIn:AccessToken"] = "token",
+            ["Evelyn:Connectors:LinkedIn:Credential:AccessToken"] = "token",
             ["Evelyn:Connectors:LinkedIn:Filter:InteractionMaxAge"] = "P6M",
             ["Evelyn:Pipeline:MaxConcurrentWorkers"] = "7",
         }).Build();
 
         var section = configuration.GetSection("Evelyn").Get<EvelynSection>()!;
         Assert.Equal(AgentProviderType.FoundryProject, section.Agents.Providers["Foundry"].Type);
-        Assert.Equal("AzureCliCredential", section.Agents.Providers["Foundry"].Credential.CredentialType);
+        Assert.Equal("AzureCliCredential", section.Agents.Providers["Foundry"].Credential.Type);
         Assert.Equal("tenant", section.Agents.Providers["Foundry"].Credential.TenantId);
         Assert.Equal("model", section.Agents.Types[AgentType.Interactive].Model);
         Assert.Equal([MicrosoftImportResource.Email], section.Connectors.Microsoft.Filter.Resources);
@@ -102,13 +102,13 @@ public sealed class ServiceCollectionExtensionsTests
                 {
                     ["Evelyn:Agents:Providers:interactive-provider:Type"] = nameof(AgentProviderType.Chat),
                     ["Evelyn:Agents:Providers:interactive-provider:BaseUrl"] = "https://interactive-provider.example",
-                    ["Evelyn:Agents:Providers:interactive-provider:ApiKey"] = "test-key-1",
+                    ["Evelyn:Agents:Providers:interactive-provider:Credential:ApiKey"] = "test-key-1",
                     ["Evelyn:Agents:Providers:pipeline-provider:Type"] = nameof(AgentProviderType.Responses),
                     ["Evelyn:Agents:Providers:pipeline-provider:BaseUrl"] = "https://pipeline-provider.example",
-                    ["Evelyn:Agents:Providers:pipeline-provider:ApiKey"] = "test-key-2",
+                    ["Evelyn:Agents:Providers:pipeline-provider:Credential:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
                     ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
-                    ["Evelyn:Agents:Providers:foundry-project-provider:Credential:CredentialType"] = nameof(DefaultAzureCredential),
+                    ["Evelyn:Agents:Providers:foundry-project-provider:Credential:Type"] = nameof(DefaultAzureCredential),
                     ["Evelyn:Agents:Types:Interactive:Provider"] = "interactive-provider",
                     ["Evelyn:Agents:Types:Interactive:Model"] = "gpt-4.1",
                     ["Evelyn:Agents:Types:Pipeline:Provider"] = "pipeline-provider",
@@ -225,7 +225,7 @@ public sealed class ServiceCollectionExtensionsTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = nameof(ClientSecretCredential),
+                    ["Evelyn:Connectors:Microsoft:Credential:Type"] = nameof(ClientSecretCredential),
                     ["Evelyn:Connectors:Microsoft:Credential:TenantId"] = "tenant-id",
                     ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "client-id",
                     ["Evelyn:Connectors:Microsoft:Credential:ClientSecret"] = "client-secret",
@@ -250,7 +250,7 @@ public sealed class ServiceCollectionExtensionsTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Evelyn:Connectors:Microsoft:UserId"] = "user@example.com",
-            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = credentialType,
+            ["Evelyn:Connectors:Microsoft:Credential:Type"] = credentialType,
             ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = "cfd41d5c-3902-4a98-8d74-f6a548a16270",
         }).Build();
         var services = new ServiceCollection();
@@ -272,7 +272,7 @@ public sealed class ServiceCollectionExtensionsTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Evelyn:Connectors:Microsoft:UserId"] = userId,
-            ["Evelyn:Connectors:Microsoft:Credential:CredentialType"] = nameof(InteractiveLoginCredential),
+            ["Evelyn:Connectors:Microsoft:Credential:Type"] = nameof(InteractiveLoginCredential),
             ["Evelyn:Connectors:Microsoft:Credential:ClientId"] = clientId,
         }).Build();
         var services = new ServiceCollection();
@@ -293,7 +293,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.PostConfigure<MicrosoftConnectorOptions>(options =>
         {
             options.UserId = "user@example.com";
-            options.Credential.CredentialType = nameof(InteractiveLoginCredential);
+            options.Credential.Type = nameof(InteractiveLoginCredential);
             options.Credential.ClientId = "cfd41d5c-3902-4a98-8d74-f6a548a16270";
             options.Credential.TenantId = "consumers";
         });

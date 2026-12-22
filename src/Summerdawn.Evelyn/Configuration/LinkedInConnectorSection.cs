@@ -1,4 +1,5 @@
 using Summerdawn.Evelyn.Clients;
+using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Configuration;
 
@@ -13,9 +14,9 @@ public sealed class LinkedInConnectorSection
     public string? UserId { get; set; }
 
     /// <summary>
-    /// Gets or sets the LinkedIn access token.
+    /// Gets or sets the LinkedIn credential.
     /// </summary>
-    public string? AccessToken { get; set; }
+    public CredentialDefinition Credential { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the optional filter settings for the connector.

@@ -54,7 +54,7 @@ public static class ServiceCollectionExtensions
         services.Configure<LinkedInConnectorOptions>(linkedInOptions =>
         {
             linkedInOptions.UserId = settings.Connectors.LinkedIn.UserId;
-            linkedInOptions.AccessToken = settings.Connectors.LinkedIn.AccessToken;
+            linkedInOptions.AccessToken = settings.Connectors.LinkedIn.Credential.AccessToken;
             linkedInOptions.Filter = settings.Connectors.LinkedIn.Filter;
         });
         services.Configure<MicrosoftConnectorOptions>(microsoftOptions =>
@@ -66,10 +66,10 @@ public static class ServiceCollectionExtensions
         services.Configure<PipelineOrchestratorOptions>(pipelineOptions =>
         {
             pipelineOptions.RunMicrosoft = !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.UserId)
-                && !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.Credential.CredentialType);
+                && !string.IsNullOrWhiteSpace(settings.Connectors.Microsoft.Credential.Type);
             pipelineOptions.MicrosoftFilter = settings.Connectors.Microsoft.Filter;
             pipelineOptions.RunLinkedIn = !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.UserId)
-                && !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.AccessToken);
+                && !string.IsNullOrWhiteSpace(settings.Connectors.LinkedIn.Credential.AccessToken);
             pipelineOptions.LinkedInFilter = settings.Connectors.LinkedIn.Filter;
         });
         services.Configure<AgentFactoryOptions>(agentOptions =>
@@ -86,7 +86,7 @@ public static class ServiceCollectionExtensions
         string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
         // --- Pull the remaining runtime settings from the bound Evelyn section. ---
-        string? linkedInAccessToken = settings.Connectors.LinkedIn.AccessToken;
+        var linkedInCredential = settings.Connectors.LinkedIn.Credential;
 
         // --- Register database access. ---
         services.AddDbContextFactory<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
@@ -132,8 +132,16 @@ public static class ServiceCollectionExtensions
             {
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
-            .AddHttpMessageHandler(() => new LinkedInDmaAuthenticationHandler(
-                linkedInAccessToken ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:AccessToken' configuration.")))
+            .AddHttpMessageHandler(() =>
+            {
+                if (linkedInCredential.Type is not null && !string.Equals(linkedInCredential.Type, "AccessTokenCredential", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Unsupported LinkedIn credential type '{linkedInCredential.Type}'.");
+                }
+
+                return new LinkedInDmaAuthenticationHandler(linkedInCredential.AccessToken
+                    ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:Credential:AccessToken' configuration."));
+            })
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
         // Apply the same backoff profile to Graph because large mailbox and calendar exports also hit transient throttles.
@@ -197,9 +205,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPublicClientApplication>(provider =>
         {
             var microsoft = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
-            if (!string.Equals(microsoft.Credential.CredentialType, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(microsoft.Credential.Type, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("Microsoft login and logout require CredentialType 'InteractiveLoginCredential'.");
+                throw new InvalidOperationException("Microsoft login and logout require credential type 'InteractiveLoginCredential'.");
             }
             if (string.IsNullOrWhiteSpace(microsoft.UserId) || !Guid.TryParse(microsoft.Credential.ClientId, out _))
             {
@@ -241,7 +249,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TokenCredential>(provider =>
         {
             var credential = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value.Credential;
-            return string.Equals(credential.CredentialType, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase)
+            return string.Equals(credential.Type, nameof(InteractiveLoginCredential), StringComparison.OrdinalIgnoreCase)
                 ? provider.GetRequiredService<InteractiveLoginCredential>()
                 : credential.CreateCredential();
         });

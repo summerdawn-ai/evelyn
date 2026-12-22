@@ -212,7 +212,7 @@ public sealed class AIAgentFactoryTests
         },
         Providers = new Dictionary<string, AgentProviderDefinition>
         {
-            ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", ApiKey = "test-key" },
+            ["test"] = new() { Type = AgentProviderType.Chat, BaseUrl = "https://model.invalid", Credential = new() { ApiKey = "test-key" } },
         },
         McpServers = new Dictionary<string, McpServerDefinition>
         {

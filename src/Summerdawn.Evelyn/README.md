@@ -153,19 +153,19 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "my-chat-provider": {
           "Type": "Chat",
           "BaseUrl": "https://openrouter.ai/api/v1",
-          "ApiKey": "example-key"
+          "Credential": { "ApiKey": "example-key" }
         },
         "my-provider": {
           "Type": "Responses",
           "BaseUrl": "https://myfoundryaccount.openai.azure.com/openai/v1/responses",
-          "ApiKey": "ghp_Abc123",
+          "Credential": { "ApiKey": "example-key" },
           "Tools": [ "web_search" ]
         },
         "my-foundry-project": {
           "Type": "FoundryProject",
           "BaseUrl": "https://myfoundryaccount.services.ai.azure.com/api/projects/default",
           "Credential": {
-            "CredentialType": "ClientSecretCredential",
+            "Type": "ClientSecretCredential",
             "TenantId": "mytenant.com",
             "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
             "ClientSecret": "Xy9~Abc123DefGhi456JklMno789Pqr"
@@ -196,7 +196,7 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
       "Microsoft": {
         "UserId": "alice@contoso.com",
         "Credential": {
-          "CredentialType": "ClientSecretCredential",
+          "Type": "ClientSecretCredential",
           "TenantId": "contoso.com",
           "ClientId": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
           "ClientSecret": "123~456"
@@ -204,14 +204,14 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
       },
       "LinkedIn": {
         "UserId": "alice@contoso.com",
-        "AccessToken": "ABC123"
+        "Credential": { "Type": "AccessTokenCredential", "AccessToken": "ABC123" }
       }
     },
     // The designated remote Evelyn used by `evelyn ask --remote`
     "Remote": {
       "Endpoint": "https://evelyn.example/api/a2a",
-      "Authentication": {
-        "Mode": "ApiKey",
+      "Credential": {
+        "Type": "ApiKeyCredential",
         "ApiKey": "remote-api-key"
       }
     }
@@ -255,11 +255,12 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |----|----|-----------|-------|
 |Type|`AgentProviderType` (required)|Endpoint protocol — `Chat` for OpenAI-compatible chat completions, `Responses` for OpenAI Responses, or `FoundryProject` for a Foundry project endpoint|`"Responses"`|
 |BaseUrl|`string` (required)|Provider root URL or full `/chat/completions` or `/responses` endpoint URL; for `FoundryProject`, the project URL ending in `/api/projects/<project>`|`"https://myfoundryaccount.openai.azure.com/openai/v1/responses"`|
-|ApiKey|`string` (required for `Chat` and `Responses`)|API key for chat and Responses providers. Omit it for `FoundryProject`.|`"ghp_Abc123Xyz789Def456Ghi012Jkl345Mno"`|
-|Credential|object (optional for `FoundryProject`)|Azure Identity credential configuration with a `CredentialType` and its options; defaults to `DefaultAzureCredential` when omitted. Do not configure it for `Chat` or `Responses` providers.|`{ "CredentialType": "DefaultAzureCredential" }`|
+|Credential|object|Defaults to `ApiKeyCredential` for `Chat` and `Responses`, or `DefaultAzureCredential` for `FoundryProject`.|`{ "ApiKey": "example-key" }`|
 |Tools|`string[]` (optional)|Provider-hosted tools available to agent types that allow them; empty by default. |`["web_search"]`|
 
-`Credential` supports the Azure Identity credential types handled by Evelyn, including `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
+For `Chat` and `Responses`, set `Credential:ApiKey` or use `"Credential": { "Type": "None" }` for an unauthenticated endpoint. Only `Responses` and `FoundryProject` support provider-hosted tools.
+
+`FoundryProject` supports `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Each credential is created solely from the values in the `Credential` subsection.
 
 Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
 
@@ -305,7 +306,7 @@ The settings in the `Connectors:Microsoft` section provide credentials for Micro
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |UserId|`string` (required)|Microsoft account user identifier|`"alice@contoso.com"`|
-|Credential|object (optional)|Custom credential settings for non-default authentication scenarios|`{ "TenantId": "contoso.com" }`|
+|Credential|object (optional)|Defaults to `InteractiveLoginCredential` with the embedded server settings|`{ "TenantId": "contoso.com" }`|
 
 If signing in to a specific tenant or personal Microsoft account fails, set `TenantId` to the tenant id or `consumers` for personal accounts.
 
@@ -316,7 +317,8 @@ The settings in the `Connectors:LinkedIn` section provide credentials for Linked
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |UserId|`string` (required)|LinkedIn user identifier|`"alice@contoso.com"`|
-|AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
+|Credential:Type|`string`|Defaults to `AccessTokenCredential`|`"AccessTokenCredential"`|
+|Credential:AccessToken|`string` (required)|LinkedIn access token|`"AQVxAbcDefGhiJklMnoPqrStuVwxYz12"`|
 
 #### Remote
 
@@ -325,5 +327,5 @@ The `Remote` section defines the designated remote Evelyn used when a client suc
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |Endpoint|`string` (required for remote use)|Exact HTTP or HTTPS A2A endpoint, without `/message:send`|`"https://evelyn.example/api/a2a"`|
-|Authentication:Mode|`AuthenticationMode`|HTTP endpoint authentication mode: `None` or `ApiKey`|`"ApiKey"`|
-|Authentication:ApiKey|`string` (required when `Mode` is `ApiKey`)|API key sent in the `X-Api-Key` request header|`"remote-api-key"`|
+|Credential:Type|`string`|`ApiKeyCredential` (default) or `None` for an anonymous endpoint|`"ApiKeyCredential"`|
+|Credential:ApiKey|`string` (required for `ApiKeyCredential`)|API key sent in the `X-Api-Key` request header|`"remote-api-key"`|

@@ -1,7 +1,6 @@
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Federation;
-using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Clients;
 
@@ -16,12 +15,7 @@ public sealed class A2AClient(HttpClient httpClient, IOptions<A2AClientOptions> 
     public Task<A2AAskResult> AskAsync(string question, string? conversationId, CancellationToken cancellationToken)
     {
         string endpointUrl = RequireConfiguredEndpoint(options.Value.Endpoint);
-        string? apiKey = options.Value.Authentication.Mode switch
-        {
-            AuthenticationMode.None => null,
-            AuthenticationMode.ApiKey => RequireApiKey(options.Value.Authentication.ApiKey),
-            _ => throw new InvalidOperationException($"Unsupported Evelyn remote authentication mode '{options.Value.Authentication.Mode}'."),
-        };
+        string? apiKey = options.Value.Credential.GetApiKey();
 
         return AskAsync(endpointUrl, apiKey, question, conversationId, cancellationToken);
     }
@@ -98,10 +92,6 @@ public sealed class A2AClient(HttpClient httpClient, IOptions<A2AClientOptions> 
 
         return endpoint.AbsoluteUri.TrimEnd('/');
     }
-
-    private static string RequireApiKey(string? apiKey) => !string.IsNullOrWhiteSpace(apiKey)
-        ? apiKey
-        : throw new InvalidOperationException("Evelyn:Remote:Authentication:ApiKey must be configured when remote authentication mode is ApiKey.");
 
     private static A2AAskResult ParseAskResponse(JsonElement root)
     {

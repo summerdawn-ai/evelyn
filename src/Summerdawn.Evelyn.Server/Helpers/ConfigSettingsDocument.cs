@@ -4,9 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Configuration;
-using Summerdawn.Evelyn.Security;
 
 namespace Summerdawn.Evelyn.Server;
 
@@ -173,17 +171,9 @@ internal sealed class ConfigSettingsDocument(JsonObject root)
         resolver.Modifiers.Add(type =>
         {
             // Runtime initializers are fallbacks, not persisted overrides. Preserve omission when reading a subsection.
-            if (type.Type == typeof(AzureCredentialDefinition))
-            {
-                type.OnDeserializing = value => ((AzureCredentialDefinition)value).CredentialType = null!;
-            }
-            else if (type.Type == typeof(MicrosoftConnectorSection))
+            if (type.Type == typeof(MicrosoftConnectorSection))
             {
                 type.OnDeserializing = value => ((MicrosoftConnectorSection)value).Credential = null!;
-            }
-            else if (type.Type == typeof(AgentProviderDefinition))
-            {
-                type.OnDeserializing = value => ((AgentProviderDefinition)value).Credential = null!;
             }
 
             foreach (var property in type.Properties)

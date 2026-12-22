@@ -14,7 +14,7 @@ public sealed class AskCommandHandlerTests
     [Fact]
     public async Task RunAsync_Remote_LogsAnswerAndConversationId()
     {
-        var options = Options.Create(new A2AClientOptions { Endpoint = "https://remote.example/api/a2a" });
+        var options = Options.Create(new A2AClientOptions { Endpoint = "https://remote.example/api/a2a", Credential = new() { Type = "None" } });
         using var services = new ServiceCollection()
             .AddSingleton<IOptions<A2AClientOptions>>(options)
             .AddSingleton(new A2AClient(new HttpClient(new A2AResponseHandler()), options))

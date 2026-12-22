@@ -92,10 +92,6 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
             ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
-            if (provider.Type is not AgentProviderType.FoundryProject)
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(provider.ApiKey);
-            }
 
             // Resolve a client for each provider with the retry policy that was defined during dependency injection.
             var httpClient = httpClientFactory.CreateClient($"agents-{providerKey}");
@@ -159,18 +155,33 @@ internal sealed class AgentProviderRegistry(IDictionary<string, AgentProviderDef
     /// <summary>
     /// Creates the OpenAI-compatible client for a chat or Responses provider.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory) =>
-        new(new ApiKeyCredential(provider.ApiKey),
-            new OpenAIClientOptions
-            {
-                Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
-                ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
+    private static OpenAIClient CreateOpenAIClient(AgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    {
+        var options = new OpenAIClientOptions
+        {
+            Endpoint = NormalizeEndpoint(provider.BaseUrl, provider.Type),
+            ClientLoggingOptions = new() { LoggerFactory = loggerFactory },
 
-                // The factory's HTTP resilience handler owns retries and request timeouts.
-                Transport = new HttpClientPipelineTransport(httpClient),
-                RetryPolicy = new ClientRetryPolicy(0),
-                NetworkTimeout = Timeout.InfiniteTimeSpan,
-            });
+            // The factory's HTTP resilience handler owns retries and request timeouts.
+            Transport = new HttpClientPipelineTransport(httpClient),
+            RetryPolicy = new ClientRetryPolicy(0),
+            NetworkTimeout = Timeout.InfiniteTimeSpan,
+        };
+
+        return provider.Credential.GetApiKey() is { } key
+            ? new OpenAIClient(new ApiKeyCredential(key), options)
+            : new OpenAIClient(new AnonymousPolicy(), options);
+    }
+
+    // The SDK requires an authentication policy even when the endpoint accepts anonymous requests.
+    private sealed class AnonymousPolicy : AuthenticationPolicy
+    {
+        public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index) =>
+            ProcessNext(message, pipeline, index);
+
+        public override ValueTask ProcessAsync(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int index) =>
+            ProcessNextAsync(message, pipeline, index);
+    }
 
     #endregion
 
