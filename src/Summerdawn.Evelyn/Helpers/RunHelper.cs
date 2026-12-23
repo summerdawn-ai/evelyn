@@ -13,7 +13,7 @@ namespace Summerdawn.Evelyn;
 internal static class RunHelper
 {
     /// <summary>
-    /// Identifies the source table shared by Microsoft import and conversion.
+    /// Identifies the source table shared by Microsoft import, conversion and cleanup.
     /// </summary>
     public static string GetSourceType(MicrosoftResource resource) => resource switch
     {
@@ -24,7 +24,7 @@ internal static class RunHelper
     };
 
     /// <summary>
-    /// Identifies the source table shared by LinkedIn import and conversion.
+    /// Identifies the source table shared by LinkedIn import, conversion and cleanup.
     /// </summary>
     public static string GetSourceType(LinkedInResource resource) => resource switch
     {

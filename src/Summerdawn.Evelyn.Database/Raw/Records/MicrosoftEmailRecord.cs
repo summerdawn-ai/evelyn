@@ -19,6 +19,15 @@ namespace Summerdawn.Evelyn.Database.Raw;
 public sealed record MicrosoftEmailRecord(string MessageId, string? ConversationId, string? Subject, string? BodyPreview, string? FromName, string? FromAddress, string? SenderName, string? SenderAddress, DateTime? SentAtUtc, DateTime? ReceivedAtUtc, string? ChangeKey, DateTime? CreatedAtUtc, IReadOnlyList<MicrosoftEmailRecord.Participant> Participants)
 {
     /// <summary>
+    /// Gets the timestamp used to split, reload, and protect the message's conversation window.
+    /// </summary>
+    public DateTime? GetCanonicalTimestampUtc() => GetCanonicalTimestampUtc(ReceivedAtUtc, SentAtUtc, CreatedAtUtc);
+
+    // Graph can supply a placeholder receive date. Fall back to the sent or creation time in that case.
+    internal static DateTime? GetCanonicalTimestampUtc(DateTime? received, DateTime? sent, DateTime? created) =>
+        received >= DateTime.UnixEpoch ? received : sent ?? created;
+
+    /// <summary>
     /// Represents one participant entry embedded in an email message row.
     /// </summary>
     /// <param name="Role">The participant role, such as To, Cc, or Bcc.</param>

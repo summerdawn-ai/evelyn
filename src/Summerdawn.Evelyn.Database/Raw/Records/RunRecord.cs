@@ -11,7 +11,7 @@ namespace Summerdawn.Evelyn.Database.Raw;
 /// <param name="Operation">The pipeline operation.</param>
 /// <param name="Type">The source table name.</param>
 /// <param name="State">The run state.</param>
-/// <param name="DetailsJson">The provider-specific import checkpoint.</param>
+/// <param name="DetailsJson">The provider-specific import checkpoint or cleanup counts.</param>
 /// <param name="LastErrorResponseJson">The serialized last error response, when present.</param>
 /// <param name="CreatedAtUtc">The UTC timestamp when the run started.</param>
 /// <param name="UpdatedAtUtc">The UTC timestamp when the run was last updated.</param>

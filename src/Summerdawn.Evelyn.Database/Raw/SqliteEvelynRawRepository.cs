@@ -446,7 +446,7 @@ public class SqliteEvelynRawRepository(string databasePath) : SqliteRepository(d
 
     private static DateTime GetUtcTimestamp(SqliteDataReader reader, int ordinal) => NormalizeToUtc(DateTime.Parse(reader.GetString(ordinal)));
 
-    private static DateTime? GetUtcTimestampOrNull(SqliteDataReader reader, int ordinal)
+    internal static DateTime? GetUtcTimestampOrNull(SqliteDataReader reader, int ordinal)
     {
         string? value = GetStringOrNull(reader, ordinal);
         if (value is null || !DateTime.TryParse(value, out var parsed))

@@ -20,12 +20,12 @@ internal abstract class PipelineCommandBase : ServerCommandBase
     /// </summary>
     [CliOption(Required = false, Description = "Interval to wait between each cycle", Group = "PipelineSchedule",
         ValidationPattern = @"(?i)^PT[1-9][0-9]*[SMH]$", ValidationMessage = "Use PT<n>S, PT<n>M, or PT<n>H.")]
-    public string Interval { get; set; } = IntervalParser.DefaultValue;
+    public string? Interval { get; set; }
 
     /// <summary>
     /// Gets the requested repeat interval, or null when one cycle was requested.
     /// </summary>
-    protected TimeSpan? GetRepeatInterval() => Once ? null : IntervalParser.Parse(Interval ?? IntervalParser.DefaultValue);
+    internal virtual TimeSpan? GetRepeatInterval() => Once ? null : IntervalParser.Parse(Interval ?? IntervalParser.DefaultValue);
 
     /// <summary>
     /// Runs a pipeline operation using the configured services and cancellation token.
