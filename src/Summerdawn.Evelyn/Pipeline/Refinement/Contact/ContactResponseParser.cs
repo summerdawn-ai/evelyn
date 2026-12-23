@@ -205,11 +205,8 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability)
-            {
-                Evidence = NormalizeNull(ReadOptionalString(attributeElement, "evidence")),
-                Confidence = ReadConfidence(attributeElement),
-            });
+            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability,
+                NormalizeNull(ReadOptionalString(attributeElement, "evidence")), ReadConfidence(attributeElement)));
         }
 
         return attributes;
@@ -271,11 +268,8 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            notes.Add(new ContactEnrichmentNote(type, text)
-            {
-                Evidence = NormalizeNull(ReadOptionalString(noteElement, "evidence")),
-                Confidence = ReadConfidence(noteElement),
-            });
+            notes.Add(new ContactEnrichmentNote(type, text,
+                NormalizeNull(ReadOptionalString(noteElement, "evidence")), ReadConfidence(noteElement)));
         }
 
         return notes;
