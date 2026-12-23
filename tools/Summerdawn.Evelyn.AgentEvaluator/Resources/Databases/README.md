@@ -9,6 +9,7 @@ To rebuild a set, create empty databases with Evelyn's embedded App, Raw and Der
 | [Focused](Focused/) | 12 contacts and 15 interactions with ambiguous names and misleading matches | [Seven assistant questions](../Scenarios/assistant-focused.json) |
 | [Network](Network/) | 27 contacts, 40 interactions and three profile snapshots | [Contacts](../Scenarios/contact-questions.json), [interactions](../Scenarios/interaction-questions.json) and [federation](../Scenarios/federation.json) |
 | [Pipeline](Pipeline/) | 31 contacts, 51 interactions and linked Microsoft and LinkedIn records | All nine refinement agents, including [contact enrichment](../Scenarios/contact-enrichment.json) and [privacy](../Scenarios/privacy-filter.json) |
+| [ContactFacts](ContactFacts/) | Seven contacts with conflicting, missing or overlapping evidence and 17 interactions | [Contact enrichment](../Scenarios/contact-enrichment-facts.json) and [contact rollup](../Scenarios/contact-rollup-facts.json) |
 | [Identities](Identities/) | Ambiguous names, introductions and notification senders | [Deduplication](../Scenarios/contact-deduplication-identities.json) |
 | [Initials](Initials/) | A Microsoft contact whose given name is an initial | [Name uncertainty](../Scenarios/contact-enrichment-initials.json) |
 | [Profiles](Profiles/) | A missing public profile and a profile belonging to someone else | [Profile evidence](../Scenarios/contact-enrichment-profiles.json) |
