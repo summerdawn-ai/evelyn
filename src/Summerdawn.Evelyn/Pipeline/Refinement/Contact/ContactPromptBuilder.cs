@@ -31,9 +31,10 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         builder.AppendSection("Source-Backed Identities");
         AppendIdentities(builder, contact.Identities);
 
-        AppendSupportingAttributes(builder, contact, DataSourceKind.ContactEnrichment);
+        builder.AppendSection("Attributes from Other Sources (Read-Only)");
+        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactEnrichment));
 
-        builder.AppendSection("Notes from Other Sources");
+        builder.AppendSection("Current Notes");
         AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Microsoft Contact");
@@ -118,13 +119,11 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     }
 
     /// <summary>
-    /// Appends read-only attributes and their evidence for resolving conflicting claims.
+    /// Appends attributes from other sources so the agent can avoid duplicating them.
     /// </summary>
-    private static void AppendSupportingAttributes(StringBuilder builder, ContactEntity contact, DataSourceKind source)
+    private static void AppendAttributes(StringBuilder builder, IEnumerable<ContactAttributeEntity> attributes)
     {
-        builder.AppendSection("Attributes from Other Sources");
-        var ordered = contact.Attributes
-            .Where(attribute => attribute.SourceKind != source)
+        var ordered = attributes
             .OrderBy(attribute => attribute.SourceKind)
             .ThenBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
@@ -163,7 +162,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         foreach (var note in ordered)
         {
+            // Dates help the agent weigh conflicting notes about facts that can change over time.
             builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
+            builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
             builder.AppendIfPresent("  Evidence", NormalizeMultiline(note.SourceEvidence));
             builder.AppendIfPresent("  Confidence", note.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
@@ -345,7 +346,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     private const int MaxInteractionBytes = 1024 * 1024;
 
     /// <summary>
-    /// Builds the rollup prompt from the identity timeline, other sources’ attributes, visible interactions and saved rollup.
+    /// Builds the rollup prompt from the identity timeline, visible interactions and saved relationship history.
     /// </summary>
     /// <remarks>
     /// Attribute counts cover only the selected interactions. The final JSON contains the complete saved rollup.
@@ -365,7 +366,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         builder.AppendSection("Identity Timeline");
         AppendIdentityTimeline(builder, contact.Identities);
 
-        AppendSupportingAttributes(builder, contact, DataSourceKind.ContactRollup);
+        builder.AppendSection("Attributes from Other Sources (Read-Only)");
+        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactRollup));
+
         AppendInteractionHistory(builder, context, options.Value.FullRollupIntervalDays);
 
         builder.AppendSection("Saved Contact Rollup");
