@@ -282,13 +282,13 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `Id` | `TEXT` | Yes | Run identifier (primary key) |
 | `Operation` | `TEXT` | Yes | `Import` or `Cleanup` in `raw.db`; `Convert` or `Refine` in `derived.db` |
 | `Type` | `TEXT` | Yes | PascalCase source table name for import, conversion, and cleanup (e.g. `MicrosoftEmail`), or refinement processor name (e.g. `ContactDeduplication`) |
-| `State` | `TEXT` | Yes | `Running`, `Completed`, or `Faulted` for imports; `Completed`, `Faulted`, or `Canceled` for conversion, refinement, and cleanup; `Partial` for refinement with item errors |
+| `State` | `TEXT` | Yes | `Running`, `Completed`, `Interrupted`, or `Faulted` for imports; `Completed`, `Faulted`, or `Canceled` for conversion, refinement, and cleanup; `Partial` for refinement with item errors |
 | `DetailsJson` | `TEXT` | Yes | Provider-specific import checkpoint or stage summary with counts |
 | `LastErrorResponseJson` | `TEXT` | No | Failure details; conversion, refinement, and cleanup record only the exception type |
 | `CreatedAtUtc` | `TEXT` | Yes | When the run started |
 | `UpdatedAtUtc` | `TEXT` | Yes | When the checkpoint or outcome was last written |
 
-A successful conversion covers a completed import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
+A successful conversion covers a completed or interrupted import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
 
 #### Run Pruning
 

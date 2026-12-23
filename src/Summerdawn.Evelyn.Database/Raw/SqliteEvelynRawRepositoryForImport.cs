@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -19,24 +20,26 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
     /// <inheritdoc />
     public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default)
     {
-        // Persist the initial run state before any page import starts so resume logic always has a durable row to read.
+        // Take the SQLite writer before timestamping the handoff. A running worker may still be downloading a page.
+        await using var command = CreateCommand();
+        using var transaction = command.Transaction is null ? command.Connection!.BeginTransaction(deferred: false) : null;
+        command.Transaction ??= transaction;
         var now = DateTime.UtcNow;
         var run = new RunRecord(Guid.NewGuid(), "Import", type, "Running", detailsJson, null, now, now);
 
-        await using var command = CreateCommand(
-            """
-            INSERT INTO Run (Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc)
-            VALUES ($id, $operation, $type, $state, $details_json, $last_error_response_json, $created_at_utc, $updated_at_utc)
-            """,
-            ("$id", run.Id.ToString("D", CultureInfo.InvariantCulture)),
-            ("$operation", run.Operation),
-            ("$type", run.Type),
-            ("$state", run.State),
-            ("$details_json", run.DetailsJson),
-            ("$last_error_response_json", DBNull.Value),
-            ("$created_at_utc", run.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture)),
-            ("$updated_at_utc", run.UpdatedAtUtc.ToString("O", CultureInfo.InvariantCulture)));
+        command.CommandText = """
+            UPDATE Run SET State = 'Interrupted', UpdatedAtUtc = $now
+            WHERE Operation = 'Import' AND Type = $type AND State = 'Running';
+
+            INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($id, 'Import', $type, 'Running', $details, $now, $now);
+            """;
+        command.Parameters.AddWithValue("$id", run.Id.ToString("D"));
+        command.Parameters.AddWithValue("$type", type);
+        command.Parameters.AddWithValue("$details", detailsJson);
+        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken);
+        transaction?.Commit();
 
         return run;
     }
@@ -102,14 +105,17 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 DetailsJson = $details_json,
                 LastErrorResponseJson = $last_error_response_json,
                 UpdatedAtUtc = $updated_at_utc
-            WHERE Operation = 'Import' AND Id = $id
+            WHERE Operation = 'Import' AND Id = $id AND State <> 'Interrupted'
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)),
             ("$state", state),
             ("$details_json", detailsJson),
             ("$last_error_response_json", lastErrorResponseJson),
             ("$updated_at_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)));
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
+        {
+            throw new DBConcurrencyException($"Import run {runId} was interrupted or no longer exists.");
+        }
     }
 
     /// <inheritdoc />

@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.Json;
 
@@ -176,9 +177,9 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                         await rawRepository.CommitTransactionAsync(cancellationToken);
                         details = checkpointDetails;
                     }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    catch (Exception ex) when (ex is DBConcurrencyException || ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
                     {
-                        // Roll back the uncommitted page before propagating shutdown.
+                        // A replaced worker must roll back its page without faulting the interrupted run.
                         await rawRepository.RollbackTransactionAsync(CancellationToken.None);
                         throw;
                     }
@@ -218,7 +219,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
             // Preserve the last committed checkpoint on requested shutdown.
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not DBConcurrencyException)
         {
             // Preserve the last successful checkpoint when page processing fails outside the transactional write handler.
             int pageNumber = details.LastCompletedPageNumber + 1;

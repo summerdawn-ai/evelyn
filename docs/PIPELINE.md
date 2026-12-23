@@ -52,7 +52,9 @@ Every import worker exposes distinct full, incremental, and resume operations:
 
 ### Run State
 
-A fresh import creates a `Run` row in `raw.db` with `Operation = 'Import'` and `State = 'Running'`. Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, resume starts from the last committed checkpoint on that same row, so it cannot skip uncommitted data. The run ends as `Completed` or `Faulted`, with optional `LastErrorResponseJson` for fault diagnosis. Resume and incremental lookups consider only imports for the requested source table.
+A fresh import atomically marks all `Running` imports for the same source table as `Interrupted` and creates a new `Running` import in `raw.db`. An interrupted worker cannot commit another page or change its run state.
+
+Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, the run becomes `Faulted` with optional `LastErrorResponseJson` for diagnosis. Resume starts from the last committed checkpoint on that same row, so it cannot skip uncommitted data. Resume and incremental lookups consider only imports for the requested source table.
 
 ### Raw Table Upserts
 
@@ -298,7 +300,7 @@ After all selected resources succeed, database maintenance runs and compacts the
 
 - **Service:** `CleanupService`
 - **Scope:** `MicrosoftEmail`, `MicrosoftEvent`, `MicrosoftContact`, `LinkedInMessage`, and `LinkedInConnection` independently, including disabled connectors unless restricted by `--connector Microsoft` or `--connector LinkedIn`
-- **Criteria / Eligibility:** the referenced import must have completed strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and incomplete imports protect their own rows; failed conversions never advance the cutoff
+- **Criteria / Eligibility:** the referenced import must have completed or been interrupted strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and `Running` or `Faulted` imports protect their own rows; failed conversions never advance the cutoff
 - **Loaded Context:** raw keys, run references and message timestamps; read-only derived history, pending interaction references and conversation windows, contact identities and enrichment state
 - **Work:** retain events and messages in unfinished interactions, including both endpoints of each conversation window; an unconverted reply does not protect older messages in the same thread; retain source profiles for unresolved identities and contacts awaiting enrichment; delete other covered rows, including those conversion deliberately discarded
 - **Output:** one terminal `Cleanup` entry per attempted resource, including passes that delete nothing; successful runs record the number of source records observed, actual deletions, retained records and whether cleanup was forced

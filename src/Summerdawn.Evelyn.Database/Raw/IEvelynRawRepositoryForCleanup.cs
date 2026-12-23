@@ -36,9 +36,9 @@ public interface IEvelynRawRepositoryForCleanup
     /// Reads one resource's keys and original import references without loading source payloads.
     /// </summary>
     /// <param name="resource">The raw source table to inspect.</param>
-    /// <param name="includeMetadata">Whether to include import completion and message metadata for normal eligibility checks.</param>
+    /// <param name="includeMetadata">Whether to include metadata for cleanup eligibility checks.</param>
     /// <param name="cancellationToken">Cancels enumeration.</param>
-    /// <returns>One projection per raw record, including records with no matching completed import.</returns>
+    /// <returns>One projection per raw record, even when the import end time is unavailable.</returns>
     public IAsyncEnumerable<CleanupCandidateProjection> LoadCleanupCandidatesAsync(string resource, bool includeMetadata, CancellationToken cancellationToken = default);
 
     /// <summary>

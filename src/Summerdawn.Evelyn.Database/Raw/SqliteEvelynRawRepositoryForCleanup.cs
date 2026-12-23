@@ -34,14 +34,14 @@ public sealed class SqliteEvelynRawRepositoryForCleanup(string databasePath) : S
                 SELECT p.{key}, p.RunReference, r.UpdatedAtUtc{messageColumns}
                 FROM {resource} p
                 LEFT JOIN Run r ON r.Id = substr(p.RunReference, 7) AND substr(p.RunReference, 1, 6) = 'RunId='
-                    AND r.Operation = 'Import' AND r.Type = '{resource}' AND r.State = 'Completed'
+                    AND r.Operation = 'Import' AND r.Type = '{resource}' AND r.State IN ('Completed', 'Interrupted')
                 """
             : $"SELECT {key}, RunReference FROM {resource}";
         await using var command = CreateCommand(sql);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            DateTime? completed = null;
+            DateTime? ended = null;
             string? conversationId = null;
             DateTime? timestamp = null;
             if (includeMetadata)
@@ -50,7 +50,7 @@ public sealed class SqliteEvelynRawRepositoryForCleanup(string databasePath) : S
                 if (!reader.IsDBNull(2) && DateTime.TryParse(reader.GetString(2), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var instant))
                 {
-                    completed = instant;
+                    ended = instant;
                 }
 
                 if (resource is "MicrosoftEmail" or "LinkedInMessage")
@@ -66,7 +66,7 @@ public sealed class SqliteEvelynRawRepositoryForCleanup(string databasePath) : S
                 }
             }
 
-            yield return new CleanupCandidateProjection(resource, reader.GetValue(0), reader.GetString(1), completed, conversationId, timestamp);
+            yield return new CleanupCandidateProjection(resource, reader.GetValue(0), reader.GetString(1), ended, conversationId, timestamp);
         }
     }
 
