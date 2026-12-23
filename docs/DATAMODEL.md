@@ -288,7 +288,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `CreatedAtUtc` | `TEXT` | Yes | When the run started |
 | `UpdatedAtUtc` | `TEXT` | Yes | When the checkpoint or outcome was last written |
 
-A successful conversion covers a completed or interrupted import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
+A successful conversion covers a completed, interrupted, or faulted import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
 
 #### Run Pruning
 
@@ -296,7 +296,7 @@ For each combination of `Operation` and `Type`, Evelyn keeps every run updated i
 
 Evelyn also keeps:
 
-- Every run in the `Running` state, plus all `Faulted` imports so they can resume.
+- Every run in the `Running` state. Each Microsoft attempt stores its own checkpoint in `DetailsJson`; `ResumedFromRunId` is diagnostic only.
 - Any import still referenced by `RunReference` in one of the five raw payload tables.
 - The most recently completed import for each source, which supplies the incremental baseline even if another import started later.
 - The most recently started successful conversion for each source. Later failures do not supersede it. Refinement has no equivalent exception.

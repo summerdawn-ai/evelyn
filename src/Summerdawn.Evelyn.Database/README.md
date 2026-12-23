@@ -40,7 +40,7 @@ Summerdawn.Evelyn.Database/
 
 Raw import storage and conversion-time lookup fit a lightweight record/repository boundary better than an EF Core entity graph. The repositories have different transaction requirements:
 
-- `IEvelynRawRepositoryForImport` / `SqliteEvelynRawRepositoryForImport` owns import runs and transactional page writes. It commits the raw payloads and their `Run` checkpoint together so resume starts from the last committed page.
+- `IEvelynRawRepositoryForImport` / `SqliteEvelynRawRepositoryForImport` owns import runs and transactional page writes. It commits the raw payloads and their `Run` checkpoint together so Microsoft can continue after the last committed page. LinkedIn uses only completed scans for its baseline.
 - `IEvelynRawRepository` / `SqliteEvelynRawRepository` provides targeted lookups for conversion and enrichment, plus per-source loaders: `LoadContactsAsync`, `LoadLinkedInConnectionsAsync`, `LoadEmailMessagesAsync`, `LoadLinkedInMessagesAsync`, and `LoadCalendarEventsAsync`.
 - `IEvelynRawRepositoryForCleanup` / `SqliteEvelynRawRepositoryForCleanup` streams candidate metadata and provides guarded deletes, run history writes and file maintenance.
 

@@ -31,6 +31,12 @@ public interface IEvelynRawRepositoryForImport
     public Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Creates an import with a checkpoint prepared from the last attempt and latest completed import in the same write transaction.
+    /// </summary>
+    public Task<(RunRecord Run, int InterruptedCount)> StartRunAsync(string type, Func<RunRecord?, RunRecord?, string> prepare,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Loads an import run by identifier.
     /// </summary>
     public Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default);
@@ -41,7 +47,7 @@ public interface IEvelynRawRepositoryForImport
     public Task<RunRecord?> LoadLatestRunAsync(string type, IReadOnlyList<string> states, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates an import run's state and checkpoint.
+    /// Updates a running import's state and checkpoint, rejecting changes to terminal runs.
     /// </summary>
     public Task UpdateRunAsync(Guid runId, string state, string detailsJson, string? lastErrorResponseJson,
         CancellationToken cancellationToken = default);

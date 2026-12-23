@@ -397,18 +397,6 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Imports one LinkedIn resource in resume mode into the Evelyn database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<ImportService>();
-        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
-            GetOptionalGuidArgument(arguments, 1), cancellationToken);
-    }
-
-    /// <summary>
     /// Imports one LinkedIn resource incrementally into the Evelyn database.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
@@ -442,18 +430,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         var service = services.GetRequiredService<ImportService>();
         return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
             GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
-    }
-
-    /// <summary>
-    /// Imports one Microsoft resource in resume mode into the Evelyn database.
-    /// </summary>
-    /// <param name="arguments">Raw command arguments.</param>
-    /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public Task ImportMicrosoftResumeAsync(string[] arguments, CancellationToken cancellationToken)
-    {
-        var service = services.GetRequiredService<ImportService>();
-        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
-            GetOptionalGuidArgument(arguments, 1), cancellationToken);
     }
 
     /// <summary>
@@ -540,16 +516,6 @@ internal sealed class CommandHandler(IServiceProvider services)
         }
 
         return arguments[index];
-    }
-
-    private static Guid? GetOptionalGuidArgument(string[] arguments, int index)
-    {
-        if (arguments.Length <= index || arguments[index].Equals("null", StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return Guid.Parse(arguments[index]);
     }
 
     private static T ConvertArgument<T>(string value)

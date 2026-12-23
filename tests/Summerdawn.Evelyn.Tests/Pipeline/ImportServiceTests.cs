@@ -69,30 +69,37 @@ public sealed class ImportServiceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ImportMicrosoftFullAsync_ReplacedDuringDownload_RejectsStalePageAndRollsBackWrites(bool empty)
+    [InlineData("MicrosoftContact", false)]
+    [InlineData("MicrosoftContact", true)]
+    [InlineData("LinkedInConnection", false)]
+    [InlineData("LinkedInConnection", true)]
+    public async Task ImportFullAsync_ReplacedDuringDownload_RejectsStalePageAndRollsBackWrites(string resource, bool empty)
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         await using var other = new SqliteEvelynRawRepositoryForImport(Path.Combine(fixture.DirectoryPath, "raw.db"));
-        var handler = new ReplacingHandler(other, empty);
-        var service = CreateService(() => CreateMicrosoftWorker(fixture.ImportRepository, handler, out _), () => throw new NotSupportedException());
+        var handler = new ReplacingHandler(other, resource, empty);
+        var service = CreateService(() => CreateMicrosoftWorker(fixture.ImportRepository, handler, out _),
+            () => CreateLinkedInWorker(fixture.ImportRepository, handler));
 
-        var conflict = await Assert.ThrowsAsync<DBConcurrencyException>(() => service.ImportMicrosoftFullAsync(MicrosoftResource.Contacts));
+        var conflict = await Assert.ThrowsAsync<DBConcurrencyException>(() => resource == "MicrosoftContact"
+            ? service.ImportMicrosoftFullAsync(MicrosoftResource.Contacts)
+            : service.ImportLinkedInFullAsync(LinkedInResource.Connections));
 
-        var interrupted = await other.LoadLatestRunAsync("MicrosoftContact", ["Interrupted"]);
+        var interrupted = await other.LoadLatestRunAsync(resource, ["Interrupted"]);
         Assert.NotNull(interrupted);
         Assert.Contains(interrupted.Id.ToString(), conflict.Message);
         Assert.Null(interrupted.LastErrorResponseJson);
-        Assert.Equal(0, await fixture.Repository.CountAsync("MicrosoftContact"));
+        Assert.Equal(0, await fixture.Repository.CountAsync(resource));
     }
 
-    private sealed class ReplacingHandler(SqliteEvelynRawRepositoryForImport repository, bool empty) : HttpMessageHandler
+    private sealed class ReplacingHandler(SqliteEvelynRawRepositoryForImport repository, string resource, bool empty) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            await repository.CreateRunAsync("MicrosoftContact", "{}", cancellationToken);
-            string page = empty ? """{"value":[]}""" : ImportWorkerFixture.CreateMicrosoftContactsPage("stale");
+            await repository.CreateRunAsync(resource, "{}", cancellationToken);
+            string page = resource == "MicrosoftContact"
+                ? empty ? """{"value":[]}""" : ImportWorkerFixture.CreateMicrosoftContactsPage("stale")
+                : empty ? """{"elements":[]}""" : ImportWorkerFixture.CreateLinkedInConnectionsPage("https://www.linkedin.com/in/stale");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(page) };
         }
     }

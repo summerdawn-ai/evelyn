@@ -18,36 +18,61 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
     private static readonly Regex CollapseWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     /// <inheritdoc />
-    public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default)
+    public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default) =>
+        (await StartRunAsync(type, (_, _) => detailsJson, cancellationToken)).Run;
+
+    /// <inheritdoc />
+    public async Task<(RunRecord Run, int InterruptedCount)> StartRunAsync(string type, Func<RunRecord?, RunRecord?, string> prepare,
+        CancellationToken cancellationToken = default)
     {
         // Take the SQLite writer before timestamping the handoff. A running worker may still be downloading a page.
         await using var command = CreateCommand();
         using var transaction = command.Transaction is null ? command.Connection!.BeginTransaction(deferred: false) : null;
         command.Transaction ??= transaction;
+        command.Parameters.AddWithValue("$type", type);
+
+        // Only the last attempt can be continued. Interrupting an older run also updates its timestamp.
+        command.CommandText = """
+            SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            FROM Run WHERE Operation = 'Import' AND Type = $type ORDER BY rowid DESC LIMIT 1;
+            SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
+            FROM Run WHERE Operation = 'Import' AND Type = $type AND State = 'Completed'
+            ORDER BY UpdatedAtUtc DESC, rowid DESC LIMIT 1;
+            """;
+        string detailsJson;
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            var last = await reader.ReadAsync(cancellationToken) ? RunRecord.Read(reader) : null;
+            await reader.NextResultAsync(cancellationToken);
+            var completed = await reader.ReadAsync(cancellationToken) ? RunRecord.Read(reader) : null;
+            detailsJson = prepare(last, completed);
+        }
+
         var now = DateTime.UtcNow;
         var run = new RunRecord(Guid.NewGuid(), "Import", type, "Running", detailsJson, null, now, now);
 
         command.CommandText = """
             UPDATE Run SET State = 'Interrupted', UpdatedAtUtc = $now
             WHERE Operation = 'Import' AND Type = $type AND State = 'Running';
+            """;
+        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
+        int interruptedCount = await command.ExecuteNonQueryAsync(cancellationToken);
 
+        command.CommandText = """
             INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
             VALUES ($id, 'Import', $type, 'Running', $details, $now, $now);
             """;
         command.Parameters.AddWithValue("$id", run.Id.ToString("D"));
-        command.Parameters.AddWithValue("$type", type);
         command.Parameters.AddWithValue("$details", detailsJson);
-        command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken);
         transaction?.Commit();
 
-        return run;
+        return (run, interruptedCount);
     }
 
     /// <inheritdoc />
     public async Task<RunRecord?> LoadRunAsync(Guid runId, CancellationToken cancellationToken = default)
     {
-        // Resume and status updates both read the same persisted run row, so keep this lookup narrow and direct.
         await using var command = CreateCommand(
             """
             SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
@@ -105,7 +130,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
                 DetailsJson = $details_json,
                 LastErrorResponseJson = $last_error_response_json,
                 UpdatedAtUtc = $updated_at_utc
-            WHERE Operation = 'Import' AND Id = $id AND State <> 'Interrupted'
+            WHERE Operation = 'Import' AND Id = $id AND State = 'Running'
             """,
             ("$id", runId.ToString("D", CultureInfo.InvariantCulture)),
             ("$state", state),
@@ -114,7 +139,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             ("$updated_at_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)));
         if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
         {
-            throw new DBConcurrencyException($"Import run {runId} was interrupted or no longer exists.");
+            throw new DBConcurrencyException($"Import run {runId} is no longer running. Concurrent imports of the same resource are not supported.");
         }
     }
 

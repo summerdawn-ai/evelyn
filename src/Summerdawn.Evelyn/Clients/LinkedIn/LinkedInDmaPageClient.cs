@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Clients;
 /// <remarks>
 /// <para>
 /// The LinkedIn Member Data Portability API has several non-standard behaviors that this client
-/// must preserve for correct pagination and resume behavior.
+/// must preserve for correct pagination.
 /// </para>
 /// <list type="bullet">
 ///   <item>
@@ -24,7 +24,7 @@ namespace Summerdawn.Evelyn.Clients;
 ///   <item>
 ///     <description>
 ///       <b><c>start</c> is a page cursor, not an item offset.</b> Values such as 0, 1, 2, and so on
-///       identify whole pages, so callers should resume from the stored cursor exactly as returned.
+///       identify whole pages, but page boundaries can change between scans.
 ///     </description>
 ///   </item>
 ///   <item>
@@ -53,28 +53,29 @@ public sealed class LinkedInDmaPageClient(HttpClient client)
     private const string BaseUrl = "https://api.linkedin.com/rest/memberSnapshotData";
 
     /// <summary>
-    /// Streams LinkedIn pages for one resource, optionally resuming from a previously persisted cursor.
+    /// Streams LinkedIn pages for one resource from the beginning.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to fetch.</param>
-    /// <param name="resumeFrom">The optional persisted page cursor to resume from. Defaults to the first page.</param>
     /// <param name="cancellationToken">Cancels the page stream.</param>
-    public async IAsyncEnumerable<LinkedInPageResult> GetPagesAsync(LinkedInResource resource, int resumeFrom = 0,
+    public async IAsyncEnumerable<LinkedInPageResult> GetPagesAsync(LinkedInResource resource,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         // Translate the Evelyn resource enum into the DMA domain string once per stream.
         string domain = GetDomain(resource);
-        int currentStart = resumeFrom;
+        int currentStart = 0;
 
         while (true)
         {
-            // Each LinkedIn start value is already a resumable page cursor, so the loop persists it verbatim.
             var result = await DownloadPageAsync(domain, currentStart, cancellationToken);
             yield return result;
 
-            // Stop when LinkedIn signals completion or when the next cursor would not move us forward.
-            if (result.IsDone || !result.NextStart.HasValue || result.NextStart.Value <= currentStart)
+            if (result.IsDone)
             {
                 yield break;
+            }
+            if (!result.NextStart.HasValue || result.NextStart.Value <= currentStart)
+            {
+                throw new InvalidDataException("LinkedIn pagination did not advance.");
             }
 
             currentStart = result.NextStart.Value;

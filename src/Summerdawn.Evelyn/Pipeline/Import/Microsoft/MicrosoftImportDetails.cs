@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Pipeline.Import;
 
 /// <summary>
-/// Represents the provider-specific resume details persisted for a direct Microsoft import run.
+/// Represents the provider-specific checkpoint persisted for a direct Microsoft import run.
 /// </summary>
 public sealed record MicrosoftImportDetails
 {
@@ -14,6 +14,26 @@ public sealed record MicrosoftImportDetails
     /// Gets the optional OData filter.
     /// </summary>
     public string? Filter { get; init; }
+
+    /// <summary>
+    /// Gets the configured age policy independently of the resolved filter cutoff.
+    /// </summary>
+    public string? InteractionMaxAge { get; init; }
+
+    /// <summary>
+    /// Gets the original start of an inherited import, which anchors calendar windows across attempts.
+    /// </summary>
+    public DateTime? OriginalStartedAtUtc { get; init; }
+
+    /// <summary>
+    /// Gets the previous attempt for diagnostics, not for loading checkpoint data.
+    /// </summary>
+    public Guid? ResumedFromRunId { get; init; }
+
+    /// <summary>
+    /// Gets the configured Microsoft tenant for checkpoint compatibility.
+    /// </summary>
+    public string? TenantId { get; init; }
 
     /// <summary>
     /// Gets the UTC baseline for incremental import processing.

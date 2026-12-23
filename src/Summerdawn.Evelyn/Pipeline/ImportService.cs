@@ -8,8 +8,14 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// </summary>
 public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFactory, Func<LinkedInImportWorker> linkedInWorkerFactory, ILogger<ImportService> logger)
 {
+    internal Task<Guid> ImportConfiguredMicrosoftAsync(MicrosoftResource resource, bool full, CancellationToken cancellationToken) =>
+        microsoftWorkerFactory().RunConfiguredAsync(resource, full, cancellationToken);
+
+    internal Task<Guid> ImportConfiguredLinkedInAsync(LinkedInResource resource, bool full, CancellationToken cancellationToken) =>
+        linkedInWorkerFactory().RunConfiguredAsync(resource, full, cancellationToken);
+
     /// <summary>
-    /// Imports one Microsoft resource incrementally, or fully if no completed run exists.
+    /// Continues a compatible Microsoft checkpoint or starts an incremental import.
     /// </summary>
     public async Task<Guid> ImportMicrosoftAsync(MicrosoftResource resource, string? filter = null, string? select = null,
         CancellationToken cancellationToken = default)
@@ -33,18 +39,6 @@ public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFac
     }
 
     /// <summary>
-    /// Resumes a Microsoft import with its original request details.
-    /// </summary>
-    public async Task<Guid> ResumeMicrosoftAsync(MicrosoftResource resource, Guid? resumeRunId = null,
-        CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Resuming Microsoft import for {Resource}.", resource);
-        var runId = await microsoftWorkerFactory().ResumeAsync(resource, resumeRunId, cancellationToken);
-        logger.LogInformation("Finished resumed Microsoft import for {Resource} run {RunId}.", resource, runId);
-        return runId;
-    }
-
-    /// <summary>
     /// Imports one LinkedIn resource incrementally, or fully if no completed run exists.
     /// </summary>
     public async Task<Guid> ImportLinkedInAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default)
@@ -63,18 +57,6 @@ public sealed class ImportService(Func<MicrosoftImportWorker> microsoftWorkerFac
         logger.LogInformation("Starting full LinkedIn import for {Resource}.", resource);
         var runId = await linkedInWorkerFactory().RunFullAsync(resource, filter, cancellationToken);
         logger.LogInformation("Finished full LinkedIn import for {Resource} run {RunId}.", resource, runId);
-        return runId;
-    }
-
-    /// <summary>
-    /// Resumes a LinkedIn import with its original request details.
-    /// </summary>
-    public async Task<Guid> ResumeLinkedInAsync(LinkedInResource resource, Guid? resumeRunId = null,
-        CancellationToken cancellationToken = default)
-    {
-        logger.LogInformation("Resuming LinkedIn import for {Resource}.", resource);
-        var runId = await linkedInWorkerFactory().ResumeAsync(resource, resumeRunId, cancellationToken);
-        logger.LogInformation("Finished resumed LinkedIn import for {Resource} run {RunId}.", resource, runId);
         return runId;
     }
 }

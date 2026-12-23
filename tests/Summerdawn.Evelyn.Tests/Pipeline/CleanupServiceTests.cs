@@ -12,6 +12,7 @@ public sealed class CleanupServiceTests
     [Theory]
     [InlineData("Completed")]
     [InlineData("Interrupted")]
+    [InlineData("Faulted")]
     public async Task CleanupMicrosoftAsync_OverlappingRuns_DeletesOnlyCoveredRowsOutsidePendingWindows(string state)
     {
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
@@ -25,7 +26,7 @@ public sealed class CleanupServiceTests
                 ('tie','Import','MicrosoftEmail','{{state}}','{}','2026-09-30','2026-10-01T12:00:00Z'),
                 ('late','Import','MicrosoftEmail','{{state}}','{}','2026-09-30','2026-10-01T12:00:01Z'),
                 ('active','Import','MicrosoftEmail','Running','{}','2026-09-30','2026-09-30'),
-                ('failed','Import','MicrosoftEmail','Faulted','{}','2026-09-30','2026-09-30'),
+                ('unknown','Import','MicrosoftEmail','Unknown','{}','2026-09-30','2026-09-30'),
                 ('event','Import','MicrosoftEvent','Completed','{}','2026-09-30','2026-09-30');
             INSERT INTO MicrosoftEmail (MessageId, ConversationId, ReceivedAtUtc, RunReference, RawJson) VALUES
                 ('a','thread','2026-09-01T10:00:00Z','RunId=old','{}'),
@@ -54,7 +55,7 @@ public sealed class CleanupServiceTests
         Assert.Equal(8, email.RetainedCount);
         Assert.Equal(new CleanupResult(1, 0), calendar);
 
-        Assert.Equal("a,active,b,event,failed,late,missing,tie", await ScalarAsync(db, "SELECT group_concat(MessageId, ',' ORDER BY MessageId) FROM MicrosoftEmail"));
+        Assert.Equal("a,active,b,event,late,missing,tie,unknown", await ScalarAsync(db, "SELECT group_concat(MessageId, ',' ORDER BY MessageId) FROM MicrosoftEmail"));
         Assert.Equal(1, await raw.CountAsync("MicrosoftEvent"));
         Assert.Equal(2L, await ScalarAsync(db, "SELECT json_extract(DetailsJson, '$.deleted') FROM Run WHERE Operation='Cleanup' AND Type='MicrosoftEmail'"));
         Assert.Equal(2L, await ScalarAsync(db, "SELECT COUNT(*) FROM Run WHERE Operation='Cleanup' AND State='Completed'"));

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -24,7 +25,7 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var continuationToken = MicrosoftGraphContinuationToken.Create(userId, resource, filter, select, startDateTime, endDateTime, pageSize);
-        logger.LogDebug("Starting Microsoft Graph paging for {Resource} at {RequestUrl}.", resource, continuationToken.RequestUrl);
+        logger.LogDebug("Starting Microsoft Graph paging for {Resource}.", resource);
 
         await foreach (var page in GetPagesAsync(continuationToken.ToString(), cancellationToken))
         {
@@ -41,22 +42,15 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var token = MicrosoftGraphContinuationToken.Parse(continuationToken);
-        logger.LogDebug("Resuming Microsoft Graph paging from {RequestUrl}.", token.RequestUrl);
 
         while (!token.IsDone)
         {
-            string requestUrl = token.RequestUrl;
             // Download the current page first so item counting and cursor extraction stay tied to the same payload.
-            string responseJson = await DownloadPageAsync(requestUrl, cancellationToken);
+            string responseJson = await DownloadPageAsync(token.RequestUrl, cancellationToken);
             int itemCount = CountItems(responseJson);
             string? graphNextLink = ReadNextLink(responseJson);
-            logger.LogDebug("Microsoft Graph page from {RequestUrl} returned {ItemCount} item(s) and has a next link {HasNextLink}.",
-                requestUrl, itemCount, !string.IsNullOrWhiteSpace(graphNextLink));
-
-            string previousRequestUrl = token.RequestUrl;
             token = token.Advance(graphNextLink);
-            logger.LogDebug("Advanced Microsoft Graph token from {PreviousRequestUrl} to {NextRequestUrl} and is done {IsDone}.",
-                previousRequestUrl, token.RequestUrl, token.IsDone);
+            logger.LogDebug("Received a Microsoft Graph page with {ItemCount} item(s).", itemCount);
 
             // Expose the provider page plus the normalized continuation token that direct-import workers persist.
             yield return new MicrosoftPageResult
@@ -74,8 +68,6 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
     /// </summary>
     private async Task<string> DownloadPageAsync(string requestUrl, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Requesting Microsoft Graph page URL {RequestUrl}.", requestUrl);
-
         // Immutable ids keep imported source ids stable across repeated exports.
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         request.Headers.TryAddWithoutValidation("Prefer", "IdType=\"ImmutableId\"");
@@ -85,12 +77,48 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
 
         if (!response.IsSuccessStatusCode)
         {
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Gone && IsInvalidCursor(content))
+            {
+                throw new InvalidCursorException(response.StatusCode);
+            }
+
             // Include the raw body so callers can persist the provider error payload for diagnosis.
             throw new HttpRequestException($"Microsoft Graph request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null, response.StatusCode);
         }
 
         return content;
+    }
+
+    internal sealed class InvalidCursorException(HttpStatusCode status) : HttpRequestException("Microsoft Graph rejected the page token.", null, status);
+
+    /// <summary>
+    /// Recognizes explicit paging errors without treating a generic bad request as a reason to replay the import.
+    /// </summary>
+    private static bool IsInvalidCursor(string content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            var error = document.RootElement;
+            string property = "error";
+            while (error.ValueKind == JsonValueKind.Object && error.TryGetProperty(property, out error))
+            {
+                if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String &&
+                    code.GetString() is "InvalidSkipToken" or "ErrorInvalidSkipToken" or "DirectoryPageTokenNotFoundException" or "SyncStateNotFound")
+                {
+                    return true;
+                }
+
+                property = "innerError";
+            }
+        }
+        catch (JsonException)
+        {
+            // An unrecognized response is not proof that the cursor expired.
+        }
+
+        return false;
     }
 
     /// <summary>
