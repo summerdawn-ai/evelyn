@@ -6,14 +6,14 @@ The `query` parameter must contain exactly one valid SQLite `SELECT` statement, 
 
 If a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.
 
-Only query user-visible data. Use source fields to resolve conflicting contact facts or answer questions about provenance. Use maintenance fields only when asked about processing.
+Only query user-visible data. Do not use source or maintenance fields unless the user asks about provenance or timestamps.
 
 ## Queryable Tables
 
 - `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
 - `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
-- `ContactAttribute(Id, ContactId, Type, Value, Relation, Stability, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
-- `ContactNote(Id, ContactId, Type, Text, SourceMethod, SourceKind, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
+- `ContactAttribute(Id, ContactId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
+- `ContactNote(Id, ContactId, Type, Text, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
 - `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
 - `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)` - resolved contact-to-interaction links only
 - `InteractionAttribute(Id, InteractionId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`
@@ -56,7 +56,6 @@ Do not invent an `Interest` type. For questions about interests, start with `Top
 
 ## Data Caveats
 
-- Present repeated contact facts once. When claims conflict, compare the underlying statements and dates in `SourceEvidence`, not row timestamps, confidence alone or the number of copies. Distinguish user input from imports and inferences when it affects the answer. Say when a conflict remains unresolved.
 - Many contacts have `NULL` `Relationship` and `RelationshipStrength`. Do not assume those fields are always populated.
 - For recency, use interaction timestamps such as `StartedAtUtc` or `EndedAtUtc`.
 - When computing recency across joined tables, qualify every timestamp column with its table alias. Do not use ambiguous expressions such as bare `CreatedUtc`.

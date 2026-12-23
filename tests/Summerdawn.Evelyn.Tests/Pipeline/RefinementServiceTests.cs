@@ -260,8 +260,8 @@ public sealed class RefinementServiceTests
             CreateParticipation("participation", "identity", "email"));
         var result = new ContactRollupResult("Collaborated on maps.", ContactRelationship.Professional, RelationshipStrength.Medium,
         [
-            new(AttributeType.Topic, "maps", null, AttributeStability.Durable) { Evidence = "Explicit interest in June email." },
-            new(AttributeType.Topic, "wayfinding", null, AttributeStability.Durable) { Evidence = "Discussed in June email.", Confidence = 0.65 },
+            new(AttributeType.Topic, "maps", null, AttributeStability.Durable, "Explicit interest in June email."),
+            new(AttributeType.Topic, "wayfinding", null, AttributeStability.Durable, "Discussed in June email.", 0.65),
         ]);
         await using var provider = CreateServiceProvider(fixture, new FakeContactAttributionProcessor(_ => throw new InvalidOperationException()),
             new FakeContactRollupProcessor(result));

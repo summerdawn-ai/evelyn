@@ -69,18 +69,12 @@ public sealed class ContactEnrichmentWorkerTests
                     "Recruiter focused on AI hiring and developer communities.",
                     [
                         new ContactEnrichmentAttribute(AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable),
-                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", AttributeStability.Durable)
-                        {
-                            Evidence = "Public profile lists Zurich.",
-                            Confidence = 0.97,
-                        },
+                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", AttributeStability.Durable,
+                            "Public profile lists Zurich.", 0.97),
                     ],
                     [
-                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work.")
-                        {
-                            Evidence = "June 2026 public bio describes hiring work.",
-                            Confidence = 0.94,
-                        },
+                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work.",
+                            "June 2026 public bio describes hiring work.", 0.94),
                     ])),
             NullLogger<ContactEnrichmentWorker>.Instance);
 
@@ -140,12 +134,7 @@ public sealed class ContactEnrichmentWorkerTests
     public async Task RunAsync_WithEmptyDesiredState_ClearsContactEnrichmentRowsWithoutTouchingDisplayName()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
-        var manual = CreateAttribute("manual", "contact-1", AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable, DataSourceKind.ContactEnrichment);
-        manual.SourceMethod = DataSourceMethod.Manual;
-        var curated = CreateNote("curated", "contact-1", NoteType.ProfileExcerpt, "Old excerpt.", DataSourceKind.ContactEnrichment);
-        curated.SourceMethod = DataSourceMethod.Manual;
         await fixture.SeedAsync(
-            manual, curated,
             CreateContact("contact-1", "Alice Example", summary: "Old summary", needsEnrichment: true),
             CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", DataSourceKind.MicrosoftContact),
             CreateAttribute("attribute-1", "contact-1", AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable, DataSourceKind.ContactEnrichment),
@@ -171,8 +160,8 @@ public sealed class ContactEnrichmentWorkerTests
         Assert.Equal("Alice Example", contact!.DisplayName);
         Assert.Null(contact.Summary);
         Assert.False(contact.NeedsEnrichment);
-        Assert.Equal(manual.Id, Assert.Single(contact.Attributes).Id);
-        Assert.Equal(curated.Id, Assert.Single(contact.Notes).Id);
+        Assert.Empty(contact.Attributes);
+        Assert.Empty(contact.Notes);
     }
 
     private static ContactEntity CreateContact(string id, string displayName, string? summary, bool needsEnrichment) =>

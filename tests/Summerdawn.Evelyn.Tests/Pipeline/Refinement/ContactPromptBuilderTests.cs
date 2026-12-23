@@ -224,7 +224,7 @@ public sealed class ContactPromptBuilderTests
 
         string prompt = builder.BuildEnrichmentPrompt(new ContactEnrichmentContext(contact, null, null));
 
-        Assert.Matches(@"(?i)current notes\W+none\b", prompt);
+        Assert.Matches(@"(?i)notes from other sources\W+none\b", prompt);
         Assert.Matches(@"(?i)microsoft contact\W+unavailable\b", prompt);
         Assert.Matches(@"(?i)linkedin connection\W+unavailable\b", prompt);
     }

@@ -135,7 +135,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     private void SyncNotes(ContactEntity contact, IReadOnlyList<ContactEnrichmentNote> desiredNotes)
     {
         var existingByKey = contact.Notes
-            .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment && note.SourceMethod == DataSourceMethod.Llm)
+            .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
             .GroupBy(BuildNoteKey)
             .ToDictionary(group => group.Key, group => group.OrderBy(note => note.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
 
@@ -180,6 +180,8 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     {
         existing.Type = desired.Type;
         existing.Text = desired.Text;
+        existing.SourceKind = DataSourceKind.ContactEnrichment;
+        existing.SourceMethod = DataSourceMethod.Llm;
 
         bool newEvidence = desired.Evidence is not null && desired.Evidence != existing.SourceEvidence;
         existing.SourceEvidence = desired.Evidence ?? existing.SourceEvidence;

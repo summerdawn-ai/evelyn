@@ -238,7 +238,7 @@ Because this worker depends on contact-local source material rather than on enri
 
 `Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
 
-Both agents see all contact attributes, but each replaces only its own `Llm` rows. Other attributes are read-only context. For generated attributes and profile notes, `SourceEvidence` describes the factual basis and its date when known. `SourceConfidence` is the agent's estimate of support, not a measure of freshness. Neither field is required to retain an existing fact.
+Both agents see all contact attributes, but each replaces only its own attributes, identified by `SourceKind`. Other attributes are read-only context. For generated attributes and profile notes, `SourceEvidence` describes the factual basis and its date when known. `SourceConfidence` is the agent's estimate of support, not a measure of freshness. Neither field is required to retain an existing fact.
 
 Different sources can support the same fact. Each agent should record only what its own evidence supports, not copy another agent's output as corroboration.
 

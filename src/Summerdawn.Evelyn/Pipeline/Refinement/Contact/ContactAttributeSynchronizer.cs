@@ -15,7 +15,7 @@ internal static class ContactAttributeSynchronizer
     public static void Apply(EvelynDerivedDbContext db, ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> attributes, DataSourceKind source)
     {
         var existing = contact.Attributes
-            .Where(attribute => attribute.SourceKind == source && attribute.SourceMethod == DataSourceMethod.Llm)
+            .Where(attribute => attribute.SourceKind == source)
             .OrderBy(attribute => attribute.CreatedUtc)
             .ToLookup(attribute => Key(attribute.Type, attribute.Relation, attribute.Value), StringComparer.OrdinalIgnoreCase);
         var retained = new HashSet<string>();
@@ -45,6 +45,7 @@ internal static class ContactAttributeSynchronizer
             match.Value = desired.Value;
             match.Relation = desired.Relation;
             match.Stability = desired.Stability;
+            match.SourceMethod = DataSourceMethod.Llm;
 
             // An unchanged fact may outlive its original evidence. Never attach the old score to a new basis.
             bool newEvidence = desired.Evidence is not null && desired.Evidence != match.SourceEvidence;

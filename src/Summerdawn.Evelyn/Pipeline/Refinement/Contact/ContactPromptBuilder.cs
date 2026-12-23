@@ -33,8 +33,8 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         AppendSupportingAttributes(builder, contact, DataSourceKind.ContactEnrichment);
 
-        builder.AppendSection("Current Notes");
-        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment || note.SourceMethod != DataSourceMethod.Llm));
+        builder.AppendSection("Notes from Other Sources");
+        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Microsoft Contact");
         if (context.RawMicrosoftContact is null)
@@ -82,7 +82,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
             contact.Summary,
             attributes = SavedAttributes(contact, DataSourceKind.ContactEnrichment),
             notes = contact.Notes
-                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment && note.SourceMethod == DataSourceMethod.Llm)
+                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
                 .OrderBy(note => note.CreatedUtc)
                 .Select(note => new { type = note.Type.ToString(), note.Text, evidence = note.SourceEvidence, confidence = note.SourceConfidence }),
         }, JsonSerializerOptions.Web));
@@ -118,13 +118,13 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     }
 
     /// <summary>
-    /// Appends attributes from other sources so the agent can avoid duplicating them.
+    /// Appends read-only attributes and their evidence for resolving conflicting claims.
     /// </summary>
     private static void AppendSupportingAttributes(StringBuilder builder, ContactEntity contact, DataSourceKind source)
     {
-        builder.AppendSection("Other Sources (Read-Only)");
+        builder.AppendSection("Attributes from Other Sources");
         var ordered = contact.Attributes
-            .Where(attribute => attribute.SourceKind != source || attribute.SourceMethod != DataSourceMethod.Llm)
+            .Where(attribute => attribute.SourceKind != source)
             .OrderBy(attribute => attribute.SourceKind)
             .ThenBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
@@ -138,7 +138,8 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         foreach (var attribute in ordered)
         {
-            builder.AppendLine($"- {attribute.SourceKind} via {attribute.SourceMethod}: {attribute.Type} / {attribute.Relation ?? "None"} / {attribute.Value}");
+            builder.AppendLine($"- Source: {attribute.SourceKind}; Type: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; " +
+                $"Value: {attribute.Value}; Stability: {attribute.Stability}");
             builder.AppendIfPresent("  Evidence", NormalizeMultiline(attribute.SourceEvidence));
             builder.AppendIfPresent("  Confidence", attribute.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
         }
@@ -162,7 +163,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         foreach (var note in ordered)
         {
-            builder.AppendLine($"- Source: {note.SourceKind} via {note.SourceMethod}; Type: {note.Type}");
+            builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
             builder.AppendIfPresent("  Evidence", NormalizeMultiline(note.SourceEvidence));
             builder.AppendIfPresent("  Confidence", note.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
@@ -344,7 +345,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     private const int MaxInteractionBytes = 1024 * 1024;
 
     /// <summary>
-    /// Builds the rollup prompt from the identity timeline, visible interactions and saved relationship history.
+    /// Builds the rollup prompt from the identity timeline, other sources’ attributes, visible interactions and saved rollup.
     /// </summary>
     /// <remarks>
     /// Attribute counts cover only the selected interactions. The final JSON contains the complete saved rollup.
@@ -567,7 +568,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     /// </summary>
     private static IEnumerable<object> SavedAttributes(ContactEntity contact, DataSourceKind source) =>
         contact.Attributes
-            .Where(attribute => attribute.SourceKind == source && attribute.SourceMethod == DataSourceMethod.Llm)
+            .Where(attribute => attribute.SourceKind == source)
             .OrderBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation)
             .ThenBy(attribute => attribute.Value)
