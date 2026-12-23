@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -30,7 +31,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         builder.AppendSection("Source-Backed Identities");
         AppendIdentities(builder, contact.Identities);
 
-        builder.AppendSection("Current Attributes");
+        builder.AppendSection("Attributes from Other Sources (Read-Only)");
         AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactEnrichment));
 
         builder.AppendSection("Current Notes");
@@ -84,7 +85,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
             notes = contact.Notes
                 .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
                 .OrderBy(note => note.CreatedUtc)
-                .Select(note => new { type = note.Type.ToString(), note.Text }),
+                .Select(note => new { type = note.Type.ToString(), note.Text, evidence = note.SourceEvidence, confidence = note.SourceConfidence }),
         }, JsonSerializerOptions.Web));
 
         return builder.ToString();
@@ -138,6 +139,8 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         {
             builder.AppendLine($"- Source: {attribute.SourceKind}; Type: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; " +
                 $"Value: {attribute.Value}; Stability: {attribute.Stability}");
+            builder.AppendIfPresent("  Evidence", NormalizeMultiline(attribute.SourceEvidence));
+            builder.AppendIfPresent("  Confidence", attribute.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
         }
     }
 
@@ -162,6 +165,8 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
             // Dates help the agent weigh conflicting notes about facts that can change over time.
             builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
             builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
+            builder.AppendIfPresent("  Evidence", NormalizeMultiline(note.SourceEvidence));
+            builder.AppendIfPresent("  Confidence", note.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
         }
     }
@@ -360,6 +365,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         builder.AppendSection("Identity Timeline");
         AppendIdentityTimeline(builder, contact.Identities);
+
+        builder.AppendSection("Attributes from Other Sources (Read-Only)");
+        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactRollup));
 
         AppendInteractionHistory(builder, context, options.Value.FullRollupIntervalDays);
 
@@ -567,7 +575,15 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
             .OrderBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation)
             .ThenBy(attribute => attribute.Value)
-            .Select(attribute => new { type = attribute.Type.ToString(), attribute.Value, attribute.Relation, stability = attribute.Stability.ToString() });
+            .Select(attribute => new
+            {
+                type = attribute.Type.ToString(),
+                attribute.Value,
+                attribute.Relation,
+                stability = attribute.Stability.ToString(),
+                evidence = attribute.SourceEvidence,
+                confidence = attribute.SourceConfidence,
+            });
 
     /// <summary>
     /// Chooses the best available interaction label using the preferred description, summary, then title order.

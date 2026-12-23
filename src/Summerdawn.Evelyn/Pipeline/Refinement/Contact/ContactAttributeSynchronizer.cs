@@ -12,8 +12,7 @@ internal static class ContactAttributeSynchronizer
     /// <summary>
     /// Updates matching attributes in place and removes obsolete rows for the same source.
     /// </summary>
-    public static void Apply(EvelynDerivedDbContext db, ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> attributes,
-        DataSourceKind source, string evidence)
+    public static void Apply(EvelynDerivedDbContext db, ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> attributes, DataSourceKind source)
     {
         var existing = contact.Attributes
             .Where(attribute => attribute.SourceKind == source)
@@ -35,8 +34,8 @@ internal static class ContactAttributeSynchronizer
                     Stability = desired.Stability,
                     SourceKind = source,
                     SourceMethod = DataSourceMethod.Llm,
-                    SourceConfidence = 0.9,
-                    SourceEvidence = evidence,
+                    SourceConfidence = desired.Confidence,
+                    SourceEvidence = desired.Evidence,
                 });
                 continue;
             }
@@ -47,8 +46,11 @@ internal static class ContactAttributeSynchronizer
             match.Relation = desired.Relation;
             match.Stability = desired.Stability;
             match.SourceMethod = DataSourceMethod.Llm;
-            match.SourceEvidence = evidence;
-            match.SourceConfidence = 0.9;
+
+            // An unchanged fact may outlive its original evidence. Never attach the old score to a new basis.
+            bool newEvidence = desired.Evidence is not null && desired.Evidence != match.SourceEvidence;
+            match.SourceEvidence = desired.Evidence ?? match.SourceEvidence;
+            match.SourceConfidence = newEvidence ? desired.Confidence : desired.Confidence ?? match.SourceConfidence;
         }
 
         db.ContactAttributes.RemoveRange(existing.SelectMany(group => group).Where(row => !retained.Contains(row.Id)));

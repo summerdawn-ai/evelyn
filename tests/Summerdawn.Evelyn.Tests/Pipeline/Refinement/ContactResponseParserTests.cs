@@ -87,6 +87,26 @@ public sealed class ContactResponseParserTests
     }
 
     [Fact]
+    public void TryParseEnrichmentResponse_InvalidConfidence_RetainsFactsWithoutInventingScores()
+    {
+        var result = ContactResponseParser.TryParseEnrichmentResponse("""
+            {
+              "attributes": [
+                {"type":"Topic","value":"Maps","stability":"Durable","evidence":"Discussed at workshop.","confidence":1.1},
+                {"type":"Location","value":"London","stability":"Durable","confidence":"unknown"}
+              ],
+              "notes": [{"type":"ProfileExcerpt","text":"Builds maps.","confidence":-1}]
+            }
+            """);
+
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Attributes.Count);
+        Assert.Equal("Discussed at workshop.", result.Attributes[0].Evidence);
+        Assert.All(result.Attributes, item => Assert.Null(item.Confidence));
+        Assert.Null(Assert.Single(result.Notes).Confidence);
+    }
+
+    [Fact]
     public void TryParse_WithLegacyTopics_FallsBackToTopicAttributes()
     {
         string response =

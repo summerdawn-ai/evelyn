@@ -53,6 +53,7 @@ The summary and structured output should describe who this person is, not the us
 ## Attributes
 
 - Return the full set of enrichment-owned attributes. Keep unchanged values, relations and stability exactly as saved.
+- Add new attributes only from independent profile evidence such as personal notes. Do not import attributes or extract tags from `ContactRollup` notes. Use their evidence to correct outdated claims, not to expand the list. An imported category alone does not establish an interest.
 - Use only these `type` values: `Topic`, `Location`, `Person`, `Organization`, `Occupation`, `Date`.
 - Use short canonical values, not sentences.
 - Deduplicate aggressively.
@@ -83,7 +84,7 @@ Suggested relation ideas by type (examples, not exhaustive):
 
 - When a once-true fact clearly ended, remove the current claim. Keep useful history with a past-tense relation such as `formerly-married-to` or `formerly-lived-in`. Use `formerly-` only for newly ended facts. Leave existing historical relations such as `worked-at` unchanged.
 - Correct a mistake without recording it as history. For example, replace an incorrect `grew-up-in` location even if marked `Permanent`.
-- Assume one current employer and role unless the evidence explicitly supports concurrent roles. A different current employer or title in an available source supersedes the corresponding saved value. Use `formerly-worked-at` and `formerly-worked-as` for the facts that changed. Keep the same employer when only the title changes. An omitted company or title provides no evidence of a change.
+- Assume one current employer and role unless the evidence explicitly supports concurrent roles. Keep the saved primary role unless clearer, newer evidence establishes a change. A second role or a LinkedIn connection date alone does not establish a change. Use `formerly-worked-at` and `formerly-worked-as` for the facts that changed. Keep the same employer when only the title changes. An omitted company or title provides no evidence of a change.
 
 ## Notes
 
@@ -97,6 +98,12 @@ Suggested relation ideas by type (examples, not exhaustive):
 - `ProfileExcerpt` must not include meeting-history language (for example `Met ...`, event timelines, or relationship-origin notes); keep those as attributes instead.
 - Do not emit `UserNote`, `ImportedNote`, or meeting-history notes here.
 - Do not restate the entire summary inside a note.
+
+## Evidence for Attributes and Notes
+
+- For each attribute or note, briefly state in `evidence` what established the fact and when, if known. Cite the underlying evidence, not another agent's claim. Do not quote private text or include identifiers.
+- Use `confidence` from 0 to 1. A direct statement is stronger than an inference. Neither a high score nor a processing date overrides clearer, newer evidence. Keep the saved fact when the conflict is unresolved.
+- Preserve existing evidence and confidence for unchanged facts. When saved evidence is missing, supply it if the available sources support the fact. Use `null` for unknowns.
 
 ## Response Format
 
@@ -117,13 +124,17 @@ Return your response as valid JSON with exactly this shape. The values shown are
       "type": "<attribute type>",
       "value": "<attribute value>",
       "relation": "<relation>",
-      "stability": "<stability>"
+      "stability": "<stability>",
+      "evidence": "<brief factual basis or null>",
+      "confidence": 0.95
     }
   ],
   "notes": [
     {
       "type": "ProfileExcerpt",
-      "text": "<full public-profile summary>"
+      "text": "<full public-profile summary>",
+      "evidence": "<brief public source basis or null>",
+      "confidence": 0.95
     }
   ]
 }

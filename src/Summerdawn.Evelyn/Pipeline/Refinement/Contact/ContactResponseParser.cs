@@ -205,7 +205,8 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability));
+            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability,
+                NormalizeNull(ReadOptionalString(attributeElement, "evidence")), ReadConfidence(attributeElement)));
         }
 
         return attributes;
@@ -267,7 +268,8 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            notes.Add(new ContactEnrichmentNote(type, text));
+            notes.Add(new ContactEnrichmentNote(type, text,
+                NormalizeNull(ReadOptionalString(noteElement, "evidence")), ReadConfidence(noteElement)));
         }
 
         return notes;
@@ -284,6 +286,10 @@ internal static class ContactResponseParser
         element.TryGetProperty(propertyName, out var propertyElement) && propertyElement.ValueKind == JsonValueKind.String
             ? propertyElement.GetString()?.Trim()
             : null;
+
+    private static double? ReadConfidence(JsonElement element) =>
+        element.TryGetProperty("confidence", out var score) && score.ValueKind == JsonValueKind.Number &&
+        score.TryGetDouble(out double value) && value is >= 0 and <= 1 ? value : null;
 
     private static double? ReadOptionalDouble(JsonElement element, string propertyName)
     {

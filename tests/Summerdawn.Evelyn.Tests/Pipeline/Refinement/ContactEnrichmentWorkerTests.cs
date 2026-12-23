@@ -69,10 +69,12 @@ public sealed class ContactEnrichmentWorkerTests
                     "Recruiter focused on AI hiring and developer communities.",
                     [
                         new ContactEnrichmentAttribute(AttributeType.Topic, "AI", "interested-in", AttributeStability.Durable),
-                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", AttributeStability.Durable),
+                        new ContactEnrichmentAttribute(AttributeType.Location, "Zurich", "based-in", AttributeStability.Durable,
+                            "Public profile lists Zurich.", 0.97),
                     ],
                     [
-                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work."),
+                        new ContactEnrichmentNote(NoteType.ProfileExcerpt, "Public profile highlights AI recruiting work.",
+                            "June 2026 public bio describes hiring work.", 0.94),
                     ])),
             NullLogger<ContactEnrichmentWorker>.Instance);
 
@@ -91,14 +93,18 @@ public sealed class ContactEnrichmentWorkerTests
         Assert.Equal(3, contact.Attributes.Count);
         var keptAttribute = Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "AI");
         Assert.Equal("attribute-keep", keptAttribute.Id);
-        Assert.Equal("Inferred by contact enrichment from source-backed contact profile data.", keptAttribute.SourceEvidence);
+        Assert.Equal("seed", keptAttribute.SourceEvidence);
+        Assert.Equal(0.9, keptAttribute.SourceConfidence);
         var createdAttribute = Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.ContactEnrichment && attribute.Value == "Zurich");
-        Assert.Equal("Inferred by contact enrichment from source-backed contact profile data.", createdAttribute.SourceEvidence);
+        Assert.Equal("Public profile lists Zurich.", createdAttribute.SourceEvidence);
+        Assert.Equal(0.97, createdAttribute.SourceConfidence);
         Assert.Single(contact.Attributes, attribute => attribute.SourceKind == DataSourceKind.MicrosoftContact && attribute.Value == "Example Ventures");
 
         Assert.Equal(2, contact.Notes.Count);
         var keptNote = Assert.Single(contact.Notes, note => note.SourceKind == DataSourceKind.ContactEnrichment);
         Assert.Equal("note-keep", keptNote.Id);
+        Assert.Equal("June 2026 public bio describes hiring work.", keptNote.SourceEvidence);
+        Assert.Equal(0.94, keptNote.SourceConfidence);
         Assert.Equal("Public profile highlights AI recruiting work.", keptNote.Text);
         Assert.Single(contact.Notes, note => note.SourceKind == DataSourceKind.MicrosoftContact && note.Text == "Met at the local meetup.");
     }

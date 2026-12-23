@@ -9,8 +9,6 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// </summary>
 internal sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
 {
-    private const string AttributeSourceEvidence = "Inferred by contact rollup from visible interaction history.";
-
     /// <summary>
     /// Loads, rolls up, and saves one contact work item.
     /// </summary>
@@ -92,7 +90,7 @@ internal sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, ICon
         contact.History = result.History;
         contact.Relationship = result.Relationship;
         contact.RelationshipStrength = result.RelationshipStrength;
-        ContactAttributeSynchronizer.Apply(dbContext, contact, result.Attributes, DataSourceKind.ContactRollup, AttributeSourceEvidence);
+        ContactAttributeSynchronizer.Apply(dbContext, contact, result.Attributes, DataSourceKind.ContactRollup);
         contact.LastRollupUtc = runStartedUtc;
 
         await dbContext.SaveChangesAsync(cancellationToken);
