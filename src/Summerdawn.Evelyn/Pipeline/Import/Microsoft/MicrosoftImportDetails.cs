@@ -36,6 +36,11 @@ public sealed record MicrosoftImportDetails
     public string? ContinuationToken { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the provider marked the last committed page as final.
+    /// </summary>
+    public bool IsDone { get; set; }
+
+    /// <summary>
     /// Gets or sets the last fully persisted page number.
     /// </summary>
     public int LastCompletedPageNumber { get; set; }

@@ -94,9 +94,9 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         }
 
         var details = DeserializeDetails(run.DetailsJson);
-        if (details.LastCompletedPageNumber > 0 && string.IsNullOrWhiteSpace(details.ContinuationToken))
+        if (details.LastCompletedPageNumber > 0 && !details.IsDone && string.IsNullOrWhiteSpace(details.ContinuationToken))
         {
-            throw new InvalidOperationException("Microsoft resume runs require a continuation token after at least one persisted page.");
+            throw new InvalidOperationException("Microsoft resume runs require a continuation token after a non-final page.");
         }
 
         await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
@@ -161,6 +161,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                     {
                         LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
                         ContinuationToken = page.ContinuationToken,
+                        IsDone = page.IsDone,
                         MaxSourceTimestampUtc = GetMaxSourceTimestampUtc(resource, document.RootElement, details.MaxSourceTimestampUtc),
                     };
                     await rawRepository.BeginTransactionAsync(cancellationToken);
@@ -200,6 +201,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
                     {
                         LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
                         ContinuationToken = page.ContinuationToken,
+                        IsDone = page.IsDone,
                     };
 
                     await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
@@ -245,6 +247,12 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         if (!string.IsNullOrWhiteSpace(details.ContinuationToken))
         {
             return pageClient.GetPagesAsync(details.ContinuationToken, cancellationToken);
+        }
+
+        // The final page may have committed before the separate run completion update.
+        if (details.LastCompletedPageNumber > 0 && details.IsDone)
+        {
+            return AsyncEnumerable.Empty<MicrosoftPageResult>();
         }
 
         if (resource == MicrosoftResource.Calendar)
