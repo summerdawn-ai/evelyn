@@ -19,14 +19,14 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
     /// <summary>
     /// Converts all available raw records for the selected Microsoft resource type.
     /// </summary>
-    public async Task<ConversionResult> ConvertMicrosoftAsync(MicrosoftImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<ConversionResult> ConvertMicrosoftAsync(MicrosoftResource resource, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting Microsoft conversion for {Resource}.", resource);
         Func<CancellationToken, Task<ConversionResult>> convert = resource switch
         {
-            MicrosoftImportResource.Contacts => ConvertMicrosoftContactsAsync,
-            MicrosoftImportResource.Email => ConvertMicrosoftEmailAsync,
-            MicrosoftImportResource.Calendar => ConvertMicrosoftEventsAsync,
+            MicrosoftResource.Contacts => ConvertMicrosoftContactsAsync,
+            MicrosoftResource.Email => ConvertMicrosoftEmailAsync,
+            MicrosoftResource.Calendar => ConvertMicrosoftEventsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported Microsoft conversion resource."),
         };
         var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
@@ -40,13 +40,13 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
     /// <summary>
     /// Converts all available raw records for the selected LinkedIn resource type.
     /// </summary>
-    public async Task<ConversionResult> ConvertLinkedInAsync(LinkedInImportResource resource, CancellationToken cancellationToken = default)
+    public async Task<ConversionResult> ConvertLinkedInAsync(LinkedInResource resource, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Starting LinkedIn conversion for {Resource}.", resource);
         Func<CancellationToken, Task<ConversionResult>> convert = resource switch
         {
-            LinkedInImportResource.Connections => ConvertLinkedInConnectionsAsync,
-            LinkedInImportResource.Inbox => ConvertLinkedInConversationsAsync,
+            LinkedInResource.Connections => ConvertLinkedInConnectionsAsync,
+            LinkedInResource.Inbox => ConvertLinkedInConversationsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported LinkedIn conversion resource."),
         };
         var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),

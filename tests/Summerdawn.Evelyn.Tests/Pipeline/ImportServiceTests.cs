@@ -17,7 +17,7 @@ public sealed class ImportServiceTests
             ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, ImportWorkerFixture.CreateMicrosoftContactsPage("contact-1"))), out _);
         var service = CreateService(() => microsoftWorker, () => throw new InvalidOperationException("LinkedIn worker factory should not be called."));
 
-        var runId = await service.ImportMicrosoftAsync(MicrosoftImportResource.Contacts);
+        var runId = await service.ImportMicrosoftAsync(MicrosoftResource.Contacts);
 
         Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftContact"));
         Assert.Equal("Completed", (await fixture.LoadRunAsync(runId)).State);
@@ -31,7 +31,7 @@ public sealed class ImportServiceTests
             ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, ImportWorkerFixture.CreateMicrosoftContactsPage("contact-1"))), out _);
         var service = CreateService(() => microsoftWorker, () => throw new InvalidOperationException("LinkedIn worker factory should not be called."));
 
-        var runId = await service.ImportMicrosoftFullAsync(MicrosoftImportResource.Contacts);
+        var runId = await service.ImportMicrosoftFullAsync(MicrosoftResource.Contacts);
 
         Assert.Equal(1, await fixture.Repository.CountAsync("MicrosoftContact"));
         Assert.Equal("Completed", (await fixture.LoadRunAsync(runId)).State);
@@ -46,7 +46,7 @@ public sealed class ImportServiceTests
                 (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var service = CreateService(() => throw new InvalidOperationException("Microsoft worker factory should not be called."), () => linkedInWorker);
 
-        var runId = await service.ImportLinkedInAsync(LinkedInImportResource.Connections);
+        var runId = await service.ImportLinkedInAsync(LinkedInResource.Connections);
 
         Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInConnection"));
         Assert.Equal("Completed", (await fixture.LoadRunAsync(runId)).State);
@@ -61,7 +61,7 @@ public sealed class ImportServiceTests
                 (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var service = CreateService(() => throw new InvalidOperationException("Microsoft worker factory should not be called."), () => linkedInWorker);
 
-        var runId = await service.ImportLinkedInFullAsync(LinkedInImportResource.Connections);
+        var runId = await service.ImportLinkedInFullAsync(LinkedInResource.Connections);
 
         Assert.Equal(1, await fixture.Repository.CountAsync("LinkedInConnection"));
         Assert.Equal("Completed", (await fixture.LoadRunAsync(runId)).State);

@@ -28,7 +28,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <param name="select">The optional select clause.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(MicrosoftImportResource resource, string? filter = null, string? select = null,
+    public async Task<Guid> RunAsync(MicrosoftResource resource, string? filter = null, string? select = null,
         CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter, select);
@@ -37,7 +37,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         if (completedRun is not null)
         {
             var previousDetails = DeserializeDetails(completedRun.DetailsJson);
-            if (resource == MicrosoftImportResource.Calendar)
+            if (resource == MicrosoftResource.Calendar)
             {
                 details = details with { IncrementalBaselineUtc = DateTime.NormalizeToUtc(completedRun.CreatedAtUtc) };
             }
@@ -63,7 +63,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <param name="select">The optional select clause.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunFullAsync(MicrosoftImportResource resource, string? filter = null, string? select = null,
+    public async Task<Guid> RunFullAsync(MicrosoftResource resource, string? filter = null, string? select = null,
         CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter, select);
@@ -81,7 +81,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <remarks>
     /// The original filter and baseline are restored from the run; its creation time anchors implicit calendar window bounds.
     /// </remarks>
-    public async Task<Guid> ResumeAsync(MicrosoftImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> ResumeAsync(MicrosoftResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
     {
         string runType = RunHelper.GetSourceType(resource);
         var run = resumeRunId.HasValue
@@ -108,13 +108,13 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <summary>
     /// Creates request details shared by fresh full and incremental Microsoft runs.
     /// </summary>
-    private MicrosoftImportDetails CreateDetails(MicrosoftImportResource resource, string? filter, string? select)
+    private MicrosoftImportDetails CreateDetails(MicrosoftResource resource, string? filter, string? select)
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:Microsoft:UserId' configuration.");
         var resourceDefinition = GetResourceDefinition(resource);
         string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
 
-        if (resource == MicrosoftImportResource.Calendar)
+        if (resource == MicrosoftResource.Calendar)
         {
             _ = ImportFilterHelper.ParseMicrosoftCalendarWindow(normalizedFilter);
         }
@@ -139,7 +139,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <summary>
     /// Imports all remaining pages for a prepared run and persists each page with its checkpoint.
     /// </summary>
-    private async Task<Guid> ImportPagesAsync(MicrosoftImportResource resource, Guid runId, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
+    private async Task<Guid> ImportPagesAsync(MicrosoftResource resource, Guid runId, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
         CancellationToken cancellationToken)
     {
         string resourceName = GetResourceDefinition(resource).ManifestName;
@@ -239,7 +239,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <summary>
     /// Creates the page stream from the persisted request, resuming from its cursor when present.
     /// </summary>
-    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftImportResource resource, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
+    private IAsyncEnumerable<MicrosoftPageResult> CreatePageStream(MicrosoftResource resource, DateTime runCreatedAtUtc, MicrosoftImportDetails details,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(details.ContinuationToken))
@@ -247,7 +247,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
             return pageClient.GetPagesAsync(details.ContinuationToken, cancellationToken);
         }
 
-        if (resource == MicrosoftImportResource.Calendar)
+        if (resource == MicrosoftResource.Calendar)
         {
             // Never filter returned events by last-modified time: old future events may enter this moving window.
             var (start, end) = ResolveCalendarWindow(details.Filter, details.IncrementalBaselineUtc, runCreatedAtUtc);
@@ -293,9 +293,9 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
         return (start, end);
     }
 
-    private DateTime? GetMaxSourceTimestampUtc(MicrosoftImportResource resource, JsonElement root, DateTime? previousMaxUtc)
+    private DateTime? GetMaxSourceTimestampUtc(MicrosoftResource resource, JsonElement root, DateTime? previousMaxUtc)
     {
-        if (resource == MicrosoftImportResource.Calendar)
+        if (resource == MicrosoftResource.Calendar)
         {
             return null;
         }
@@ -370,7 +370,7 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
     /// <summary>
     /// Maps one Microsoft resource enum to its manifest name, endpoint, and default select clause.
     /// </summary>
-    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftImportResource resource)
+    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftResource resource)
     {
         const string defaultEmailSelect =
             "id,changeKey,conversationId,conversationIndex,internetMessageId,subject,from,sender," +
@@ -389,8 +389,8 @@ public sealed class MicrosoftImportWorker(IEvelynRawRepositoryForImport rawRepos
 
         return resource switch
         {
-            MicrosoftImportResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
-            MicrosoftImportResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
+            MicrosoftResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
+            MicrosoftResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
             _ => new MicrosoftResourceDefinition("contacts", "contacts", defaultContactsSelect),
         };
     }

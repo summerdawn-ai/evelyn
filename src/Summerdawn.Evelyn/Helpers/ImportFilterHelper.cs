@@ -27,10 +27,10 @@ public static class ImportFilterHelper
     /// <summary>
     /// Builds a maximum-age filter for a Microsoft interaction resource.
     /// </summary>
-    internal static string? GetMicrosoftFilter(MicrosoftImportResource resource, string? interactionMaxAge, DateTimeOffset? nowUtc = null)
+    internal static string? GetMicrosoftFilter(MicrosoftResource resource, string? interactionMaxAge, DateTimeOffset? nowUtc = null)
     {
         ValidateInteractionMaxAge(interactionMaxAge);
-        if (string.IsNullOrWhiteSpace(interactionMaxAge) || resource == MicrosoftImportResource.Contacts)
+        if (string.IsNullOrWhiteSpace(interactionMaxAge) || resource == MicrosoftResource.Contacts)
         {
             return null;
         }
@@ -38,8 +38,8 @@ public static class ImportFilterHelper
         string cutoff = ParseInteractionMaxAge(interactionMaxAge, nowUtc).ToString("O", CultureInfo.InvariantCulture);
         return resource switch
         {
-            MicrosoftImportResource.Email => $"receivedDateTime gt {cutoff}",
-            MicrosoftImportResource.Calendar => $"{CalendarStartPropertyName} gt {cutoff}",
+            MicrosoftResource.Email => $"receivedDateTime gt {cutoff}",
+            MicrosoftResource.Calendar => $"{CalendarStartPropertyName} gt {cutoff}",
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported Microsoft import resource."),
         };
     }
@@ -47,10 +47,10 @@ public static class ImportFilterHelper
     /// <summary>
     /// Builds a maximum-age filter for a LinkedIn interaction resource.
     /// </summary>
-    internal static string? GetLinkedInFilter(LinkedInImportResource resource, string? interactionMaxAge, DateTimeOffset? nowUtc = null)
+    internal static string? GetLinkedInFilter(LinkedInResource resource, string? interactionMaxAge, DateTimeOffset? nowUtc = null)
     {
         ValidateInteractionMaxAge(interactionMaxAge);
-        if (string.IsNullOrWhiteSpace(interactionMaxAge) || resource == LinkedInImportResource.Connections)
+        if (string.IsNullOrWhiteSpace(interactionMaxAge) || resource == LinkedInResource.Connections)
         {
             return null;
         }
@@ -58,7 +58,7 @@ public static class ImportFilterHelper
         string cutoff = ParseInteractionMaxAge(interactionMaxAge, nowUtc).ToString("O", CultureInfo.InvariantCulture);
         return resource switch
         {
-            LinkedInImportResource.Inbox => $"{LinkedInMessagePropertyName} gt {cutoff}",
+            LinkedInResource.Inbox => $"{LinkedInMessagePropertyName} gt {cutoff}",
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported LinkedIn import resource."),
         };
     }
@@ -132,7 +132,7 @@ public static class ImportFilterHelper
     /// Parses supported predicates for one LinkedIn resource.
     /// </summary>
     /// <exception cref="InvalidOperationException">The filter contains unsupported syntax or an invalid date.</exception>
-    internal static LinkedInImportFilter? ParseLinkedInFilter(string? filter, LinkedInImportResource resource)
+    internal static LinkedInImportFilter? ParseLinkedInFilter(string? filter, LinkedInResource resource)
     {
         string[] tokens = string.IsNullOrWhiteSpace(filter)
             ? []
@@ -147,7 +147,7 @@ public static class ImportFilterHelper
             throw CreateInvalidLinkedInFilterException(resource);
         }
 
-        string expectedProperty = resource == LinkedInImportResource.Inbox
+        string expectedProperty = resource == LinkedInResource.Inbox
             ? LinkedInMessagePropertyName
             : LinkedInConnectionPropertyName;
         var predicates = new List<LinkedInImportFilter.Predicate>();
@@ -164,7 +164,7 @@ public static class ImportFilterHelper
                 throw CreateInvalidLinkedInFilterException(resource);
             }
 
-            if (resource == LinkedInImportResource.Connections)
+            if (resource == LinkedInResource.Connections)
             {
                 if (!DateOnly.TryParseExact(tokens[index + 2], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
                 {
@@ -194,7 +194,7 @@ public static class ImportFilterHelper
     /// </summary>
     internal static bool MatchesLinkedInFilter(LinkedInImportFilter filter, JsonObject snapshot)
     {
-        if (filter.Resource == LinkedInImportResource.Connections)
+        if (filter.Resource == LinkedInResource.Connections)
         {
             if (snapshot["Connected On"] is not JsonValue value || !value.TryGetValue<string>(out string? rawDate) ||
                 !DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
@@ -329,10 +329,10 @@ public static class ImportFilterHelper
             _ => throw new InvalidOperationException($"Unsupported comparison operator '{comparisonOperator}'."),
         };
 
-    private static InvalidOperationException CreateInvalidLinkedInFilterException(LinkedInImportResource resource)
+    private static InvalidOperationException CreateInvalidLinkedInFilterException(LinkedInResource resource)
     {
-        string property = resource == LinkedInImportResource.Inbox ? LinkedInMessagePropertyName : LinkedInConnectionPropertyName;
-        string format = resource == LinkedInImportResource.Inbox ? "<ISO-8601 timestamp>" : "<yyyy-MM-dd date>";
+        string property = resource == LinkedInResource.Inbox ? LinkedInMessagePropertyName : LinkedInConnectionPropertyName;
+        string format = resource == LinkedInResource.Inbox ? "<ISO-8601 timestamp>" : "<yyyy-MM-dd date>";
         return new InvalidOperationException(
             $"LinkedIn {resource} filters support only '{property} gt|lt|ge|le|eq {format}' predicates joined by 'and'.");
     }

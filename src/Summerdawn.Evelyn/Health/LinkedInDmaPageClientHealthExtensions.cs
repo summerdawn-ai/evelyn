@@ -14,7 +14,7 @@ public static class LinkedInDmaPageClientHealthExtensions
     public static async Task CheckHealthAsync(this LinkedInDmaPageClient client, CancellationToken cancellationToken = default)
     {
         // Fetch one connections page because successful enumeration proves the configured access token can access LinkedIn DMA.
-        await using var pages = client.GetPagesAsync(LinkedInImportResource.Connections, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
+        await using var pages = client.GetPagesAsync(LinkedInResource.Connections, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
         if (!await pages.MoveNextAsync())
         {
             throw new InvalidOperationException("LinkedIn did not return a health-check page.");

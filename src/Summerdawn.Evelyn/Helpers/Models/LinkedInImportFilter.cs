@@ -5,7 +5,7 @@ namespace Summerdawn.Evelyn;
 /// <summary>
 /// Represents the parsed predicates for one LinkedIn import filter.
 /// </summary>
-internal sealed record LinkedInImportFilter(LinkedInImportResource Resource, LinkedInImportFilter.Predicate[] Predicates)
+internal sealed record LinkedInImportFilter(LinkedInResource Resource, LinkedInImportFilter.Predicate[] Predicates)
 {
     internal enum ComparisonOperator
     {

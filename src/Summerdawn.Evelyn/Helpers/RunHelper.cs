@@ -15,21 +15,21 @@ internal static class RunHelper
     /// <summary>
     /// Identifies the source table shared by Microsoft import and conversion.
     /// </summary>
-    public static string GetSourceType(MicrosoftImportResource resource) => resource switch
+    public static string GetSourceType(MicrosoftResource resource) => resource switch
     {
-        MicrosoftImportResource.Email => "MicrosoftEmail",
-        MicrosoftImportResource.Calendar => "MicrosoftEvent",
-        MicrosoftImportResource.Contacts => "MicrosoftContact",
+        MicrosoftResource.Email => "MicrosoftEmail",
+        MicrosoftResource.Calendar => "MicrosoftEvent",
+        MicrosoftResource.Contacts => "MicrosoftContact",
         _ => throw new ArgumentOutOfRangeException(nameof(resource)),
     };
 
     /// <summary>
     /// Identifies the source table shared by LinkedIn import and conversion.
     /// </summary>
-    public static string GetSourceType(LinkedInImportResource resource) => resource switch
+    public static string GetSourceType(LinkedInResource resource) => resource switch
     {
-        LinkedInImportResource.Inbox => "LinkedInMessage",
-        LinkedInImportResource.Connections => "LinkedInConnection",
+        LinkedInResource.Inbox => "LinkedInMessage",
+        LinkedInResource.Connections => "LinkedInConnection",
         _ => throw new ArgumentOutOfRangeException(nameof(resource)),
     };
 

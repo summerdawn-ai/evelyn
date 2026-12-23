@@ -178,7 +178,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var resource = GetTypedArgument<MicrosoftImportResource>(arguments, 0);
+        var resource = GetTypedArgument<MicrosoftResource>(arguments, 0);
         var result = await services.GetRequiredService<ConversionService>().ConvertMicrosoftAsync(resource, cancellationToken);
         WriteConversionResult(result);
     }
@@ -190,7 +190,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     /// <param name="cancellationToken">Cancellation token for the command.</param>
     public async Task ConvertLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
-        var resource = GetTypedArgument<LinkedInImportResource>(arguments, 0);
+        var resource = GetTypedArgument<LinkedInResource>(arguments, 0);
         var result = await services.GetRequiredService<ConversionService>().ConvertLinkedInAsync(resource, cancellationToken);
         WriteConversionResult(result);
     }
@@ -392,7 +392,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+        return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
             GetOptionalStringArgument(arguments, 1), cancellationToken);
     }
 
@@ -404,7 +404,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInResumeAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+        return service.ResumeLinkedInAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
             GetOptionalGuidArgument(arguments, 1), cancellationToken);
     }
 
@@ -416,7 +416,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportLinkedInIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInImportResource>(arguments, 0),
+        return service.ImportLinkedInAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
             GetOptionalStringArgument(arguments, 1), cancellationToken);
     }
 
@@ -428,7 +428,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportMicrosoftAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftFullAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+        return service.ImportMicrosoftFullAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
             GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
     }
 
@@ -440,7 +440,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportMicrosoftIncrementalAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+        return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
             GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
     }
 
@@ -452,7 +452,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     public Task ImportMicrosoftResumeAsync(string[] arguments, CancellationToken cancellationToken)
     {
         var service = services.GetRequiredService<ImportService>();
-        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftImportResource>(arguments, 0),
+        return service.ResumeMicrosoftAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
             GetOptionalGuidArgument(arguments, 1), cancellationToken);
     }
 
@@ -566,9 +566,9 @@ internal sealed class CommandHandler(IServiceProvider services)
             return (T)(object)DateTime.ParseAsUtc(value);
         }
 
-        if (targetType == typeof(LinkedInImportResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
+        if (targetType == typeof(LinkedInResource) && value.Equals("messages", StringComparison.OrdinalIgnoreCase))
         {
-            return (T)(object)LinkedInImportResource.Inbox;
+            return (T)(object)LinkedInResource.Inbox;
         }
 
         if (targetType.IsEnum)
