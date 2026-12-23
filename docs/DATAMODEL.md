@@ -89,11 +89,11 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 | [`MicrosoftEvent`](../src/Summerdawn.Evelyn.Database/Raw/Sql/MicrosoftEvent.sql) | [`MicrosoftEventRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/MicrosoftEventRecord.cs) | Raw calendar events, including embedded `AttendeesJson` |
 | [`LinkedInConnection`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInConnection.sql) | [`LinkedInConnectionRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInConnectionRecord.cs) | Raw LinkedIn connections |
 | [`LinkedInMessage`](../src/Summerdawn.Evelyn.Database/Raw/Sql/LinkedInMessage.sql) | [`LinkedInMessageRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/LinkedInMessageRecord.cs) | Raw LinkedIn inbox messages |
-| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | `Import` checkpoints by source table |
+| [`Run`](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) | [`RunRecord`](../src/Summerdawn.Evelyn.Database/Raw/Records/RunRecord.cs) | `Import` checkpoints and `Cleanup` outcomes by source table |
 
 ### Run References
 
-Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`). See the [Run table](#run-table) for the shared row definition and [Run Pruning](#run-pruning) for how these references protect import history.
+Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`). See the [Run table](#run-table) for the shared row definition and [Run Pruning](#run-pruning) for how these references protect import history. [Cleanup](PIPELINE.md#cleanup-stage) can remove a payload without changing the derived `SourceReference` that identifies it.
 
 ## Derived Database
 
@@ -275,16 +275,16 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 ### Run Table
 
-`raw.db` and `derived.db` use the same `Run` columns. Each row represents one execution, including a pass that changed nothing. Imports update the same row as pages commit; conversion and refinement insert a row when the processor finishes.
+`raw.db` and `derived.db` use the same `Run` columns. Each row represents one execution, including a pass that changed nothing. Imports update the same row as pages commit; conversion, refinement, and cleanup insert a row when the processor finishes.
 
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
 | `Id` | `TEXT` | Yes | Run identifier (primary key) |
-| `Operation` | `TEXT` | Yes | `Import` in `raw.db`; `Convert` or `Refine` in `derived.db` |
-| `Type` | `TEXT` | Yes | PascalCase source table name for import and conversion (e.g. `MicrosoftEmail`), or refinement processor name (e.g. `ContactDeduplication`) |
-| `State` | `TEXT` | Yes | `Running`, `Completed`, or `Faulted` for imports; `Completed`, `Partial` (refinement item errors), `Faulted`, or `Canceled` for derived stages |
+| `Operation` | `TEXT` | Yes | `Import` or `Cleanup` in `raw.db`; `Convert` or `Refine` in `derived.db` |
+| `Type` | `TEXT` | Yes | PascalCase source table name for import, conversion, and cleanup (e.g. `MicrosoftEmail`), or refinement processor name (e.g. `ContactDeduplication`) |
+| `State` | `TEXT` | Yes | `Running`, `Completed`, or `Faulted` for imports; `Completed`, `Faulted`, or `Canceled` for conversion, refinement, and cleanup; `Partial` for refinement with item errors |
 | `DetailsJson` | `TEXT` | Yes | Provider-specific import checkpoint or stage summary with counts |
-| `LastErrorResponseJson` | `TEXT` | No | Failure details; derived stages record only the exception type |
+| `LastErrorResponseJson` | `TEXT` | No | Failure details; conversion, refinement, and cleanup record only the exception type |
 | `CreatedAtUtc` | `TEXT` | Yes | When the run started |
 | `UpdatedAtUtc` | `TEXT` | Yes | When the checkpoint or outcome was last written |
 

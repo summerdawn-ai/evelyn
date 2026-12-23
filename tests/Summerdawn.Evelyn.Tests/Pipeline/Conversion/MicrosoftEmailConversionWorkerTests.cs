@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Tests.Pipeline.Conversion;
 public sealed class MicrosoftEmailConversionWorkerTests
 {
     [Fact]
-    public async Task RunAsync_WithLaterWindow_ExtendsExistingInteractionAndKeepsSummary()
+    public async Task RunAsync_WithLaterWindow_PreservesSummaryAndEarlierParticipants()
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
@@ -66,10 +66,10 @@ public sealed class MicrosoftEmailConversionWorkerTests
                         "conversation-1",
                         "Project update",
                         null,
-                        "Alice Example",
-                        "alice@example.com",
-                        "Alice Example",
-                        "alice@example.com",
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
                         DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         null,
                         null,
@@ -98,6 +98,7 @@ public sealed class MicrosoftEmailConversionWorkerTests
         Assert.Contains(";Last=2025-01-25T10:00:00", persisted.SourceReference, StringComparison.Ordinal);
         Assert.StartsWith("2025-01-25T10:00:00", persisted.EndedAtUtc?.ToString("O"), StringComparison.Ordinal);
         Assert.Equal(2, persisted.Participations.Count);
+        Assert.Contains(persisted.Participations, participant => participant.Id == "p-alice");
 
         await using var rerunContext = fixture.CreateDbContext();
         await using var rerunContactManager = new ContactManager(rerunContext, CreateIdentityHelper());
@@ -111,10 +112,10 @@ public sealed class MicrosoftEmailConversionWorkerTests
                         "conversation-1",
                         "Project update",
                         null,
-                        "Alice Example",
-                        "alice@example.com",
-                        "Alice Example",
-                        "alice@example.com",
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
+                        "Björn Jarisch",
+                        "maverick@elemental.ch",
                         DateTime.ParseAsUtc("2025-01-25T10:00:00Z"),
                         null,
                         null,

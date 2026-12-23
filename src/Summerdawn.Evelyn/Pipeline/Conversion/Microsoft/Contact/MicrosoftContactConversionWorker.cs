@@ -56,10 +56,7 @@ public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRep
                 continue;
             }
 
-            // A missing incoming change key is treated as a required refresh so any stale stored version is cleared instead of being preserved indefinitely.
-            bool shouldUpdate = string.IsNullOrWhiteSpace(converted.SourceVersion)
-                || SourceVersionDecider.ShouldReplace(existing.SourceVersion, converted.SourceVersion);
-            if (!shouldUpdate)
+            if (!SourceVersionDecider.ShouldReplace(existing.SourceVersion, converted.SourceVersion))
             {
                 skippedCount++;
                 continue;

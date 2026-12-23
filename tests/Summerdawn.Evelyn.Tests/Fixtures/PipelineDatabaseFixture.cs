@@ -21,6 +21,14 @@ internal sealed class PipelineDatabaseFixture : DatabaseFixtureBase
 
     public SqliteEvelynRawRepository CreateRawRepository() => new(Path.Combine(DirectoryPath, "raw.db"));
 
+    public override ValueTask DisposeAsync()
+    {
+        // Cleanup reads the graph through a separate read-only pool, which otherwise locks the fixture on Windows.
+        using var derived = new SqliteConnection($"Data Source={Path.Combine(DirectoryPath, "derived.db")};Mode=ReadOnly");
+        SqliteConnection.ClearPool(derived);
+        return base.DisposeAsync();
+    }
+
     public static async Task<PipelineDatabaseFixture> CreateAsync()
     {
         string directoryPath = CreateDirectory("evelyn-pipeline-tests");

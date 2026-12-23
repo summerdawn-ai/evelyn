@@ -71,7 +71,7 @@ public sealed class ServiceCollectionExtensionsTests
         var selected = configuration.GetSection("Evelyn:Agents:Providers:Foundry").GetAgentProviderDefinition();
         Assert.Equal(foundry.Credential.TenantId, Assert.IsType<FoundryProjectProviderDefinition>(selected).Credential.TenantId);
         Assert.Equal("model", section.Agents.Types[AgentType.Interactive].Model);
-        Assert.Equal([MicrosoftImportResource.Email], section.Connectors.Microsoft.Filter.Resources);
+        Assert.Equal([MicrosoftResource.Email], section.Connectors.Microsoft.Filter.Resources);
         Assert.Equal("P1Y", section.Connectors.Microsoft.Filter.InteractionMaxAge);
         Assert.Equal("P6M", section.Connectors.LinkedIn.Filter.InteractionMaxAge);
         Assert.Equal(7, section.Pipeline.MaxConcurrentWorkers);

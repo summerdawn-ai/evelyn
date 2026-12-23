@@ -17,7 +17,7 @@ A command-line interface that hosts Evelyn API and dashboard, runs the pipeline,
 Summerdawn.Evelyn.Server/
 ├── Commands/           # commands
 │   ├── Configuration/  # config commands
-│   ├── Pipeline/       # import and refinement commands
+│   ├── Pipeline/       # import, refinement, and cleanup commands
 │   └── Handlers/       # command orchestration
 ├── DependencyInjection/ # service-provider and web-host setup
 ├── Helpers/             # configuration, interval, and port helpers
@@ -389,6 +389,19 @@ evelyn refine --interval PT12H
 
 By default, `refine` repeats every 15 minutes. Supply `--interval` to change the cadence, or `--once` to run only one pass.
 
+Use `cleanup` to remove raw source data that Evelyn no longer needs for refinement:
+
+```bash
+evelyn cleanup
+evelyn cleanup --once
+evelyn cleanup --connector Microsoft --interval PT12H
+evelyn cleanup --connector LinkedIn --once
+```
+
+Standalone cleanup runs immediately and repeats every 24 hours by default. It needs no provider credentials and considers all stored resources, including those from disabled or removed connectors. Use `--connector` to limit the scope.
+
+> **Warning:** `--force` discards all raw payloads in scope, including unconverted and pending work, then exits. Because import checkpoints remain intact, recovery may require `evelyn import --full`.
+
 ### Serve
 
 Use `serve` to serve the Evelyn API and dashboard:
@@ -414,7 +427,7 @@ Use `run` to serve the API and dashboard while continuously running the pipeline
 evelyn run
 ```
 
-Like `serve`, `run` starts at port `5002` and selects the next available port when no `--port` is supplied, and the pipeline repeats every 15 minutes by default; supply `--interval` to change the cadence.
+Like `serve`, `run` starts at port `5002` and selects the next available port when no `--port` is supplied. Each pipeline cycle runs import, conversion, refinement, and then normal cleanup. The cycle repeats every 15 minutes by default; supply `--interval` to change the cadence. Automatic cleanup never uses `--force`.
 
 ### Ask
 

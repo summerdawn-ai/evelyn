@@ -10,7 +10,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **External information sources** — connect optional MCP tools to provide additional data to Evelyn’s enrichment and assistant agents
-- **Local-first architecture** — sensitive source data stays on the machine
+- **Local-first architecture** — sensitive source data stays on the machine and is deleted after refinement
 - **Agent-native open-protocol access** — relationship intelligence is available through conversational interfaces and open protocols including REST, A2A, and MCP, so built-in and external agents can query Evelyn from the tools where people already work
 - **Peer-to-peer federation** — ask another person's Evelyn about the relationship context they choose to share, over a restricted A2A endpoint governed by plain-language policies
 

@@ -9,8 +9,8 @@ internal static class SourceVersionDecider
     /// Determines whether the existing row should be replaced from the incoming deterministic source snapshot.
     /// </summary>
     /// <remarks>
-    /// A missing incoming version is treated as "no authoritative version token was supplied", not as "unchanged".
-    /// Callers that need to clear a previously stored version must make that broader refresh decision explicitly.
+    /// Microsoft Graph normally supplies a change key. Without one, conversion cannot detect a change.
+    /// LinkedIn connections are append-only because LinkedIn supplies neither a version nor a modification timestamp.
     /// </remarks>
     public static bool ShouldReplace(string? existingVersion, string? incomingVersion)
     {

@@ -147,7 +147,7 @@ public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepos
     }
 
     /// <summary>
-    /// Reconciles deterministic participations against the desired set: removes stale identities, updates kept identities, and adds new ones.
+    /// Merges participants from the available messages without losing people from earlier parts of the conversation.
     /// </summary>
     private void MergeDeterministicParticipations(InteractionEntity existing, ICollection<ParticipationEntity> desiredParticipations)
     {
@@ -155,18 +155,8 @@ public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepos
             .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
             .GroupBy(participation => participation.ContactIdentityId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.OrderBy(participation => participation.CreatedUtc).ToList(), StringComparer.Ordinal);
-        var desiredIdentityIds = desiredParticipations
-            .Select(participation => participation.ContactIdentityId)
-            .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var stale in existing.Participations
-                     .Where(participation => participation.SourceMethod == DataSourceMethod.Deterministic)
-                     .Where(participation => !desiredIdentityIds.Contains(participation.ContactIdentityId))
-                     .ToList())
-        {
-            dbContext.Participations.Remove(stale);
-        }
-
+        // Cleanup may have removed earlier messages, so absence from this extension is not evidence of non-participation.
         foreach (var desired in desiredParticipations)
         {
             if (existingByIdentityId.TryGetValue(desired.ContactIdentityId, out var matching))

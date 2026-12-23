@@ -14,7 +14,7 @@ public static class MicrosoftGraphPageClientHealthExtensions
     public static async Task CheckHealthAsync(this MicrosoftGraphPageClient client, string userId, CancellationToken cancellationToken = default)
     {
         // Fetch one contacts page because successful enumeration proves the configured credentials can access Microsoft Graph.
-        await using var pages = client.GetPagesAsync(MicrosoftImportResource.Contacts, userId, pageSize: 1, cancellationToken: cancellationToken)
+        await using var pages = client.GetPagesAsync(MicrosoftResource.Contacts, userId, pageSize: 1, cancellationToken: cancellationToken)
             .GetAsyncEnumerator(cancellationToken);
         if (!await pages.MoveNextAsync())
         {

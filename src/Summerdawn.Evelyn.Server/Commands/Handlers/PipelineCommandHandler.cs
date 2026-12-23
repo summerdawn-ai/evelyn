@@ -31,4 +31,9 @@ internal sealed class PipelineCommandHandler(PipelineOrchestrator orchestrator)
     internal Task RunRefinementAsync(TimeSpan? interval, CancellationToken cancellationToken) =>
         orchestrator.RunRefinementAsync(interval, cancellationToken);
 
+    /// <summary>
+    /// Runs cleanup for all stored resources or a single connector.
+    /// </summary>
+    internal Task RunCleanupAsync(string? connector, TimeSpan? interval, bool force, CancellationToken cancellationToken) =>
+        orchestrator.RunCleanupAsync(connector, interval, force, cancellationToken);
 }

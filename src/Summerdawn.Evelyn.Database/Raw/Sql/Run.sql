@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS Run (
     Id                    TEXT NOT NULL PRIMARY KEY,
-    Operation             TEXT NOT NULL CHECK (Operation = 'Import'),
+    Operation             TEXT NOT NULL CHECK (Operation IN ('Import', 'Cleanup')),
     Type                  TEXT NOT NULL,
     State                 TEXT NOT NULL,
     DetailsJson           TEXT NOT NULL,

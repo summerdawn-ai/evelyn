@@ -17,23 +17,24 @@ Source versions, enrichment flags, and completion timestamps determine which wor
 
 ## Pipeline Stages
 
-The pipeline consists of three distinct stages:
+The pipeline consists of four stages:
 
 - **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
 - **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
 - **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
+- **Cleanup:** After refinement, Evelyn removes raw payloads that are no longer needed, preserving derived data and source references.
 
 ### Orchestration
 
-A selected cycle runs serially: all selected imports finish first, then all corresponding conversions, then refinement in dependency order if included. Import-only execution stops after conversion; refinement-only execution runs just the refinement passes. This order ensures conversion sees completed imports and refinement sees the converted graph.
+A combined `evelyn run` cycle runs serially: selected imports, corresponding conversions, refinement in dependency order, then normal cleanup. Standalone `import` stops after conversion; `refine` and `cleanup` run only their respective stages. This order ensures conversion sees completed imports, refinement sees the converted graph, and cleanup can delete data that is no longer needed.
 
 Stages and workers are designed to be able to run concurrently, but the orchestrator runs stage operations one at a time for readable logs and predictable dependencies. Parallelizing them offers little benefit: refinement services already process independent work items concurrently (up to a configured concurrency limit), and their agent calls share a limited provider resource. Refinement and individual source imports can still run in separate processes against the same database files when needed.
 
-An interval repeats the complete selected cycle after it finishes. An incomplete import stops that cycle before conversion; individual refinement worker errors are reported by their services without preventing later refinement passes.
+An interval repeats the complete selected cycle after it finishes. An incomplete import or a failed conversion or cleanup stops the cycle. Individual refinement worker errors are reported by their services without preventing later refinement passes.
 
 ### Run History
 
-Each stage records its own activity in `Run` in the database it writes: `Import` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion and refinement write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
+Each stage records its own activity in `Run` in the database it writes: `Import` and `Cleanup` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion, refinement, and cleanup write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
 
 See [Run Pruning](DATAMODEL.md#run-pruning) for which runs Evelyn keeps and why.
 
@@ -46,7 +47,7 @@ During this stage, source data is fetched from Microsoft Graph and LinkedIn and 
 Every import worker exposes distinct full, incremental, and resume operations:
 
 - **Full** — starts a new import from the beginning of the provider resource.
-- **Incremental** — uses the maximum imported source timestamp from the latest completed run as its baseline; when no completed run exists, starts a full import.
+- **Incremental** — uses the maximum imported source timestamp from the latest completed import as its baseline; when no completed run exists, starts a full import.
 - **Resume** — continues an existing `Running` or `Faulted` run from its saved request and last persisted cursor.
 
 ### Run State
@@ -55,7 +56,7 @@ A fresh import creates a `Run` row in `raw.db` with `Operation = 'Import'` and `
 
 ### Raw Table Upserts
 
-The raw database is the durable source of truth for sensitive payloads. Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the derived graph, so replaying an unchanged page does not cause unnecessary derived updates.
+Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots (or recreates payloads removed by cleanup) rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the derived graph, so replaying an unchanged page does not cause unnecessary derived updates.
 
 ### Microsoft Import
 
@@ -114,7 +115,7 @@ Contact conversion acts on one raw Microsoft contact at a time. It seeds the dis
 - **Criteria / Eligibility:** every raw Microsoft contact row is considered during a conversion run
 - **Input:** the worker's raw-contact batch from `IEvelynRawRepository`
 - **Loaded Context:** current source-backed contacts plus Microsoft-owned identities and notes used to find existing rows by `SourceReference` or durable Microsoft contact identity
-- **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
+- **Work:** create or upsert one source-backed `Contact`, one `MicrosoftContactId` identity, zero or more Microsoft-owned email identities, and an imported Microsoft note; update an existing row only when Microsoft supplies a nonblank `ChangeKey` that differs from the stored version; after each create or update, absorb any matching interaction-participant identities for newly introduced Microsoft email addresses, including deleting a promoted non-Microsoft contact when that identity had already been resolved there
 - **Output:** initial profile fields for new contacts, Microsoft-owned identities, imported Microsoft note rows, and any future Microsoft-owned deterministic attributes
 - **Post-Condition:** refinement-owned prose and relationship state (`Summary`, `History`, `Relationship`, `RelationshipStrength`, `LastRollupUtc`) are preserved, and `Contact.NeedsEnrichment = 1` whenever deterministic contact output changes
 
@@ -124,7 +125,7 @@ Email and LinkedIn conversion group messages by conversation ID. A gap of **more
 
 A new batch can extend one earlier window. It stops before the next stored window, so two existing interactions never merge. Import can replay messages, for example after a metadata change. If the resulting bounds are unchanged, conversion skips the window and leaves its enrichment flag alone. This also applies to a late message entirely inside an existing window.
 
-An extension preserves the saved summary and topics and queues the interaction for enrichment. Earlier raw messages may have been removed by cleanup. The stored bounds describe the interaction but cannot establish which messages the previous enrichment saw.
+An extension preserves the saved summary, topics, and earlier participants and queues the interaction for enrichment. Cleanup may have removed earlier messages, so a reply need not contain the whole participant list. The stored bounds describe the interaction but cannot establish which messages the previous enrichment saw.
 
 ### Microsoft Email Conversation Conversion
 
@@ -150,7 +151,7 @@ Event conversion acts on one raw calendar event at a time and owns the determini
 - **Criteria / Eligibility:** every raw calendar event row is considered during a conversion run
 - **Input:** the worker's raw calendar-event batch from `IEvelynRawRepository`
 - **Loaded Context:** existing calendar-event interactions keyed by stable event source reference, plus the identities needed by `ContactManager` to resolve organizer and attendee participations
-- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update when the incoming Microsoft `ChangeKey` differs, when the existing row predates source-version tracking, or when the current import omits `ChangeKey` and conversion needs to clear a stale stored version token
+- **Work:** create or upsert one `Interaction` plus deterministic participations for organizer/attendees; update an existing row only when Microsoft supplies a nonblank `ChangeKey` that differs from the stored version
 - **Output:** title, description, start/end bounds, provenance, deterministic participations, and any future deterministic event notes or attributes
 - **Post-Condition:** refinement-owned summary and filtering flags are preserved, `Interaction.NeedsEnrichment = 1` is set whenever deterministic event output changes, and conversion still keeps even zero-participant events so refinement can decide relevance and privacy later with richer context
 
@@ -224,9 +225,9 @@ Global scheduling can still overlap with other workers, but for any specific unr
 - **Criteria / Eligibility:** `ContactIdentity.ContactId IS NULL`; any identity with one or more attached interactions where `Interaction.NeedsEnrichment = 1` is skipped for now and stays eligible for a later rerun so the agent can see the full interaction picture once draft interactions have been enriched
 - **Input:** `identityId`
 - **Loaded Context:** the unresolved identity and its visible enriched interactions, plus a constrained schema surface for SQL investigation
-- **Work:** ask the deduplication processor whether to attach, promote, skip, or delete, with the processor discovering possible target contacts by querying the database; then either set `ContactIdentity.ContactId`, create a new contact and attach the identity to it, leave the identity unresolved for later evidence, or remove the unresolved identity. Protected identity types can still reject invalid delete decisions and fail the work item for later review.
+- **Work:** ask the deduplication processor to query the database for possible matches and decide whether to attach, promote, skip, or delete the identity; apply the decision unless it would delete a protected identity, in which case the work item fails for later review
 - **Output:** updated `ContactIdentity.ContactId`, optionally a newly created `Contact`, and downstream `Contact.NeedsEnrichment` / `Contact.LastRollupUtc` markers on any surviving owning contact
-- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen target contact id and leaves `Contact.LastRollupUtc` unchanged. Only a Microsoft contact ID or LinkedIn profile URL sets `Contact.NeedsEnrichment = 1`. Other attachments preserve the existing flag. Promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL`; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
+- **Post-Condition:** attach sets `ContactIdentity.ContactId` to the chosen contact ID and leaves `Contact.LastRollupUtc` unchanged; attaching a Microsoft contact ID or LinkedIn profile URL sets `Contact.NeedsEnrichment = 1`, while other attachments preserve the existing flag; promote creates a new contact with `NeedsEnrichment = 1` and the default `LastRollupUtc = NULL` and attaches the identity to it; skip leaves `ContactIdentity.ContactId = NULL` so the identity remains eligible for a later pass; delete removes the unresolved identity row
 
 ### Contact Enrichment
 
@@ -247,7 +248,7 @@ Different sources can support the same fact. Each agent should record only what 
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
 - **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and any additional available contact data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
-- **Work:** when a raw record or LinkedIn profile URL is available, revise the saved profile using the available evidence. Missing records alone do not invalidate earlier facts. The final JSON input includes canonical details, the summary and all enrichment-owned attributes and notes. Notes and attributes from other sources remain separate evidence
+- **Work:** when a raw record or LinkedIn profile URL is available, revise the saved profile using the available evidence; missing records alone do not invalidate earlier facts; the final JSON input includes canonical details, the summary and all enrichment-owned attributes and notes; notes and attributes from other sources remain separate evidence
 - **Output:** updated canonical fields and `Contact.Summary`, the complete replacement set of `ContactEnrichment` attributes and notes, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
 
@@ -282,11 +283,27 @@ Incremental reruns use recent interactions to keep the relationship history curr
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
 - **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc` or, after an initial rollup, an identity where `Identity.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies; a successful attribution outcome also queues the contact so no-evidence outcomes receive the same completed-review watermark
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions. The prompt includes the identity timeline, read-only contact attributes from other sources, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON.
-  - Use full history for the first rollup, missing history, or up to ten visible interactions.
-  - Use full history when `Contact.LastRollupUtc` falls in an earlier period. `Evelyn:Pipeline:FullRollupIntervalDays` sets the period length from `Contact.CreatedUtc` (default seven days, zero for full history every time).
-  - Otherwise use the latest ten by start time. A reply to an older conversation can wait until the next full review.
-  - Keep the newest complete interactions and their counts within 1 MiB of UTF-8 text. Mark any subset as partial.
-- **Work:** skip when linked interactions still need enrichment. With visible evidence, request a complete rollup that preserves unchanged facts. Reject incomplete responses before saving.
+- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions; the prompt includes the identity timeline, read-only contact attributes from other sources, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON
+  - use full history for the first rollup, missing history, or up to ten visible interactions
+  - use full history when `Contact.LastRollupUtc` falls in an earlier period; `Evelyn:Pipeline:FullRollupIntervalDays` sets the period length from `Contact.CreatedUtc` (default seven days, zero for full history every time)
+  - otherwise use the latest ten by start time; a reply to an older conversation can wait until the next full review
+  - keep the newest complete interactions and their counts within 1 MiB of UTF-8 text; mark any subset as partial
+- **Work:** skip when linked interactions still need enrichment; with visible evidence, request a complete rollup that preserves unchanged facts; reject incomplete responses before saving
 - **Output:** updated `Contact.History`, `Contact.Relationship`, `Contact.RelationshipStrength`, the complete set of rollup-owned `ContactAttribute` rows, and `Contact.LastRollupUtc`
 - **Post-Condition:** `Contact.LastRollupUtc` is set to the worker run start UTC after successful persistence, including when there are no visible interactions, so unchanged snapshots are no longer eligible
+
+## Cleanup Stage
+
+During this stage, source material is removed from `raw.db` once refinement no longer needs it. After cleanup of a fully processed and refined import, the payload tables should normally be empty. Cleanup is meant to be run sequentially after refinement, but it allows for uncoordinated concurrency with import or refinement by deleting data in small batches and comparing original run references so concurrently updated rows survive.
+
+After all selected resources succeed, database maintenance runs and compacts the raw database file if sufficient space can be reclaimed, then attempts to truncate the write-ahead log.
+
+**Forced cleanup note:** A forced cleanup discards all selected payloads, even unconverted data and inputs for pending work. Checkpoints survive, so recovering lost inputs may require a full import.
+
+- **Service:** `CleanupService`
+- **Scope:** `MicrosoftEmail`, `MicrosoftEvent`, `MicrosoftContact`, `LinkedInMessage`, and `LinkedInConnection` independently, including disabled connectors unless restricted by `--connector Microsoft` or `--connector LinkedIn`
+- **Criteria / Eligibility:** the referenced import must have completed strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and incomplete imports protect their own rows; failed conversions never advance the cutoff
+- **Loaded Context:** raw keys, run references and message timestamps; read-only derived history, pending interaction references and conversation windows, contact identities and enrichment state
+- **Work:** retain events and messages in unfinished interactions, including both endpoints of each conversation window; an unconverted reply does not protect older messages in the same thread; retain source profiles for unresolved identities and contacts awaiting enrichment; delete other covered rows, including those conversion deliberately discarded
+- **Output:** one terminal `Cleanup` entry per attempted resource, including passes that delete nothing; successful runs record the number of source records observed, actual deletions, retained records and whether cleanup was forced
+- **Post-Condition:** derived data and source references remain intact; import checkpoints still support resume and incremental imports

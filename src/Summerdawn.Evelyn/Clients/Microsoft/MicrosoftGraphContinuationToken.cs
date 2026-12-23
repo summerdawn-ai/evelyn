@@ -64,7 +64,7 @@ internal sealed class MicrosoftGraphContinuationToken
     /// <summary>
     /// Creates the initial continuation token for one Microsoft Graph request.
     /// </summary>
-    public static MicrosoftGraphContinuationToken Create(string userId, MicrosoftImportResource resource, string? filter, string? select,
+    public static MicrosoftGraphContinuationToken Create(string userId, MicrosoftResource resource, string? filter, string? select,
         string? startDateTime, string? endDateTime, int pageSize)
     {
         // Resolve the effective request shape once so both fresh runs and resumed runs share the same token format.
@@ -73,7 +73,7 @@ internal sealed class MicrosoftGraphContinuationToken
         string? requestStart = startDateTime;
         string? requestEnd = endDateTime;
 
-        if (resource == MicrosoftImportResource.Calendar)
+        if (resource == MicrosoftResource.Calendar)
         {
             // Calendar exports must start from one bounded slice because Graph paginates inside each slice before moving to older ranges.
             var overallStart = startDateTime.TryParseAsUtc();
@@ -93,7 +93,7 @@ internal sealed class MicrosoftGraphContinuationToken
         string requestUrl = BuildMicrosoftUrl(userId, definition.ManifestName, definition.EndpointSegment, effectiveSelect, filter, requestStart, requestEnd, pageSize);
 
         // Non-calendar resources can resume directly from the request URL, while calendar resources need slice metadata appended.
-        return resource == MicrosoftImportResource.Calendar
+        return resource == MicrosoftResource.Calendar
             ? new MicrosoftGraphContinuationToken(requestUrl, startDateTime!, endDateTime!, requestStart!, requestEnd!, false)
             : new MicrosoftGraphContinuationToken(requestUrl, null, null, null, null, false);
     }
@@ -331,7 +331,7 @@ internal sealed class MicrosoftGraphContinuationToken
     /// <summary>
     /// Maps each supported resource to its endpoint metadata and default select clause.
     /// </summary>
-    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftImportResource resource)
+    private static MicrosoftResourceDefinition GetResourceDefinition(MicrosoftResource resource)
     {
         // Each supported resource gets its own default projection so callers can omit select overrides.
         const string defaultEmailSelect =
@@ -351,8 +351,8 @@ internal sealed class MicrosoftGraphContinuationToken
 
         return resource switch
         {
-            MicrosoftImportResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
-            MicrosoftImportResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
+            MicrosoftResource.Email => new MicrosoftResourceDefinition("email", "messages", defaultEmailSelect),
+            MicrosoftResource.Calendar => new MicrosoftResourceDefinition("calendar", "calendar/calendarView", defaultCalendarSelect),
             _ => new MicrosoftResourceDefinition("contacts", "contacts", defaultContactsSelect),
         };
     }

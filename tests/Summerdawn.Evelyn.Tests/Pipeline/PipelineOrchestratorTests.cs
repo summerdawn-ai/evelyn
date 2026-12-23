@@ -19,7 +19,7 @@ namespace Summerdawn.Evelyn.Tests.Pipeline;
 public sealed class PipelineOrchestratorTests
 {
     [Fact]
-    public async Task RunAsync_WithTwoConfiguredConnectors_CompletesImportsBeforeConversionAndRefinement()
+    public async Task RunAsync_WithTwoConfiguredConnectors_ImportsThenConvertsRefinesAndCleansUpBeforeRepeating()
     {
         // Configure both sources and pause their first responses to observe phase order.
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
@@ -44,17 +44,26 @@ public sealed class PipelineOrchestratorTests
             Assert.Equal(0, await beforeConversion.Contacts.CountAsync());
         }
 
+        // Block the next import before it can replace cleaned-up payloads.
+        microsoftHandler.PauseAfter = firstCycleMicrosoftRequests;
         linkedInHandler.ReleaseFirstRequest();
-        // The next cycle cannot start until every conversion and refinement step in the first cycle completes.
         await WaitForRequestCountOrFailureAsync(pipeline, microsoftHandler, firstCycleMicrosoftRequests + 1);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pipeline);
 
-        // Both sources were imported and converted, and refinement ran before the next import cycle.
+        // Cleanup can release the payloads only after refinement resolves and enriches the contacts.
         Assert.Equal(1, microsoftHandler.MaximumConcurrentRequests);
         Assert.Equal(1, linkedInHandler.MaximumConcurrentRequests);
-        Assert.Equal(1, await fixture.CreateRawRepository().CountAsync("MicrosoftContact"));
-        Assert.Equal(1, await fixture.CreateRawRepository().CountAsync("LinkedInConnection"));
+        Assert.Equal(0, await fixture.CreateRawRepository().CountAsync("MicrosoftContact"));
+        Assert.Equal(0, await fixture.CreateRawRepository().CountAsync("LinkedInConnection"));
+        await using var raw = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await raw.OpenAsync();
+        await using var command = raw.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(DISTINCT Type) FROM Run
+            WHERE Operation = 'Cleanup' AND State = 'Completed' AND json_extract(DetailsJson, '$.force') = 0
+            """;
+        Assert.Equal(5L, await command.ExecuteScalarAsync());
 
         await using var convertedContext = fixture.CreateDerivedDbContext();
         Assert.Equal(1, await convertedContext.ContactIdentities.CountAsync(identity =>
@@ -290,6 +299,106 @@ public sealed class PipelineOrchestratorTests
         Assert.True(await dbContext.Contacts.AnyAsync(contact => contact.Summary == "Pipeline test enrichment."));
     }
 
+    [Fact]
+    public async Task RunCleanupAsync_WhenHistoryWriteFails_RollsBackResourceStopsCycleAndAllowsRetry()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        await using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: false, linkedInConfigured: false);
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+        await using var raw = fixture.CreateRawRepository();
+        await using var db = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await db.OpenAsync();
+        await using var command = db.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc)
+                VALUES ('run','Import','MicrosoftEmail','Running','{"cursor":12}','2026-09-30','2026-09-30');
+            INSERT INTO MicrosoftContact (ContactId, RunReference, RawJson) VALUES ('m','RunId=other','{}');
+            INSERT INTO MicrosoftEmail (MessageId, RunReference, RawJson) VALUES ('a','RunId=run','{}'), ('b','RunId=run','{}');
+            INSERT INTO MicrosoftEvent (EventId, RunReference, RawJson) VALUES ('e','RunId=other','{}');
+            CREATE TRIGGER RejectCompletion BEFORE INSERT ON Run
+            WHEN NEW.Operation='Cleanup' AND NEW.Type='MicrosoftEmail' AND NEW.State='Completed'
+            BEGIN SELECT RAISE(ABORT, 'simulated failure'); END;
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        await Assert.ThrowsAsync<SqliteException>(() => orchestrator.RunCleanupAsync(force: true));
+
+        // Contacts committed, email rolled back, and no later resource was attempted.
+        Assert.Equal(0, await raw.CountAsync("MicrosoftContact"));
+        Assert.Equal(2, await raw.CountAsync("MicrosoftEmail"));
+        Assert.Equal(1, await raw.CountAsync("MicrosoftEvent"));
+        command.CommandText = "SELECT group_concat(Type || ':' || State, ',' ORDER BY rowid) FROM Run WHERE Operation='Cleanup'";
+        Assert.Equal("MicrosoftContact:Completed,MicrosoftEmail:Faulted", await command.ExecuteScalarAsync());
+        command.CommandText = "SELECT json_extract(LastErrorResponseJson, '$.type') FROM Run WHERE State='Faulted'";
+        Assert.Equal("SqliteException", await command.ExecuteScalarAsync());
+
+        command.CommandText = "DROP TRIGGER RejectCompletion";
+        await command.ExecuteNonQueryAsync();
+        await orchestrator.RunCleanupAsync(force: true);
+        Assert.Equal(0, await raw.CountAsync("MicrosoftEmail"));
+        Assert.Equal(0, await raw.CountAsync("MicrosoftEvent"));
+        command.CommandText = "SELECT json_extract(DetailsJson, '$.cursor') FROM Run WHERE Id='run' AND State='Running'";
+        Assert.Equal(12L, await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task RunCleanupAsync_WhenRepeating_RestartsAtFirstResourceAfterFailure()
+    {
+        await using var fixture = await PipelineDatabaseFixture.CreateAsync();
+        using var microsoftHandler = new BlockingPipelineHandler(CreateMicrosoftResponse);
+        using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
+        await using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: false, linkedInConfigured: false);
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+        await using var db = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await db.OpenAsync();
+        await using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER FailFirstCleanup BEFORE INSERT ON Run
+            WHEN NEW.Operation='Cleanup' AND NEW.Type='MicrosoftEmail' AND NEW.State='Completed'
+                AND NOT EXISTS (SELECT 1 FROM Run WHERE State='Faulted')
+            BEGIN SELECT RAISE(ABORT, 'transient failure'); END;
+            """;
+        await command.ExecuteNonQueryAsync();
+
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var cleanup = orchestrator.RunCleanupAsync("Microsoft", TimeSpan.FromMilliseconds(50), cancellationToken: cancellation.Token);
+        try
+        {
+            // Observe the first two cycles without assuming how quickly the retry runs.
+            command.CommandText = """
+                SELECT group_concat(Type || ':' || State, ',') FROM
+                    (SELECT Type, State FROM Run WHERE Operation='Cleanup' ORDER BY rowid LIMIT 5)
+                HAVING COUNT(*) = 5
+                """;
+            string? history;
+            do
+            {
+                await Task.Delay(10, cancellation.Token);
+                history = await command.ExecuteScalarAsync(cancellation.Token) as string;
+            }
+            while (history is null);
+
+            Assert.Equal("MicrosoftContact:Completed,MicrosoftEmail:Faulted,MicrosoftContact:Completed,MicrosoftEmail:Completed,MicrosoftEvent:Completed", history);
+        }
+        finally
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cleanup);
+        }
+    }
+
+    [Fact]
+    public async Task RunCleanupAsync_WithForceAndInterval_RejectsRepeatedDeletion()
+    {
+        using var services = new ServiceCollection().AddLogging().AddSingleton<PipelineOrchestrator>().BuildServiceProvider();
+        var orchestrator = services.GetRequiredService<PipelineOrchestrator>();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => orchestrator.RunCleanupAsync(interval: TimeSpan.FromDays(1), force: true,
+            cancellationToken: new CancellationToken(canceled: true)));
+    }
+
     private static ServiceProvider CreateServices(PipelineDatabaseFixture fixture, BlockingPipelineHandler microsoftHandler, BlockingPipelineHandler linkedInHandler,
         bool microsoftConfigured, bool linkedInConfigured, Action<ServiceCollection>? configureServices = null, string[]? microsoftResources = null,
         string? microsoftInteractionMaxAge = null, string[]? linkedInResources = null, string? linkedInInteractionMaxAge = null)
@@ -480,6 +589,8 @@ public sealed class PipelineOrchestratorTests
         private int activeRequests;
         private int maximumConcurrentRequests;
 
+        public int PauseAfter { get; set; } = int.MaxValue;
+
         public int RequestCount => Volatile.Read(ref requestCount);
 
         public int MaximumConcurrentRequests => Volatile.Read(ref maximumConcurrentRequests);
@@ -503,6 +614,10 @@ public sealed class PipelineOrchestratorTests
                     // Pause the first request so tests can control when its import response completes.
                     firstRequestStarted.TrySetResult();
                     await firstRequestReleased.Task.WaitAsync(cancellationToken);
+                }
+                else if (requestNumber > PauseAfter)
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
                 }
 
                 return responseFactory(request);
