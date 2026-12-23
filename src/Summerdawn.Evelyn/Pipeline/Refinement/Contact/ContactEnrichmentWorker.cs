@@ -13,8 +13,6 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
-    private const string AttributeSourceEvidence = "Inferred by contact enrichment from source-backed contact profile data.";
-
     /// <summary>
     /// Loads, enriches, and saves one contact work item.
     /// </summary>
@@ -107,7 +105,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
         contact.Summary = NormalizeNull(result.Summary);
         contact.NeedsEnrichment = false;
 
-        ContactAttributeSynchronizer.Apply(dbContext, contact, result.Attributes, DataSourceKind.ContactEnrichment, AttributeSourceEvidence);
+        ContactAttributeSynchronizer.Apply(dbContext, contact, result.Attributes, DataSourceKind.ContactEnrichment);
         SyncNotes(contact, result.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -137,7 +135,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     private void SyncNotes(ContactEntity contact, IReadOnlyList<ContactEnrichmentNote> desiredNotes)
     {
         var existingByKey = contact.Notes
-            .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
+            .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment && note.SourceMethod == DataSourceMethod.Llm)
             .GroupBy(BuildNoteKey)
             .ToDictionary(group => group.Key, group => group.OrderBy(note => note.CreatedUtc).ToList(), StringComparer.OrdinalIgnoreCase);
 
@@ -164,7 +162,8 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
                 Text = desired.Text,
                 SourceKind = DataSourceKind.ContactEnrichment,
                 SourceMethod = DataSourceMethod.Llm,
-                SourceConfidence = 0.9,
+                SourceEvidence = desired.Evidence,
+                SourceConfidence = desired.Confidence,
             });
         }
 
@@ -181,10 +180,10 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     {
         existing.Type = desired.Type;
         existing.Text = desired.Text;
-        existing.SourceKind = DataSourceKind.ContactEnrichment;
-        existing.SourceMethod = DataSourceMethod.Llm;
-        existing.SourceEvidence = null;
-        existing.SourceConfidence = 0.9;
+
+        bool newEvidence = desired.Evidence is not null && desired.Evidence != existing.SourceEvidence;
+        existing.SourceEvidence = desired.Evidence ?? existing.SourceEvidence;
+        existing.SourceConfidence = newEvidence ? desired.Confidence : desired.Confidence ?? existing.SourceConfidence;
     }
 
     /// <summary>

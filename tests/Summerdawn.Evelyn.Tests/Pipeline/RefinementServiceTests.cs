@@ -229,11 +229,18 @@ public sealed class RefinementServiceTests
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         var contact = CreateContact("contact-1");
+        var maps = CreateAttribute("maps", DataSourceKind.ContactRollup);
+        maps.SourceEvidence = "Tentative interest from workshop attendance.";
+        maps.SourceConfidence = 0.5;
+        var travel = CreateAttribute("travel", DataSourceKind.User);
+        travel.SourceMethod = DataSourceMethod.Manual;
         contact.Attributes =
         [
-            CreateAttribute("maps", DataSourceKind.ContactRollup),
+            maps,
             CreateAttribute("obsolete", DataSourceKind.ContactRollup),
             CreateAttribute("art", DataSourceKind.ContactEnrichment),
+            travel,
+            CreateAttribute("wayfinding", DataSourceKind.ContactEnrichment),
         ];
         contact.Notes =
         [
@@ -253,8 +260,8 @@ public sealed class RefinementServiceTests
             CreateParticipation("participation", "identity", "email"));
         var result = new ContactRollupResult("Collaborated on maps.", ContactRelationship.Professional, RelationshipStrength.Medium,
         [
-            new(AttributeType.Topic, "maps", null, AttributeStability.Durable),
-            new(AttributeType.Topic, "wayfinding", null, AttributeStability.Durable),
+            new(AttributeType.Topic, "maps", null, AttributeStability.Durable) { Evidence = "Explicit interest in June email." },
+            new(AttributeType.Topic, "wayfinding", null, AttributeStability.Durable) { Evidence = "Discussed in June email.", Confidence = 0.65 },
         ]);
         await using var provider = CreateServiceProvider(fixture, new FakeContactAttributionProcessor(_ => throw new InvalidOperationException()),
             new FakeContactRollupProcessor(result));
@@ -268,10 +275,17 @@ public sealed class RefinementServiceTests
         Assert.Equal(result.Relationship, saved.Relationship);
         Assert.Equal(result.RelationshipStrength, saved.RelationshipStrength);
         Assert.Equal("Old memo", Assert.Single(saved.Notes).Text);
-        Assert.Equal(3, saved.Attributes.Count);
-        Assert.Contains(saved.Attributes, row => row.Id == "maps" && row.Stability == AttributeStability.Durable);
+        Assert.Equal(5, saved.Attributes.Count);
+        Assert.Contains(saved.Attributes, row => row.Id == "wayfinding" && row.SourceKind == DataSourceKind.ContactEnrichment);
+        Assert.Contains(saved.Attributes, row => row.Id == "travel" && row.SourceMethod == DataSourceMethod.Manual);
+        var updated = Assert.Single(saved.Attributes, row => row.Id == "maps");
+        Assert.Equal(AttributeStability.Durable, updated.Stability);
+        Assert.Equal("Explicit interest in June email.", updated.SourceEvidence);
+        Assert.Null(updated.SourceConfidence);
         Assert.Contains(saved.Attributes, row => row.Id == "art" && row.SourceKind == DataSourceKind.ContactEnrichment);
-        Assert.Contains(saved.Attributes, row => row.Value == "wayfinding" && row.SourceKind == DataSourceKind.ContactRollup);
+        var added = Assert.Single(saved.Attributes, row => row.Value == "wayfinding" && row.SourceKind == DataSourceKind.ContactRollup);
+        Assert.Equal("Discussed in June email.", added.SourceEvidence);
+        Assert.Equal(0.65, added.SourceConfidence);
 
         static ContactAttributeEntity CreateAttribute(string value, DataSourceKind source) =>
             new()

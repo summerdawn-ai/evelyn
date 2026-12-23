@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -30,11 +31,10 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         builder.AppendSection("Source-Backed Identities");
         AppendIdentities(builder, contact.Identities);
 
-        builder.AppendSection("Current Attributes");
-        AppendAttributes(builder, contact.Attributes.Where(attribute => attribute.SourceKind != DataSourceKind.ContactEnrichment));
+        AppendSupportingAttributes(builder, contact, DataSourceKind.ContactEnrichment);
 
         builder.AppendSection("Current Notes");
-        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment));
+        AppendNotes(builder, contact.Notes.Where(note => note.SourceKind != DataSourceKind.ContactEnrichment || note.SourceMethod != DataSourceMethod.Llm));
 
         builder.AppendSection("Microsoft Contact");
         if (context.RawMicrosoftContact is null)
@@ -82,9 +82,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
             contact.Summary,
             attributes = SavedAttributes(contact, DataSourceKind.ContactEnrichment),
             notes = contact.Notes
-                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment)
+                .Where(note => note.SourceKind == DataSourceKind.ContactEnrichment && note.SourceMethod == DataSourceMethod.Llm)
                 .OrderBy(note => note.CreatedUtc)
-                .Select(note => new { type = note.Type.ToString(), note.Text }),
+                .Select(note => new { type = note.Type.ToString(), note.Text, evidence = note.SourceEvidence, confidence = note.SourceConfidence }),
         }, JsonSerializerOptions.Web));
 
         return builder.ToString();
@@ -120,9 +120,11 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     /// <summary>
     /// Appends attributes from other sources so the agent can avoid duplicating them.
     /// </summary>
-    private static void AppendAttributes(StringBuilder builder, IEnumerable<ContactAttributeEntity> attributes)
+    private static void AppendSupportingAttributes(StringBuilder builder, ContactEntity contact, DataSourceKind source)
     {
-        var ordered = attributes
+        builder.AppendSection("Other Sources (Read-Only)");
+        var ordered = contact.Attributes
+            .Where(attribute => attribute.SourceKind != source || attribute.SourceMethod != DataSourceMethod.Llm)
             .OrderBy(attribute => attribute.SourceKind)
             .ThenBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation, StringComparer.OrdinalIgnoreCase)
@@ -136,8 +138,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         foreach (var attribute in ordered)
         {
-            builder.AppendLine($"- Source: {attribute.SourceKind}; Type: {attribute.Type}; Relation: {attribute.Relation ?? "None"}; " +
-                $"Value: {attribute.Value}; Stability: {attribute.Stability}");
+            builder.AppendLine($"- {attribute.SourceKind} via {attribute.SourceMethod}: {attribute.Type} / {attribute.Relation ?? "None"} / {attribute.Value}");
+            builder.AppendIfPresent("  Evidence", NormalizeMultiline(attribute.SourceEvidence));
+            builder.AppendIfPresent("  Confidence", attribute.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
         }
     }
 
@@ -159,9 +162,9 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
 
         foreach (var note in ordered)
         {
-            // Dates help the agent weigh conflicting notes about facts that can change over time.
-            builder.AppendLine($"- Source: {note.SourceKind}; Type: {note.Type}");
-            builder.AppendLine($"  Created UTC: {note.CreatedUtc:O}; Last updated UTC: {note.LastUpdatedUtc:O}");
+            builder.AppendLine($"- Source: {note.SourceKind} via {note.SourceMethod}; Type: {note.Type}");
+            builder.AppendIfPresent("  Evidence", NormalizeMultiline(note.SourceEvidence));
+            builder.AppendIfPresent("  Confidence", note.SourceConfidence?.ToString(CultureInfo.InvariantCulture));
             builder.AppendLine($"  Text: {NormalizeMultiline(note.Text)}");
         }
     }
@@ -361,6 +364,7 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
         builder.AppendSection("Identity Timeline");
         AppendIdentityTimeline(builder, contact.Identities);
 
+        AppendSupportingAttributes(builder, contact, DataSourceKind.ContactRollup);
         AppendInteractionHistory(builder, context, options.Value.FullRollupIntervalDays);
 
         builder.AppendSection("Saved Contact Rollup");
@@ -563,11 +567,19 @@ internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions>
     /// </summary>
     private static IEnumerable<object> SavedAttributes(ContactEntity contact, DataSourceKind source) =>
         contact.Attributes
-            .Where(attribute => attribute.SourceKind == source)
+            .Where(attribute => attribute.SourceKind == source && attribute.SourceMethod == DataSourceMethod.Llm)
             .OrderBy(attribute => attribute.Type)
             .ThenBy(attribute => attribute.Relation)
             .ThenBy(attribute => attribute.Value)
-            .Select(attribute => new { type = attribute.Type.ToString(), attribute.Value, attribute.Relation, stability = attribute.Stability.ToString() });
+            .Select(attribute => new
+            {
+                type = attribute.Type.ToString(),
+                attribute.Value,
+                attribute.Relation,
+                stability = attribute.Stability.ToString(),
+                evidence = attribute.SourceEvidence,
+                confidence = attribute.SourceConfidence,
+            });
 
     /// <summary>
     /// Chooses the best available interaction label using the preferred description, summary, then title order.

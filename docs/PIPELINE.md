@@ -238,6 +238,10 @@ Because this worker depends on contact-local source material rather than on enri
 
 `Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
 
+Both agents see all contact attributes, but each replaces only its own `Llm` rows. Other attributes are read-only context. For generated attributes and profile notes, `SourceEvidence` describes the factual basis and its date when known. `SourceConfidence` is the agent's estimate of support, not a measure of freshness. Neither field is required to retain an existing fact.
+
+Different sources can support the same fact. Each agent should record only what its own evidence supports, not copy another agent's output as corroboration.
+
 - **Worker:** `ContactEnrichmentWorker`
 - **Scope:** one derived contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
@@ -278,7 +282,7 @@ Incremental reruns use recent interactions to keep the relationship history curr
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
 - **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc` or, after an initial rollup, an identity where `Identity.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies; a successful attribution outcome also queues the contact so no-evidence outcomes receive the same completed-review watermark
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions. The prompt includes the identity timeline, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON.
+- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions. The prompt includes the identity timeline, read-only contact attributes from other sources, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON.
   - Use full history for the first rollup, missing history, or up to ten visible interactions.
   - Use full history when `Contact.LastRollupUtc` falls in an earlier period. `Evelyn:Pipeline:FullRollupIntervalDays` sets the period length from `Contact.CreatedUtc` (default seven days, zero for full history every time).
   - Otherwise use the latest ten by start time. A reply to an older conversation can wait until the next full review.
