@@ -73,6 +73,8 @@ public sealed class LinkedInDmaPageClient(HttpClient client)
             {
                 yield break;
             }
+
+            // A stalled cursor is not an end-of-data signal. Stopping silently would report a partial scan as complete.
             if (!result.NextStart.HasValue || result.NextStart.Value <= currentStart)
             {
                 throw new InvalidDataException("LinkedIn pagination did not advance.");

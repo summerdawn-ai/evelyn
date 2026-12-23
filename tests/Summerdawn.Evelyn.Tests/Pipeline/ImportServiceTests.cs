@@ -96,7 +96,7 @@ public sealed class ImportServiceTests
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            await repository.CreateRunAsync(resource, "{}", cancellationToken);
+            await repository.CreateRunAsync(resource, detailsJson: "{}", cancellationToken);
             string page = resource == "MicrosoftContact"
                 ? empty ? """{"value":[]}""" : ImportWorkerFixture.CreateMicrosoftContactsPage("stale")
                 : empty ? """{"elements":[]}""" : ImportWorkerFixture.CreateLinkedInConnectionsPage("https://www.linkedin.com/in/stale");

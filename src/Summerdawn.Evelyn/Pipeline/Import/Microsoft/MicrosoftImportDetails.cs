@@ -11,6 +11,11 @@ public sealed record MicrosoftImportDetails
     public required string UserId { get; init; }
 
     /// <summary>
+    /// Gets the configured Microsoft tenant for checkpoint compatibility.
+    /// </summary>
+    public string? TenantId { get; init; }
+
+    /// <summary>
     /// Gets the optional OData filter.
     /// </summary>
     public string? Filter { get; init; }
@@ -29,11 +34,6 @@ public sealed record MicrosoftImportDetails
     /// Gets the previous attempt for diagnostics, not for loading checkpoint data.
     /// </summary>
     public Guid? ResumedFromRunId { get; init; }
-
-    /// <summary>
-    /// Gets the configured Microsoft tenant for checkpoint compatibility.
-    /// </summary>
-    public string? TenantId { get; init; }
 
     /// <summary>
     /// Gets the UTC baseline for incremental import processing.

@@ -408,12 +408,13 @@ public sealed class MicrosoftImportWorkerTests
         var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
             ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
-                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+                (HttpStatusCode.BadRequest, """{"error":{"code":"InvalidSkipToken"}}""")), out var firstRequests);
 
         var runId = await firstWorker.RunFullAsync(MicrosoftResource.Contacts);
         var firstRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(firstRun);
         Assert.Equal("Faulted", firstRun.State);
+        Assert.Equal(2, firstRequests.RequestUris.Count);
         var firstDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(firstRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(firstDetails);
@@ -442,29 +443,30 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task RunConfiguredAsync_CanceledBeforeFirstResponse_PreservesInheritedCheckpointForNextAttempt()
+    public async Task RunAsync_CanceledBeforeFirstResponse_PreservesInheritedCheckpointForNextAttempt()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         const string next = "https://graph.microsoft.com/messages?page=3";
         var first = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
             (HttpStatusCode.OK, """{"value":[],"@odata.nextLink":"https://graph.microsoft.com/messages?page=2"}"""),
             (HttpStatusCode.OK, $$"""{"value":[],"@odata.nextLink":"{{next}}"}"""),
-            (HttpStatusCode.TooManyRequests, """{"error":{"code":"InvalidSkipToken"}}""")), out _, "P1M");
-        var failed = await fixture.LoadRunAsync(await first.RunConfiguredAsync(MicrosoftResource.Email, false, default));
+            (HttpStatusCode.TooManyRequests, "{}")), out _);
+        var failed = await fixture.LoadRunAsync(await first.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M"));
         Assert.Equal("Faulted", failed.State);
 
         using var cancellation = new CancellationTokenSource();
         var handler = new CancelOnRequestHandler(fixture.ImportRepository, cancellation);
-        var retry = CreateMicrosoftWorker(fixture.ImportRepository, handler, out _, "P1M");
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => retry.RunConfiguredAsync(MicrosoftResource.Email, false, cancellation.Token));
+        var retry = CreateMicrosoftWorker(fixture.ImportRepository, handler, out _);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            retry.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M", cancellationToken: cancellation.Token));
 
         Assert.NotNull(handler.Running);
         var interrupted = await fixture.LoadRunAsync(handler.Running.Id);
         Assert.Equal("Interrupted", interrupted.State);
         Assert.Equal(handler.Running.DetailsJson, interrupted.DetailsJson);
         var final = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder, "P1M");
-        var completed = await fixture.LoadRunAsync(await final.RunConfiguredAsync(MicrosoftResource.Email, false, default));
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+        var completed = await fixture.LoadRunAsync(await final.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M"));
         Assert.Equal("Completed", completed.State);
         Assert.Equal(next, Assert.Single(recorder.RequestUris));
         using var checkpoint = JsonDocument.Parse(completed.DetailsJson);
@@ -525,48 +527,12 @@ public sealed class MicrosoftImportWorkerTests
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
             ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
-        var id = full ? await worker.RunFullAsync(MicrosoftResource.Contacts, filter, "id") : await worker.RunAsync(MicrosoftResource.Contacts, filter, "id");
+        var id = full
+            ? await worker.RunFullAsync(MicrosoftResource.Contacts, filter, select: "id")
+            : await worker.RunAsync(MicrosoftResource.Contacts, filter, select: "id");
 
         Assert.DoesNotContain("page=2", Assert.Single(recorder.RequestUris));
         Assert.Equal("Completed", (await fixture.LoadRunAsync(id)).State);
-    }
-
-    [Fact]
-    public async Task RunAsync_InvalidCursor_RebuildsIncrementalFilterFromOriginalBaseline()
-    {
-        await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
-        const string filter = "displayName eq 'Alice'";
-        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler(
-                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/contacts?page=2")),
-                (HttpStatusCode.ServiceUnavailable, "{}")), out _);
-
-        var runId = await firstWorker.RunAsync(MicrosoftResource.Contacts, filter: filter);
-
-        var faultedRun = await fixture.LoadRunAsync(runId);
-        Assert.NotNull(faultedRun);
-        Assert.Equal("Faulted", faultedRun.State);
-
-        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.BadRequest, """{"error":{"code":"InvalidSkipToken"}}"""),
-                (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out var recorder);
-        var resumedRunId = await resumeWorker.RunAsync(MicrosoftResource.Contacts, filter);
-
-        Assert.NotEqual(runId, resumedRunId);
-        Assert.Equal(2, recorder.RequestUris.Count);
-        Assert.Contains("page=2", recorder.RequestUris[0]);
-        string requestedUri = Uri.UnescapeDataString(recorder.RequestUris[1]);
-        Assert.Contains($"lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
-        Assert.Contains(filter, requestedUri);
-        var resumedRun = await fixture.LoadRunAsync(resumedRunId);
-        Assert.NotNull(resumedRun);
-        Assert.Equal("Completed", resumedRun.State);
-        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        Assert.NotNull(details);
-        Assert.Equal(filter, details.Filter);
-        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
     }
 
     [Fact]
@@ -620,7 +586,7 @@ public sealed class MicrosoftImportWorkerTests
 
     private static async Task<DateTime> SeedCompletedCalendarRunAsync(RawDatabaseFixture fixture)
     {
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository, CreateEmptyCalendarPages(4), out _);
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository, CreateEmptyCalendarPages(pageCount: 4), out _);
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftResource.Calendar));
         Assert.Equal("Completed", run.State);
         return run.CreatedAtUtc;
@@ -639,12 +605,12 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     private static MicrosoftImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler,
-        out RequestRecorder recorder, string? age = null)
+        out RequestRecorder recorder)
     {
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));
         var pageClient = new MicrosoftGraphPageClient(client, NullLogger<MicrosoftGraphPageClient>.Instance);
-        var options = Options.Create(new MicrosoftConnectorOptions { UserId = "user@example.com", Filter = { InteractionMaxAge = age } });
+        var options = Options.Create(new MicrosoftConnectorOptions { UserId = "user@example.com" });
         return new MicrosoftImportWorker(repository, pageClient, options, NullLogger<MicrosoftImportWorker>.Instance);
     }
 

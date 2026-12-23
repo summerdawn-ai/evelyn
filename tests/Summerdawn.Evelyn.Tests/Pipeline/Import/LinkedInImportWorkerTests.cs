@@ -277,7 +277,7 @@ public sealed class LinkedInImportWorkerTests
         var firstTimestamp = baselineUtc.AddHours(3);
         var secondTimestamp = baselineUtc.AddHours(2);
         var firstWorker = CreateLinkedInWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
-            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, nextStart, firstTimestamp.ToString("O"))),
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(start: 0, nextStart, firstTimestamp.ToString("O"))),
             (nextStart == 0 ? HttpStatusCode.NotFound : HttpStatusCode.InternalServerError, """{"message":"boom"}""")));
 
         var runId = await firstWorker.RunAsync(LinkedInResource.Inbox);
@@ -290,7 +290,7 @@ public sealed class LinkedInImportWorkerTests
         Assert.Equal(firstTimestamp, firstDetails.MaxSourceTimestampUtc);
 
         var handler = new FirstPageHandler(ClientFixture.CreateSequenceHandler(
-            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(0, null, secondTimestamp.ToString("O"))),
+            (HttpStatusCode.OK, CreateLinkedInInboxPageWithDates(start: 0, nextStart: null, secondTimestamp.ToString("O"))),
             (HttpStatusCode.NotFound, """{"message":"no data found"}""")));
         var resumeWorker = CreateLinkedInWorker(fixture.ImportRepository, handler);
         var resumed = await fixture.LoadRunAsync(await resumeWorker.RunAsync(LinkedInResource.Inbox));
@@ -309,9 +309,9 @@ public sealed class LinkedInImportWorkerTests
 
     private static async Task<DateTime> SeedCompletedRunAsync(RawDatabaseFixture fixture, LinkedInResource resource)
     {
-        var run = await fixture.ImportRepository.CreateRunAsync(resource == LinkedInResource.Inbox ? "LinkedInMessage" : "LinkedInConnection", "{}");
+        var run = await fixture.ImportRepository.CreateRunAsync(resource == LinkedInResource.Inbox ? "LinkedInMessage" : "LinkedInConnection", detailsJson: "{}");
         var details = new { userId = "linkedin-user", maxSourceTimestampUtc = run.CreatedAtUtc };
-        await fixture.ImportRepository.UpdateRunAsync(run.Id, "Completed", JsonSerializer.Serialize(details), null);
+        await fixture.ImportRepository.UpdateRunAsync(run.Id, "Completed", JsonSerializer.Serialize(details), lastErrorResponseJson: null);
         return run.CreatedAtUtc;
     }
 

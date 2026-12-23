@@ -25,38 +25,47 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
     /// <param name="filter">The optional resource-specific client-side filter.</param>
+    /// <param name="interactionMaxAge">The age limit for interactions when no explicit filter is supplied.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public Task<Guid> RunAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default) =>
-        StartAsync(resource, filter, null, false, cancellationToken);
+    public Task<Guid> RunAsync(LinkedInResource resource, string? filter = null, string? interactionMaxAge = null,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(resource, filter, interactionMaxAge, full: false, cancellationToken);
 
     /// <summary>
     /// Imports every page for a LinkedIn resource without applying an incremental baseline.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
     /// <param name="filter">The optional resource-specific client-side filter.</param>
+    /// <param name="interactionMaxAge">The age limit for interactions when no explicit filter is supplied.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public Task<Guid> RunFullAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default) =>
-        StartAsync(resource, filter, null, true, cancellationToken);
+    public Task<Guid> RunFullAsync(LinkedInResource resource, string? filter = null, string? interactionMaxAge = null,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(resource, filter, interactionMaxAge, full: true, cancellationToken);
 
-    internal Task<Guid> RunConfiguredAsync(LinkedInResource resource, bool full, CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs a LinkedIn scan from the first page with the applicable incremental baseline.
+    /// </summary>
+    private async Task<Guid> RunCoreAsync(LinkedInResource resource, string? filter, string? age, bool full, CancellationToken cancellationToken)
     {
-        string? age = resource == LinkedInResource.Connections ? null : options.Value.Filter.InteractionMaxAge;
-        return StartAsync(resource, ImportFilterHelper.GetLinkedInFilter(resource, age), age, full, cancellationToken);
-    }
-
-    #region Prepare
-
-    private async Task<Guid> StartAsync(LinkedInResource resource, string? filter, string? age, bool full, CancellationToken cancellationToken)
-    {
-        var details = CreateDetails(resource, filter) with { InteractionMaxAge = age };
-        var (run, interruptedCount) = await rawRepository.StartRunAsync(RunHelper.GetSourceType(resource), (_, completed) =>
+        if (resource == LinkedInResource.Connections || !string.IsNullOrWhiteSpace(filter))
         {
-            // Offsets are only stable within a scan. Never promote a partial scan's maximum to a baseline.
+            age = null;
+        }
+        else
+        {
+            filter = ImportFilterHelper.GetLinkedInFilter(resource, age);
+        }
+
+        var details = CreateDetails(resource, filter) with { InteractionMaxAge = age };
+        var (run, interruptedCount) = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), (_, completed) =>
+        {
+            // Page boundaries can shift between scans. A partial scan's maximum could exclude older messages we never saw.
             if (!full && completed is not null)
             {
                 var previous = DeserializeDetails(completed.DetailsJson);
+                // An unfiltered scan covers a narrower request. For relative filters, compare the age policy, not today's cutoff.
                 if (previous.UserId == details.UserId && (previous.Filter is null ||
                     previous.InteractionMaxAge == age && (age is not null || previous.Filter == details.Filter)))
                 {
@@ -76,6 +85,8 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         logger.LogInformation("Starting LinkedIn {Resource} import from the first page for run {RunId}.", resource, run.Id);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
+
+    #region Prepare
 
     /// <summary>
     /// Creates provider details for a new LinkedIn run at the first page.
@@ -108,7 +119,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         var filter = ImportFilterHelper.ParseLinkedInFilter(details.Filter, resource);
         logger.LogDebug("Starting LinkedIn import worker for {Resource}.", resource);
 
-        // Process one page at a time so progress remains durable if a later page fails.
+        // Keep the last committed details intact until both the page and its progress counts are durable.
         try
         {
             await foreach (var page in pageClient.GetPagesAsync(resource, cancellationToken))
@@ -145,7 +156,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                             RunHelper.CreateRunReference(runId), resourceName, importRoot, cancellationToken);
                         checkpointDetails.ImportedItemCount += importedItemCount;
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                            SerializeDetails(checkpointDetails), null, cancellationToken);
+                            SerializeDetails(checkpointDetails), lastErrorResponseJson: null, cancellationToken);
                     }
                     catch
                     {
@@ -164,7 +175,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                     };
 
                     await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                        SerializeDetails(checkpointDetails), null, cancellationToken);
+                        SerializeDetails(checkpointDetails), lastErrorResponseJson: null, cancellationToken);
                     details = checkpointDetails;
                 }
 
@@ -174,7 +185,8 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await rawRepository.UpdateRunAsync(runId, nameof(ImportRunState.Interrupted), SerializeDetails(details), null, CancellationToken.None);
+            await rawRepository.UpdateRunAsync(runId, nameof(ImportRunState.Interrupted), SerializeDetails(details),
+                lastErrorResponseJson: null, CancellationToken.None);
             logger.LogInformation("Canceled LinkedIn {Resource} run {RunId} after {PageCount} committed pages.",
                 resource, runId, details.LastCompletedPageNumber);
             throw;
@@ -195,7 +207,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             return runId;
         }
 
-        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details), null, CancellationToken.None);
+        // Cleanup requires a completion timestamp after the last page became visible to conversion.
+        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details),
+            lastErrorResponseJson: null, CancellationToken.None);
         logger.LogInformation("Completed LinkedIn import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;

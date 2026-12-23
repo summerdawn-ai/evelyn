@@ -342,7 +342,11 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftResource resource, bool fullImport,
         CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportConfiguredMicrosoftAsync(resource, fullImport, cancellationToken);
+        string? age = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.MicrosoftFilter.InteractionMaxAge;
+        var importService = provider.GetRequiredService<ImportService>();
+        var runId = fullImport
+            ? await importService.ImportMicrosoftFullAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken)
+            : await importService.ImportMicrosoftAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "Microsoft", resource.ToString(), cancellationToken);
     }
 
@@ -352,7 +356,11 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInResource resource, bool fullImport,
         CancellationToken cancellationToken)
     {
-        var runId = await provider.GetRequiredService<ImportService>().ImportConfiguredLinkedInAsync(resource, fullImport, cancellationToken);
+        string? age = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.LinkedInFilter.InteractionMaxAge;
+        var importService = provider.GetRequiredService<ImportService>();
+        var runId = fullImport
+            ? await importService.ImportLinkedInFullAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken)
+            : await importService.ImportLinkedInAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 

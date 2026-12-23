@@ -1,4 +1,3 @@
-using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -77,48 +76,12 @@ public sealed class MicrosoftGraphPageClient(HttpClient client, ILogger<Microsof
 
         if (!response.IsSuccessStatusCode)
         {
-            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Gone && IsInvalidCursor(content))
-            {
-                throw new InvalidCursorException(response.StatusCode);
-            }
-
             // Include the raw body so callers can persist the provider error payload for diagnosis.
             throw new HttpRequestException($"Microsoft Graph request failed with {(int)response.StatusCode} {response.ReasonPhrase}.{Environment.NewLine}{content}",
                 null, response.StatusCode);
         }
 
         return content;
-    }
-
-    internal sealed class InvalidCursorException(HttpStatusCode status) : HttpRequestException("Microsoft Graph rejected the page token.", null, status);
-
-    /// <summary>
-    /// Recognizes explicit paging errors without treating a generic bad request as a reason to replay the import.
-    /// </summary>
-    private static bool IsInvalidCursor(string content)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(content);
-            var error = document.RootElement;
-            string property = "error";
-            while (error.ValueKind == JsonValueKind.Object && error.TryGetProperty(property, out error))
-            {
-                if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String &&
-                    code.GetString() is "InvalidSkipToken" or "ErrorInvalidSkipToken" or "DirectoryPageTokenNotFoundException" or "SyncStateNotFound")
-                {
-                    return true;
-                }
-
-                property = "innerError";
-            }
-        }
-        catch (JsonException)
-        {
-            // An unrecognized response is not proof that the cursor expired.
-        }
-
-        return false;
     }
 
     /// <summary>

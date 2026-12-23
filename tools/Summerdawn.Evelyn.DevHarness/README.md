@@ -66,9 +66,9 @@ Import commands stream connector pages directly into `raw.db` and track run stat
 | Command | Arguments | Description |
 |---|---|---|
 | `import-microsoft` | `<contacts\|email\|calendar> [filter] [select]` | Full Microsoft import: stream all pages for the resource into `raw.db`. Calendar filters use `startAtUtc gt <timestamp>` and/or `endAtUtc lt <timestamp>`; omitted bounds use the default 20-year window |
-| `import-microsoft-incremental` | `<contacts\|email\|calendar> [filter] [select]` | Incremental Microsoft import: continue compatible unfinished progress or use the latest compatible completed baseline; calendar imports intersect the filter window with a 30-day overlap window |
+| `import-microsoft-incremental` | `<contacts\|email\|calendar> [filter] [select]` | Continue the latest attempt if unfinished and compatible. Otherwise use the latest completed import's baseline if compatible, with a 30-day overlap for calendar events |
 | `import-linkedin` | `<connections\|inbox> [filter]` | Full LinkedIn import: stream all pages for the resource into `raw.db`, applying an optional client-side filter (`connectedOn` date or `sentAtUtc` timestamp) |
-| `import-linkedin-incremental` | `<connections\|inbox> [filter]` | Incremental LinkedIn import: derive a baseline from the latest compatible completed run, combine it with the optional client-side filter, and download every page |
+| `import-linkedin-incremental` | `<connections\|inbox> [filter]` | Scan all pages. Filter locally using the optional filter and the latest completed import's baseline if compatible |
 
 ### Conversion
 

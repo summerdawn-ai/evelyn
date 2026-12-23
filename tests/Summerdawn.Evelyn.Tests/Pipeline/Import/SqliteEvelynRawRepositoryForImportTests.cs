@@ -28,7 +28,8 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
         Assert.Equal(latest, await fixture.LoadRunAsync(importId));
         if (state != "Running")
         {
-            await Assert.ThrowsAsync<DBConcurrencyException>(() => fixture.ImportRepository.UpdateRunAsync(importId, "Running", "{}", null));
+            await Assert.ThrowsAsync<DBConcurrencyException>(() =>
+                fixture.ImportRepository.UpdateRunAsync(importId, "Running", detailsJson: "{}", lastErrorResponseJson: null));
         }
     }
 

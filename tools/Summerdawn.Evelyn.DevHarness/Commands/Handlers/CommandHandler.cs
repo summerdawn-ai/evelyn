@@ -393,7 +393,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var service = services.GetRequiredService<ImportService>();
         return service.ImportLinkedInFullAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1), cancellationToken);
+            GetOptionalStringArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -405,7 +405,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var service = services.GetRequiredService<ImportService>();
         return service.ImportLinkedInAsync(GetTypedArgument<LinkedInResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1), cancellationToken);
+            GetOptionalStringArgument(arguments, 1), cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -417,7 +417,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var service = services.GetRequiredService<ImportService>();
         return service.ImportMicrosoftFullAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
+            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -429,7 +429,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     {
         var service = services.GetRequiredService<ImportService>();
         return service.ImportMicrosoftAsync(GetTypedArgument<MicrosoftResource>(arguments, 0),
-            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken);
+            GetOptionalStringArgument(arguments, 1), GetOptionalStringArgument(arguments, 2), cancellationToken: cancellationToken);
     }
 
     /// <summary>

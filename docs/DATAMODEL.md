@@ -296,7 +296,7 @@ For each combination of `Operation` and `Type`, Evelyn keeps every run updated i
 
 Evelyn also keeps:
 
-- Every run in the `Running` state. Each Microsoft attempt stores its own checkpoint in `DetailsJson`; `ResumedFromRunId` is diagnostic only.
+- Every run in the `Running` state.
 - Any import still referenced by `RunReference` in one of the five raw payload tables.
 - The most recently completed import for each source, which supplies the incremental baseline even if another import started later.
 - The most recently started successful conversion for each source. Later failures do not supersede it. Refinement has no equivalent exception.

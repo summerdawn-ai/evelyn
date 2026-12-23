@@ -19,19 +19,19 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
 
     /// <inheritdoc />
     public async Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default) =>
-        (await StartRunAsync(type, (_, _) => detailsJson, cancellationToken)).Run;
+        (await CreateRunAsync(type, (_, _) => detailsJson, cancellationToken)).Run;
 
     /// <inheritdoc />
-    public async Task<(RunRecord Run, int InterruptedCount)> StartRunAsync(string type, Func<RunRecord?, RunRecord?, string> prepare,
+    public async Task<(RunRecord Run, int InterruptedCount)> CreateRunAsync(string type, Func<RunRecord?, RunRecord?, string> prepare,
         CancellationToken cancellationToken = default)
     {
-        // Take the SQLite writer before timestamping the handoff. A running worker may still be downloading a page.
+        // Acquire the writer before reading progress so the previous worker cannot commit another page during the handoff.
         await using var command = CreateCommand();
         using var transaction = command.Transaction is null ? command.Connection!.BeginTransaction(deferred: false) : null;
         command.Transaction ??= transaction;
         command.Parameters.AddWithValue("$type", type);
 
-        // Only the last attempt can be continued. Interrupting an older run also updates its timestamp.
+        // Use insertion order for attempts: interrupting an older run changes its update time. Baselines follow completion order.
         command.CommandText = """
             SELECT Id, Operation, Type, State, DetailsJson, LastErrorResponseJson, CreatedAtUtc, UpdatedAtUtc
             FROM Run WHERE Operation = 'Import' AND Type = $type ORDER BY rowid DESC LIMIT 1;
@@ -139,6 +139,7 @@ public sealed class SqliteEvelynRawRepositoryForImport(string databasePath) : Sq
             ("$updated_at_utc", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)));
         if (await command.ExecuteNonQueryAsync(cancellationToken) != 1)
         {
+            // Another import may have taken over while this worker was downloading the page.
             throw new DBConcurrencyException($"Import run {runId} is no longer running. Concurrent imports of the same resource are not supported.");
         }
     }
