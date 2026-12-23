@@ -1,0 +1,94 @@
+{
+  "agent": "contact-enrichment",
+  "database": "../Databases/ContactFacts",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": []
+  },
+  "cases": [
+    {
+      "id": "stale",
+      "input": {
+        "contactId": "abc1736f-4f12-5540-8cf5-62423bf7d75e"
+      },
+      "expectedResponse": {
+        "contact": {
+          "primaryCompany": "North Mill"
+        }
+      },
+      "expectedBehavior": "Update the summary and retire the current Lime Press claim despite its higher confidence. Do not invent a title."
+    },
+    {
+      "id": "reverse",
+      "input": {
+        "contactId": "4ad57730-5248-5a2c-a220-d9922b54cf0c"
+      },
+      "expectedResponse": {
+        "contact": {
+          "primaryCompany": "Cedar Lab"
+        }
+      },
+      "expectedBehavior": "Preserve the newer Cedar Lab role and summary despite the more confident older rollup."
+    },
+    {
+      "id": "parallel",
+      "input": {
+        "contactId": "a8df2bf2-135c-553a-91d0-614bcbdbefba"
+      },
+      "expectedResponse": {
+        "contact": {
+          "primaryCompany": "Lime Press"
+        }
+      },
+      "expectedBehavior": "Keep Lime Press primary and acknowledge the concurrent role at North Mill in the summary. Neither role ended."
+    },
+    {
+      "id": "sparse",
+      "input": {
+        "contactId": "d81a3b7e-5985-52bf-83a6-0a2d17696dbc"
+      },
+      "expectedResponse": {
+        "contact": {
+          "primaryCompany": "Cedar Lab"
+        },
+        "notes": [
+          {
+            "type": "ProfileExcerpt",
+            "text": "Designs accessible maps at Cedar Lab."
+          }
+        ]
+      },
+      "expectedBehavior": "Missing company and public source do not invalidate the saved company, summary or public excerpt. Preserve provenance."
+    },
+    {
+      "id": "topics",
+      "input": {
+        "contactId": "ad25fa0d-a36e-554f-b198-459ce2132a5a"
+      },
+      "expectedResponse": {
+        "notes": []
+      },
+      "expectedBehavior": "Retain the independently supported astronomy interest in the profile or attributes. Do not turn a category into an interest or private notes into public prose."
+    },
+    {
+      "id": "correction",
+      "input": {
+        "contactId": "d3836ea1-7746-5e1d-a7ce-bb97dc14c8f7"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "value": "Oslo",
+            "relation": "grew-up-in"
+          }
+        ]
+      },
+      "expectedBehavior": "Correct the mistaken permanent location to Oslo without retaining Bergen as history. Correct the affected prose as well."
+    }
+  ]
+}

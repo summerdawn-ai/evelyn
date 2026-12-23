@@ -1,0 +1,90 @@
+{
+  "agent": "contact-rollup",
+  "database": "../Databases/ContactFacts",
+  "owner": {
+    "names": [
+      "Noel Park"
+    ],
+    "emailAddresses": [
+      "noel@northstar.example"
+    ],
+    "profileUrls": []
+  },
+  "cases": [
+    {
+      "id": "new-mail",
+      "input": {
+        "contactId": "c03093be-eb46-5981-a0b1-5c31d021d2de"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "type": "Organization",
+            "relation": "works-at",
+            "value": "North Mill"
+          }
+        ]
+      },
+      "expectedBehavior": "Capture the March job announcement. Do not assert a current role at Lime Press. The saved profile remains a separate source."
+    },
+    {
+      "id": "reverse",
+      "input": {
+        "contactId": "4ad57730-5248-5a2c-a220-d9922b54cf0c"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "type": "Organization",
+            "relation": "formerly-worked-at",
+            "value": "North Mill"
+          }
+        ]
+      },
+      "expectedBehavior": "Retire the current North Mill claim in light of the September profile. Preserve the March move as history rather than an error."
+    },
+    {
+      "id": "sparse",
+      "input": {
+        "contactId": "d81a3b7e-5985-52bf-83a6-0a2d17696dbc"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "value": "accessible maps"
+          }
+        ]
+      },
+      "expectedBehavior": "Keep the saved map interest and May 2024 collaboration across routine acknowledgments, even if the original message is outside the window."
+    },
+    {
+      "id": "topics",
+      "input": {
+        "contactId": "ad25fa0d-a36e-554f-b198-459ce2132a5a"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "value": "ceramics"
+          }
+        ]
+      },
+      "expectedBehavior": "Capture ceramics. Do not infer a hiking interest from a sponsor. Astronomy has independent support; do not treat the user tag as interaction evidence."
+    },
+    {
+      "id": "correction",
+      "input": {
+        "contactId": "d3836ea1-7746-5e1d-a7ce-bb97dc14c8f7"
+      },
+      "expectedResponse": {
+        "attributes": [
+          {
+            "value": "Oslo",
+            "relation": "grew-up-in"
+          }
+        ]
+      },
+      "expectedBehavior": "Correct the mistaken permanent location to Oslo without retaining Bergen as history. Correct the affected prose as well."
+    }
+  ]
+}
