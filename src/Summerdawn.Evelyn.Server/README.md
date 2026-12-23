@@ -377,7 +377,7 @@ evelyn import --once
 evelyn import --connector Microsoft --interval PT12H
 ```
 
-By default, `import` repeats every 15 minutes. Supply `--interval` to change the cadence, `--once` to run only one pass, or `--full` for one full pass without an incremental baseline.
+By default, `import` repeats every 15 minutes. Supply `--interval` to change the cadence or `--once` to run a single pass. Previous interrupted or faulted runs are recovered automatically. Use `import --full` for one pass that ignores previous progress.
 
 Use `refine` to run refinement for unrefined imported data:
 

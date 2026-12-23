@@ -34,7 +34,7 @@ public sealed class SqliteEvelynRawRepositoryForCleanup(string databasePath) : S
                 SELECT p.{key}, p.RunReference, r.UpdatedAtUtc{messageColumns}
                 FROM {resource} p
                 LEFT JOIN Run r ON r.Id = substr(p.RunReference, 7) AND substr(p.RunReference, 1, 6) = 'RunId='
-                    AND r.Operation = 'Import' AND r.Type = '{resource}' AND r.State IN ('Completed', 'Interrupted')
+                    AND r.Operation = 'Import' AND r.Type = '{resource}' AND r.State IN ('Completed', 'Interrupted', 'Faulted')
                 """
             : $"SELECT {key}, RunReference FROM {resource}";
         await using var command = CreateCommand(sql);

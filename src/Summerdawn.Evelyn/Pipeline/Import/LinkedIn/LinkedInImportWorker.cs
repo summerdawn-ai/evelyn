@@ -25,60 +25,64 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
     /// <param name="filter">The optional resource-specific client-side filter.</param>
+    /// <param name="interactionMaxAge">The age limit for interactions when no explicit filter is supplied.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default)
-    {
-        var details = CreateDetails(resource, filter);
-        string runType = RunHelper.GetSourceType(resource);
-        var completedRun = await rawRepository.LoadLatestRunAsync(runType, [ImportRunState.Completed.ToString()], cancellationToken);
-        if (completedRun is not null)
-        {
-            var previousMaxUtc = DeserializeDetails(completedRun.DetailsJson).MaxSourceTimestampUtc;
-            details = details with { IncrementalBaselineUtc = previousMaxUtc, MaxSourceTimestampUtc = previousMaxUtc };
-        }
-
-        var run = await rawRepository.CreateRunAsync(runType, SerializeDetails(details), cancellationToken);
-        return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
-    }
+    public Task<Guid> RunAsync(LinkedInResource resource, string? filter = null, string? interactionMaxAge = null,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(resource, filter, interactionMaxAge, full: false, cancellationToken);
 
     /// <summary>
     /// Imports every page for a LinkedIn resource without applying an incremental baseline.
     /// </summary>
     /// <param name="resource">The LinkedIn resource to import.</param>
     /// <param name="filter">The optional resource-specific client-side filter.</param>
+    /// <param name="interactionMaxAge">The age limit for interactions when no explicit filter is supplied.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunFullAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default)
-    {
-        var details = CreateDetails(resource, filter);
-        var run = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), SerializeDetails(details), cancellationToken);
-        return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
-    }
+    public Task<Guid> RunFullAsync(LinkedInResource resource, string? filter = null, string? interactionMaxAge = null,
+        CancellationToken cancellationToken = default) =>
+        RunCoreAsync(resource, filter, interactionMaxAge, full: true, cancellationToken);
 
     /// <summary>
-    /// Resumes a LinkedIn import using its persisted baseline and page cursor.
+    /// Runs a LinkedIn scan from the first page with the applicable incremental baseline.
     /// </summary>
-    /// <param name="resource">The LinkedIn resource being resumed.</param>
-    /// <param name="resumeRunId">The optional run identifier; when omitted, the latest resumable run is selected.</param>
-    /// <param name="cancellationToken">Cancels the import.</param>
-    /// <returns>The persisted run identifier.</returns>
-    /// <remarks>The baseline and page cursor are restored from the run and cannot be changed.</remarks>
-    public async Task<Guid> ResumeAsync(LinkedInResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
+    private async Task<Guid> RunCoreAsync(LinkedInResource resource, string? filter, string? age, bool full, CancellationToken cancellationToken)
     {
-        string runType = RunHelper.GetSourceType(resource);
-        var run = resumeRunId.HasValue
-            ? await rawRepository.LoadRunAsync(resumeRunId.Value, cancellationToken)
-            : await rawRepository.LoadLatestRunAsync(runType,
-                [ImportRunState.Running.ToString(), ImportRunState.Faulted.ToString()], cancellationToken);
-        if (run is null || run.Type != runType || run.State is not (nameof(ImportRunState.Running) or nameof(ImportRunState.Faulted)))
+        if (resource == LinkedInResource.Connections || !string.IsNullOrWhiteSpace(filter))
         {
-            throw new InvalidOperationException($"No resumable run was found for type '{runType}'.");
+            age = null;
+        }
+        else
+        {
+            filter = ImportFilterHelper.GetLinkedInFilter(resource, age);
         }
 
-        var details = DeserializeDetails(run.DetailsJson);
-        _ = ImportFilterHelper.ParseLinkedInFilter(details.Filter, resource);
-        await rawRepository.UpdateRunAsync(run.Id, ImportRunState.Running.ToString(), SerializeDetails(details), null, cancellationToken);
+        var details = CreateDetails(resource, filter) with { InteractionMaxAge = age };
+        var (run, interruptedCount) = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), (_, completed) =>
+        {
+            // Page boundaries can shift between scans. A partial scan's maximum could exclude older messages we never saw.
+            if (!full && completed is not null)
+            {
+                var previous = DeserializeDetails(completed.DetailsJson);
+                // An unfiltered scan covers a narrower request. For relative filters, compare the age policy, not today's cutoff.
+                if (previous.UserId == details.UserId && (previous.Filter is null ||
+                    previous.InteractionMaxAge == age && (age is not null || previous.Filter == details.Filter)))
+                {
+                    details = details with { IncrementalBaselineUtc = previous.MaxSourceTimestampUtc, MaxSourceTimestampUtc = previous.MaxSourceTimestampUtc };
+                }
+            }
+
+            return SerializeDetails(details);
+        }, cancellationToken);
+
+        if (interruptedCount > 0)
+        {
+            logger.LogWarning("Interrupted {InterruptedCount} earlier LinkedIn {Resource} import(s) when starting run {RunId}.",
+                interruptedCount, resource, run.Id);
+        }
+
+        logger.LogInformation("Starting LinkedIn {Resource} import from the first page for run {RunId}.", resource, run.Id);
         return await ImportPagesAsync(resource, run.Id, details, cancellationToken);
     }
 
@@ -97,7 +101,6 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         {
             UserId = userId,
             Filter = normalizedFilter,
-            NextStart = 0,
             LastCompletedPageNumber = 0,
         };
     }
@@ -107,7 +110,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     #region Import
 
     /// <summary>
-    /// Imports every remaining LinkedIn page and persists each page with its cursor checkpoint.
+    /// Imports LinkedIn pages and records progress with each committed page.
     /// </summary>
     private async Task<Guid> ImportPagesAsync(LinkedInResource resource, Guid runId, LinkedInImportDetails details,
         CancellationToken cancellationToken)
@@ -116,116 +119,97 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
         var filter = ImportFilterHelper.ParseLinkedInFilter(details.Filter, resource);
         logger.LogDebug("Starting LinkedIn import worker for {Resource}.", resource);
 
-        // Process one page at a time so progress remains durable if a later page fails.
+        // Keep the last committed details intact until both the page and its progress counts are durable.
         try
         {
-            if (details.NextStart.HasValue)
+            await foreach (var page in pageClient.GetPagesAsync(resource, cancellationToken))
             {
-                await foreach (var page in pageClient.GetPagesAsync(resource, resumeFrom: details.NextStart.Value, cancellationToken))
+                int pageNumber = details.LastCompletedPageNumber + 1;
+                int importedItemCount = 0;
+
+                if (page.ItemCount > 0)
                 {
-                    int currentStart = details.NextStart ?? page.NextStart ?? 0;
-                    int pageNumber = details.LastCompletedPageNumber + 1;
-                    logger.LogDebug("Downloading LinkedIn {Resource} page {PageNumber} starting at {Start}.", resource, pageNumber, currentStart);
-                    int importedItemCount = 0;
+                    using var document = JsonDocument.Parse(page.Json);
+                    int unfilterableItemCount = 0;
+                    using var filteredDocument = filter is not null || details.IncrementalBaselineUtc.HasValue
+                        ? FilterPage(document.RootElement, resource, filter, details.IncrementalBaselineUtc, out unfilterableItemCount)
+                        : null;
+                    var importRoot = filteredDocument?.RootElement ?? document.RootElement;
 
-                    if (page.ItemCount > 0)
+                    if (unfilterableItemCount > 0)
                     {
-                        using var document = JsonDocument.Parse(page.Json);
-                        int unfilterableItemCount = 0;
-                        using var filteredDocument = filter is not null || details.IncrementalBaselineUtc.HasValue
-                            ? FilterPage(document.RootElement, resource, filter, details.IncrementalBaselineUtc, out unfilterableItemCount)
-                            : null;
-                        var importRoot = filteredDocument?.RootElement ?? document.RootElement;
-
-                        if (unfilterableItemCount > 0)
-                        {
-                            logger.LogWarning(
-                                "Kept {ItemCount} LinkedIn {Resource} item(s) without a usable source date during incremental filtering for run {RunId}.",
-                                unfilterableItemCount, resource, runId);
-                        }
-
-                        var checkpointDetails = details with
-                        {
-                            LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
-                            NextStart = page.IsDone ? null : page.NextStart,
-                            MaxSourceTimestampUtc = GetMaxSourceTimestampUtc(resource, importRoot, details.MaxSourceTimestampUtc),
-                        };
-                        await rawRepository.BeginTransactionAsync(cancellationToken);
-
-                        try
-                        {
-                            // Commit the raw import and the next cursor together so resume always starts from durable data.
-                            importedItemCount = await rawRepository.ImportLinkedInPageAsync(
-                                RunHelper.CreateRunReference(runId), resourceName, importRoot, cancellationToken);
-                            checkpointDetails.ImportedItemCount += importedItemCount;
-                            await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                                SerializeDetails(checkpointDetails), null, cancellationToken);
-                            await rawRepository.CommitTransactionAsync(cancellationToken);
-                            details = checkpointDetails;
-                        }
-                        catch (Exception ex) when (ex is DBConcurrencyException || ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
-                        {
-                            // A replaced worker must roll back its page without faulting the interrupted run.
-                            await rawRepository.RollbackTransactionAsync(CancellationToken.None);
-                            throw;
-                        }
-                        catch (Exception ex)
-                        {
-                            // Roll back the page write first, then persist the last successful checkpoint and provider error details.
-                            await rawRepository.RollbackTransactionAsync(cancellationToken);
-                            logger.LogError(ex,
-                                "Failed to import LinkedIn {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
-                                resource, pageNumber, currentStart, runId);
-                            await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
-                                SerializeRunError(ex), cancellationToken);
-                            logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
-                                runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
-                            return runId;
-                        }
+                        logger.LogWarning(
+                            "Kept {ItemCount} LinkedIn {Resource} item(s) without a usable source date during incremental filtering for run {RunId}.",
+                            unfilterableItemCount, resource, runId);
                     }
-                    else
-                    {
-                        // Empty pages still matter because they can carry the terminal cursor state.
-                        var checkpointDetails = details with
-                        {
-                            LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
-                            NextStart = page.IsDone ? null : page.NextStart,
-                        };
 
+                    var checkpointDetails = details with
+                    {
+                        LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
+                        MaxSourceTimestampUtc = GetMaxSourceTimestampUtc(resource, importRoot, details.MaxSourceTimestampUtc),
+                    };
+                    await rawRepository.BeginTransactionAsync(cancellationToken);
+
+                    try
+                    {
+                        importedItemCount = await rawRepository.ImportLinkedInPageAsync(
+                            RunHelper.CreateRunReference(runId), resourceName, importRoot, cancellationToken);
+                        checkpointDetails.ImportedItemCount += importedItemCount;
                         await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
-                            SerializeDetails(checkpointDetails), null, cancellationToken);
-                        details = checkpointDetails;
+                            SerializeDetails(checkpointDetails), lastErrorResponseJson: null, cancellationToken);
+                    }
+                    catch
+                    {
+                        await rawRepository.RollbackTransactionAsync(CancellationToken.None);
+                        throw;
                     }
 
-                    logger.LogInformation(
-                        "Processed LinkedIn {Resource} page {PageNumber} with {DownloadedItemCount} downloaded item(s) and {ImportedItemCount} imported item(s); next start {NextStart}.",
-                        resource, pageNumber, page.ItemCount, importedItemCount, details.NextStart?.ToString() ?? "complete");
+                    await rawRepository.CommitTransactionAsync(cancellationToken);
+                    details = checkpointDetails;
                 }
+                else
+                {
+                    var checkpointDetails = details with
+                    {
+                        LastCompletedPageNumber = details.LastCompletedPageNumber + 1,
+                    };
+
+                    await rawRepository.UpdateRunAsync(runId, ImportRunState.Running.ToString(),
+                        SerializeDetails(checkpointDetails), lastErrorResponseJson: null, cancellationToken);
+                    details = checkpointDetails;
+                }
+
+                logger.LogInformation("Processed LinkedIn {Resource} page {PageNumber} for run {RunId}, importing {ImportedItemCount} of {DownloadedItemCount} items.",
+                    resource, pageNumber, runId, importedItemCount, page.ItemCount);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Preserve the last committed checkpoint on requested shutdown.
+            await rawRepository.UpdateRunAsync(runId, nameof(ImportRunState.Interrupted), SerializeDetails(details),
+                lastErrorResponseJson: null, CancellationToken.None);
+            logger.LogInformation("Canceled LinkedIn {Resource} run {RunId} after {PageCount} committed pages.",
+                resource, runId, details.LastCompletedPageNumber);
             throw;
         }
-        catch (Exception ex) when (ex is not DBConcurrencyException)
+        catch (DBConcurrencyException)
         {
-            // Preserve the last successful checkpoint when page processing fails outside the transactional write handler.
-            int currentStart = details.NextStart ?? 0;
-            int pageNumber = details.LastCompletedPageNumber + 1;
-            logger.LogError(ex,
-                "Failed while processing LinkedIn {Resource} page {PageNumber} starting at {Start} for run {RunId}.",
-                resource, pageNumber, currentStart, runId);
+            logger.LogError("Another import interrupted LinkedIn {Resource} run {RunId}.", resource, runId);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError("LinkedIn {Resource} page {PageNumber} failed for run {RunId} with {ErrorType}.",
+                resource, details.LastCompletedPageNumber + 1, runId, ex.GetType().Name);
             await rawRepository.UpdateRunAsync(runId, ImportRunState.Faulted.ToString(), SerializeDetails(details),
-                SerializeRunError(ex), cancellationToken);
+                SerializeRunError(ex), CancellationToken.None);
             logger.LogWarning("LinkedIn import run {RunId} ended in {State} after {PageCount} page(s).",
                 runId, ImportRunState.Faulted, details.LastCompletedPageNumber);
             return runId;
         }
 
-        // Clear the cursor on completion so the completed run cannot be resumed as if more pages were pending.
-        details.NextStart = null;
-        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details), null, cancellationToken);
+        // Cleanup requires a completion timestamp after the last page became visible to conversion.
+        await rawRepository.UpdateRunAsync(runId, ImportRunState.Completed.ToString(), SerializeDetails(details),
+            lastErrorResponseJson: null, CancellationToken.None);
         logger.LogInformation("Completed LinkedIn import run {RunId} in {State} after {PageCount} page(s).",
             runId, ImportRunState.Completed, details.LastCompletedPageNumber);
         return runId;

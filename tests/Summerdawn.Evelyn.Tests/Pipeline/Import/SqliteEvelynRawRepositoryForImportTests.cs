@@ -26,6 +26,11 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
         Assert.Equal(state, latest.State);
         Assert.Equal(latest, await fixture.ImportRepository.LoadRunAsync(importId));
         Assert.Equal(latest, await fixture.LoadRunAsync(importId));
+        if (state != "Running")
+        {
+            await Assert.ThrowsAsync<DBConcurrencyException>(() =>
+                fixture.ImportRepository.UpdateRunAsync(importId, "Running", detailsJson: "{}", lastErrorResponseJson: null));
+        }
     }
 
     [Fact]
@@ -73,7 +78,7 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
     }
 
     [Fact]
-    public async Task CreateRunAsync_ImportsOutsideBothLimits_ProtectsLiveReferencesResumableRunsAndLatestCheckpoint()
+    public async Task CreateRunAsync_ImportsOutsideBothLimits_ProtectsLiveReferencesRunningImportsAndLatestBaseline()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
@@ -92,7 +97,7 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
 
         Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(referencedId));
         Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(runningId));
-        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(faultedId));
+        Assert.Null(await fixture.ImportRepository.LoadRunAsync(faultedId));
         var checkpoint = await fixture.ImportRepository.LoadLatestRunAsync("MicrosoftEmail", ["Completed"]);
         Assert.Equal(checkpointId, checkpoint?.Id);
 
@@ -105,7 +110,7 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
 
         Assert.Null(await fixture.ImportRepository.LoadRunAsync(referencedId));
         Assert.Null(await fixture.ImportRepository.LoadRunAsync(checkpointId));
-        Assert.NotNull(await fixture.ImportRepository.LoadRunAsync(faultedId));
+        Assert.Null(await fixture.ImportRepository.LoadRunAsync(faultedId));
     }
 
     private static async Task<Guid> InsertRunAsync(SqliteConnection connection, DateTime createdAtUtc, string state = "Completed",

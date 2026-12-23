@@ -92,12 +92,6 @@ internal sealed class RootCommand
     internal sealed class ImportLinkedInCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Resumes a LinkedIn import.
-    /// </summary>
-    [CliCommand(Name = "import-linkedin-resume", Description = "Resume a LinkedIn import from the latest or specified run [args: <connections|inbox> [resume-run-id]]")]
-    internal sealed class ResumeLinkedInImportCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportLinkedInResumeAsync(arguments, cancellationToken));
-
-    /// <summary>
     /// Runs an incremental LinkedIn import.
     /// </summary>
     [CliCommand(Name = "import-linkedin-incremental", Description = "Import one LinkedIn resource incrementally from the latest completed run [args: <connections|inbox> [filter]] The filter is combined with the incremental baseline")]
@@ -110,15 +104,9 @@ internal sealed class RootCommand
     internal sealed class ImportMicrosoftCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Resumes a Microsoft import.
-    /// </summary>
-    [CliCommand(Name = "import-microsoft-resume", Description = "Resume a Microsoft import from the latest or specified run [args: <contacts|email|calendar> [resume-run-id]]")]
-    internal sealed class ResumeMicrosoftImportCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftResumeAsync(arguments, cancellationToken));
-
-    /// <summary>
     /// Runs an incremental Microsoft import.
     /// </summary>
-    [CliCommand(Name = "import-microsoft-incremental", Description = "Import Microsoft data incrementally from the latest completed run [args: <contacts|email|calendar> [filter] [select]]")]
+    [CliCommand(Name = "import-microsoft-incremental", Description = "Resume compatible Microsoft progress or import incrementally [args: <contacts|email|calendar> [filter] [select]]")]
     internal sealed class ImportMicrosoftIncrementalCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ImportMicrosoftIncrementalAsync(arguments, cancellationToken));
 
     /// <summary>

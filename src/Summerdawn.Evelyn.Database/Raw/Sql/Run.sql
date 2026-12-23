@@ -14,7 +14,7 @@ CREATE INDEX IF NOT EXISTS IX_Run_Operation_Type_State_UpdatedAtUtc ON Run (Oper
 CREATE TRIGGER IF NOT EXISTS TR_Run_Retention
 AFTER INSERT ON Run
 BEGIN
-    -- Rank the entire history before exempting recent activity, resumable imports and live references.
+    -- Rank the entire history before exempting recent activity, active imports and live references.
     DELETE FROM Run
     WHERE rowid IN (
         SELECT rowid FROM Run
@@ -24,7 +24,6 @@ BEGIN
     )
     AND julianday(UpdatedAtUtc) < julianday('now', '-30 days')
     AND State <> 'Running'
-    AND NOT (Operation = 'Import' AND State = 'Faulted')
     -- The incremental baseline is the most recently completed import, not necessarily the most recently started one.
     AND rowid NOT IN (
         SELECT rowid FROM Run

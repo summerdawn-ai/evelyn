@@ -401,19 +401,20 @@ public sealed class MicrosoftImportWorkerTests
     }
 
     [Fact]
-    public async Task ResumeAsync_ContinuesStoredPayload()
+    public async Task RunAsync_FaultedImport_ContinuesStoredPayloadInNewRun()
     {
         // Seed a faulted run so resume has a persisted token to continue from.
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
             ClientFixture.CreateSequenceHandler(
                 (HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1", "https://graph.microsoft.com/v1.0/users/user@example.com/contacts?page=2")),
-                (HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
+                (HttpStatusCode.BadRequest, """{"error":{"code":"InvalidSkipToken"}}""")), out var firstRequests);
 
         var runId = await firstWorker.RunFullAsync(MicrosoftResource.Contacts);
         var firstRun = await fixture.LoadRunAsync(runId);
         Assert.NotNull(firstRun);
         Assert.Equal("Faulted", firstRun.State);
+        Assert.Equal(2, firstRequests.RequestUris.Count);
         var firstDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(firstRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(firstDetails);
@@ -421,13 +422,14 @@ public sealed class MicrosoftImportWorkerTests
 
         // Resume from the saved checkpoint and verify the worker finishes the remaining page.
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-2"))), out var recorder);
 
-        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftResource.Contacts, resumeRunId: runId);
+        var resumedRunId = await resumeWorker.RunAsync(MicrosoftResource.Contacts);
+        Assert.Contains("page=2", Assert.Single(recorder.RequestUris));
+        Assert.Equal(firstRun, await fixture.LoadRunAsync(runId));
 
-        // The same run id should complete and now contain both contact rows.
-        Assert.Equal(runId, resumedRunId);
-        var resumedRun = await fixture.LoadRunAsync(runId);
+        Assert.NotEqual(runId, resumedRunId);
+        var resumedRun = await fixture.LoadRunAsync(resumedRunId);
         Assert.NotNull(resumedRun);
         Assert.Equal("Completed", resumedRun.State);
         Assert.Equal(2, await fixture.Repository.CountAsync("MicrosoftContact"));
@@ -435,18 +437,54 @@ public sealed class MicrosoftImportWorkerTests
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(resumedDetails);
         Assert.Equal(1, firstDetails.ImportedItemCount);
+        Assert.Equal(runId, resumedDetails.ResumedFromRunId);
         Assert.Equal(2, resumedDetails.ImportedItemCount);
         Assert.Equal(firstDetails.MaxSourceTimestampUtc, resumedDetails.MaxSourceTimestampUtc);
+    }
+
+    [Fact]
+    public async Task RunAsync_CanceledBeforeFirstResponse_PreservesInheritedCheckpointForNextAttempt()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        const string next = "https://graph.microsoft.com/messages?page=3";
+        var first = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(
+            (HttpStatusCode.OK, """{"value":[],"@odata.nextLink":"https://graph.microsoft.com/messages?page=2"}"""),
+            (HttpStatusCode.OK, $$"""{"value":[],"@odata.nextLink":"{{next}}"}"""),
+            (HttpStatusCode.TooManyRequests, "{}")), out _);
+        var failed = await fixture.LoadRunAsync(await first.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M"));
+        Assert.Equal("Faulted", failed.State);
+
+        using var cancellation = new CancellationTokenSource();
+        var handler = new CancelOnRequestHandler(fixture.ImportRepository, cancellation);
+        var retry = CreateMicrosoftWorker(fixture.ImportRepository, handler, out _);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            retry.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M", cancellationToken: cancellation.Token));
+
+        Assert.NotNull(handler.Running);
+        var interrupted = await fixture.LoadRunAsync(handler.Running.Id);
+        Assert.Equal("Interrupted", interrupted.State);
+        Assert.Equal(handler.Running.DetailsJson, interrupted.DetailsJson);
+        var final = CreateMicrosoftWorker(fixture.ImportRepository,
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
+        var completed = await fixture.LoadRunAsync(await final.RunAsync(MicrosoftResource.Email, interactionMaxAge: "P1M"));
+        Assert.Equal("Completed", completed.State);
+        Assert.Equal(next, Assert.Single(recorder.RequestUris));
+        using var checkpoint = JsonDocument.Parse(completed.DetailsJson);
+        using var original = JsonDocument.Parse(failed.DetailsJson);
+        Assert.Equal(original.RootElement.GetProperty("filter").GetString(), checkpoint.RootElement.GetProperty("filter").GetString());
+        Assert.Equal(interrupted.Id, checkpoint.RootElement.GetProperty("resumedFromRunId").GetGuid());
+        Assert.Equal(3, checkpoint.RootElement.GetProperty("lastCompletedPageNumber").GetInt32());
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ResumeAsync_FinalPageCommitted_CompletesWithoutAnotherRequest(bool emptyPage)
+    public async Task RunAsync_FinalPageCommitted_CompletesWithoutAnotherRequest(bool emptyPage)
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         string page = emptyPage ? """{"value":[]}""" : CreateMicrosoftContactsPage("contact-1");
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, page)), out _);
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, page)), out _);
 
         // Interrupt only the separate completion update, leaving the committed checkpoint intact.
         await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
@@ -464,62 +502,41 @@ public sealed class MicrosoftImportWorkerTests
         var run = await fixture.ImportRepository.LoadLatestRunAsync("MicrosoftContact", ["Running"]);
         Assert.NotNull(run);
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(), out var recorder);
-        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftResource.Contacts, run.Id);
+        var resumedRunId = await resumeWorker.RunAsync(MicrosoftResource.Contacts);
 
         Assert.Empty(recorder.RequestUris);
-        Assert.Equal(run.Id, resumedRunId);
-        var completed = await fixture.LoadRunAsync(run.Id);
+        Assert.Equal("Interrupted", (await fixture.LoadRunAsync(run.Id)).State);
+        var completed = await fixture.LoadRunAsync(resumedRunId);
         Assert.Equal("Completed", completed.State);
-        Assert.Equal(run.DetailsJson, completed.DetailsJson);
+        using var checkpoint = JsonDocument.Parse(completed.DetailsJson);
+        Assert.Equal(run.Id, checkpoint.RootElement.GetProperty("resumedFromRunId").GetGuid());
     }
 
-    [Fact]
-    public async Task ResumeAsync_CommittedPageWithoutCursorOrFinalMarker_RejectsResume()
+    [Theory]
+    [InlineData("user@example.com", "id", null, false, null)]
+    [InlineData("other@example.com", "id", null, false, "?page=2")]
+    [InlineData("user@example.com", "id,displayName", null, false, "?page=2")]
+    [InlineData("user@example.com", "id", "displayName eq 'Alice'", false, "?page=2")]
+    [InlineData("user@example.com", "id", null, true, "?page=2")]
+    public async Task RunAsync_NoReusableCursor_StartsFromFirstPage(string userId, string select, string? filter, bool full, string? cursor)
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var run = await fixture.ImportRepository.CreateRunAsync("MicrosoftContact",
-            """{"userId":"user@example.com","select":"id","lastCompletedPageNumber":1}""");
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(), out var recorder);
+        string? continuationToken = cursor is null ? null : "https://graph.microsoft.com/contacts" + cursor;
+        var saved = new { userId, select, pageSize = 200, lastCompletedPageNumber = 1, continuationToken };
+        await fixture.ImportRepository.CreateRunAsync("MicrosoftContact", JsonSerializer.Serialize(saved));
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => worker.ResumeAsync(MicrosoftResource.Contacts, run.Id));
-        Assert.Empty(recorder.RequestUris);
+        var id = full
+            ? await worker.RunFullAsync(MicrosoftResource.Contacts, filter, select: "id")
+            : await worker.RunAsync(MicrosoftResource.Contacts, filter, select: "id");
+
+        Assert.DoesNotContain("page=2", Assert.Single(recorder.RequestUris));
+        Assert.Equal("Completed", (await fixture.LoadRunAsync(id)).State);
     }
 
     [Fact]
-    public async Task ResumeAsync_RebuildsIncrementalFilterFromStoredFilterAndBaseline()
-    {
-        await using var fixture = await RawDatabaseFixture.CreateAsync();
-        var baselineUtc = await SeedCompletedContactsRunAsync(fixture);
-        const string filter = "displayName eq 'Alice'";
-        var firstWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.InternalServerError, """{"error":{"message":"boom"}}""")), out _);
-
-        var runId = await firstWorker.RunAsync(MicrosoftResource.Contacts, filter: filter);
-
-        var faultedRun = await fixture.LoadRunAsync(runId);
-        Assert.NotNull(faultedRun);
-        Assert.Equal("Faulted", faultedRun.State);
-
-        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, CreateMicrosoftContactsPage("contact-1"))), out var recorder);
-        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftResource.Contacts, resumeRunId: runId);
-
-        Assert.Equal(runId, resumedRunId);
-        string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
-        Assert.Contains($"lastModifiedDateTime ge {baselineUtc:O}", requestedUri);
-        Assert.Contains(filter, requestedUri);
-        var resumedRun = await fixture.LoadRunAsync(runId);
-        Assert.NotNull(resumedRun);
-        Assert.Equal("Completed", resumedRun.State);
-        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        Assert.NotNull(details);
-        Assert.Equal(filter, details.Filter);
-        Assert.Equal(baselineUtc, details.IncrementalBaselineUtc);
-    }
-
-    [Fact]
-    public async Task ResumeAsync_CalendarRetainsOriginalImplicitEndAfterDayChanges()
+    public async Task RunAsync_CalendarRetainsOriginalImplicitEndAfterDayChanges()
     {
         await using var fixture = await RawDatabaseFixture.CreateAsync();
         var startUtc = DateTime.UtcNow.AddDays(-5);
@@ -543,46 +560,52 @@ public sealed class MicrosoftImportWorkerTests
 
         var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository,
             ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out var recorder);
-        await resumeWorker.ResumeAsync(MicrosoftResource.Calendar, resumeRunId: runId);
+        var resumedRunId = await resumeWorker.RunAsync(MicrosoftResource.Calendar, filter);
 
         string requestedUri = Uri.UnescapeDataString(Assert.Single(recorder.RequestUris));
         var originalEnd = DateTime.SpecifyKind(originalDay.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
         Assert.Contains($"startDateTime={startUtc:O}", requestedUri);
         Assert.Contains($"endDateTime={originalEnd:O}", requestedUri);
 
-        var resumedRun = await fixture.LoadRunAsync(runId);
+        var resumedRun = await fixture.LoadRunAsync(resumedRunId);
         var resumedDetails = JsonSerializer.Deserialize<MicrosoftImportDetails>(resumedRun.DetailsJson,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(resumedDetails);
         Assert.Equal(filter, resumedDetails.Filter);
-        Assert.Equal(originalDay, resumedRun.CreatedAtUtc);
+        Assert.Equal(originalDay, resumedDetails.OriginalStartedAtUtc);
     }
 
     private static async Task<DateTime> SeedCompletedContactsRunAsync(RawDatabaseFixture fixture)
     {
         var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
+            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[{"id":"seed","lastModifiedDateTime":"2026-05-01T00:00:00Z"}]}""")), out _);
         var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftResource.Contacts));
         Assert.Equal("Completed", run.State);
-        var details = JsonSerializer.Deserialize<MicrosoftImportDetails>(run.DetailsJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        Assert.NotNull(details);
-        await fixture.ImportRepository.UpdateRunAsync(run.Id, run.State,
-            JsonSerializer.Serialize(details with { MaxSourceTimestampUtc = run.CreatedAtUtc }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }), null);
-        return run.CreatedAtUtc;
+        return new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
     }
 
     private static async Task<DateTime> SeedCompletedCalendarRunAsync(RawDatabaseFixture fixture)
     {
-        var startUtc = DateTime.UtcNow.AddDays(-1);
-        string filter = $"startAtUtc gt {startUtc:O} and endAtUtc lt {startUtc.AddDays(1):O}";
-        var worker = CreateMicrosoftWorker(fixture.ImportRepository,
-            ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, """{"value":[]}""")), out _);
-        var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftResource.Calendar, filter: filter));
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository, CreateEmptyCalendarPages(pageCount: 4), out _);
+        var run = await fixture.LoadRunAsync(await worker.RunFullAsync(MicrosoftResource.Calendar));
         Assert.Equal("Completed", run.State);
         return run.CreatedAtUtc;
     }
 
-    private static MicrosoftImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler, out RequestRecorder recorder)
+    private sealed class CancelOnRequestHandler(SqliteEvelynRawRepositoryForImport repository, CancellationTokenSource cancellation) : HttpMessageHandler
+    {
+        public RunRecord? Running { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Running = await repository.LoadLatestRunAsync("MicrosoftEmail", ["Running"], cancellationToken);
+            await cancellation.CancelAsync();
+            throw new OperationCanceledException(cancellationToken);
+        }
+    }
+
+    private static MicrosoftImportWorker CreateMicrosoftWorker(SqliteEvelynRawRepositoryForImport repository, HttpMessageHandler handler,
+        out RequestRecorder recorder)
     {
         recorder = new RequestRecorder();
         var client = new HttpClient(new RecordingHandler(handler, recorder));

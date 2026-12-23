@@ -342,12 +342,11 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     private static async Task ImportMicrosoftAsync(IServiceProvider provider, MicrosoftResource resource, bool fullImport,
         CancellationToken cancellationToken)
     {
-        string? filter = ImportFilterHelper.GetMicrosoftFilter(resource,
-            provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.MicrosoftFilter.InteractionMaxAge);
+        string? age = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.MicrosoftFilter.InteractionMaxAge;
         var importService = provider.GetRequiredService<ImportService>();
         var runId = fullImport
-            ? await importService.ImportMicrosoftFullAsync(resource, filter, cancellationToken: cancellationToken)
-            : await importService.ImportMicrosoftAsync(resource, filter, cancellationToken: cancellationToken);
+            ? await importService.ImportMicrosoftFullAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken)
+            : await importService.ImportMicrosoftAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "Microsoft", resource.ToString(), cancellationToken);
     }
 
@@ -357,12 +356,11 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
     private static async Task ImportLinkedInAsync(IServiceProvider provider, LinkedInResource resource, bool fullImport,
         CancellationToken cancellationToken)
     {
-        string? filter = ImportFilterHelper.GetLinkedInFilter(resource,
-            provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.LinkedInFilter.InteractionMaxAge);
+        string? age = provider.GetRequiredService<IOptions<PipelineOrchestratorOptions>>().Value.LinkedInFilter.InteractionMaxAge;
         var importService = provider.GetRequiredService<ImportService>();
         var runId = fullImport
-            ? await importService.ImportLinkedInFullAsync(resource, filter, cancellationToken)
-            : await importService.ImportLinkedInAsync(resource, filter, cancellationToken);
+            ? await importService.ImportLinkedInFullAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken)
+            : await importService.ImportLinkedInAsync(resource, interactionMaxAge: age, cancellationToken: cancellationToken);
         await EnsureImportCompletedAsync(provider.GetRequiredService<IEvelynRawRepositoryForImport>(), runId, "LinkedIn", resource.ToString(), cancellationToken);
     }
 
@@ -400,8 +398,7 @@ public sealed class PipelineOrchestrator(IServiceScopeFactory scopeFactory, IOpt
             ?? throw new InvalidOperationException($"{source} {resource} import run {runId} was not persisted.");
         if (run.State != ImportRunState.Completed.ToString())
         {
-            string error = run.LastErrorResponseJson ?? "No error details were recorded.";
-            throw new InvalidOperationException($"{source} {resource} import run {runId} ended in state '{run.State}'. Error: {error}");
+            throw new InvalidOperationException($"{source} {resource} import run {runId} ended in state '{run.State}'.");
         }
     }
 

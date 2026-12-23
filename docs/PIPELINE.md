@@ -40,21 +40,20 @@ See [Run Pruning](DATAMODEL.md#run-pruning) for which runs Evelyn keeps and why.
 
 ## Import Stage
 
-During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db`. The derived graph is not touched. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
+During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db` without touching the derived database. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
 
 ### Import Modes
 
-Every import worker exposes distinct full, incremental, and resume operations:
+Both providers support two import modes:
 
-- **Full** — starts a new import from the beginning of the provider resource.
-- **Incremental** — uses the maximum imported source timestamp from the latest completed import as its baseline; when no completed run exists, starts a full import.
-- **Resume** — continues an existing `Running` or `Faulted` run from its saved request and last persisted cursor.
+- **Full** — starts from the beginning with the requested filter, ignoring previous progress.
+- **Incremental** — Microsoft continues from the latest unfinished attempt if it is compatible. Otherwise, Microsoft and LinkedIn both start at the first page and use the latest completed import's baseline if compatible. Without a usable baseline, they apply only the requested filter.
 
 ### Run State
 
-A fresh import atomically marks all `Running` imports for the same source table as `Interrupted` and creates a new `Running` import in `raw.db`. An interrupted worker cannot commit another page or change its run state.
+Each attempt reads prior progress, marks all `Running` imports for the same source table as `Interrupted`, and creates a new `Running` import in `raw.db`. Concurrent imports of the same resource are unsupported: the newest attempt wins, and the displaced worker cannot commit another page or change its run state.
 
-Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, the run becomes `Faulted` with optional `LastErrorResponseJson` for diagnosis. Resume starts from the last committed checkpoint on that same row, so it cannot skip uncommitted data. Resume and incremental lookups consider only imports for the requested source table.
+Each page's writes and its provider-specific checkpoint in `DetailsJson` commit together. If a page fails, the run becomes `Faulted` with optional `LastErrorResponseJson` for diagnosis. Cancellation marks the run `Interrupted`.
 
 ### Raw Table Upserts
 
@@ -64,37 +63,41 @@ Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the wri
 
 The Microsoft import worker streams Microsoft Graph pages one at a time and persists each page as a single atomic operation paired with its checkpoint update.
 
+An incremental Microsoft import continues the latest attempt only if it is unfinished and the account, selection, page size and filter policy match. The new run copies the checkpoint before its first request, preserving the original filter and calendar bounds.
+
 **Filter note**: Contacts and email combine a caller-supplied filter with the incremental baseline filtering on `lastModifiedDateTime`. Calendar filters use the case-sensitive camel-case event timestamp names `startAtUtc` and `endAtUtc`, accepting only `startAtUtc gt <timestamp>` and `endAtUtc lt <timestamp>` predicates joined by `and`; OData operators and keywords are case-insensitive. Any other filter syntax is rejected. An omitted `endAtUtc` defaults to end-of-day UTC on the day the run starts; an omitted `startAtUtc` defaults to 7,300 days before the resolved end. Incremental runs intersect that window with the 30-day overlap from their persisted baseline and reject a window with no overlap.
 
 The moving window can reveal an old event for the first time even when its `lastModifiedDateTime` predates the incremental baseline, so incremental calendar imports retain all returned events and do not filter by `lastModifiedDateTime`, but conversion's change-key comparison skips unchanged derived interactions.
 
 - **Worker:** `MicrosoftImportWorker`
 - **Scope:** all pages for one Microsoft Graph resource (`Contacts`, `Email`, or `Calendar`)
-- **Input:** resource and optional OData filter/select for full or incremental imports; resume accepts only the resource and optional run identifier, restoring the saved request
+- **Input:** resource and optional OData filter/select for full or incremental imports
 - **Client:** `MicrosoftGraphPageClient` — streams continuation-token-paged Graph responses; `MicrosoftGraphAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — owns run lifecycle and transactional page writes to the raw tables
-- **Work:** initialize or restore a `Run` row; for each page, parse the JSON response, begin a raw database transaction, call `ImportMicrosoftPageAsync`, persist the updated checkpoint on the run row, and commit; on a page-write failure, roll back before persisting the faulted state; clear the continuation token and mark the run `Completed` when all pages are consumed
-- **Output:** upserted rows in `MicrosoftContact`, `MicrosoftEmail`, or `MicrosoftEvent` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
-- **Post-Condition:** a `Completed` run's cursor is `null`; a `Faulted` run retains the last successful checkpoint so it can be resumed
+- **Work:** commit each Graph page with its continuation token and final-page marker, then mark the run `Completed` after the last page commits
+- **Output:** upserted rows in `MicrosoftContact`, `MicrosoftEmail`, or `MicrosoftEvent` in `raw.db`, each tagged with the owning run reference; a `Completed`, `Interrupted`, or `Faulted` run
+- **Post-Condition:** a `Completed` run's cursor is `null`; unfinished attempts retain their last committed checkpoint
 
 ### LinkedIn Import
 
-The LinkedIn import worker follows the same page-at-a-time checkpoint pattern but uses an integer offset cursor. The LinkedIn Member Data Portability API imposes several non-standard behaviors:
+The LinkedIn import worker follows the same page-at-a-time checkpoint pattern but uses an integer offset cursor. Each import starts at the first page because LinkedIn page boundaries can shift between scans and reusing a saved cursor could skip records.
+
+The LinkedIn Member Data Portability API imposes several non-standard behaviors:
 
 - **End-of-data is signaled by an error response** (HTTP 404 or HTTP 400 with `no data found`), not by a missing next-link. `LinkedInDmaPageClient` normalizes these into a terminal page result.
 - **`paging.count` and `paging.total` are unreliable.** The client counts items by examining the actual response payload.
 - **No server-side timestamp filtering or ordering guarantee.** The API does not accept a date filter, and page order cannot safely identify a time boundary. Full and incremental runs therefore download every page from the first cursor and filter individual records locally when a baseline is available.
 
-**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Inbox timestamps have second precision. Incremental imports include the baseline second so a distinct message with the same timestamp can still arrive. This can replay the last message after cleanup. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts. The incremental baseline and supplied filter are persisted and restored when resuming, so remaining pages use the original criteria.
+**Filter note:** Full and incremental imports accept an optional client-side filter using the case-sensitive property names `connectedOn` for connections or `sentAtUtc` for inbox messages. Connection filter values are `yyyy-MM-dd` dates; inbox filter values are ISO 8601 timestamps with a timezone, normalized to UTC. Inbox timestamps have second precision. Incremental imports include the baseline second so a distinct message with the same timestamp can still arrive. This can replay the last message after cleanup. Since connections provide only a `Connected On` date, imports retain the entire baseline date; same-day repeats are handled by idempotent raw upserts.
 
 - **Worker:** `LinkedInImportWorker`
 - **Scope:** all pages for one LinkedIn DMA resource (`Connections` or `Inbox`)
-- **Input:** resource and optional filter for full or incremental imports; resume accepts the resource and optional run identifier and restores the saved baseline, filter, and page cursor
+- **Input:** resource and optional filter for full or incremental imports
 - **Client:** `LinkedInDmaPageClient` — streams offset-cursor-paged DMA responses with normalized end-of-data handling; `LinkedInDmaAuthenticationHandler` injects the OAuth bearer token for each request
 - **Repository:** `IEvelynRawRepositoryForImport` — same contract as the Microsoft worker
-- **Work:** initialize a `Run` row or restore a resumable run's baseline, filter, and cursor; validate that the filter targets the selected resource; for each non-empty page, parse the JSON and retain snapshots meeting both the filter and the persisted incremental baseline when present; begin a transaction, call `ImportLinkedInPageAsync`, persist the checkpoint even when filtering leaves no snapshots, and commit; advance the checkpoint for an empty terminal page without writing raw rows; on failure, roll back before persisting the faulted state; clear the cursor and mark the run `Completed` when no next-page link is found
-- **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a final `Run` row in state `Completed` or `Faulted`
-- **Post-Condition:** same as Microsoft; a later full or incremental import traverses every page, so gaps or partial pages left by a faulted or resumed run can be recovered
+- **Work:** filter each page locally, commit matching snapshots and progress counts together, and fault the run if the cursor stops advancing
+- **Output:** upserted rows in `LinkedInConnection` or `LinkedInMessage` in `raw.db`, each tagged with the owning run reference; a `Completed`, `Interrupted`, or `Faulted` run
+- **Post-Condition:** only a completed scan can advance the incremental baseline
 
 ## Conversion Stage
 
@@ -300,7 +303,7 @@ After all selected resources succeed, database maintenance runs and compacts the
 
 - **Service:** `CleanupService`
 - **Scope:** `MicrosoftEmail`, `MicrosoftEvent`, `MicrosoftContact`, `LinkedInMessage`, and `LinkedInConnection` independently, including disabled connectors unless restricted by `--connector Microsoft` or `--connector LinkedIn`
-- **Criteria / Eligibility:** the referenced import must have completed or been interrupted strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and `Running` or `Faulted` imports protect their own rows; failed conversions never advance the cutoff
+- **Criteria / Eligibility:** the referenced import must have reached `Completed`, `Interrupted`, or `Faulted` strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and `Running` imports protect their own rows; failed conversions never advance the cutoff
 - **Loaded Context:** raw keys, run references and message timestamps; read-only derived history, pending interaction references and conversation windows, contact identities and enrichment state
 - **Work:** retain events and messages in unfinished interactions, including both endpoints of each conversation window; an unconverted reply does not protect older messages in the same thread; retain source profiles for unresolved identities and contacts awaiting enrichment; delete other covered rows, including those conversion deliberately discarded
 - **Output:** one terminal `Cleanup` entry per attempted resource, including passes that delete nothing; successful runs record the number of source records observed, actual deletions, retained records and whether cleanup was forced
