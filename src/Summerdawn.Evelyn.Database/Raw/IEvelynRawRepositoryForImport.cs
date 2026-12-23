@@ -25,6 +25,9 @@ public interface IEvelynRawRepositoryForImport
     /// <summary>
     /// Starts an import run for the specified source table.
     /// </summary>
+    /// <remarks>
+    /// Also marks any earlier running imports of the same type as interrupted.
+    /// </remarks>
     public Task<RunRecord> CreateRunAsync(string type, string detailsJson, CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -1,3 +1,5 @@
+using System.Data;
+
 namespace Summerdawn.Evelyn.Tests.Pipeline.Import;
 
 public sealed class SqliteEvelynRawRepositoryForImportTests
@@ -24,6 +26,30 @@ public sealed class SqliteEvelynRawRepositoryForImportTests
         Assert.Equal(state, latest.State);
         Assert.Equal(latest, await fixture.ImportRepository.LoadRunAsync(importId));
         Assert.Equal(latest, await fixture.LoadRunAsync(importId));
+    }
+
+    [Fact]
+    public async Task CreateRunAsync_RunningImports_InterruptsOnlyMatchingResourceAndRejectsStaleUpdates()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await connection.OpenAsync();
+        var old = await InsertRunAsync(connection, DateTime.UtcNow.AddDays(-60), "Running");
+        var recent = await InsertRunAsync(connection, DateTime.UtcNow, "Running");
+        var other = await InsertRunAsync(connection, DateTime.UtcNow, "Running", "MicrosoftContact");
+
+        var replacement = await fixture.ImportRepository.CreateRunAsync("MicrosoftEmail", "{}");
+
+        Assert.Equal("Running", (await fixture.LoadRunAsync(other)).State);
+        Assert.Equal("Running", (await fixture.LoadRunAsync(replacement.Id)).State);
+        foreach (var id in new[] { old, recent })
+        {
+            var run = await fixture.LoadRunAsync(id);
+            Assert.Equal("Interrupted", run.State);
+            Assert.Equal(replacement.CreatedAtUtc, run.UpdatedAtUtc);
+            await Assert.ThrowsAsync<DBConcurrencyException>(() => fixture.ImportRepository.UpdateRunAsync(id, "Completed", "{}", null));
+            await Assert.ThrowsAsync<DBConcurrencyException>(() => fixture.ImportRepository.UpdateRunAsync(id, "Faulted", "{}", null));
+        }
     }
 
     [Theory]

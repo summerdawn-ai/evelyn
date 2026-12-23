@@ -19,4 +19,9 @@ public enum ImportRunState
     /// Specifies that the run stopped because of a page or response fault.
     /// </summary>
     Faulted,
+
+    /// <summary>
+    /// Specifies that the run stopped unexpectedly, e.g. because of a restart.
+    /// </summary>
+    Interrupted,
 }

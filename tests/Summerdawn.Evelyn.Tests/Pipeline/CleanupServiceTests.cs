@@ -9,19 +9,21 @@ public sealed class CleanupServiceTests
 {
     private static readonly DateTime ConversionStart = new(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
-    public async Task CleanupMicrosoftAsync_OverlappingRuns_DeletesOnlyCoveredRowsOutsidePendingWindows()
+    [Theory]
+    [InlineData("Completed")]
+    [InlineData("Interrupted")]
+    public async Task CleanupMicrosoftAsync_OverlappingRuns_DeletesOnlyCoveredRowsOutsidePendingWindows(string state)
     {
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
         await using var derived = fixture.CreateDerivedDbContext();
         await using var raw = new SqliteEvelynRawRepositoryForCleanup(Path.Combine(fixture.DirectoryPath, "raw.db"));
         var service = new CleanupService(raw, derived, NullLogger<CleanupService>.Instance);
         await using var db = OpenRaw(fixture);
-        await ExecuteAsync(db, """
+        await ExecuteAsync(db, $$"""
             INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc) VALUES
-                ('old','Import','MicrosoftEmail','Completed','{}','2026-09-30','2026-10-01T11:59:59.9999999Z'),
-                ('tie','Import','MicrosoftEmail','Completed','{}','2026-09-30','2026-10-01T12:00:00Z'),
-                ('late','Import','MicrosoftEmail','Completed','{}','2026-09-30','2026-10-01T12:00:01Z'),
+                ('old','Import','MicrosoftEmail','{{state}}','{}','2026-09-30','2026-10-01T11:59:59.9999999Z'),
+                ('tie','Import','MicrosoftEmail','{{state}}','{}','2026-09-30','2026-10-01T12:00:00Z'),
+                ('late','Import','MicrosoftEmail','{{state}}','{}','2026-09-30','2026-10-01T12:00:01Z'),
                 ('active','Import','MicrosoftEmail','Running','{}','2026-09-30','2026-09-30'),
                 ('failed','Import','MicrosoftEmail','Faulted','{}','2026-09-30','2026-09-30'),
                 ('event','Import','MicrosoftEvent','Completed','{}','2026-09-30','2026-09-30');

@@ -209,7 +209,7 @@ public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDer
         {
             sourceCount++;
             // A conversion that started during the writing import may not have seen this record.
-            if (!force && (candidate.ImportCompletedAtUtc is not { } completed || completed >= conversionStart || pending.Contains(candidate)))
+            if (!force && (candidate.ImportEndedAtUtc is not { } ended || ended >= conversionStart || pending.Contains(candidate)))
             {
                 continue;
             }

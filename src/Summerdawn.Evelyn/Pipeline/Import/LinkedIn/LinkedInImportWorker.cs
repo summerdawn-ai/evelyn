@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -162,9 +163,9 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
                             await rawRepository.CommitTransactionAsync(cancellationToken);
                             details = checkpointDetails;
                         }
-                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        catch (Exception ex) when (ex is DBConcurrencyException || ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
                         {
-                            // Roll back the uncommitted page before propagating requested shutdown.
+                            // A replaced worker must roll back its page without faulting the interrupted run.
                             await rawRepository.RollbackTransactionAsync(CancellationToken.None);
                             throw;
                         }
@@ -207,7 +208,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
             // Preserve the last committed checkpoint on requested shutdown.
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not DBConcurrencyException)
         {
             // Preserve the last successful checkpoint when page processing fails outside the transactional write handler.
             int currentStart = details.NextStart ?? 0;
