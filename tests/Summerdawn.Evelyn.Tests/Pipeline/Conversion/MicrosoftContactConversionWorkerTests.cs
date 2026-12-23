@@ -117,45 +117,21 @@ public sealed class MicrosoftContactConversionWorkerTests
         Assert.Equal("new@example.com", Assert.Single(persisted.Identities, identity => identity.Type == ContactIdentityType.EmailAddress).Value);
     }
 
-    [Fact]
-    public async Task RunAsync_WithoutIncomingChangeKey_UpdatesAndClearsStoredSourceVersion()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("old-change-key")]
+    public async Task RunAsync_WithoutIncomingChangeKey_SkipsExistingContact(string? storedVersion)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
-        var existingContact = new ContactEntity
+        seedContext.Contacts.Add(new ContactEntity
         {
             Id = "contact-1",
-            DisplayName = "Alice Example",
-            PrimaryCompany = "Example Ventures",
-            PrimaryTitle = "Founder",
-            Summary = "Keep this summary.",
-            NeedsEnrichment = false,
             SourceMethod = DataSourceMethod.Deterministic,
             SourceKind = DataSourceKind.MicrosoftContact,
-            SourceConfidence = 1.0,
-            SourceEvidence = "seed",
             SourceReference = SourceReferenceCodec.Contact("microsoft-1"),
-            SourceVersion = "old-change-key",
-            Identities =
-            [
-                new ContactIdentityEntity
-                {
-                    Id = "identity-microsoft",
-                    ContactId = "contact-1",
-                    DisplayName = "Alice Example",
-                    Type = ContactIdentityType.MicrosoftContactId,
-                    Value = "microsoft-1",
-                    SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.MicrosoftContact,
-                    SourceConfidence = 1.0,
-                    SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.MicrosoftContactIdentity("microsoft-1"),
-                    SourceVersion = "old-change-key",
-                },
-            ],
-        };
-
-        await seedContext.Contacts.AddAsync(existingContact);
+            SourceVersion = storedVersion,
+        });
         await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
@@ -174,21 +150,12 @@ public sealed class MicrosoftContactConversionWorkerTests
 
         var result = await worker.RunAsync();
 
-        Assert.Equal((1, 0, 1, 0, 0), result);
+        Assert.Equal((1, 0, 0, 1, 0), result);
 
         await using var verifyContext = fixture.CreateDbContext();
-        var persisted = await verifyContext.Contacts
-            .Include(contact => contact.Identities)
-            .SingleAsync();
-        Assert.Equal("Alice Example", persisted.DisplayName);
-        Assert.Equal("Example Ventures", persisted.PrimaryCompany);
-        Assert.Equal("Founder", persisted.PrimaryTitle);
-        Assert.Equal("Keep this summary.", persisted.Summary);
-        Assert.True(persisted.NeedsEnrichment);
-        Assert.Null(persisted.GivenName);
-        Assert.Null(persisted.FamilyName);
-        Assert.Null(persisted.SourceVersion);
-        Assert.All(persisted.Identities, identity => Assert.Null(identity.SourceVersion));
+        var persisted = await verifyContext.Contacts.SingleAsync();
+        Assert.False(persisted.NeedsEnrichment);
+        Assert.Equal(storedVersion, persisted.SourceVersion);
     }
 
     [Theory]

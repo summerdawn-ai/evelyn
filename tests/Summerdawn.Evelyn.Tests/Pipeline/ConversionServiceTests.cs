@@ -11,10 +11,10 @@ namespace Summerdawn.Evelyn.Tests.Pipeline;
 public sealed class ConversionServiceTests
 {
     [Theory]
-    [InlineData(MicrosoftImportResource.Contacts, "Microsoft contacts", "MicrosoftContact")]
-    [InlineData(MicrosoftImportResource.Email, "Microsoft email", "MicrosoftEmail")]
-    [InlineData(MicrosoftImportResource.Calendar, "Microsoft calendar", "MicrosoftEvent")]
-    public async Task ConvertMicrosoftAsync_InvokesOnlySelectedResource(MicrosoftImportResource resource, string expectedResource, string expectedType)
+    [InlineData(MicrosoftResource.Contacts, "Microsoft contacts", "MicrosoftContact")]
+    [InlineData(MicrosoftResource.Email, "Microsoft email", "MicrosoftEmail")]
+    [InlineData(MicrosoftResource.Calendar, "Microsoft calendar", "MicrosoftEvent")]
+    public async Task ConvertMicrosoftAsync_InvokesOnlySelectedResource(MicrosoftResource resource, string expectedResource, string expectedType)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
@@ -30,9 +30,9 @@ public sealed class ConversionServiceTests
     }
 
     [Theory]
-    [InlineData(LinkedInImportResource.Connections, "LinkedIn connections", "LinkedInConnection")]
-    [InlineData(LinkedInImportResource.Inbox, "LinkedIn inbox", "LinkedInMessage")]
-    public async Task ConvertLinkedInAsync_InvokesOnlySelectedResource(LinkedInImportResource resource, string expectedResource, string expectedType)
+    [InlineData(LinkedInResource.Connections, "LinkedIn connections", "LinkedInConnection")]
+    [InlineData(LinkedInResource.Inbox, "LinkedIn inbox", "LinkedInMessage")]
+    public async Task ConvertLinkedInAsync_InvokesOnlySelectedResource(LinkedInResource resource, string expectedResource, string expectedType)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
@@ -64,7 +64,7 @@ public sealed class ConversionServiceTests
         var service = CreateService(repository, dbContext, contactManager, fixture);
 
         var before = DateTime.UtcNow;
-        var result = await service.ConvertMicrosoftAsync(MicrosoftImportResource.Email);
+        var result = await service.ConvertMicrosoftAsync(MicrosoftResource.Email);
 
         Assert.Equal(new ConversionResult(2, 1, 0, 0), result);
         Assert.Equal("Microsoft email", Assert.Single(repository.LoadedResources));
@@ -102,7 +102,7 @@ public sealed class ConversionServiceTests
             }
         };
 
-        var error = await Record.ExceptionAsync(() => service.ConvertMicrosoftAsync(MicrosoftImportResource.Email, cancellation.Token));
+        var error = await Record.ExceptionAsync(() => service.ConvertMicrosoftAsync(MicrosoftResource.Email, cancellation.Token));
 
         Assert.IsType(cancel ? typeof(OperationCanceledException) : typeof(InvalidOperationException), error);
         Assert.Equal(1, attempts);
@@ -123,7 +123,7 @@ public sealed class ConversionServiceTests
         await using var contactManager = CreateContactManager(dbContext);
         var service = CreateService(repository, dbContext, contactManager, fixture);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertMicrosoftAsync((MicrosoftImportResource)int.MaxValue));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertMicrosoftAsync((MicrosoftResource)int.MaxValue));
 
         Assert.Empty(repository.LoadedResources);
     }
@@ -137,7 +137,7 @@ public sealed class ConversionServiceTests
         await using var contactManager = CreateContactManager(dbContext);
         var service = CreateService(repository, dbContext, contactManager, fixture);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertLinkedInAsync((LinkedInImportResource)int.MaxValue));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.ConvertLinkedInAsync((LinkedInResource)int.MaxValue));
 
         Assert.Empty(repository.LoadedResources);
     }

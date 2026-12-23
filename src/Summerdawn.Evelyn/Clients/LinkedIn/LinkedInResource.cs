@@ -1,17 +1,17 @@
 namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
-/// Specifies the LinkedIn resource to import.
+/// Specifies the LinkedIn resource processed by the pipeline.
 /// </summary>
-public enum LinkedInImportResource
+public enum LinkedInResource
 {
     /// <summary>
-    /// Imports LinkedIn connections.
+    /// LinkedIn connections.
     /// </summary>
     Connections,
 
     /// <summary>
-    /// Imports LinkedIn inbox messages.
+    /// LinkedIn inbox messages.
     /// </summary>
     Inbox,
 }

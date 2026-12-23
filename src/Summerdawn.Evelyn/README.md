@@ -4,7 +4,7 @@ Core library containing Evelyn's assistant, pipeline, federation, agent infrastr
 
 ## Overview
 
-The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the pipeline entry points and the import, conversion, and refinement stage namespaces described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and connector clients are abstracted behind interfaces so their consumers stay transport-agnostic.
+The core library separates the durable data pipeline from Evelyn's assistant and federation capabilities. The `Pipeline` namespace contains the entry points for the import, conversion, refinement, and cleanup stages described in [docs/PIPELINE.md](../../docs/PIPELINE.md). Agent definitions are embedded resources loaded by a factory, and connector clients are abstracted behind interfaces so their consumers stay transport-agnostic.
 
 ### Project Structure
 
@@ -59,12 +59,13 @@ Client types are grouped in physical folders, but remain in the `Summerdawn.Evel
 
 ### Pipeline
 
-Owns the durable data-processing entry points, result models, pipeline statistics, and three stage namespaces. These types remain in the core assembly until a separate assembly would create a useful runtime or dependency boundary.
+Owns the durable data-processing entry points, result models, pipeline statistics, and stage namespaces. These types remain in the core assembly until a separate assembly would create a useful runtime or dependency boundary.
 
-- `PipelineOrchestrator` selects configured connectors and runs their imports, conversions, and optional refinement serially; an interval repeats the complete cycle
+- `PipelineOrchestrator` runs imports and conversions for configured connectors, followed by refinement and cleanup in the full pipeline; an interval repeats the complete cycle
 - `ImportService` dispatches provider imports
 - `ConversionService` dispatches resource-scoped conversions to the corresponding workers
 - `RefinementService` coordinates interaction and contact refinement workers without absorbing their per-item responsibilities
+- `CleanupService` uses conversion history and pending refinement work to select records for normal cleanup and commits deletions and counts together for each resource
 - `StatsService` reports per-table database totals and pending pipeline work for the development harness
 
 #### Import
@@ -97,6 +98,12 @@ Owns refinement on top of the derived graph. See the Refinement stage in [docs/P
 - `ContactDeduplicationWorker` / `ContactDeduplicationProcessor` resolve one unresolved identity via attach/promote/delete decisions
 - `ContactAttributionWorker` / `ContactAttributionProcessor` attribute eligible LinkedIn contacts to a plausible first-meeting event
 - `ContactRollupWorker` / `ContactRollupProcessor` roll one contact up from its visible interactions and participation provenance
+
+#### Cleanup
+
+Tracks raw source material that cleanup must retain for pending refinement. See the Cleanup stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#cleanup-stage).
+
+- `CleanupPendingSources` matches raw records against event IDs, profile keys, and conversation windows
 
 ### Assistant
 

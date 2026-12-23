@@ -1,22 +1,22 @@
 namespace Summerdawn.Evelyn.Clients;
 
 /// <summary>
-/// Specifies the Microsoft Graph resource to import.
+/// Specifies the Microsoft Graph resource processed by the pipeline.
 /// </summary>
-public enum MicrosoftImportResource
+public enum MicrosoftResource
 {
     /// <summary>
-    /// Imports contacts.
+    /// Contacts.
     /// </summary>
     Contacts,
 
     /// <summary>
-    /// Imports email messages.
+    /// Email messages.
     /// </summary>
     Email,
 
     /// <summary>
-    /// Imports calendar events.
+    /// Calendar events.
     /// </summary>
     Calendar,
 }

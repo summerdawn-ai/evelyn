@@ -26,7 +26,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <param name="filter">The optional resource-specific client-side filter.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter);
         string runType = RunHelper.GetSourceType(resource);
@@ -48,7 +48,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <param name="filter">The optional resource-specific client-side filter.</param>
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
-    public async Task<Guid> RunFullAsync(LinkedInImportResource resource, string? filter = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> RunFullAsync(LinkedInResource resource, string? filter = null, CancellationToken cancellationToken = default)
     {
         var details = CreateDetails(resource, filter);
         var run = await rawRepository.CreateRunAsync(RunHelper.GetSourceType(resource), SerializeDetails(details), cancellationToken);
@@ -63,7 +63,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <param name="cancellationToken">Cancels the import.</param>
     /// <returns>The persisted run identifier.</returns>
     /// <remarks>The baseline and page cursor are restored from the run and cannot be changed.</remarks>
-    public async Task<Guid> ResumeAsync(LinkedInImportResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
+    public async Task<Guid> ResumeAsync(LinkedInResource resource, Guid? resumeRunId = null, CancellationToken cancellationToken = default)
     {
         string runType = RunHelper.GetSourceType(resource);
         var run = resumeRunId.HasValue
@@ -86,7 +86,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Creates provider details for a new LinkedIn run at the first page.
     /// </summary>
-    private LinkedInImportDetails CreateDetails(LinkedInImportResource resource, string? filter)
+    private LinkedInImportDetails CreateDetails(LinkedInResource resource, string? filter)
     {
         string userId = options.Value.UserId ?? throw new InvalidOperationException("Missing 'Evelyn:Connectors:LinkedIn:UserId' configuration.");
         string? normalizedFilter = string.IsNullOrWhiteSpace(filter) ? null : filter;
@@ -108,7 +108,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Imports every remaining LinkedIn page and persists each page with its cursor checkpoint.
     /// </summary>
-    private async Task<Guid> ImportPagesAsync(LinkedInImportResource resource, Guid runId, LinkedInImportDetails details,
+    private async Task<Guid> ImportPagesAsync(LinkedInResource resource, Guid runId, LinkedInImportDetails details,
         CancellationToken cancellationToken)
     {
         string resourceName = GetManifestName(resource);
@@ -233,7 +233,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Filters downloaded snapshots by configured predicates and the incremental baseline.
     /// </summary>
-    private static JsonDocument FilterPage(JsonElement pageRoot, LinkedInImportResource resource, LinkedInImportFilter? filter,
+    private static JsonDocument FilterPage(JsonElement pageRoot, LinkedInResource resource, LinkedInImportFilter? filter,
         DateTime? baselineUtc, out int unfilterableItemCount)
     {
         if (JsonNode.Parse(pageRoot.GetRawText()) is not JsonObject page || page["elements"] is not JsonArray elements)
@@ -291,18 +291,18 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Determines whether one snapshot meets an incremental baseline, retaining snapshots whose dates cannot be compared safely.
     /// </summary>
-    private static bool ShouldImportSnapshot(JsonObject snapshot, LinkedInImportResource resource, DateTime baselineUtc,
+    private static bool ShouldImportSnapshot(JsonObject snapshot, LinkedInResource resource, DateTime baselineUtc,
         out bool hasUsableTimestamp)
     {
         hasUsableTimestamp = false;
-        string dateProperty = resource == LinkedInImportResource.Inbox ? "DATE" : "Connected On";
+        string dateProperty = resource == LinkedInResource.Inbox ? "DATE" : "Connected On";
         if (snapshot[dateProperty] is not JsonValue value || !value.TryGetValue<string>(out string? rawDate) ||
             string.IsNullOrWhiteSpace(rawDate))
         {
             return true;
         }
 
-        if (resource == LinkedInImportResource.Connections)
+        if (resource == LinkedInResource.Connections)
         {
             if (DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
             {
@@ -326,7 +326,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Computes the greatest timestamp among imported snapshots without relying on page order.
     /// </summary>
-    private static DateTime? GetMaxSourceTimestampUtc(LinkedInImportResource resource, JsonElement root, DateTime? previousMaxUtc)
+    private static DateTime? GetMaxSourceTimestampUtc(LinkedInResource resource, JsonElement root, DateTime? previousMaxUtc)
     {
         var maximumUtc = previousMaxUtc;
         foreach (var element in root.GetProperty("elements").EnumerateArray())
@@ -338,14 +338,14 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
 
             foreach (var snapshot in snapshots.EnumerateArray())
             {
-                string key = resource == LinkedInImportResource.Connections ? "URL" : "CONVERSATION ID";
+                string key = resource == LinkedInResource.Connections ? "URL" : "CONVERSATION ID";
                 if (!snapshot.TryGetProperty(key, out var identifier) || identifier.ValueKind != JsonValueKind.String ||
                     string.IsNullOrWhiteSpace(identifier.GetString()))
                 {
                     continue;
                 }
 
-                string dateKey = resource == LinkedInImportResource.Connections ? "Connected On" : "DATE";
+                string dateKey = resource == LinkedInResource.Connections ? "Connected On" : "DATE";
                 if (!snapshot.TryGetProperty(dateKey, out var date) || date.ValueKind != JsonValueKind.String)
                 {
                     continue;
@@ -353,7 +353,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
 
                 string? rawDate = date.GetString();
                 DateTime timestampUtc;
-                if (resource == LinkedInImportResource.Connections)
+                if (resource == LinkedInResource.Connections)
                 {
                     if (!DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var connectedOn))
                     {
@@ -406,7 +406,7 @@ public sealed class LinkedInImportWorker(IEvelynRawRepositoryForImport rawReposi
     /// <summary>
     /// Builds the raw manifest resource name for one LinkedIn import resource.
     /// </summary>
-    private static string GetManifestName(LinkedInImportResource resource) => resource == LinkedInImportResource.Inbox ? "inbox" : "connections";
+    private static string GetManifestName(LinkedInResource resource) => resource == LinkedInResource.Inbox ? "inbox" : "connections";
 
     #endregion
 }

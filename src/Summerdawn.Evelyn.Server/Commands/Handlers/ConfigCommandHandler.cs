@@ -312,7 +312,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 
         // Clearing a filter override restores import defaults, while omission keeps the configured filter.
         connector.Filter ??= new();
-        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<MicrosoftImportResource>(resources) : connector.Filter.Resources;
+        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<MicrosoftResource>(resources) : connector.Filter.Resources;
         connector.Filter.InteractionMaxAge = clearInteractionMaxAge ? null : interactionMaxAge ?? connector.Filter.InteractionMaxAge;
     }
 
@@ -355,7 +355,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
 
         // Empty resource arrays preserve the selection; explicit clears restore unrestricted import.
         connector.Filter ??= new();
-        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<LinkedInImportResource>(resources) : connector.Filter.Resources;
+        connector.Filter.Resources = clearResources ? null : resources.Length > 0 ? Resources<LinkedInResource>(resources) : connector.Filter.Resources;
         connector.Filter.InteractionMaxAge = clearInteractionMaxAge ? null : interactionMaxAge ?? connector.Filter.InteractionMaxAge;
     }
 

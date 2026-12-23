@@ -102,35 +102,23 @@ public sealed class MicrosoftEventConversionWorkerTests
         Assert.Equal(3, persisted.Participations.Count);
     }
 
-    [Fact]
-    public async Task RunAsync_WithoutIncomingChangeKey_UpdatesAndClearsStoredSourceVersion()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("old-version")]
+    public async Task RunAsync_WithoutIncomingChangeKey_SkipsExistingEvent(string? storedVersion)
     {
         await using var fixture = await DerivedDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
-        await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
-        await seedContext.SaveChangesAsync();
-
-        await using (var setupContext = fixture.CreateDbContext())
+        seedContext.Interactions.Add(new InteractionEntity
         {
-            await setupContext.Interactions.AddAsync(
-                new InteractionEntity
-                {
-                    Id = "interaction-1",
-                    Type = InteractionType.CalendarEvent,
-                    Title = "Old title",
-                    Summary = "Keep this summary.",
-                    StartedAtUtc = DateTime.ParseAsUtc("2025-02-01T12:00:00Z"),
-                    EndedAtUtc = DateTime.ParseAsUtc("2025-02-01T13:00:00Z"),
-                    NeedsEnrichment = false,
-                    SourceMethod = DataSourceMethod.Deterministic,
-                    SourceKind = DataSourceKind.CalendarEvent,
-                    SourceConfidence = 1.0,
-                    SourceEvidence = "seed",
-                    SourceReference = SourceReferenceCodec.CalendarEvent("event-1"),
-                    SourceVersion = "old-version",
-                });
-            await setupContext.SaveChangesAsync();
-        }
+            Id = "interaction-1",
+            Type = InteractionType.CalendarEvent,
+            SourceMethod = DataSourceMethod.Deterministic,
+            SourceKind = DataSourceKind.CalendarEvent,
+            SourceReference = SourceReferenceCodec.CalendarEvent("event-1"),
+            SourceVersion = storedVersion,
+        });
+        await seedContext.SaveChangesAsync();
 
         await using var workerContext = fixture.CreateDbContext();
         await using var workerContactManager = new ContactManager(workerContext, CreateIdentityHelper());
@@ -149,13 +137,12 @@ public sealed class MicrosoftEventConversionWorkerTests
 
         var result = await worker.RunAsync();
 
-        Assert.Equal((1, 0, 1, 0), result);
+        Assert.Equal((1, 0, 0, 1), result);
 
         await using var verifyContext = fixture.CreateDbContext();
         var persisted = await verifyContext.Interactions.SingleAsync();
-        Assert.Equal("Updated title", persisted.Title);
-        Assert.Equal("Keep this summary.", persisted.Summary);
-        Assert.Null(persisted.SourceVersion);
+        Assert.False(persisted.NeedsEnrichment);
+        Assert.Equal(storedVersion, persisted.SourceVersion);
     }
 
     private static IInteractionFilter CreateFilter() => new InteractionFilter(

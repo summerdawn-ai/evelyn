@@ -4,7 +4,7 @@ internal abstract class DatabaseFixtureBase(string directoryPath) : IAsyncDispos
 {
     public string DirectoryPath { get; } = directoryPath;
 
-    public ValueTask DisposeAsync()
+    public virtual ValueTask DisposeAsync()
     {
         try
         {

@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
         services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));
+        services.AddScoped<IEvelynRawRepositoryForCleanup>(_ => new SqliteEvelynRawRepositoryForCleanup(rawDatabasePath));
 
         // Application state lives outside the relationship graph so grants and peers stay separate from personal data.
         services.AddDbContextFactory<EvelynAppDbContext>((_, optionsBuilder) => optionsBuilder
@@ -187,6 +188,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ContactDeduplicationWorker>();
         services.AddScoped<StatsService>();
         services.AddScoped<RefinementService>();
+        services.AddScoped<CleanupService>();
         services.AddSingleton<PipelineOrchestrator>();
 
         return services;
