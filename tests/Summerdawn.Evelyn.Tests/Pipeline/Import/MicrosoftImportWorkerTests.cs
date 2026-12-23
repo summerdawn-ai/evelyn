@@ -439,6 +439,52 @@ public sealed class MicrosoftImportWorkerTests
         Assert.Equal(firstDetails.MaxSourceTimestampUtc, resumedDetails.MaxSourceTimestampUtc);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResumeAsync_FinalPageCommitted_CompletesWithoutAnotherRequest(bool emptyPage)
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        string page = emptyPage ? """{"value":[]}""" : CreateMicrosoftContactsPage("contact-1");
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler((HttpStatusCode.OK, page)), out _);
+
+        // Interrupt only the separate completion update, leaving the committed checkpoint intact.
+        await using var connection = new SqliteConnection($"Data Source={Path.Combine(fixture.DirectoryPath, "raw.db")};Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER RejectCompletion BEFORE UPDATE ON Run WHEN NEW.State = 'Completed'
+            BEGIN SELECT RAISE(ABORT, 'interrupted completion'); END;
+            """;
+        await command.ExecuteNonQueryAsync();
+        await Assert.ThrowsAsync<SqliteException>(() => worker.RunFullAsync(MicrosoftResource.Contacts));
+        command.CommandText = "DROP TRIGGER RejectCompletion";
+        await command.ExecuteNonQueryAsync();
+
+        var run = await fixture.ImportRepository.LoadLatestRunAsync("MicrosoftContact", ["Running"]);
+        Assert.NotNull(run);
+        var resumeWorker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(), out var recorder);
+        var resumedRunId = await resumeWorker.ResumeAsync(MicrosoftResource.Contacts, run.Id);
+
+        Assert.Empty(recorder.RequestUris);
+        Assert.Equal(run.Id, resumedRunId);
+        var completed = await fixture.LoadRunAsync(run.Id);
+        Assert.Equal("Completed", completed.State);
+        Assert.Equal(run.DetailsJson, completed.DetailsJson);
+    }
+
+    [Fact]
+    public async Task ResumeAsync_CommittedPageWithoutCursorOrFinalMarker_RejectsResume()
+    {
+        await using var fixture = await RawDatabaseFixture.CreateAsync();
+        var run = await fixture.ImportRepository.CreateRunAsync("MicrosoftContact",
+            """{"userId":"user@example.com","select":"id","lastCompletedPageNumber":1}""");
+        var worker = CreateMicrosoftWorker(fixture.ImportRepository, ClientFixture.CreateSequenceHandler(), out var recorder);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => worker.ResumeAsync(MicrosoftResource.Contacts, run.Id));
+        Assert.Empty(recorder.RequestUris);
+    }
+
     [Fact]
     public async Task ResumeAsync_RebuildsIncrementalFilterFromStoredFilterAndBaseline()
     {
