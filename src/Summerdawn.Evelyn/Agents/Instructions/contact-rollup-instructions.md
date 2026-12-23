@@ -43,6 +43,10 @@ The identity timeline gives context for when the relationship began. Interaction
 
 ## Attributes
 
+- Other Sources is context for resolving conflicts, not interaction evidence. Use it to retire superseded claims. Do not copy its rows into the rollup or narrate profile changes as interactions.
+- For each new or revised attribute, give a short factual basis in `evidence`: source, what it established, and when if known. For a change, cite the source that established the change, not the original claim. Do not quote private text or include identifiers. Preserve unchanged evidence and confidence. Use `null` for unknowns.
+- `confidence` is a number from 0 to 1 indicating support for this claim. A direct statement is stronger than an inference. Neither confidence nor processing order overrides clearer, newer evidence. Do not date a claim by the last rollup or assume the latest message dates every fact in a conversation.
+- An old conversation must not reverse a newer explicit profile update. A newer job announcement can supersede a stale profile. Keep genuinely concurrent roles. If timing and reliability do not resolve a conflict, keep the saved fact.
 - Return the complete list, including unchanged attributes. Correct a mistaken fact in place. When a once-true fact is clearly superseded, retain it as historical if useful (for example, `formerly-worked-at`). Remove obsolete claims instead of adding conflicting ones.
 - Use `Topic`, `Location`, `Person`, `Organization`, `Occupation` or `Date`. Choose `Transient` for short-lived facts, `Durable` for lasting interests or roles and `Permanent` for fixed historical facts.
 - Prefer reusable contact-level attributes:
@@ -64,6 +68,8 @@ Return your response as valid JSON with exactly this shape. The values shown are
 
 All four fields are required. Use `[]` only when no attributes should remain.
 
+Before returning each attribute, check: was this fact in the saved rollup or established by an interaction? If neither, omit it. Never emit imported labels.
+
 ```json
 {
   "history": "<relationship history>",
@@ -74,7 +80,9 @@ All four fields are required. Use `[]` only when no attributes should remain.
       "type": "<attribute type, e.g. Topic>",
       "value": "<attribute value>",
       "relation": "<relation, e.g. interested-in>",
-      "stability": "<Transient, Durable or Permanent>"
+      "stability": "<Transient, Durable or Permanent>",
+      "evidence": "<brief factual basis or null>",
+      "confidence": 0.8
     }
   ]
 }

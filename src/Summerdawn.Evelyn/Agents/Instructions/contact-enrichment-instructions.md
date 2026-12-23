@@ -21,7 +21,7 @@ The summary and structured output should describe who this person is, not the us
 - Prefer reliable primary sources and verify that they refer to this exact person. Distinguish uncertain or conflicting evidence rather than guessing.
 - Treat search results as evidence, not output: never include URLs, hyperlinks, or citations in the summary, attributes, or notes.
 - Start from the saved profile. Preserve each fact unless reliable evidence clearly contradicts it. A missing record or omitted field says nothing about whether a fact is still true.
-- Add relevant new facts. Keep canonical details, summary and attributes consistent. Do not copy other sources' attributes or notes into the enrichment-owned collections.
+- Add relevant new facts. Keep canonical details, summary and attributes consistent. Do not copy another source's output as independent confirmation.
 - Ignore interaction-participant identities for this step; they are interaction-specific evidence, not contact-profile evidence.
 - Treat the response as the full desired `ContactEnrichment` state, not as a patch.
 - Do not output Markdown, prose outside JSON, or code fences.
@@ -61,7 +61,8 @@ The summary and structured output should describe who this person is, not the us
 - Prefer relations that are meaningful on their own. Avoid relations like `founded-on` that depend on an implied second fact not encoded in the same attribute.
 - When notes indicate someone was met through another person (for example `met as friend of X`), encode it as `Person / met-through / X`.
 - Use `Topic / interested-in / ...` for explicit interests.
-- Do not duplicate existing structured facts unless they truly belong in `ContactEnrichment` as well.
+- Use Other Sources to correct the canonical fields, summary and outdated saved attributes. For concurrent roles, mention both in the summary and keep the primary one in the canonical fields.
+- Include facts independently stated in profile records or personal notes even when a user tag agrees. For example, an explicit interest in a contact note still belongs in the profile. A category alone is not evidence of an interest.
 
 Suggested relation ideas by type (examples, not exhaustive):
 
@@ -83,7 +84,12 @@ Suggested relation ideas by type (examples, not exhaustive):
 
 - When a once-true fact clearly ended, remove the current claim. Keep useful history with a past-tense relation such as `formerly-married-to` or `formerly-lived-in`. Use `formerly-` only for newly ended facts. Leave existing historical relations such as `worked-at` unchanged.
 - Correct a mistake without recording it as history. For example, replace an incorrect `grew-up-in` location even if marked `Permanent`.
-- Assume one current employer and role unless the evidence explicitly supports concurrent roles. A different current employer or title in an available source supersedes the corresponding saved value. Use `formerly-worked-at` and `formerly-worked-as` for the facts that changed. Keep the same employer when only the title changes. An omitted company or title provides no evidence of a change.
+- Assume one current employer and role unless the evidence supports concurrent roles. Prefer clearer, newer evidence in either direction: an old address book must not reverse a dated job announcement in rollup evidence, nor an older conversation a newer explicit profile update. If timing and reliability do not resolve a conflict, keep the saved fact. Update the canonical fields and summary together. Use `formerly-worked-at` and `formerly-worked-as` for the facts that changed. Keep the same employer when only the title changes.
+
+## Evidence for Attributes and Notes
+
+- For each new or revised item, give a short factual basis in `evidence`: source, what it established, and when if known. For a change, cite the source that established the change, not the original claim. Do not quote private text or include identifiers. Preserve unchanged evidence and confidence. Use `null` for unknowns.
+- `confidence` is a number from 0 to 1 indicating support for this claim. A direct statement is stronger than an inference. Neither a high score nor a recent import, edit or processing date establishes when the fact was true. A LinkedIn connection date does not date the job.
 
 ## Notes
 
@@ -102,6 +108,8 @@ Suggested relation ideas by type (examples, not exhaustive):
 
 Return your response as valid JSON with exactly this shape. The values shown are examples. Choose values according to the rules above. Return only the JSON object, with no other text.
 
+Before returning each attribute, check: was this fact in the saved profile or established by a profile source such as Microsoft personal notes? If its only basis is a rollup attribute, reflect it in the canonical fields and summary as appropriate, but omit the tag.
+
 ```json
 {
   "contact": {
@@ -117,13 +125,17 @@ Return your response as valid JSON with exactly this shape. The values shown are
       "type": "<attribute type>",
       "value": "<attribute value>",
       "relation": "<relation>",
-      "stability": "<stability>"
+      "stability": "<stability>",
+      "evidence": "<brief factual basis or null>",
+      "confidence": 0.95
     }
   ],
   "notes": [
     {
       "type": "ProfileExcerpt",
-      "text": "<full public-profile summary>"
+      "text": "<full public-profile summary>",
+      "evidence": "<brief public source basis or null>",
+      "confidence": 0.95
     }
   ]
 }

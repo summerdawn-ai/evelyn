@@ -26,6 +26,7 @@ public sealed class ContactPromptBuilderTests
                 {
                     Id = "excerpt", ContactId = "contact", Type = NoteType.ProfileExcerpt, Text = excerpt,
                     SourceKind = DataSourceKind.ContactEnrichment, SourceMethod = DataSourceMethod.Llm,
+                    SourceEvidence = "Public bio from 2025.", SourceConfidence = 0.87,
                 },
                 new ContactNoteEntity
                 {
@@ -45,6 +46,47 @@ public sealed class ContactPromptBuilderTests
         Assert.Equal(contact.DisplayName, saved.Contact.DisplayName);
         Assert.Equal(contact.Summary, saved.Summary);
         Assert.Equal(excerpt, Assert.Single(saved.Notes).Text);
+        Assert.Equal("Public bio from 2025.", saved.Notes[0].Evidence);
+        Assert.Equal(0.87, saved.Notes[0].Confidence);
+    }
+
+    [Fact]
+    public void BuildPrompts_ConflictingEvidence_SeparatesReadOnlyContextFromEachAgentsSavedAttributes()
+    {
+        var profile = Attribute("Old Co", DataSourceKind.ContactEnrichment);
+        var announcement = Attribute("New Co", DataSourceKind.ContactRollup);
+        profile.Type = announcement.Type = AttributeType.Organization;
+        profile.Relation = announcement.Relation = "works-at";
+        profile.SourceEvidence = "2021 address book lists employer.";
+        profile.SourceConfidence = 0.99;
+        announcement.SourceEvidence = "May 2026 email announces job change.";
+        announcement.SourceConfidence = 0.92;
+        var manual = Attribute("cycling", DataSourceKind.User);
+        manual.SourceMethod = DataSourceMethod.Manual;
+        var contact = new ContactEntity
+        {
+            Id = "contact",
+            SourceKind = DataSourceKind.MicrosoftContact,
+            SourceMethod = DataSourceMethod.Deterministic,
+            History = "Discussed work.",
+            Relationship = ContactRelationship.Professional,
+            RelationshipStrength = RelationshipStrength.Weak,
+            Attributes = [profile, announcement, manual],
+        };
+
+        string[] enrichment = builder.BuildEnrichmentPrompt(new ContactEnrichmentContext(contact, null, null)).Split("## Saved Contact Profile");
+        string[] rollup = builder.BuildRollupPrompt(new ContactRollupContext(contact, [], DateTime.UtcNow)).Split("## Saved Contact Rollup");
+
+        Assert.Contains("cycling", enrichment[0]);
+        Assert.Contains("cycling", rollup[0]);
+        Assert.Contains(announcement.SourceEvidence, enrichment[0]);
+        Assert.Contains(profile.SourceEvidence, rollup[0]);
+        var savedProfile = Assert.Single(ContactResponseParser.TryParseEnrichmentResponse(enrichment[1])!.Attributes);
+        var savedRollup = Assert.Single(ContactResponseParser.TryParseRollupResponse(rollup[1])!.Attributes);
+        Assert.Equal(profile.SourceEvidence, savedProfile.Evidence);
+        Assert.Equal(profile.SourceConfidence, savedProfile.Confidence);
+        Assert.Equal(announcement.SourceEvidence, savedRollup.Evidence);
+        Assert.Equal(announcement.SourceConfidence, savedRollup.Confidence);
     }
 
     [Fact]
