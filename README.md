@@ -13,6 +13,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer. It import
 - **Local-first architecture** — sensitive source data stays on the machine and is deleted after refinement
 - **Agent-native open-protocol access** — relationship intelligence is available through conversational interfaces and open protocols including REST, A2A, and MCP, so built-in and external agents can query Evelyn from the tools where people already work
 - **Peer-to-peer federation** — ask another person's Evelyn about the relationship context they choose to share, over a restricted A2A endpoint governed by plain-language policies
+- **Local conversation history** — start a chat on one device and continue it on another, even over a different protocol, by reusing the conversation ID on the same Evelyn instance
 
 ### Documentation
 

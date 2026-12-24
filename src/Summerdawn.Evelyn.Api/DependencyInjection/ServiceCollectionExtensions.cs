@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 
+using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Hosting;
 using Microsoft.AspNetCore.Authorization;
 
@@ -80,19 +81,23 @@ public static class ServiceCollectionExtensions
         // permit anonymous user access when normal API authentication is disabled.
         services.AddAuthorization(authenticationOptions.Mode == AuthenticationMode.ApiKey);
 
-        // Register federation context accessor from HTTP context.
+        // Register HTTP context to supply both the authenticated federation grant and the session isolation key.
         services.AddHttpContextAccessor();
-        services.AddSingleton<IFederationContextAccessor, HttpFederationContextAccessor>();
+        services.AddSingleton<HttpFederationContextAccessor>();
+        services.AddSingleton<IFederationContextAccessor>(sp => sp.GetRequiredService<HttpFederationContextAccessor>());
+        services.AddSingleton<AgentIsolationKeyProvider>(sp => sp.GetRequiredService<HttpFederationContextAccessor>());
 
-        // Register agent builder and sessions adapter for AG-UI and A2A.
+        // Register the owner assistant and its session store for AG-UI and A2A.
+#pragma warning disable MAAI001 // Agent Framework session storage is experimental.
         var assistantAgentBuilder = services.AddAIAgent(AgentKeys.Assistant, static (serviceProvider, key) =>
             serviceProvider.GetRequiredService<IAIAgentFactory>().CreateAsync(key, serviceProvider).GetAwaiter().GetResult());
-        assistantAgentBuilder.WithSessionStore(static (_, _) => new FoundryConversationSessionAdapter(), ServiceLifetime.Singleton, withIsolation: false);
+        assistantAgentBuilder.WithSessionStore(static (sp, _) => sp.GetRequiredService<AgentSessionStore>());
 
         // Register the restricted federation agent used by external callers on the separate federation endpoint.
         var federationAgentBuilder = services.AddAIAgent(AgentKeys.Federation, static (serviceProvider, key) =>
             serviceProvider.GetRequiredService<IAIAgentFactory>().CreateAsync(key, serviceProvider).GetAwaiter().GetResult());
-        federationAgentBuilder.WithSessionStore(static (_, _) => new FoundryConversationSessionAdapter(), ServiceLifetime.Singleton, withIsolation: false);
+        federationAgentBuilder.WithSessionStore(static (sp, _) => sp.GetRequiredService<AgentSessionStore>());
+#pragma warning restore MAAI001
 
         // Add AG-UI server.
         services.AddAGUIServer();

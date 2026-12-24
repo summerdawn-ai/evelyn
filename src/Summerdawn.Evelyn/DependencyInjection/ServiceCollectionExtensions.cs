@@ -3,6 +3,7 @@ using System.Text;
 
 using Azure.Core;
 
+using Microsoft.Agents.AI;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -153,6 +154,9 @@ public static class ServiceCollectionExtensions
         services.AddMicrosoftAndLinkedInAuthentication();
 
         // --- Register the assistant and pipeline services. ---
+#pragma warning disable MAAI001 // Agent Framework session storage is experimental.
+        services.AddSingleton<AgentSessionStore, ConversationSessionAdapter>();
+#pragma warning restore MAAI001
         services.AddScoped<AssistantService>();
         services.AddSingleton<IUserIdentityHelper, UserIdentityHelper>();
         services.AddSingleton<IInteractionFilter, InteractionFilter>();

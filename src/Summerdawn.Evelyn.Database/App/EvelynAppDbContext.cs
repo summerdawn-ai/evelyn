@@ -9,6 +9,16 @@ public sealed class EvelynAppDbContext(DbContextOptions<EvelynAppDbContext> opti
     : EvelynDbContextBase(options)
 {
     /// <summary>
+    /// Gets the local agent conversations.
+    /// </summary>
+    public DbSet<ConversationEntity> Conversations => Set<ConversationEntity>();
+
+    /// <summary>
+    /// Gets the messages stored for local agent conversations.
+    /// </summary>
+    public DbSet<ConversationMessageEntity> ConversationMessages => Set<ConversationMessageEntity>();
+
+    /// <summary>
     /// Gets the saved external credentials.
     /// </summary>
     public DbSet<CredentialEntity> Credentials => Set<CredentialEntity>();
@@ -22,6 +32,14 @@ public sealed class EvelynAppDbContext(DbContextOptions<EvelynAppDbContext> opti
     /// Gets the federation peer agents that this instance may query.
     /// </summary>
     public DbSet<FederationPeerEntity> FederationPeers => Set<FederationPeerEntity>();
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<ConversationEntity>().HasMany(c => c.Messages).WithOne().HasForeignKey(m => m.ConversationId);
+        modelBuilder.Entity<ConversationMessageEntity>().HasOne<ConversationMessageEntity>().WithMany().HasForeignKey(m => m.ParentMessageId);
+    }
 
     /// <inheritdoc />
     protected override string ResourceNamespace => typeof(EvelynAppDbContext).Namespace

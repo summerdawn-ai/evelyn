@@ -109,7 +109,8 @@ Tracks raw source material that cleanup must retain for pending refinement. See 
 
 Owns the owner-facing conversational entry point independently of the agent framework infrastructure used to implement it.
 
-- `AssistantService` runs natural-language requests through the assistant agent and resumes provider-managed conversations through the returned `conversationId`
+- `AssistantService` runs natural-language requests through the assistant agent and resumes a local conversation using the returned `conversationId`
+- `ConversationSessionAdapter` restores Microsoft Agent Framework chat history from application storage and appends each completed assistant or federation turn atomically; pipeline agents use only in-memory history
 
 ### Federation
 

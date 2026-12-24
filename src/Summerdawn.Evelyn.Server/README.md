@@ -431,11 +431,11 @@ Like `serve`, `run` starts at port `5002` and selects the next available port wh
 
 ### Ask
 
-Use `ask` to ask the local assistant, or continue a conversation using the ID in the logged response:
+Use `ask` to ask the local assistant, or use the ID in the logged response to continue the conversation, even after a restart:
 
 ```bash
 evelyn ask "Who did I meet last week?"
-evelyn ask "What else happened then?" --conversation-id "conv_..."
+evelyn ask "What else happened then?" --conversation-id "<conversation-id>"
 ```
 
 To ask a designated remote Evelyn instance, set the remote A2A endpoint and credential in the same session and use `--remote`:

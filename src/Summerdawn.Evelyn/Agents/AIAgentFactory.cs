@@ -129,6 +129,7 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             {
                 Name = key,
                 Description = config.Description,
+                ChatHistoryProvider = new InMemoryChatHistoryProvider(),
                 ChatOptions = new ChatOptions
                 {
                     Instructions = instructions,

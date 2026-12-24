@@ -60,38 +60,9 @@ If authentication is set to `None`, the REST, AG-UI, normal A2A, and MCP surface
 
 ### Sessions
 
-Conversations work by having the API create a provider conversation for a first request and return its conversation ID with the response. The client sends that ID with follow-up requests to continue the same conversation. Remembering the ID and any previous messages needed for display is the client's responsibility.
+Evelyn saves each completed turn in a conversation in application storage and restores the message history through Microsoft Agent Framework. For follow-ups, clients should send only the new message and reuse the conversation identifier, even after a server restart. AG-UI uses `threadId`, A2A uses `contextId`, and the MCP tool uses `conversationId`. An unknown identifier starts an empty local history. The agent receives fresh instructions, tools, and current peer or grant information on each turn.
 
-Conversation sessions depend on provider support for persistent conversations; the API does not store session history. Currently, only the `FoundryProject` provider for Microsoft Foundry creates persistent conversations with a stable `conv_*` ID. When configured as a `Responses` provider, Foundry supports follow-up requests differently: each response returns a `resp_*` ID that can be used for the next follow-up, but changes on every response rather than identifying one stable conversation.
-
-Foundry retains the conversation's prior turns, while the agent's instructions, tool definitions, and response options are submitted with each follow-up request. This is intentional: these settings are request-scoped in the Responses API so they reliably apply to every turn rather than becoming mutable conversation state.
-
-Because a conversation ID represents existing conversation state, clients should treat it as sensitive. A future multi-user API must associate conversations with their users before accepting an ID to continue or read a conversation. It may also need persistent storage for each user's conversation list and history.
-
-#### AG-UI and A2A
-
-For initial AG-UI or A2A requests, the API intercepts the request, creates a conversation (if the provider supports it), and injects the resulting conversation ID into the request. Later requests reuse that ID and are therefore able to continue the same conversation. AG-UI calls the conversation identifier `threadId`, while A2A calls it `contextId`. If a supplied conversation ID does not exist, the API returns an error.
-
-The following sequence illustrates how the hosted protocols create and resume a conversation with a `FoundryProject` provider:
-
-```mermaid
-sequenceDiagram
-  participant Client
-  participant Protocol as AG-UI or A2A ingress
-  participant Foundry
-  participant Adapter as Stateless session adapter
-
-  Client->>Protocol: First message, no conversation ID
-  Protocol->>Foundry: Create conversation
-  Foundry-->>Protocol: conv_...
-  Protocol->>Adapter: sessionStoreId = conv_...
-  Adapter->>Foundry: CreateSessionAsync(conv_...)
-  Protocol-->>Client: Response with conv_...
-
-  Client->>Protocol: Next message with conv_...
-  Protocol->>Adapter: sessionStoreId = conv_...
-  Adapter->>Foundry: CreateSessionAsync(conv_...)
-```
+Clients should treat conversation identifiers as sensitive. Owner requests share the local assistant's history. Federation history is scoped to the authenticated grant, even when callers supply the same context ID.
 
 ## Usage
 
@@ -119,10 +90,11 @@ Authenticated API administrators manage grants at `/api/federation/grants` and p
 
 ### AG-UI
 
-AG-UI is the streaming interface for UI clients. `POST /api/agent` returns `text/event-stream` events. For a first request, the client sends a run ID and the latest user message without a thread ID:
+AG-UI is the streaming interface for UI clients. `POST /api/agent` returns `text/event-stream` events. For a first request, the client generates a thread ID and sends it with a run ID and the latest user message:
 
 ```json
 {
+  "threadId": "thread-1",
   "runId": "run-1",
   "messages": [
     { "id": "...", "role": "user", "content": "Who have I emailed most in the last month?" }
@@ -133,14 +105,14 @@ AG-UI is the streaming interface for UI clients. `POST /api/agent` returns `text
 Example response events:
 
 ```text
-data: {"type":"RUN_STARTED","threadId":"conv_...","runId":"run-1"}
+data: {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
 
 data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"message-2","delta":"You have emailed ..."}
 
-data: {"type":"RUN_FINISHED","threadId":"conv_...","runId":"run-1"}
+data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}
 ```
 
-The client should retain the returned `threadId` and send it with the next turn. A supplied `conv_*` ID is passed to Foundry; `resp_*` is accepted only for Responses-provider follow-ups, and other supplied IDs are rejected. AG-UI sends `TEXT_MESSAGE`, `REASONING`, and `TOOL_CALL` events; tool-call arguments are anonymized so that SQL statements, database rows, and raw provider events are not exposed to clients.
+The client should retain the returned `threadId` and send it with a new `runId` for each follow-up. AG-UI sends `TEXT_MESSAGE`, `REASONING`, and `TOOL_CALL` events; tool-call arguments are anonymized so that SQL statements, database rows, and raw provider events are not exposed to clients.
 
 ### A2A
 
@@ -148,7 +120,7 @@ A2A exposes the assistant agent through two transport bindings. Both use the A2A
 
 #### HTTP+JSON
 
-HTTP+JSON uses normal HTTP routes and JSON request/response bodies. Send the example question to `/api/a2a/message:send`:
+HTTP+JSON uses normal HTTP routes and JSON request/response bodies. Questions are sent to `/api/a2a/message:send`:
 
 ```http
 POST /api/a2a/message:send
@@ -171,14 +143,14 @@ Example response:
 {
   "messageId": "message-2",
   "role": "agent",
-  "contextId": "conv_...",
+  "contextId": "thread-1",
   "parts": [
     { "kind": "text", "text": "You have emailed ..." }
   ]
 }
 ```
 
-When `contextId` is omitted, the response contains a newly created Foundry `conv_*` ID. Reuse it in the next A2A message to continue the same provider-hosted conversation. Supplied `conv_*` and `resp_*` IDs are passed through to Foundry; other supplied IDs are rejected rather than replaced.
+The client should reuse the returned `contextId` in subsequent A2A messages to continue a conversation, or omit `contextId` to start a new one.
 
 #### JSON-RPC
 
@@ -254,7 +226,7 @@ Example response:
     "content": [
       {
         "type": "text",
-        "text": "{\"answer\":\"You have 4 contacts in your database.\",\"conversationId\":\"conv_...\"}"
+        "text": "{\"answer\":\"You have 4 contacts in your database.\",\"conversationId\":\"thread-1\"}"
       }
     ],
     "isError": false
