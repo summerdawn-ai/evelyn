@@ -19,7 +19,7 @@ The next meaningful step is no longer prompt-only work; it is adding stronger qu
 
 ## Scope
 
-Target: Evelyn query agent in `C:\Users\Maverick\Source\summerdawn-ai\evelyn`
+Target: Evelyn query agent
 
 Inputs reviewed:
 
@@ -78,10 +78,10 @@ I replaced the old full-DDL-style prompt with a shorter operational prompt that:
 | --- | --- | --- | --- |
 | Who do I know who's into AI? | Queried `ContactAttribute.Type = 'interest'`; returned none | Queried `Type = 'Topic'` with AI-related relations; returned real AI contacts | Fixed |
 | Who is interested in music? | Queried `Type = 'Interest'`; returned none | Queried `Type = 'Topic'` and found music-related contacts | Fixed |
-| Who could I have lunch with in London? | Queried `Contact.State = 'London'`; returned none | Queried `Location/based-in` and found Fredrik Gustafsson | Fixed |
+| Who could I have lunch with in London? | Queried `Contact.State = 'London'`; returned none | Queried `Location/based-in` and found a matching contact | Fixed |
 | Who should I reach out to? | Asked for clarification instead of answering | Uses a default heuristic based on relationship strength + recency | Improved |
 | Who have I contacted recently? | Returned repeated rows for the same person | Groups by contact and returns distinct recent contacts | Fixed |
-| What is my history with Charles? | Grabbed one `Charles` and ignored ambiguity | Finds both `Charles` and `Charles Winmar`, then explains which one has real history | Improved |
+| What is my history with Charles? | Grabbed one `Charles` and ignored ambiguity | Finds both matches and explains which contact has interaction history | Improved |
 | When did I meet Charles? | Used exact-match style lookup and ignored ambiguity | Handles broader Charles matching; still tends to anchor on the more meaningful Charles | Improved |
 | Where do I know Joel from? | Mixed quality depending on run; not explicitly ambiguity-first | Recognizes multiple Joels and summarizes how each is known | Improved |
 | Who are my most important recruiters? | Relied mainly on `Relationship = 'Recruiter'`; weak ordering | Uses recruiter attributes too and explicit strength ordering | Improved |

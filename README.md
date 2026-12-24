@@ -104,3 +104,17 @@ For a manual run against the checked-in sample databases, see [tests/Summerdawn.
 ### Packaging and Publishing
 
 Refer to [the repository's 'release.yml' workflow](.github/workflows/release.yml) for the exact commands used to publish the server as platform-dependent, standalone, self-contained binaries.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for security reporting guidance.
+
+## License
+
+This project is licensed under the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT). See [LICENSE.md](LICENSE.md) for details.
+
+Each version of Evelyn becomes available under the MIT license two years after it is first made available under the FSL. The availability date for any content is the committer date of the containing Git commit, but no earlier than Evelyn’s initial publication on December 24, 2026.
