@@ -1,19 +1,20 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through a natural-language assistant agent. Sensitive source data stays on the machine.
+Evelyn is a local-first, agent-native relationship intelligence layer and assistant. It imports raw Microsoft and LinkedIn data, builds a relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through a natural-language assistant agent. Sensitive source data stays on the machine.
 
 ## Overview
 
 ### Features
 
-- **Natural-language assistant** — ask about contacts and interactions in plain English; the assistant agent uses purpose-built tools against Evelyn's local data
-- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into graph contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
-- **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
-- **External information sources** — connect optional MCP tools to provide additional data to Evelyn's enrichment and assistant agents
-- **Local-first architecture** — sensitive source data stays on the machine and is deleted after refinement
-- **Agent-native open-protocol access** — relationship intelligence is available through conversational interfaces and open protocols including REST, A2A, and MCP, so built-in and external agents can query Evelyn from the tools where people already work
-- **Peer-to-peer federation** — ask another person's Evelyn about the relationship context they choose to share, over a restricted A2A endpoint governed by plain-language policies
-- **Local conversation history** — start a chat on one device and continue it on another, even over a different protocol, by reusing the conversation ID on the same Evelyn instance
+- **Natural-Language Assistant**: Ask questions and have ongoing conversations about your contacts and interactions in plain English. The assistant agent uses purpose-built tools to query Evelyn's relationship graph.
+- **Automatic Relationship Enrichment**: Evelyn combines information from email, calendars, and other connected sources to infer how you know people and how strong those relationships are.
+- **Searchable Interaction History**: Look back across messages and meetings to recall what you discussed with someone and how your relationship evolved.
+- **Peer-to-Peer Federation**: Ask another person's Evelyn about the relationship context they choose to share with you. What you can access is governed by plain-language policies they define.
+- **External Information Sources**: Connect optional MCP tools to give Evelyn's agents access to additional data.
+- **Privacy and Control**: You choose where to run Evelyn and which model to use. Evelyn stores your relationship graph locally and keeps raw records only as long as needed for processing.
+- **Agent-Native Open-Protocol Access**: Built-in and external agents can query Evelyn through conversational interfaces and open protocols including REST, A2A, and MCP.
+- **Cross-Platform**: Run Evelyn locally on Windows or Linux, with standalone builds for x64 and Arm64.
+- **Fair Source**: Evelyn is free to use for private and non-competing business use, and each version becomes open source under the MIT license after two years.
 
 ### Documentation
 
