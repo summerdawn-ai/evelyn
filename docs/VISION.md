@@ -29,7 +29,7 @@ Evelyn is aimed at people who want to improve their networking and relationship 
 - Users are never forced to live inside the product.
 - Relationship data should remain portable and user-owned.
 - AI should assist with maintaining relationships, not automate relationships themselves.
-- Evelyn is fully open source and self-hostable; any paid offering provides convenience and ease of use, not core functionality.
+- Evelyn is Fair Source and self-hostable; any paid offerings focus on convenience and ease of use, not on core functionality.
 
 ## Competition
 
@@ -39,6 +39,6 @@ However, while some of these tools expose AI features, synchronization capabilit
 
 Open-source personal CRMs such as Monica overlap with Evelyn in relationship history, reminders, privacy, and user ownership, but remain primarily manually maintained applications rather than ambient, agent-native systems that continuously build and apply relationship intelligence.
 
-In contrast, Evelyn offers ambient, continuously enriched relationship intelligence while remaining user-owned, fully open source, and self-hostable. And while it provides a fully agentic experience of its own, it is also designed to integrate deeply with the agents and tools people already use. Through open APIs, MCP integrations, and Agent2Agent interaction, external agents can query and update Evelyn's relationship context and use it as part of broader workflows.
+In contrast, Evelyn offers ambient, continuously enriched relationship intelligence while remaining user-owned, self-hostable, and Fair Source, with each release becoming open source under the MIT license after two years. And while it provides a fully agentic experience of its own, it is also designed to integrate deeply with the agents and tools people already use. Through open APIs, MCP integrations, and Agent2Agent interaction, external agents can query and update Evelyn's relationship context and use it as part of broader workflows.
 
 When paired with a general-purpose agent harness such as OpenClaw, Evelyn's relationship intelligence and openness unlock broader workflows that raw connectors alone cannot provide. Instead of making the external agent reach into LinkedIn, calendars, and contacts as separate live systems and reconstruct relationship context itself, it can ask Evelyn to reason over a single enriched relationship graph with summarized interaction history, derived signals, and cross-source correlation. The result is a simpler integration surface and a much richer foundation for continuity, recall, prioritization, and relationship-aware actions across other tools.
