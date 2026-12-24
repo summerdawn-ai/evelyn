@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
@@ -10,7 +10,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Enriches one contact inside its own scoped service graph.
 /// </summary>
-internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
+internal sealed class ContactEnrichmentWorker(EvelynGraphDbContext dbContext, IEvelynRawRepository rawRepository, IContactEnrichmentProcessor contactEnrichmentProcessor,
     ILogger<ContactEnrichmentWorker> logger)
 {
     private const string AttributeSourceEvidence = "Inferred by contact enrichment from source-backed contact profile data.";
@@ -67,7 +67,7 @@ internal sealed class ContactEnrichmentWorker(EvelynDerivedDbContext dbContext, 
     /// </summary>
     internal static async Task<ContactEnrichmentContext> BuildContactContextAsync(ContactEntity contact, IEvelynRawRepository rawRepository, CancellationToken cancellationToken)
     {
-        // Resolve the raw-source keys from derived identities before loading source records.
+        // Resolve the raw-source keys from graph identities before loading source records.
         string? microsoftContactId = GetIdentityValue(contact, ContactIdentityType.MicrosoftContactId);
         string? linkedInProfileUrl = GetIdentityValue(contact, ContactIdentityType.LinkedInProfileUrl);
 

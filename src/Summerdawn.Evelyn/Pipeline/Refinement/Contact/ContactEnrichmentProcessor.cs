@@ -14,7 +14,7 @@ internal sealed class ContactEnrichmentProcessor(IAIAgentFactory factory, IServi
     private bool disposed;
 
     /// <summary>
-    /// Builds and enriches one contact from its derived source context.
+    /// Builds and enriches one contact from its graph source context.
     /// </summary>
     public async Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default)
     {

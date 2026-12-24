@@ -1,11 +1,11 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Encodes and parses canonical source references for deterministic derived rows.
+/// Encodes and parses canonical source references for deterministic graph rows.
 /// </summary>
 internal static class SourceReferenceCodec
 {

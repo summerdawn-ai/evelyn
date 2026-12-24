@@ -5,7 +5,7 @@ This directory contains a minimal synthetic Evelyn database set for manual explo
 The checked-in database set contains:
 
 - `raw.db` with synthetic raw LinkedIn and Microsoft data awaiting conversion;
-- `derived.db` with synthetic contacts and interactions;
+- `graph.db` with synthetic contacts and interactions;
 - `app.db` with federation grants, peers, and empty conversation tables.
 
 The scripts in `Scripts` contain the synthetic rows used to populate the databases.

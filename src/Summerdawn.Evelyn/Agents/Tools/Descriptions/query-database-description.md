@@ -1,4 +1,4 @@
-Query the local Evelyn derived SQLite database for the owner's relationship intelligence.
+Query the local Evelyn SQLite graph database for the owner's relationship intelligence.
 
 ## Query and Results
 

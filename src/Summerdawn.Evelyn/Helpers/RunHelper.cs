@@ -3,12 +3,12 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Identifies pipeline runs and records outcomes for stages that write to the derived database.
+/// Identifies pipeline runs and records outcomes for stages that write to the graph database.
 /// </summary>
 internal static class RunHelper
 {
@@ -39,9 +39,9 @@ internal static class RunHelper
     public static string CreateRunReference(Guid runId) => $"RunId={runId:D}";
 
     /// <summary>
-    /// Records a derived stage after its workers finish their own commits. Imports instead checkpoint each page in its write transaction.
+    /// Records a graph stage after its workers finish their own commits. Imports instead checkpoint each page in its write transaction.
     /// </summary>
-    public static async Task<T> ExecuteDerivedAsync<T>(EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory,
+    public static async Task<T> ExecuteGraphAsync<T>(EvelynGraphDbContext dbContext, IDbContextFactory<EvelynGraphDbContext> dbContextFactory,
         ILogger logger, string operation, string type, Func<Task<T>> run, Func<T, (string State, string DetailsJson)> summarize)
     {
         var startedAtUtc = DateTime.UtcNow;

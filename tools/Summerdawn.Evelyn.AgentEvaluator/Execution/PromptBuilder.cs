@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -13,7 +13,7 @@ namespace Summerdawn.Evelyn.AgentEvaluator;
 /// </summary>
 internal sealed class PromptBuilder(IServiceProvider services)
 {
-    private readonly EvelynDerivedDbContext db = services.GetRequiredService<EvelynDerivedDbContext>();
+    private readonly EvelynGraphDbContext db = services.GetRequiredService<EvelynGraphDbContext>();
     private readonly ContactPromptBuilder contacts = services.GetRequiredService<ContactPromptBuilder>();
 
     public async Task<string?> BuildAsync(Scenario scenario, Scenario.Input input, CancellationToken token)
@@ -50,7 +50,7 @@ internal sealed class PromptBuilder(IServiceProvider services)
             throw new InvalidDataException($"Interaction '{id}' is incompatible with '{agent}'.");
         }
 
-        // Follow the derived record back to its raw content so each production builder applies its own preview limits.
+        // Follow the graph record back to its raw content so each production builder applies its own preview limits.
         var source = SourceReferenceCodec.TryParse(interaction.SourceKind, interaction.SourceReference)
             ?? throw new InvalidDataException($"Missing source reference for '{id}'.");
         var raw = await services.GetRequiredService<IInteractionRawContentLoader>().LoadAsync(source, token);

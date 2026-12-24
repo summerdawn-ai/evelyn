@@ -1,4 +1,4 @@
-Query the derived SQLite database for the current external caller's federation question.
+Query the SQLite graph database for the current external caller's federation question.
 
 ## Query and Results
 

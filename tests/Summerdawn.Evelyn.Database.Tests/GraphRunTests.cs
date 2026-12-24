@@ -1,13 +1,13 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Database.Tests;
 
-public sealed class DerivedRunTests
+public sealed class GraphRunTests
 {
     [Fact]
     public async Task SaveChangesAsync_WithOldAttempts_KeepsNewestHundredAndLatestSuccessfulConversionPerResource()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         await dbContext.Database.ExecuteSqlRawAsync("""
             INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc) VALUES
@@ -44,7 +44,7 @@ public sealed class DerivedRunTests
     [Fact]
     public async Task SaveChangesAsync_WithMoreThanHundredRecentRuns_KeepsAllRecentActivity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         await dbContext.Database.ExecuteSqlRawAsync("""
             WITH RECURSIVE attempts(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM attempts WHERE n < 101)

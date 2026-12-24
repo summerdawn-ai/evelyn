@@ -1,26 +1,26 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Represents a note attached to a derived contact.
+/// Represents a note attached to a graph interaction.
 /// </summary>
-[Table("ContactNote")]
-public sealed class ContactNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
+[Table("InteractionNote")]
+public sealed class InteractionNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
 {
     /// <summary>
-    /// Gets or sets the unique identifier of the contact note.
+    /// Gets or sets the unique identifier of the interaction note.
     /// </summary>
     [Key]
     [Required]
     public required string Id { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifier of the contact that owns the note.
+    /// Gets or sets the identifier of the interaction that owns the note.
     /// </summary>
     [Required]
-    public required string ContactId { get; set; }
+    public required string InteractionId { get; set; }
 
     /// <summary>
     /// Gets or sets the note type.
@@ -69,18 +69,18 @@ public sealed class ContactNoteEntity : IHasCreatedUtc, IHasLastUpdatedUtc
     public DateTime LastUpdatedUtc { get; private set; }
 
     /// <summary>
-    /// Gets or sets the contact that owns this note.
+    /// Gets or sets the interaction that owns this note.
     /// </summary>
-    [ForeignKey(nameof(ContactId))]
-    [InverseProperty(nameof(ContactEntity.Notes))]
-    public ContactEntity Contact { get; set; } = null!;
+    [ForeignKey(nameof(InteractionId))]
+    [InverseProperty(nameof(InteractionEntity.Notes))]
+    public InteractionEntity Interaction { get; set; } = null!;
 
     /// <summary>
-    /// Returns a concise human-readable label for the contact note.
+    /// Returns a concise human-readable label for the interaction note.
     /// </summary>
-    /// <returns>A log-friendly contact-note label that keeps the identifier visible.</returns>
+    /// <returns>A log-friendly interaction-note label that keeps the identifier visible.</returns>
     public string ToDisplayString() => $"{Type}: {Text[..Math.Min(Text.Length, 40)]} [{Id}]";
 
     /// <inheritdoc />
-    public override string ToString() => $"ContactNote {{ Type={Type}, ContactId={ContactId}, Id={Id} }}";
+    public override string ToString() => $"InteractionNote {{ Type={Type}, InteractionId={InteractionId}, Id={Id} }}";
 }

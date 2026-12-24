@@ -1,8 +1,8 @@
 # Synthetic Databases
 
-Each folder contains fictional data in `app.db`, `raw.db` and `derived.db`. Copy a set for local development. The evaluator copies the files into a temporary directory and discards its copies after use.
+Each folder contains fictional data in `app.db`, `raw.db` and `graph.db`. Copy a set for local development. The evaluator copies the files into a temporary directory and discards its copies after use.
 
-To rebuild a set, create empty databases with Evelyn's embedded App, Raw and Derived schemas. For each database, execute the matching `Scripts/seed-*.sql` inside a transaction with deferred foreign keys.
+To rebuild a set, create empty databases with Evelyn's embedded App, Raw and Graph schemas. For each database, execute the matching `Scripts/seed-*.sql` inside a transaction with deferred foreign keys.
 
 | Database | Contents | Scenarios |
 | --- | --- | --- |
@@ -15,4 +15,4 @@ To rebuild a set, create empty databases with Evelyn's embedded App, Raw and Der
 
 The Network tag sample lives in the optional [network-tags variant](../Variants/network-tags.json). The two assistant question sets omit those hints so the baseline can discover topics independently. The Pipeline late-reply cases use opening messages over 255 characters and neutral descriptions so the first preview alone cannot reveal the answer.
 
-Use stable IDs to connect raw rows, derived rows and scenario inputs. Update the scripts and snapshots together using only synthetic data. The optional `profiles.json` maps local IDs to fictional public profile responses. A case lists allowed IDs under `input.profiles`. The agent looks up a URL, and the evaluator returns a matching local snapshot or an unavailable result. No request goes to LinkedIn.
+Use stable IDs to connect raw rows, graph rows and scenario inputs. Update the scripts and snapshots together using only synthetic data. The optional `profiles.json` maps local IDs to fictional public profile responses. A case lists allowed IDs under `input.profiles`. The agent looks up a URL, and the evaluator returns a matching local snapshot or an unavailable result. No request goes to LinkedIn.

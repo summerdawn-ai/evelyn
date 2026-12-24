@@ -38,7 +38,7 @@ evelyn-dev --help
 
 All commands are invoked through `evelyn-dev <command> [--arguments ...] [--settings <path>] [--no-default-settings] [--verbose]`. Positional optional arguments use `null` as a placeholder to skip a value in the middle of the list. All commands accept `--settings <path>`, `--no-default-settings`, and `--verbose`.
 
-If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `derived.db`, and `app.db` set for the test run.
+If you want to run the harness in isolation, create a separate settings file in a separate folder, set `Evelyn:DataDirectory` to that folder, and pass the file through `--settings`. That makes the harness use a separate `raw.db`, `graph.db`, and `app.db` set for the test run.
 
 ```bash
 # no arguments
@@ -56,7 +56,7 @@ evelyn-dev import-microsoft --arguments contacts null "id,displayName"
 | Command | Arguments | Description |
 |---|---|---|
 | `create-db-raw` | `[path]` | Create `raw.db` at the configured default path or an override; fails if the target file already exists |
-| `create-db-derived` | `[path]` | Create `derived.db` at the configured default path or an override; fails if the target file already exists |
+| `create-db-graph` | `[path]` | Create `graph.db` at the configured default path or an override; fails if the target file already exists |
 | `create-db-app` | `[path]` | Create `app.db` at the configured default path or an override; fails if the target file already exists |
 
 ### Import

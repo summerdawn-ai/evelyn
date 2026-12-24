@@ -4,7 +4,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 using Summerdawn.Evelyn.Tests.Agents;
 

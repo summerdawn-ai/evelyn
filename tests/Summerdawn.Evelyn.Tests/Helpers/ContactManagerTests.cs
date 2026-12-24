@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Tests;
 
@@ -19,7 +19,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithExistingMatchingParticipantIdentity_ReusesIt()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
 
         await fixture.SaveContactGraphAsync(
             new ContactEntity
@@ -81,7 +81,7 @@ public sealed class ContactManagerTests
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithMultipleIdentitiesForValue_InheritsOnlyUnambiguousContact(
         bool differentContacts, string? expectedContactId)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             new ContactEntity
             {
@@ -166,7 +166,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithSameEmailAndDifferentDisplayName_CreatesSiblingIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
 
         await fixture.SaveContactGraphAsync(
             new ContactEntity
@@ -216,7 +216,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNoExistingNullValue_CreatesUnresolvedIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
 
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
@@ -238,7 +238,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithUppercaseEmail_StoresLowercaseIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
 
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(
@@ -254,7 +254,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNullValueAndSameDisplayName_ReusesExistingIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
 
         await fixture.SaveContactGraphAsync(
             new ContactEntity
@@ -300,7 +300,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithNullValueAndDifferentDisplayName_CreatesSeparateIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
 
         await fixture.SaveContactGraphAsync(
             new ContactEntity
@@ -349,7 +349,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionMentionIdentityAsync_WithExistingMatchingMentionOnSameInteraction_ReusesIt()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
 
         await dbContext.Interactions.AddAsync(
@@ -413,7 +413,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionMentionIdentityAsync_WithNoExistingMention_CreatesUnresolvedIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), CreateIdentityHelper());
         var identity = await manager.GetOrCreateInteractionMentionIdentityAsync(
             "interaction-1",
@@ -436,7 +436,7 @@ public sealed class ContactManagerTests
     [Fact]
     public async Task GetOrCreateInteractionParticipantIdentityAsync_WithConfiguredProfileUrl_ReturnsNull()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var manager = new ContactManager(fixture.CreateDbContext(), CreateConfiguredIdentityHelper());
 
         var identity = await manager.GetOrCreateInteractionParticipantIdentityAsync(

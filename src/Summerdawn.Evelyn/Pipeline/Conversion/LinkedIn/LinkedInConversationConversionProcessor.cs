@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
@@ -6,7 +6,7 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
-/// Converts split LinkedIn conversation windows into derived interactions and participations.
+/// Converts split LinkedIn conversation windows into graph interactions and participations.
 /// </summary>
 public sealed class LinkedInConversationConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
 {
@@ -15,7 +15,7 @@ public sealed class LinkedInConversationConversionProcessor(IContactManager cont
     /// </summary>
     /// <param name="conversations">The split LinkedIn conversation windows to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
-    /// <returns>The derived interactions with their deterministic participations.</returns>
+    /// <returns>The graph interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<SplitLinkedInConversation> conversations, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();

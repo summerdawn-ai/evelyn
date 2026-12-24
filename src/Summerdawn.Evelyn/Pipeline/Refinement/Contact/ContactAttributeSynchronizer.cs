@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.StringHelper;
 
@@ -12,7 +12,7 @@ internal static class ContactAttributeSynchronizer
     /// <summary>
     /// Updates matching attributes in place and removes obsolete rows for the same source.
     /// </summary>
-    public static void Apply(EvelynDerivedDbContext db, ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> attributes,
+    public static void Apply(EvelynGraphDbContext db, ContactEntity contact, IReadOnlyList<ContactEnrichmentAttribute> attributes,
         DataSourceKind source, string evidence)
     {
         var existing = contact.Attributes

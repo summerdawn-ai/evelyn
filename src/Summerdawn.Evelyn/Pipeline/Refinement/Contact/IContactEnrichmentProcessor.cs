@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 public interface IContactEnrichmentProcessor
 {
     /// <summary>
-    /// Builds and enriches one contact from its derived source context.
+    /// Builds and enriches one contact from its graph source context.
     /// </summary>
     public Task<ContactEnrichmentResult> EnrichAsync(ContactEnrichmentContext context, CancellationToken cancellationToken = default);
 }

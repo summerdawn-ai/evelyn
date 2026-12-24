@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Represents the deterministic keep-or-filter decision made before conversion mutates the derived graph.
+/// Represents the deterministic keep-or-filter decision made before conversion mutates the graph.
 /// </summary>
 /// <param name="IsIrrelevant">Indicates whether the interaction should be considered irrelevant and skipped.</param>
 /// <param name="Reason">Gets the human-readable explanation for the matched filter rule when the interaction should be skipped.</param>

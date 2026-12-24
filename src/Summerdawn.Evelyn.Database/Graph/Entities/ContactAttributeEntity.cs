@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Represents an attribute attached to a derived contact.
+/// Represents an attribute attached to a graph contact.
 /// </summary>
 [Table("ContactAttribute")]
 public sealed class ContactAttributeEntity : IHasCreatedUtc, IHasLastUpdatedUtc

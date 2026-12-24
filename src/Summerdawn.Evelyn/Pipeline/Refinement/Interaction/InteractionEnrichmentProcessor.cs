@@ -2,7 +2,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -16,7 +16,7 @@ internal sealed class InteractionEnrichmentProcessor(IAIAgentFactory factory, IS
     private bool disposed;
 
     /// <summary>
-    /// Builds and enriches one interaction from its derived entity and raw source material.
+    /// Builds and enriches one interaction from its graph entity and raw source material.
     /// </summary>
     public async Task<InteractionEnrichmentResult> EnrichAsync(InteractionEntity interaction, InteractionRawContent rawContent, CancellationToken cancellationToken = default)
     {

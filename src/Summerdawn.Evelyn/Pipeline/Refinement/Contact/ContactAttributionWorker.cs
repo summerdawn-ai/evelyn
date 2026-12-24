@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Infers and persists one likely first calendar-event participation for a contact when deterministic guardrails allow it.
 /// </summary>
-internal sealed class ContactAttributionWorker(EvelynDerivedDbContext dbContext, IContactAttributionProcessor attributionProcessor, ILogger<ContactAttributionWorker> logger)
+internal sealed class ContactAttributionWorker(EvelynGraphDbContext dbContext, IContactAttributionProcessor attributionProcessor, ILogger<ContactAttributionWorker> logger)
 {
     internal const int AttributionWindowDays = 7;
     private const double DefaultAttributionConfidence = 0.75;

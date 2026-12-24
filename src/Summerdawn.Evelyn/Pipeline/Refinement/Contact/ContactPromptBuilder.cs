@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.JsonHelper;
 using static Summerdawn.Evelyn.StringHelper;
@@ -9,7 +9,7 @@ using static Summerdawn.Evelyn.StringHelper;
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
-/// Builds contact refinement prompts from the available derived contact state and source-backed records.
+/// Builds contact refinement prompts from the available graph contact state and source-backed records.
 /// </summary>
 internal sealed class ContactPromptBuilder(IOptions<ContactPromptBuilderOptions> options)
 {

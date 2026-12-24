@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Database.Tests;
 
@@ -7,7 +7,7 @@ public sealed class EvelynDbContextAuditTimestampTests
     [Fact]
     public async Task SaveChangesAsync_WithNewTrackedEntity_SetsCreatedAndLastUpdatedUtc()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
 
         var contact = new ContactEntity
@@ -33,7 +33,7 @@ public sealed class EvelynDbContextAuditTimestampTests
     [Fact]
     public async Task SaveChangesAsync_WithModifiedTrackedEntity_PreservesCreatedUtcAndUpdatesLastUpdatedUtc()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.InsertContactAsync("contact-1", "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z");
 
         await using var dbContext = fixture.CreateDbContext();
@@ -51,7 +51,7 @@ public sealed class EvelynDbContextAuditTimestampTests
     [Fact]
     public async Task Query_WithNullableUtcColumn_MaterializesUtcKind()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.InsertContactAsync("contact-1", "2025-01-01T00:00:00Z", "2025-01-01T00:00:00Z", "2025-01-02T03:04:05Z");
 
         await using var dbContext = fixture.CreateDbContext();

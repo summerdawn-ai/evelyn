@@ -20,10 +20,10 @@ internal sealed class RootCommand
     internal sealed class CreateRawDatabaseCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.CreateRawDbAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Creates the derived database.
+    /// Creates the graph database.
     /// </summary>
-    [CliCommand(Name = "create-db-derived", Description = "Create the derived Evelyn database and fail if it already exists [args: [path]]")]
-    internal sealed class CreateDerivedDatabaseCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.CreateDerivedDbAsync(arguments, cancellationToken));
+    [CliCommand(Name = "create-db-graph", Description = "Create the Evelyn graph database and fail if it already exists [args: [path]]")]
+    internal sealed class CreateGraphDatabaseCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.CreateGraphDbAsync(arguments, cancellationToken));
 
     /// <summary>
     /// Creates the application database.
@@ -112,49 +112,49 @@ internal sealed class RootCommand
     /// <summary>
     /// Runs one Microsoft conversion.
     /// </summary>
-    [CliCommand(Name = "convert-microsoft", Description = "Run one Microsoft conversion resource into the derived database [args: <contacts|email|calendar>]")]
+    [CliCommand(Name = "convert-microsoft", Description = "Run one Microsoft conversion resource into the graph database [args: <contacts|email|calendar>]")]
     internal sealed class ConvertMicrosoftCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ConvertMicrosoftAsync(arguments, cancellationToken));
 
     /// <summary>
     /// Runs one LinkedIn conversion.
     /// </summary>
-    [CliCommand(Name = "convert-linkedin", Description = "Run one LinkedIn conversion resource into the derived database [args: <connections|inbox>]")]
+    [CliCommand(Name = "convert-linkedin", Description = "Run one LinkedIn conversion resource into the graph database [args: <connections|inbox>]")]
     internal sealed class ConvertLinkedInCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.ConvertLinkedInAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Enriches derived interactions.
+    /// Enriches graph interactions.
     /// </summary>
-    [CliCommand(Name = "enrich-interactions", Description = "Run refinement on derived interactions [args: none]")]
+    [CliCommand(Name = "enrich-interactions", Description = "Run refinement on graph interactions [args: none]")]
     internal sealed class EnrichInteractionsCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.EnrichInteractionsAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Enriches one derived interaction.
+    /// Enriches one graph interaction.
     /// </summary>
-    [CliCommand(Name = "enrich-interaction", Description = "Run refinement for one derived interaction id [args: <interaction-id>]")]
+    [CliCommand(Name = "enrich-interaction", Description = "Run refinement for one graph interaction id [args: <interaction-id>]")]
     internal sealed class EnrichInteractionCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.EnrichInteractionAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Enriches derived contacts.
+    /// Enriches graph contacts.
     /// </summary>
-    [CliCommand(Name = "enrich-contacts", Description = "Run refinement on derived contacts [args: none]")]
+    [CliCommand(Name = "enrich-contacts", Description = "Run refinement on graph contacts [args: none]")]
     internal sealed class EnrichContactsCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.EnrichContactsAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Enriches one derived contact.
+    /// Enriches one graph contact.
     /// </summary>
-    [CliCommand(Name = "enrich-contact", Description = "Run refinement for one derived contact id [args: <contact-id>]")]
+    [CliCommand(Name = "enrich-contact", Description = "Run refinement for one graph contact id [args: <contact-id>]")]
     internal sealed class EnrichContactCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.EnrichContactAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Deduplicates derived contacts.
+    /// Deduplicates graph contacts.
     /// </summary>
-    [CliCommand(Name = "deduplicate-contacts", Description = "Run contact deduplication on unresolved derived identities [args: none]")]
+    [CliCommand(Name = "deduplicate-contacts", Description = "Run contact deduplication on unresolved graph identities [args: none]")]
     internal sealed class DeduplicateContactsCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.DeduplicateContactsAsync(arguments, cancellationToken));
 
     /// <summary>
     /// Deduplicates one unresolved contact identity.
     /// </summary>
-    [CliCommand(Name = "deduplicate-contact", Description = "Run contact deduplication for one unresolved derived identity id [args: <identity-id>]")]
+    [CliCommand(Name = "deduplicate-contact", Description = "Run contact deduplication for one unresolved graph identity id [args: <identity-id>]")]
     internal sealed class DeduplicateContactCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.DeduplicateContactAsync(arguments, cancellationToken));
 
     /// <summary>
@@ -164,15 +164,15 @@ internal sealed class RootCommand
     internal sealed class RollupContactsCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.RollupContactsAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Attributes one derived contact.
+    /// Attributes one graph contact.
     /// </summary>
-    [CliCommand(Name = "attribute-contact", Description = "Run contact attribution for one derived contact id [args: <contact-id>]")]
+    [CliCommand(Name = "attribute-contact", Description = "Run contact attribution for one graph contact id [args: <contact-id>]")]
     internal sealed class AttributeContactCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.AttributeContactAsync(arguments, cancellationToken));
 
     /// <summary>
-    /// Rolls up one derived contact.
+    /// Rolls up one graph contact.
     /// </summary>
-    [CliCommand(Name = "rollup-contact", Description = "Run contact rollup for one derived contact id [args: <contact-id>]")]
+    [CliCommand(Name = "rollup-contact", Description = "Run contact rollup for one graph contact id [args: <contact-id>]")]
     internal sealed class RollupContactCommand() : ArgumentsCommandBase(static (handler, arguments, cancellationToken) => handler.RollupContactAsync(arguments, cancellationToken));
 
     /// <summary>

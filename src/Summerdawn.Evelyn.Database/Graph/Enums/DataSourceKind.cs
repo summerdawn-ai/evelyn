@@ -1,7 +1,7 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Specifies the source category that produced a derived note or attribute.
+/// Specifies the source category that produced a graph note or attribute.
 /// </summary>
 public enum DataSourceKind
 {

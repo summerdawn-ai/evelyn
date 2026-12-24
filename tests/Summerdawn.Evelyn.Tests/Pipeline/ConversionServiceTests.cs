@@ -1,7 +1,7 @@
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Conversion;
@@ -16,7 +16,7 @@ public sealed class ConversionServiceTests
     [InlineData(MicrosoftResource.Calendar, "Microsoft calendar", "MicrosoftEvent")]
     public async Task ConvertMicrosoftAsync_InvokesOnlySelectedResource(MicrosoftResource resource, string expectedResource, string expectedType)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
@@ -34,7 +34,7 @@ public sealed class ConversionServiceTests
     [InlineData(LinkedInResource.Inbox, "LinkedIn inbox", "LinkedInMessage")]
     public async Task ConvertLinkedInAsync_InvokesOnlySelectedResource(LinkedInResource resource, string expectedResource, string expectedType)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
@@ -50,7 +50,7 @@ public sealed class ConversionServiceTests
     [Fact]
     public async Task ConvertMicrosoftAsync_WithMultipleMessagesInOneConversation_CountsRawMessagesAndOneCreatedInteraction()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository
         {
@@ -80,7 +80,7 @@ public sealed class ConversionServiceTests
     [InlineData(true, "Canceled")]
     public async Task ConvertMicrosoftAsync_WhenFinalSaveIsInterrupted_RecordsFailureWithoutRetryingChanges(bool cancel, string expectedState)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository { EmailMessages = [CreateEmail("message-1", "2025-01-01T10:00:00Z")] };
         await using var contactManager = CreateContactManager(dbContext);
@@ -117,7 +117,7 @@ public sealed class ConversionServiceTests
     [Fact]
     public async Task ConvertMicrosoftAsync_WithUnsupportedResource_ThrowsWithoutRunningAWorker()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
@@ -131,7 +131,7 @@ public sealed class ConversionServiceTests
     [Fact]
     public async Task ConvertLinkedInAsync_WithUnsupportedResource_ThrowsWithoutRunningAWorker()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var repository = new ConversionWorkerTestSupport.FakeRawRepository();
         await using var contactManager = CreateContactManager(dbContext);
@@ -155,11 +155,11 @@ public sealed class ConversionServiceTests
         Assert.Equal(result.SkippedCount, details["skipped"]);
     }
 
-    private static ContactManager CreateContactManager(EvelynDerivedDbContext dbContext) =>
+    private static ContactManager CreateContactManager(EvelynGraphDbContext dbContext) =>
         new(dbContext, new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions())));
 
     private static ConversionService CreateService(ConversionWorkerTestSupport.FakeRawRepository repository,
-        EvelynDerivedDbContext dbContext, ContactManager contactManager, DerivedDatabaseFixture fixture)
+        EvelynGraphDbContext dbContext, ContactManager contactManager, GraphDatabaseFixture fixture)
     {
         var filter = new InteractionFilter(new UserIdentityHelper(Options.Create(new UserIdentityHelperOptions())));
         return new ConversionService(

@@ -1,13 +1,13 @@
 # Evelyn
 
-Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a derived relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through a natural-language assistant agent. Sensitive source data stays on the machine.
+Evelyn is a local-first, agent-native relationship intelligence layer. It imports raw Microsoft and LinkedIn data, builds a relationship graph from that source material, refines that graph with LLM-based summaries, guarded first-meeting attribution, and tags, and exposes the result through a natural-language assistant agent. Sensitive source data stays on the machine.
 
 ## Overview
 
 ### Features
 
 - **Natural-language assistant** — ask about contacts and interactions in plain English; the assistant agent uses purpose-built tools against Evelyn's local data
-- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into derived contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
+- **Deterministic conversion** — source contacts, message threads, and calendar events are converted into graph contacts, interactions, and participations without LLM involvement, with obvious noise filtered out before refinement
 - **Agentic refinement** — interactions and contacts are enriched in place with privacy-aware summaries, canonical contact details, reusable attributes, profile excerpts, unresolved mention identities, and guarded LinkedIn-timed first-meeting attribution through bounded parallel workers
 - **External information sources** — connect optional MCP tools to provide additional data to Evelyn's enrichment and assistant agents
 - **Local-first architecture** — sensitive source data stays on the machine and is deleted after refinement

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 using Summerdawn.Evelyn.Database.App;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Database.Tests;
 
@@ -47,7 +47,7 @@ public sealed partial class UtcDateTimeToStringConverterTests
     [InlineData(DateTimeKind.Local)]
     public async Task SaveChangesAsync_WithDateTimeKind_StoresInvariantUtcRoundTripText(DateTimeKind kind)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var value = DateTime.SpecifyKind(new DateTime(2026, 12, 20, 15, 0, 0).AddTicks(1234567), kind);
         var expectedUtc = kind == DateTimeKind.Local
             ? value.ToUniversalTime()
@@ -72,7 +72,7 @@ public sealed partial class UtcDateTimeToStringConverterTests
     [Fact]
     public async Task SaveChangesAsync_WithNullDateTime_StoresNull()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
 
         await using (var dbContext = fixture.CreateDbContext())
         {
@@ -89,7 +89,7 @@ public sealed partial class UtcDateTimeToStringConverterTests
     [Fact]
     public async Task Query_WithFractionalSecondTimestamps_FiltersAndOrdersByInstant()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var baseUtc = new DateTime(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc);
 
         await using (var dbContext = fixture.CreateDbContext())

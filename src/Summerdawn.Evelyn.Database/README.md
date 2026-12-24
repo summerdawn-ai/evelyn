@@ -1,6 +1,6 @@
 # Summerdawn.Evelyn.Database
 
-SQLite persistence layer for Evelyn, containing the raw import repository, EF Core models for the derived and application databases, and manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
+SQLite persistence layer for Evelyn, containing the raw import repository, EF Core models for the graph and application databases, and manifest-driven helpers used to create schemas, apply migrations, and run read-only SQL.
 
 ## Overview
 
@@ -9,10 +9,10 @@ Evelyn currently uses three local SQLite databases:
 | File | Purpose |
 |---|---|
 | `raw.db` | Imported Microsoft and LinkedIn source material, plus import and cleanup history |
-| `derived.db` | Contacts, contact identities, interactions, participations, attributes, workflow state, and conversion and refinement history |
+| `graph.db` | Contacts, contact identities, interactions, participations, attributes, workflow state, and conversion and refinement history |
 | `app.db` | Application state, including agent conversations, credentials, federation grants, and known federation peer agents |
 
-The raw database uses separate repositories for imports, reads, and cleanup. The derived and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
+The raw database uses separate repositories for imports, reads, and cleanup. The graph and application databases are exposed through EF Core `DbContext` types (`EvelynGraphDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
 For the full table and relationship catalog, see [docs/DATAMODEL.md](../../docs/DATAMODEL.md).
 
@@ -23,14 +23,14 @@ Summerdawn.Evelyn.Database/
 ├── Raw/
 │   ├── Records/  # raw record types
 │   └── Sql/      # manifest-driven raw schema SQL
-├── Derived/     # EF Core derived entities, DbContext, and source SQL files
+├── Graph/       # EF Core graph entities, DbContext, and source SQL files
 └── App/        # EF Core application-state entities, DbContext, and source SQL files
 ```
 
 ### Key Technologies
 
 - **.NET 10** — target framework
-- **Microsoft.EntityFrameworkCore** — EF Core runtime for the derived and application models
+- **Microsoft.EntityFrameworkCore** — EF Core runtime for the graph and application models
 - **Microsoft.EntityFrameworkCore.Sqlite** — EF Core SQLite provider
 - **Microsoft.Data.Sqlite** — raw SQLite access and low-level connection handling
 
@@ -46,9 +46,9 @@ Raw import storage and conversion-time lookup fit a lightweight record/repositor
 
 Email-message participants and calendar-event attendees are stored on their parent raw rows as `ParticipantsJson` and `AttendeesJson` payloads rather than as separate raw child tables.
 
-### Derived Model
+### Graph Model
 
-`EvelynDerivedDbContext` exposes the queryable relationship graph in `derived.db` through EF Core.
+`EvelynGraphDbContext` exposes the queryable relationship graph in `graph.db` through EF Core.
 
 It owns:
 
@@ -82,7 +82,7 @@ It owns:
 - `FederationGrant`
 - `FederationPeer`
 
-Application data is kept out of `derived.db` so credentials and grants are never queryable by agents.
+Application data is kept out of `graph.db` so credentials and grants are never queryable by agents.
 
 ### Shared Helpers
 
@@ -94,9 +94,9 @@ Those audit properties, and every other `DateTime` property in the EF models, ar
 
 It also configures all enum properties in the EF model to persist as string values, so SQLite stores readable values such as `Date`, `Permanent`, and `ImportedNote` rather than numeric ordinals.
 
-Application-owned IDs in the derived and application databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
+Application-owned IDs in the graph and application databases are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings.
 
-Derived provenance-bearing tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also use `SourceReference` as the stable source lookup key and optional `SourceVersion` as the deterministic-conversion freshness marker.
+Provenance-bearing graph tables standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also use `SourceReference` as the stable source lookup key and optional `SourceVersion` as the deterministic-conversion freshness marker.
 
 `ManifestSqlRunner` contains the shared embedded-resource execution logic.
 
@@ -117,13 +117,13 @@ Database-specific behavior is covered by the dedicated [Summerdawn.Evelyn.Databa
 3. Update `Raw\schema.json`.
 4. Update `Raw\migrations.json` only when you are explicitly asked to add a production migration.
 
-### Derived Tables
+### Graph Tables
 
-1. Add a `.sql` file under `Derived\Sql\`.
-2. Add or update the matching entity type under `Derived\Entities\`.
-3. Expose the set on `EvelynDerivedDbContext`.
-4. Update `Derived\schema.json`.
-5. Update `Derived\migrations.json` only when you are explicitly asked to add a production migration.
+1. Add a `.sql` file under `Graph\Sql\`.
+2. Add or update the matching entity type under `Graph\Entities\`.
+3. Expose the set on `EvelynGraphDbContext`.
+4. Update `Graph\schema.json`.
+5. Update `Graph\migrations.json` only when you are explicitly asked to add a production migration.
 
 ### Application Tables
 

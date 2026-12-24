@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -9,7 +9,7 @@ public sealed class ContactEnrichmentWorkerTests
     [Fact]
     public async Task RunAsync_WhenProcessorThrows_ReturnsErrorAndPreservesState()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example", summary: "Old summary", needsEnrichment: true),
             CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", DataSourceKind.MicrosoftContact),
@@ -37,7 +37,7 @@ public sealed class ContactEnrichmentWorkerTests
     [Fact]
     public async Task RunAsync_WithDesiredState_SyncsOnlyContactEnrichmentRows()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example (Recruiter)", summary: "Old summary", needsEnrichment: true),
             CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", DataSourceKind.MicrosoftContact),
@@ -106,7 +106,7 @@ public sealed class ContactEnrichmentWorkerTests
     [Fact]
     public async Task RunAsync_WithLinkedInIdentityAndNoRawRecord_StillRunsEnrichment()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example", summary: null, needsEnrichment: true),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example", DataSourceKind.LinkedInConnection));
@@ -127,7 +127,7 @@ public sealed class ContactEnrichmentWorkerTests
     [Fact]
     public async Task RunAsync_WithEmptyDesiredState_ClearsContactEnrichmentRowsWithoutTouchingDisplayName()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example", summary: "Old summary", needsEnrichment: true),
             CreateIdentity("identity-microsoft", "contact-1", ContactIdentityType.MicrosoftContactId, "microsoft-1", DataSourceKind.MicrosoftContact),

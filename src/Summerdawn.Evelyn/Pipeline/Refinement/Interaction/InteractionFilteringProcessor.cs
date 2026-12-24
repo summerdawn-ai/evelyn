@@ -1,7 +1,7 @@
 using Microsoft.Agents.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -18,9 +18,9 @@ internal sealed class InteractionFilteringProcessor(IAIAgentFactory factory, ISe
     /// <summary>
     /// Evaluates whether an interaction should be hidden for privacy, marked irrelevant, or allowed to continue to enrichment.
     /// </summary>
-    /// <param name="interaction">The derived interaction being processed.</param>
+    /// <param name="interaction">The graph interaction being processed.</param>
     /// <param name="rawContent">The raw source material loaded for the interaction.</param>
-    /// <param name="interactionType">The derived interaction type.</param>
+    /// <param name="interactionType">The graph interaction type.</param>
     /// <param name="cancellationToken">Cancels interaction filtering.</param>
     /// <returns>The privacy and importance outcome for the interaction.</returns>
     public async Task<InteractionFilteringResult> FilterAsync(InteractionEntity interaction, InteractionRawContent rawContent, InteractionType interactionType, CancellationToken cancellationToken = default)

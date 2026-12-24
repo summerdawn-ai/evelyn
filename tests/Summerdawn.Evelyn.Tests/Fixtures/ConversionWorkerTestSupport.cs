@@ -1,11 +1,11 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests;
 
 internal static class ConversionWorkerTestSupport
 {
-    internal static async Task SeedContactWithEmailIdentityAsync(EvelynDerivedDbContext dbContext, string contactId, string displayName, string emailAddress)
+    internal static async Task SeedContactWithEmailIdentityAsync(EvelynGraphDbContext dbContext, string contactId, string displayName, string emailAddress)
     {
         await dbContext.Contacts.AddAsync(
             new ContactEntity
