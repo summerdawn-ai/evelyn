@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
 
@@ -15,7 +15,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [Fact]
     public async Task QueryDatabase_SingleQuery_ReturnsRows()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext);
         var args = new AIFunctionArguments { ["query"] = "SELECT 1 AS n" };
@@ -29,7 +29,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [Fact]
     public async Task QueryDatabase_RequiresSingleQueryArgument()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext);
         var args = new AIFunctionArguments { ["queries"] = new[] { "SELECT 1", "SELECT 2" } };
@@ -44,7 +44,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [InlineData("query_database_federation")]
     public async Task QueryDatabase_Variants_ReturnRows(string toolName)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext, toolName);
         var args = new AIFunctionArguments { ["query"] = "SELECT 1 AS n" };
@@ -58,7 +58,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [Fact]
     public async Task QueryDatabase_InvalidSqlPropagatesToTheFunctionInvocationMiddleware()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext);
         const string query = "SELECT private_column FROM Contact";
@@ -72,7 +72,7 @@ public sealed class QueryDatabaseToolHandlerTests
     [Fact]
     public async Task QueryDatabase_DetailedSqlExceptionAllowsChatClientAgentToRetry()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         var function = CreateTool(dbContext, "query_database_deduplication");
         var innerClient = new QueryRetryChatClient();
@@ -123,11 +123,11 @@ public sealed class QueryDatabaseToolHandlerTests
         Assert.Equal(string.Empty, anonymized.Result);
     }
 
-    private static AIFunction CreateTool(EvelynDerivedDbContext dbContext, string toolName = "query_database")
+    private static AIFunction CreateTool(EvelynGraphDbContext dbContext, string toolName = "query_database")
     {
         string connectionString = dbContext.Database.GetDbConnection().ConnectionString;
         var services = new ServiceCollection()
-            .AddDbContextFactory<EvelynDerivedDbContext>(options => options.UseSqlite(connectionString))
+            .AddDbContextFactory<EvelynGraphDbContext>(options => options.UseSqlite(connectionString))
             .AddSingleton<ILogger<AIAgentFactory>>(NullLogger<AIAgentFactory>.Instance);
 
         return AIAgentFactory.Tools[toolName](services.BuildServiceProvider());

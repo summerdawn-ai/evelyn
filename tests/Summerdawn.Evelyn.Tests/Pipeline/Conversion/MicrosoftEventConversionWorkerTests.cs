@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
@@ -10,7 +10,7 @@ public sealed class MicrosoftEventConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_ReplacesDeterministicParticipationsAndPreservesSummary()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-alice", "Alice Example", "alice@example.com");
         await ConversionWorkerTestSupport.SeedContactWithEmailIdentityAsync(seedContext, "contact-bob", "Bob Example", "bob@example.com");
@@ -107,7 +107,7 @@ public sealed class MicrosoftEventConversionWorkerTests
     [InlineData("old-version")]
     public async Task RunAsync_WithoutIncomingChangeKey_SkipsExistingEvent(string? storedVersion)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         seedContext.Interactions.Add(new InteractionEntity
         {

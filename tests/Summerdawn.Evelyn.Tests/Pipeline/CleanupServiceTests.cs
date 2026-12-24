@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline;
 
@@ -16,9 +16,9 @@ public sealed class CleanupServiceTests
     public async Task CleanupMicrosoftAsync_OverlappingRuns_DeletesOnlyCoveredRowsOutsidePendingWindows(string state)
     {
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
-        await using var derived = fixture.CreateDerivedDbContext();
+        await using var graph = fixture.CreateGraphDbContext();
         await using var raw = new SqliteEvelynRawRepositoryForCleanup(Path.Combine(fixture.DirectoryPath, "raw.db"));
-        var service = new CleanupService(raw, derived, NullLogger<CleanupService>.Instance);
+        var service = new CleanupService(raw, graph, NullLogger<CleanupService>.Instance);
         await using var db = OpenRaw(fixture);
         await ExecuteAsync(db, $$"""
             INSERT INTO Run (Id, Operation, Type, State, DetailsJson, CreatedAtUtc, UpdatedAtUtc) VALUES
@@ -39,10 +39,10 @@ public sealed class CleanupServiceTests
             INSERT INTO MicrosoftEmail (MessageId, RunReference, RawJson) VALUES ('missing','RunId=unknown','{}');
             INSERT INTO MicrosoftEvent (EventId, RunReference, RawJson) VALUES ('event','RunId=event','{}');
             """);
-        derived.Runs.AddRange(Conversion("MicrosoftEmail", ConversionStart), Conversion("MicrosoftEmail", ConversionStart.AddDays(1), "Faulted"),
+        graph.Runs.AddRange(Conversion("MicrosoftEmail", ConversionStart), Conversion("MicrosoftEmail", ConversionStart.AddDays(1), "Faulted"),
             Conversion("MicrosoftEvent", ConversionStart, "Faulted"));
-        await derived.SaveChangesAsync();
-        await derived.Database.ExecuteSqlRawAsync("""
+        await graph.SaveChangesAsync();
+        await graph.Database.ExecuteSqlRawAsync("""
             INSERT INTO Interaction (Id, Type, NeedsEnrichment, SourceMethod, SourceKind, SourceReference, CreatedUtc, LastUpdatedUtc)
             VALUES ('i','EmailConversation',1,'Deterministic','EmailConversation',
                 'ConversationId=thread;First=2026-09-01T10:00:00.0000000Z;Last=2026-09-01T11:00:00.0000000Z','2026-09-30','2026-09-30');
@@ -59,11 +59,11 @@ public sealed class CleanupServiceTests
         Assert.Equal(1, await raw.CountAsync("MicrosoftEvent"));
         Assert.Equal(2L, await ScalarAsync(db, "SELECT json_extract(DetailsJson, '$.deleted') FROM Run WHERE Operation='Cleanup' AND Type='MicrosoftEmail'"));
         Assert.Equal(2L, await ScalarAsync(db, "SELECT COUNT(*) FROM Run WHERE Operation='Cleanup' AND State='Completed'"));
-        var interaction = await derived.Interactions.AsNoTracking().SingleAsync();
+        var interaction = await graph.Interactions.AsNoTracking().SingleAsync();
         Assert.True(interaction.NeedsEnrichment);
         Assert.Equal("ConversationId=thread;First=2026-09-01T10:00:00.0000000Z;Last=2026-09-01T11:00:00.0000000Z", interaction.SourceReference);
 
-        await derived.Database.ExecuteSqlRawAsync("UPDATE Interaction SET NeedsEnrichment = 0");
+        await graph.Database.ExecuteSqlRawAsync("UPDATE Interaction SET NeedsEnrichment = 0");
         await service.CleanupMicrosoftAsync(MicrosoftResource.Email);
         Assert.Equal(6, await raw.CountAsync("MicrosoftEmail"));
     }
@@ -72,10 +72,10 @@ public sealed class CleanupServiceTests
     public async Task Cleanup_PendingSources_RetainsOnlyRequiredInputsUntilRefinementFinishes()
     {
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
-        await using var derived = fixture.CreateDerivedDbContext();
+        await using var graph = fixture.CreateGraphDbContext();
         await using var raw = new SqliteEvelynRawRepositoryForCleanup(Path.Combine(fixture.DirectoryPath, "raw.db"));
         await using var db = OpenRaw(fixture);
-        var service = new CleanupService(raw, derived, NullLogger<CleanupService>.Instance);
+        var service = new CleanupService(raw, graph, NullLogger<CleanupService>.Instance);
         string[] resources = ["MicrosoftContact", "MicrosoftEmail", "MicrosoftEvent", "LinkedInConnection", "LinkedInMessage"];
         foreach (string resource in resources)
         {
@@ -86,10 +86,10 @@ public sealed class CleanupServiceTests
                 """;
             command.Parameters.AddWithValue("$type", resource);
             await command.ExecuteNonQueryAsync();
-            derived.Runs.Add(Conversion(resource, ConversionStart));
+            graph.Runs.Add(Conversion(resource, ConversionStart));
         }
 
-        await derived.SaveChangesAsync();
+        await graph.SaveChangesAsync();
 
         await ExecuteAsync(db, """
             INSERT INTO MicrosoftContact (ContactId, RunReference, RawJson) VALUES ('m','RunId=MicrosoftContact','{}'), ('other','RunId=MicrosoftContact','{}');
@@ -99,7 +99,7 @@ public sealed class CleanupServiceTests
             INSERT INTO LinkedInMessage (ConversationId, SentAtUtc, RunReference, RawJson) VALUES
                 ('thread','2026-09-01T10:30:00Z','RunId=LinkedInMessage','{}'), ('other','2026-09-01T10:30:00Z','RunId=LinkedInMessage','{}');
             """);
-        await derived.Database.ExecuteSqlRawAsync("""
+        await graph.Database.ExecuteSqlRawAsync("""
             INSERT INTO Contact (Id, NeedsEnrichment, SourceMethod, SourceKind, SourceReference, CreatedUtc, LastUpdatedUtc)
                 VALUES ('contact',1,'Deterministic','MicrosoftContact','ContactId=m','2026-09-30','2026-09-30');
             INSERT INTO ContactIdentity (Id, ContactId, Type, Value, SourceMethod, SourceKind, CreatedUtc, LastUpdatedUtc) VALUES
@@ -117,17 +117,17 @@ public sealed class CleanupServiceTests
         Assert.Equal("e", await ScalarAsync(db, "SELECT group_concat(EventId) FROM MicrosoftEvent"));
         Assert.Equal("profile,unresolved", await ScalarAsync(db, "SELECT group_concat(ProfileUrl, ',' ORDER BY ProfileUrl) FROM LinkedInConnection"));
         Assert.Equal("thread", await ScalarAsync(db, "SELECT group_concat(ConversationId) FROM LinkedInMessage"));
-        Assert.Equal(2, await derived.ContactIdentities.CountAsync());
-        Assert.Equal(2, await derived.Interactions.CountAsync());
+        Assert.Equal(2, await graph.ContactIdentities.CountAsync());
+        Assert.Equal(2, await graph.Interactions.CountAsync());
 
-        await derived.Database.ExecuteSqlRawAsync("UPDATE ContactIdentity SET ContactId='contact'; UPDATE Contact SET NeedsEnrichment=0; UPDATE Interaction SET NeedsEnrichment=0;");
+        await graph.Database.ExecuteSqlRawAsync("UPDATE ContactIdentity SET ContactId='contact'; UPDATE Contact SET NeedsEnrichment=0; UPDATE Interaction SET NeedsEnrichment=0;");
         await CleanupAllAsync();
         foreach (string resource in resources)
         {
             Assert.Equal(0, await raw.CountAsync(resource));
         }
 
-        Assert.Equal(5, await derived.Runs.CountAsync());
+        Assert.Equal(5, await graph.Runs.CountAsync());
 
         async Task CleanupAllAsync()
         {
@@ -147,10 +147,10 @@ public sealed class CleanupServiceTests
     public async Task CleanupLinkedInAsync_WhenCanceled_RecordsCancellationWithoutDeletingPayloads()
     {
         await using var fixture = await PipelineDatabaseFixture.CreateAsync();
-        await using var derived = fixture.CreateDerivedDbContext();
+        await using var graph = fixture.CreateGraphDbContext();
         await using var raw = new SqliteEvelynRawRepositoryForCleanup(Path.Combine(fixture.DirectoryPath, "raw.db"));
         await using var db = OpenRaw(fixture);
-        var service = new CleanupService(raw, derived, NullLogger<CleanupService>.Instance);
+        var service = new CleanupService(raw, graph, NullLogger<CleanupService>.Instance);
         await ExecuteAsync(db, "INSERT INTO LinkedInConnection (ProfileUrl, RunReference, RawJson) VALUES ('a','RunId=run','{}')");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CleanupLinkedInAsync(LinkedInResource.Connections,

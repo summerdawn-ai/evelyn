@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
@@ -8,7 +8,7 @@ namespace Summerdawn.Evelyn.Pipeline.Conversion;
 /// <summary>
 /// Loads raw LinkedIn connections and upserts their deterministic standalone identity rows.
 /// </summary>
-public sealed class LinkedInConnectionConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
+public sealed class LinkedInConnectionConversionWorker(IEvelynRawRepository rawRepository, EvelynGraphDbContext dbContext,
     LinkedInConnectionConversionProcessor linkedInConnectionConversionProcessor, ILogger<LinkedInConnectionConversionWorker> logger)
 {
     public async Task<(int SourceConnectionCount, int CreatedIdentityCount, int UpdatedIdentityCount, int SkippedIdentityCount)> RunAsync(

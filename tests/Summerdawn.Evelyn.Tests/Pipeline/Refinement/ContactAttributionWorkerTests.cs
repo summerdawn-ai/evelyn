@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
@@ -8,7 +8,7 @@ public sealed class ContactAttributionWorkerTests
     [Fact]
     public async Task RunAsync_WithEarlierIdentity_SkipsWithoutCallingAgentAndClearsStaleInference()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",
@@ -37,7 +37,7 @@ public sealed class ContactAttributionWorkerTests
     [Fact]
     public async Task RunAsync_WithEarlierInteraction_SkipsWithoutCallingAgent()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",
@@ -66,7 +66,7 @@ public sealed class ContactAttributionWorkerTests
     [Fact]
     public async Task RunAsync_WithInteractionAlreadyInWindow_SkipsWithoutCallingAgent()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",
@@ -95,7 +95,7 @@ public sealed class ContactAttributionWorkerTests
     [Fact]
     public async Task RunAsync_WithNoCandidateEvents_SkipsWithoutCallingAgent()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",
@@ -121,7 +121,7 @@ public sealed class ContactAttributionWorkerTests
     [Fact]
     public async Task RunAsync_WithChosenCandidate_PersistsSingleInferredParticipation()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1", "Alice Example"),
             CreateIdentity("identity-linkedin", "contact-1", ContactIdentityType.LinkedInProfileUrl, "https://www.linkedin.com/in/alice-example",

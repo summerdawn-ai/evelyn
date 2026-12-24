@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
 /// Specifies the broad semantic family of an attribute.

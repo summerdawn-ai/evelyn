@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
@@ -9,7 +9,7 @@ public sealed class LinkedInConnectionConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithExistingLegacyIdentity_BackfillsSourceReference()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.ContactIdentities.AddAsync(
             new ContactIdentityEntity
@@ -50,7 +50,7 @@ public sealed class LinkedInConnectionConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithCaseDistinctUrls_CreatesSeparateIdentities()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.ContactIdentities.AddAsync(
             new ContactIdentityEntity

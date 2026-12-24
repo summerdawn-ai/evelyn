@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.Tests.Pipeline.Refinement;
@@ -8,7 +8,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithNoVisibleParticipations_AndIdentityEligibleForDeletion_DeletesWithoutCallingAgent()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateIdentity("identity-1"), CreateInteraction("interaction-1", needsEnrichment: false, isIrrelevant: true),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
@@ -33,7 +33,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithNoVisibleParticipations_ForLinkedInProfile_StillUsesAgentDecision()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Alice Example", value: "https://www.linkedin.com/in/alice-example",
                 type: ContactIdentityType.LinkedInProfileUrl),
@@ -62,7 +62,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithUnenrichedParticipation_SkipsIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateIdentity("identity-1"), CreateInteraction("interaction-1", needsEnrichment: true),
             CreateParticipation("participation-1", "identity-1", "interaction-1"));
         await using var dbContext = fixture.CreateDbContext();
@@ -87,7 +87,7 @@ public sealed class ContactDeduplicationWorkerTests
     [InlineData(ContactIdentityType.InteractionMention, true, true)]
     public async Task RunAsync_WithAttachDecision_QueuesEnrichmentOnlyForProfileIdentities(ContactIdentityType type, bool pending, bool expected)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var target = CreateContact("contact-1", "Alice Example", lastRollupUtc: new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         target.NeedsEnrichment = pending;
         await fixture.SeedAsync(
@@ -119,7 +119,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithPromoteDecision_CreatesNewContactAndAttachesIdentity()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Charles Bennett", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
             CreateInteraction("interaction-1", needsEnrichment: false, summary: "Dinner with Charles."),
@@ -147,7 +147,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithSkipDecision_LeavesIdentityUnresolved()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Charles", sourceKind: DataSourceKind.CalendarEvent, sourceMethod: DataSourceMethod.Llm),
             CreateInteraction("interaction-1", needsEnrichment: false, summary: "Lunch with Charles."),
@@ -170,7 +170,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WithDeleteDecision_ForLinkedInProfileUrl_PromotesInstead()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateIdentity("identity-1", displayName: "Ahmed Abdelsadek", value: "https://www.linkedin.com/in/ahmed-abdelsadek", type: ContactIdentityType.LinkedInProfileUrl),
             CreateInteraction("interaction-1", needsEnrichment: false, summary: "Met Ahmed at a cloud meetup."),
@@ -192,7 +192,7 @@ public sealed class ContactDeduplicationWorkerTests
     [Fact]
     public async Task RunAsync_WhenIdentityAlreadyAttached_Skips()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateContact("contact-1", "Alice Example"), CreateIdentity("identity-1", contactId: "contact-1"));
         await using var dbContext = fixture.CreateDbContext();
         var worker = new ContactDeduplicationWorker(

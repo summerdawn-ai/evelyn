@@ -19,10 +19,10 @@ Source versions, enrichment flags, and completion timestamps determine which wor
 
 The pipeline consists of four stages:
 
-- **Import:** During this stage, source exports are written into `raw.db` without mutating the derived graph. This stage is deterministic.
-- **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `derived.db`. This stage is deterministic.
-- **Refinement:** During this stage, derived entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
-- **Cleanup:** After refinement, Evelyn removes raw payloads that are no longer needed, preserving derived data and source references.
+- **Import:** During this stage, source exports are written into `raw.db` without mutating the graph database. This stage is deterministic.
+- **Conversion:** During this stage, raw source rows are projected into deterministic working entities in `graph.db`. This stage is deterministic.
+- **Refinement:** During this stage, graph entities are updated in place by independent workers: interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup. Interaction enrichment, contact deduplication, contact enrichment, contact attribution, and contact rollup are agentic where semantic judgment is needed, while deterministic guardrails still decide worker eligibility and hard safety checks.
+- **Cleanup:** After refinement, Evelyn removes raw payloads that are no longer needed, preserving graph data and source references.
 
 ### Orchestration
 
@@ -34,13 +34,13 @@ An interval repeats the complete selected cycle after it finishes. An incomplete
 
 ### Run History
 
-Each stage records its own activity in `Run` in the database it writes: `Import` and `Cleanup` in `raw.db`, `Convert` and `Refine` in `derived.db`. `Type` identifies the source table or refinement processor. Conversion, refinement, and cleanup write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last derived save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
+Each stage records its own activity in `Run` in the database it writes: `Import` and `Cleanup` in `raw.db`, `Convert` and `Refine` in `graph.db`. `Type` identifies the source table or refinement processor. Conversion, refinement, and cleanup write terminal outcomes with the actual start and finish times and stage counts, including zero-change passes. Conversion records success only after its last graph save. A refinement pass with item errors records `Partial`; failed items remain eligible for retry.
 
 See [Run Pruning](DATAMODEL.md#run-pruning) for which runs Evelyn keeps and why.
 
 ## Import Stage
 
-During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db` without touching the derived database. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
+During this stage, source data is fetched from Microsoft Graph and LinkedIn and written into `raw.db` without touching the graph database. Import is deterministic — the same source pages written twice produce the same raw rows — and runs are safe to repeat or resume over overlapping windows.
 
 ### Import Modes
 
@@ -57,7 +57,7 @@ Each page's writes and its provider-specific checkpoint in `DetailsJson` commit 
 
 ### Raw Table Upserts
 
-Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots (or recreates payloads removed by cleanup) rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the derived graph, so replaying an unchanged page does not cause unnecessary derived updates.
+Import upserts source rows and sets `RunReference` to `RunId=<guid>` for the writing import. Replaying a page after a failure or interruption updates existing snapshots (or recreates payloads removed by cleanup) rather than creating duplicates. Conversion compares `SourceReference` and `SourceVersion` before rewriting the graph, so replaying an unchanged page does not cause unnecessary graph updates.
 
 ### Microsoft Import
 
@@ -67,7 +67,7 @@ An incremental Microsoft import continues the latest attempt only if it is unfin
 
 **Filter note**: Contacts and email combine a caller-supplied filter with the incremental baseline filtering on `lastModifiedDateTime`. Calendar filters use the case-sensitive camel-case event timestamp names `startAtUtc` and `endAtUtc`, accepting only `startAtUtc gt <timestamp>` and `endAtUtc lt <timestamp>` predicates joined by `and`; OData operators and keywords are case-insensitive. Any other filter syntax is rejected. An omitted `endAtUtc` defaults to end-of-day UTC on the day the run starts; an omitted `startAtUtc` defaults to 7,300 days before the resolved end. Incremental runs intersect that window with the 30-day overlap from their persisted baseline and reject a window with no overlap.
 
-The moving window can reveal an old event for the first time even when its `lastModifiedDateTime` predates the incremental baseline, so incremental calendar imports retain all returned events and do not filter by `lastModifiedDateTime`, but conversion's change-key comparison skips unchanged derived interactions.
+The moving window can reveal an old event for the first time even when its `lastModifiedDateTime` predates the incremental baseline, so incremental calendar imports retain all returned events and do not filter by `lastModifiedDateTime`, but conversion's change-key comparison skips unchanged graph interactions.
 
 - **Worker:** `MicrosoftImportWorker`
 - **Scope:** all pages for one Microsoft Graph resource (`Contacts`, `Email`, or `Calendar`)
@@ -101,9 +101,9 @@ The LinkedIn Member Data Portability API imposes several non-standard behaviors:
 
 ## Conversion Stage
 
-During this stage, raw source rows are read and projected into working entities in `derived.db`. Conversion is deterministic — no LLM involvement — and is run individually for each source and resource type.
+During this stage, raw source rows are read and projected into working entities in `graph.db`. Conversion is deterministic — no LLM involvement — and is run individually for each source and resource type.
 
-Conversion owns deterministic fields, source-backed identities, deterministic participations, and imported notes. The workers below each operate on one source-shaped work item and preserve refinement-owned output when they update an existing derived row.
+Conversion owns deterministic fields, source-backed identities, deterministic participations, and imported notes. The workers below each operate on one source-shaped work item and preserve refinement-owned output when they update an existing graph row.
 
 ### Initial Load and Incremental Update
 
@@ -149,7 +149,7 @@ Interaction conversion uses `ContactManager` to reuse an existing participant id
 
 ### Microsoft Event Conversion
 
-Event conversion acts on one raw calendar event at a time and owns the deterministic event interaction built from that source row. It should run after contact conversion so organizer and attendee resolution can reuse the identities already present in the derived graph.
+Event conversion acts on one raw calendar event at a time and owns the deterministic event interaction built from that source row. It should run after contact conversion so organizer and attendee resolution can reuse the identities already present in the graph.
 
 - **Worker:** `MicrosoftEventConversionWorker`
 - **Scope:** one raw calendar event row
@@ -190,7 +190,7 @@ LinkedIn conversation conversion follows the same incremental window policy as e
 
 ## Refinement Stage
 
-During this stage, derived entities are updated in place. Refinement is not a single pass — it is a set of independent workers that each act on one eligible work item and write one coherent result. The workers are described below.
+During this stage, graph entities are updated in place. Refinement is not a single pass — it is a set of independent workers that each act on one eligible work item and write one coherent result. The workers are described below.
 
 ### Error Handling
 
@@ -206,12 +206,12 @@ After successful discovery, tool metadata is cached until restart. If the server
 
 ### Interaction Enrichment
 
-Interaction enrichment acts on one derived interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processed first.
+Interaction enrichment acts on one graph interaction at a time. It reloads only the raw context needed for that interaction and produces one coherent interaction-local update. More recent interactions are considered more relevant and processed first.
 
 Conversation and event enrichment receive the saved summary and generated topics as JSON after the source evidence. They return a complete revised summary and topic list. Conversations show timestamped excerpts from the available messages, which can overlap earlier evidence. Long threads show the first and last ten emails or eight LinkedIn messages per end, with the gap count. Calendar updates can supersede an earlier agenda. Suggested mentions are new proposals only.
 
 - **Worker:** `InteractionEnrichmentWorker`
-- **Scope:** one derived interaction
+- **Scope:** one graph interaction
 - **Criteria / Eligibility:** currently scheduled for interactions with `NeedsEnrichment = true` and an enrichable interaction type; malformed source references are skipped inside the worker
 - **Input:** `interactionId`
 - **Loaded Context:** the tracked interaction aggregate, existing participations and linked contacts, the parsed source reference, raw source content for that source reference, and raw participant candidates extracted from that content
@@ -236,7 +236,7 @@ Global scheduling can still overlap with other workers, but for any specific unr
 
 ### Contact Enrichment
 
-Contact enrichment acts on one contact from contact-local source material such as the current derived contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and any additional available contact data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
+Contact enrichment acts on one contact from contact-local source material such as the current graph contact, Microsoft contact identity, LinkedIn profile identity, Microsoft contact data, LinkedIn connection data, imported contact notes, and any additional available contact data. It produces the relatively stable "who this person is" view, not the evolving "what you have recently been discussing with them" view. Contacts are processed alphabetically by display name.
 
 Contact enrichment runs after deduplication so it can process newly promoted contacts and existing contacts that gained a profile identity.
 
@@ -245,7 +245,7 @@ Because this worker depends on contact-local source material rather than on enri
 `Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
 
 - **Worker:** `ContactEnrichmentWorker`
-- **Scope:** one derived contact with source-backed profile material
+- **Scope:** one graph contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
 - **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and any additional available contact data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
@@ -304,7 +304,7 @@ After all selected resources succeed, database maintenance runs and compacts the
 - **Service:** `CleanupService`
 - **Scope:** `MicrosoftEmail`, `MicrosoftEvent`, `MicrosoftContact`, `LinkedInMessage`, and `LinkedInConnection` independently, including disabled connectors unless restricted by `--connector Microsoft` or `--connector LinkedIn`
 - **Criteria / Eligibility:** the referenced import must have reached `Completed`, `Interrupted`, or `Faulted` strictly before the latest successful conversion of the same type started (import `UpdatedAtUtc` < conversion `CreatedAtUtc`); missing evidence, ties, and `Running` imports protect their own rows; failed conversions never advance the cutoff
-- **Loaded Context:** raw keys, run references and message timestamps; read-only derived history, pending interaction references and conversation windows, contact identities and enrichment state
+- **Loaded Context:** raw keys, run references and message timestamps; read-only graph history, pending interaction references and conversation windows, contact identities and enrichment state
 - **Work:** retain events and messages in unfinished interactions, including both endpoints of each conversation window; an unconverted reply does not protect older messages in the same thread; retain source profiles for unresolved identities and contacts awaiting enrichment; delete other covered rows, including those conversion deliberately discarded
 - **Output:** one terminal `Cleanup` entry per attempted resource, including passes that delete nothing; successful runs record the number of source records observed, actual deletions, retained records and whether cleanup was forced
-- **Post-Condition:** derived data and source references remain intact; import checkpoints still support resume and incremental imports
+- **Post-Condition:** graph data and source references remain intact; import checkpoints still support resume and incremental imports

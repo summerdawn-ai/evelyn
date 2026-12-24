@@ -194,7 +194,7 @@ For query tools, anonymization middleware strips raw SQL arguments and JSON resu
 **Description:** [`query-database-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-description.md)  
 **Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
 
-Provides the assistant with broad relationship-intelligence queries against the derived SQLite database. It accepts exactly one read-only `SELECT` statement or CTE and returns a JSON array of row objects.
+Provides the assistant with broad relationship-intelligence queries against the SQLite graph database. It accepts exactly one read-only `SELECT` statement or CTE and returns a JSON array of row objects.
 
 #### Query Database Deduplication
 
@@ -218,7 +218,7 @@ Provides contact attribution with a separate description based on the visible `I
 **Description:** [`query-database-federation-description.md`](../src/Summerdawn.Evelyn/Agents/Tools/Descriptions/query-database-federation-description.md)  
 **Handler:** [`QueryDatabaseToolHandler`](../src/Summerdawn.Evelyn/Agents/Tools/QueryDatabaseToolHandler.cs)
 
-Provides the federation agent with a policy-oriented description of the same read-only derived-data query surface. The agent receives the caller's approved policy separately.
+Provides the federation agent with a policy-oriented description of the same read-only graph-data query surface. The agent receives the caller's approved policy separately.
 
 ### Federation
 

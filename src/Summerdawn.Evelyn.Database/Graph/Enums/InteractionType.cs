@@ -1,7 +1,7 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Specifies the normalized kind of derived interaction stored in the graph.
+/// Specifies the normalized kind of interaction stored in the graph.
 /// </summary>
 public enum InteractionType
 {

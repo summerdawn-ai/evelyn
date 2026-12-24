@@ -1,7 +1,7 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Specifies the production method that created a derived note or attribute.
+/// Specifies the production method that created a graph note or attribute.
 /// </summary>
 public enum DataSourceMethod
 {

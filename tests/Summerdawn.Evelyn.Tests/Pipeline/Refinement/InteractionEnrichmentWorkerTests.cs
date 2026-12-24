@@ -4,7 +4,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 using Summerdawn.Evelyn.Agents;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 using Summerdawn.Evelyn.Pipeline.Refinement;
@@ -17,7 +17,7 @@ public sealed class InteractionEnrichmentWorkerTests
     [Fact]
     public async Task BuildSuggestedParticipationsAsync_SkipsConfiguredUserNames()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var dbContext = fixture.CreateDbContext();
         await using var contactManager = new ContactManager(dbContext, CreateIdentityHelper());
         var worker = new InteractionEnrichmentWorker(
@@ -70,7 +70,7 @@ public sealed class InteractionEnrichmentWorkerTests
     [InlineData(InteractionType.LinkedInConversation)]
     public async Task RunAsync_ConversationExtendedAfterRawRemoval_ReusesSavedEnrichment(InteractionType type)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var db = fixture.CreateDbContext();
         var user = CreateIdentityHelper();
         await using var contacts = new ContactManager(db, user);
@@ -158,7 +158,7 @@ public sealed class InteractionEnrichmentWorkerTests
     [InlineData(AgentKeys.ConversationEnrichment)]
     public async Task RunAsync_WhenProcessorCannotParseResponse_ReturnsErrorAndPreservesState(string failingAgentKey)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var timestamp = DateTime.ParseAsUtc("2025-01-01T10:00:00Z");
         await fixture.SeedAsync(new InteractionEntity
         {
@@ -197,7 +197,7 @@ public sealed class InteractionEnrichmentWorkerTests
     [Fact]
     public async Task RunAsync_WhenCancellationOccursDuringRawContentLoad_PropagatesCancellation()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             new InteractionEntity
             {

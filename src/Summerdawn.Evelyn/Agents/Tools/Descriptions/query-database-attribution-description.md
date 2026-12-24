@@ -1,4 +1,4 @@
-Query the derived SQLite database for candidate evidence needed by the contact-attribution decision. Use this capability only to inspect the supplied contact and candidate calendar-event window.
+Query the SQLite graph database for candidate evidence needed by the contact-attribution decision. Use this capability only to inspect the supplied contact and candidate calendar-event window.
 
 ## Query and Results
 

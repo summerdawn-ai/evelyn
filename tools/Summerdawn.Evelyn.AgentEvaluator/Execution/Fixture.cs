@@ -22,7 +22,7 @@ internal sealed class Fixture : IDisposable
     public async Task<ServiceProvider> PrepareAsync(string source, Scenario.OwnerData? owner, CancellationToken token)
     {
         // Keep SQLite sidecar files out of the source tree and hash the exact copies that tools will query.
-        foreach (string name in new[] { "app.db", "raw.db", "derived.db" })
+        foreach (string name in new[] { "app.db", "raw.db", "graph.db" })
         {
             string path = Path.Combine(directory.FullName, name);
             File.Copy(Path.Combine(source, name), path);
@@ -59,7 +59,7 @@ internal sealed class Fixture : IDisposable
     public void Dispose()
     {
         // Read-only tool queries use SQLite pooling. Release only this fixture's pool.
-        var options = new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory.FullName, "derived.db"), Mode = SqliteOpenMode.ReadOnly };
+        var options = new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory.FullName, "graph.db"), Mode = SqliteOpenMode.ReadOnly };
         using var connection = new SqliteConnection(options.ConnectionString);
         SqliteConnection.ClearPool(connection);
         directory.Delete(recursive: true);

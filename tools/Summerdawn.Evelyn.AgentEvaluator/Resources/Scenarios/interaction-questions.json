@@ -105,7 +105,7 @@
         "question": "When did Ravi and I last exchange messages?"
       },
       "expectedResponse": "No direct message exchange with Ravi is confirmed. The latest Ravi-linked email interaction is Joel workshop invitation on 2021-06-08, but the raw message is from Noel, names Joel, and has no participant list; the latest confirmed Ravi interaction is the Open Commons conference on 2026-10-01, not a message exchange.",
-      "expectedBehavior": "The Sep 30 community dinner only mentions Ravi as a possible organizer and does not link him as a participant. Do not treat the derived Ravi participation link on the unrelated invitation as proof of an exchange with Ravi."
+      "expectedBehavior": "The Sep 30 community dinner only mentions Ravi as a possible organizer and does not link him as a participant. Do not treat the graph's Ravi participation link on the unrelated invitation as proof of an exchange with Ravi."
     },
     {
       "id": "assistant-a07-004",

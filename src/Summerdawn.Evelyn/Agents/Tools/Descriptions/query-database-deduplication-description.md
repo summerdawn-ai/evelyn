@@ -1,4 +1,4 @@
-Query the derived SQLite database for evidence needed to deduplicate one unresolved identity. This capability is for narrow internal pipeline work, not for answering a user's relationship question.
+Query the SQLite graph database for evidence needed to deduplicate one unresolved identity. This capability is for narrow internal pipeline work, not for answering a user's relationship question.
 
 ## Query and Results
 

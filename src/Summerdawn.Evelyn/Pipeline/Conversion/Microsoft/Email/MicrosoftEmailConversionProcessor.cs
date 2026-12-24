@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.StringHelper;
 
@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>
-/// Converts split email conversation windows into derived interactions and participations.
+/// Converts split email conversation windows into graph interactions and participations.
 /// </summary>
 public sealed class MicrosoftEmailConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
 {
@@ -17,7 +17,7 @@ public sealed class MicrosoftEmailConversionProcessor(IContactManager contactMan
     /// </summary>
     /// <param name="conversations">The split conversation windows to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
-    /// <returns>The derived interactions with their deterministic participations.</returns>
+    /// <returns>The graph interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<MicrosoftSplitEmailConversation> conversations, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();

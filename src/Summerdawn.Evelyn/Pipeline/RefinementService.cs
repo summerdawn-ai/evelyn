@@ -4,7 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
 namespace Summerdawn.Evelyn.Pipeline;
@@ -12,7 +12,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// <summary>
 /// Coordinates refinement by running per-item workers in parallel scopes.
 /// </summary>
-public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory,
+public sealed class RefinementService(EvelynGraphDbContext dbContext, IDbContextFactory<EvelynGraphDbContext> dbContextFactory,
     IContactManager contactManager, IServiceScopeFactory serviceScopeFactory, IOptions<RefinementServiceOptions> options, ILogger<RefinementService> logger) : IDisposable
 {
     private const string ProcessedStatKey = "Processed";
@@ -38,7 +38,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs the interaction-filtering and enrichment pass over all interactions that currently need it.
     /// </summary>
     public Task<RefinementResult> EnrichInteractionsAsync(CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
         {
             int startingInteractionCount = await CountRemainingInteractionsAsync(cancellationToken);
             logger.LogInformation(
@@ -67,7 +67,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs the interaction-filtering and enrichment pass for one chosen interaction id.
     /// </summary>
     public Task<RefinementResult> EnrichInteractionAsync(string interactionId, CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "InteractionEnrichment", async () =>
         {
             logger.LogInformation("Starting interaction refinement for interaction {InteractionId}.", interactionId);
 
@@ -85,7 +85,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs the contact-enrichment pass over all contacts that currently need it.
     /// </summary>
     public Task<RefinementResult> EnrichContactsAsync(CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
         {
             int startingContactCount = await CountRemainingContactsAsync(cancellationToken);
             logger.LogInformation(
@@ -113,7 +113,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs the contact-enrichment pass for one chosen contact id.
     /// </summary>
     public Task<RefinementResult> EnrichContactAsync(string contactId, CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactEnrichment", async () =>
         {
             logger.LogInformation("Starting contact refinement for contact {ContactId}.", contactId);
 
@@ -131,7 +131,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs the contact-deduplication pass over all unresolved identities that currently need it.
     /// </summary>
     public Task<RefinementResult> DeduplicateContactsAsync(CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
         {
             int startingIdentityCount = await CountRemainingDeduplicationIdentitiesAsync(cancellationToken);
             logger.LogInformation(
@@ -159,7 +159,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs contact deduplication for one chosen unresolved identity id.
     /// </summary>
     public Task<RefinementResult> DeduplicateContactAsync(string identityId, CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactDeduplication", async () =>
         {
             logger.LogInformation("Starting contact deduplication for identity {IdentityId}.", identityId);
 
@@ -181,7 +181,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
 
         // Attribution and rollup are orchestrated together because attribution only exists to improve rollup input.
         // They still stay as separate workers because attribution mutates the graph, while rollup reads the graph and writes contact-level summary state.
-        var attributionStage = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
+        var attributionStage = await RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
         {
             int startingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
             int startingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
@@ -194,7 +194,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
         }, stage => Summarize(stage.Result));
 
         // Run rollup only after the attribution prepass so any inferred first-meeting participation is visible in the same batch.
-        await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup",
+        await RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup",
             () => ExecuteContactRollupAsync(stats, attributionStage.CompletedContactIds, attributionStage.StaleContactIds, cancellationToken), Summarize);
         int remainingAttributionContactCount = await CountRemainingAttributionContactsAsync(cancellationToken);
         int remainingContactCount = await CountRemainingRollupContactsAsync(cancellationToken);
@@ -216,7 +216,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs contact rollup for one chosen contact id regardless of rollup timestamp eligibility.
     /// </summary>
     public Task<RefinementResult> RollupContactAsync(string contactId, CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactRollup", async () =>
         {
             logger.LogInformation("Starting contact rollup for contact {ContactId}.", contactId);
 
@@ -233,7 +233,7 @@ public sealed class RefinementService(EvelynDerivedDbContext dbContext, IDbConte
     /// Runs contact attribution for one chosen contact id regardless of batch eligibility.
     /// </summary>
     public Task<RefinementResult> AttributeContactAsync(string contactId, CancellationToken cancellationToken = default) =>
-        RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
+        RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Refine", "ContactAttribution", async () =>
         {
             logger.LogInformation("Starting contact attribution for contact {ContactId}.", contactId);
 

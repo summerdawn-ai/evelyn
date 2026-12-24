@@ -20,7 +20,7 @@ Summerdawn.Evelyn/
 ├── Helpers/               # Shared contact/identity helpers and heuristics
 ├── Pipeline/              # Pipeline services, results, statistics, and stage namespaces
 │   ├── Import/            # Raw-data acquisition workers and models
-│   ├── Conversion/        # Deterministic raw -> derived workers and processors
+│   ├── Conversion/        # Deterministic raw -> graph workers and processors
 │   └── Refinement/        # Interaction and contact workers, processors, builders, and models
 └── Security/              # Security and authentication types
 ```
@@ -31,7 +31,7 @@ Summerdawn.Evelyn/
 - **Microsoft.Agents.AI / Microsoft.Agents.AI.OpenAI** — agent framework and OpenAI-compatible client
 - **ModelContextProtocol** — SDK for calling MCP tools
 - **Microsoft.Graph** — Microsoft Graph download client
-- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — derived and application database access
+- **Entity Framework Core** (via `Summerdawn.Evelyn.Database`) — graph and application database access
 
 ## Key Namespaces
 
@@ -78,18 +78,18 @@ Owns the direct-import workers that stream connector pages into `raw.db`. See th
 
 #### Conversion
 
-Owns the deterministic conversion pipeline from `raw.db` to `derived.db`. See the Conversion stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#conversion-stage).
+Owns the deterministic conversion pipeline from `raw.db` to `graph.db`. See the Conversion stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#conversion-stage).
 
 - `MicrosoftContactConversionWorker` / `MicrosoftContactConversionProcessor` convert one raw Microsoft contact into a source-backed contact aggregate
 - `LinkedInConnectionConversionWorker` / `LinkedInConnectionConversionProcessor` create the standalone LinkedIn identity row for one raw connection
-- `MicrosoftEmailConversionWorker` / `MicrosoftEmailConversionProcessor` convert one split email conversation window into a derived interaction
-- `LinkedInConversationConversionWorker` / `LinkedInConversationConversionProcessor` convert one split LinkedIn conversation window into a derived interaction
-- `MicrosoftEventConversionWorker` / `MicrosoftEventConversionProcessor` convert one raw calendar event into a derived interaction with deterministic participations
+- `MicrosoftEmailConversionWorker` / `MicrosoftEmailConversionProcessor` convert one split email conversation window into a graph interaction
+- `LinkedInConversationConversionWorker` / `LinkedInConversationConversionProcessor` convert one split LinkedIn conversation window into a graph interaction
+- `MicrosoftEventConversionWorker` / `MicrosoftEventConversionProcessor` convert one raw calendar event into a graph interaction with deterministic participations
 - `MicrosoftEmailConversationSplitter` / `LinkedInConversationSplitter` group raw messages into inactivity-bounded conversation windows
 
 #### Refinement
 
-Owns refinement on top of the derived graph. See the Refinement stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#refinement-stage).
+Owns refinement on top of the graph. See the Refinement stage in [docs/PIPELINE.md](../../docs/PIPELINE.md#refinement-stage).
 
 - `InteractionEnrichmentWorker` / `InteractionEnrichmentProcessor` enrich one interaction with summaries, attributes, and filtering flags
 - `InteractionFilteringProcessor` applies deterministic relevance filtering before enrichment

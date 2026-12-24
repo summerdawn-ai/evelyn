@@ -1,10 +1,10 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>
-/// Plans how email conversation windows should merge against existing derived windows.
+/// Plans how email conversation windows should merge against existing graph windows.
 /// </summary>
 internal static class MicrosoftEmailConversationExtender
 {
@@ -16,7 +16,7 @@ internal static class MicrosoftEmailConversationExtender
     internal sealed class ExistingConversationWindow(string interactionId, string conversationId, DateTime startedAtUtc, DateTime endedAtUtc, string sourceReference)
     {
         /// <summary>
-        /// Gets the derived interaction id for the existing window.
+        /// Gets the graph interaction id for the existing window.
         /// </summary>
         public string InteractionId { get; } = interactionId;
 
@@ -93,7 +93,7 @@ internal static class MicrosoftEmailConversationExtender
     }
 
     /// <summary>
-    /// Plans whether the incoming window should create, update, or skip an existing derived interaction.
+    /// Plans whether the incoming window should create, update, or skip an existing graph interaction.
     /// </summary>
     public static ConversationPlan PlanConversation(MicrosoftSplitEmailConversation conversation, IReadOnlyList<ExistingConversationWindow> existingWindows, TimeSpan? maximumGap = null)
     {

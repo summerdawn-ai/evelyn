@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
 /// Specifies the derived relationship strength between the user and a contact.

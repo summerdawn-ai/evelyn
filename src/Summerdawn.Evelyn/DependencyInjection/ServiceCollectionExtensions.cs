@@ -19,7 +19,7 @@ using Summerdawn.Evelyn.Assistant;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Configuration;
 using Summerdawn.Evelyn.Database.App;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Federation;
 using Summerdawn.Evelyn.Pipeline;
@@ -91,12 +91,12 @@ public static class ServiceCollectionExtensions
         // --- Resolve the local database files from the configured data directory. ---
         string dataDirectory = settings.DataDirectory;
         string rawDatabasePath = Path.Combine(dataDirectory, "raw.db");
-        string derivedDatabasePath = Path.Combine(dataDirectory, "derived.db");
+        string graphDatabasePath = Path.Combine(dataDirectory, "graph.db");
         string appDatabasePath = Path.Combine(dataDirectory, "app.db");
 
         // --- Register database access. ---
-        services.AddDbContextFactory<EvelynDerivedDbContext>((_, optionsBuilder) => optionsBuilder
-            .UseSqlite(BuildSqliteConnectionString(derivedDatabasePath),
+        services.AddDbContextFactory<EvelynGraphDbContext>((_, optionsBuilder) => optionsBuilder
+            .UseSqlite(BuildSqliteConnectionString(graphDatabasePath),
                 sqliteBuilder => sqliteBuilder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
         services.AddScoped<IEvelynRawRepository>(_ => new SqliteEvelynRawRepository(rawDatabasePath));
         services.AddScoped<IEvelynRawRepositoryForImport>(_ => new SqliteEvelynRawRepositoryForImport(rawDatabasePath));

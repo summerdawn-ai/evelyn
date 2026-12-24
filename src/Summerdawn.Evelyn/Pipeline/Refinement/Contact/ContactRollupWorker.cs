@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
 /// <summary>
 /// Rolls one contact up from interaction-derived evidence inside its own scoped service graph.
 /// </summary>
-internal sealed class ContactRollupWorker(EvelynDerivedDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
+internal sealed class ContactRollupWorker(EvelynGraphDbContext dbContext, IContactRollupProcessor rollupProcessor, ILogger<ContactRollupWorker> logger)
 {
     private const string AttributeSourceEvidence = "Inferred by contact rollup from visible interaction history.";
 

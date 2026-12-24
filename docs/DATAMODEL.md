@@ -7,7 +7,7 @@ This document maps Evelyn's SQLite data model.
 Evelyn stores persistent data in SQLite databases. The data is separated by sensitivity and purpose:
 
 - `raw.db` for potentially sensitive imported source material
-- `derived.db` for queryable relationship data derived from the source material
+- `graph.db` for queryable relationship data derived from the source material
 - `app.db` for application state
 
 ### High-Level Diagram
@@ -23,7 +23,7 @@ flowchart LR
     LM["LinkedInMessage"]
   end
 
-  subgraph DERIVED["derived.db"]
+  subgraph GRAPH["graph.db"]
     DR["Run"]
     C["Contact"]
     CI["ContactIdentity"]
@@ -59,8 +59,8 @@ flowchart LR
   CI -. "derived from / matched against" .-> RC
   CI -. "derived from / matched against" .-> LC
   C -. "enrichment input" .-> LP
-  FG -. "authorizes inbound A2A queries" .-> DERIVED
-  FP -. "configures outbound A2A queries" .-> DERIVED
+  FG -. "authorizes inbound A2A queries" .-> GRAPH
+  FP -. "configures outbound A2A queries" .-> GRAPH
 ```
 
 **Legend**
@@ -69,13 +69,13 @@ flowchart LR
 
 ## Conventions
 
-Application-owned IDs in `derived.db` and `app.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
+Application-owned IDs in `graph.db` and `app.db` are stored in SQLite `TEXT` columns and serialized as canonical dashed GUID strings. Foreign keys follow the `<TargetType>Id` naming pattern and use the same textual GUID format as the referenced primary key.
 
 Closed vocabularies that are modeled as enums in code are persisted to SQLite as readable string values rather than numeric ordinals. Raw source IDs keep their provider-native shapes because Evelyn does not own those identifiers.
 
-Derived provenance-bearing rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
+Provenance-bearing graph rows standardize on `SourceMethod`, `SourceKind`, `SourceConfidence`, and `SourceEvidence`. Source-backed contacts, identities, and interactions also keep `SourceReference` when conversion needs a stable raw lookup key, and `SourceVersion` when conversion needs a freshness token for incremental upserts.
 
-Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when derived entities are inserted or updated, and the entity properties use UTC `DateTime` values that SQLite stores as invariant UTC round-trip text (`yyyy-MM-ddTHH:mm:ss.fffffffZ`), like every other timestamp column.
+Rows that carry `CreatedUtc` and `LastUpdatedUtc` use those fields as Evelyn-managed row-lifetime timestamps. EF Core stamps them centrally when graph entities are inserted or updated, and the entity properties use UTC `DateTime` values that SQLite stores as invariant UTC round-trip text (`yyyy-MM-ddTHH:mm:ss.fffffffZ`), like every other timestamp column.
 
 SQLite text comparisons can be case-sensitive. Queries over names, email addresses, company names, titles, and similar text fields need to take that into account.
 
@@ -94,30 +94,30 @@ SQLite text comparisons can be case-sensitive. Queries over names, email address
 
 ### Run References
 
-Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`). See the [Run table](#run-table) for the shared row definition and [Run Pruning](#run-pruning) for how these references protect import history. [Cleanup](PIPELINE.md#cleanup-stage) can remove a payload without changing the derived `SourceReference` that identifies it.
+Each payload row's `RunReference` identifies the import that last wrote it (`RunId=<guid>`). See the [Run table](#run-table) for the shared row definition and [Run Pruning](#run-pruning) for how these references protect import history. [Cleanup](PIPELINE.md#cleanup-stage) can remove a payload without changing the graph `SourceReference` that identifies it.
 
-## Derived Database
+## Graph Database
 
 ### Table List
 
 | Table | Entity | Purpose |
 | --- | --- | --- |
-| [`Contact`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactEntity.cs) | Derived contact row and rollups |
-| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactIdentityEntity.cs) | Microsoft IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
-| [`ContactNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
-| [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
-| [`Interaction`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionEntity.cs) | Derived interactions and workflow state |
-| [`Participation`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
-| [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
-| [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
-| [`Run`](../src/Summerdawn.Evelyn.Database/Derived/Sql/Run.sql) | [`RunEntity`](../src/Summerdawn.Evelyn.Database/Derived/Entities/RunEntity.cs) | `Convert` results by source table and `Refine` results by processor |
+| [`Contact`](../src/Summerdawn.Evelyn.Database/Graph/Sql/Contact.sql) | [`ContactEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/ContactEntity.cs) | Graph contact row and rollups |
+| [`ContactIdentity`](../src/Summerdawn.Evelyn.Database/Graph/Sql/ContactIdentity.sql) | [`ContactIdentityEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/ContactIdentityEntity.cs) | Microsoft IDs, LinkedIn URLs, email addresses, interaction participants, interaction mentions, and other identity-level references |
+| [`ContactNote`](../src/Summerdawn.Evelyn.Database/Graph/Sql/ContactNote.sql) | [`ContactNoteEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/ContactNoteEntity.cs) | Contact-owned prose notes |
+| [`ContactAttribute`](../src/Summerdawn.Evelyn.Database/Graph/Sql/ContactAttribute.sql) | [`ContactAttributeEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/ContactAttributeEntity.cs) | Contact-level attributes and tags |
+| [`Interaction`](../src/Summerdawn.Evelyn.Database/Graph/Sql/Interaction.sql) | [`InteractionEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/InteractionEntity.cs) | Graph interactions and workflow state |
+| [`Participation`](../src/Summerdawn.Evelyn.Database/Graph/Sql/Participation.sql) | [`ParticipationEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/ParticipationEntity.cs) | First-class contact-identity-to-interaction links with provenance |
+| [`InteractionNote`](../src/Summerdawn.Evelyn.Database/Graph/Sql/InteractionNote.sql) | [`InteractionNoteEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/InteractionNoteEntity.cs) | Interaction-owned prose notes |
+| [`InteractionAttribute`](../src/Summerdawn.Evelyn.Database/Graph/Sql/InteractionAttribute.sql) | [`InteractionAttributeEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/InteractionAttributeEntity.cs) | Interaction-level attributes and tags |
+| [`Run`](../src/Summerdawn.Evelyn.Database/Graph/Sql/Run.sql) | [`RunEntity`](../src/Summerdawn.Evelyn.Database/Graph/Entities/RunEntity.cs) | `Convert` results by source table and `Refine` results by processor |
 
 ### View List
 
 | View | Purpose |
 | --- | --- |
-| [`ParticipationForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/ParticipationForQuery.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
-| [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Derived/Sql/InteractionForQuery.sql) | Query-facing interaction projection that hides `IsConfidential` and `IsIrrelevant` and excludes those rows |
+| [`ParticipationForQuery`](../src/Summerdawn.Evelyn.Database/Graph/Sql/ParticipationForQuery.sql) | Query-facing projection that resolves `Participation.ContactIdentityId` through `ContactIdentity.ContactId` and excludes unresolved identities |
+| [`InteractionForQuery`](../src/Summerdawn.Evelyn.Database/Graph/Sql/InteractionForQuery.sql) | Query-facing interaction projection that hides `IsConfidential` and `IsIrrelevant` and excludes those rows |
 
 ### Common Columns
 
@@ -128,14 +128,14 @@ Each payload row's `RunReference` identifies the import that last wrote it (`Run
 | `SourceKind` | `TEXT` | Enum stored as string; which provider or pipeline source the row refers to |
 | `SourceConfidence` | `REAL` | Optional confidence score |
 | `SourceEvidence` | `TEXT` | Optional provenance explanation |
-| `SourceReference` | `TEXT` | Stable raw lookup key used to find the same derived row again |
+| `SourceReference` | `TEXT` | Stable raw lookup key used to find the same graph row again |
 | `SourceVersion` | `TEXT` | Optional freshness token used by deterministic conversion upserts |
 | `CreatedUtc` | `TEXT` | Row creation timestamp |
 | `LastUpdatedUtc` | `TEXT` | Row update timestamp when present on the table |
 
 #### Source-Tracking Behavior
 
-`SourceReference` is the stable raw lookup key used to find the same derived row again. `SourceVersion` is the optional freshness token that deterministic conversion uses to decide whether an existing row needs to be updated. The two fields have different jobs: the reference identifies the row, while the version tells conversion whether the source basis changed.
+`SourceReference` is the stable raw lookup key used to find the same graph row again. `SourceVersion` is the optional freshness token that deterministic conversion uses to decide whether an existing row needs to be updated. The two fields have different jobs: the reference identifies the row, while the version tells conversion whether the source basis changed.
 
 Different source types can use those fields differently. Some rows have both fields, some only need `SourceReference`, and some deterministic rows stay unversioned. The behavior is driven by the worker that owns the row, not by one global rule for every table.
 
@@ -279,7 +279,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
 | `Id` | `TEXT` | Yes | Run identifier (primary key) |
-| `Operation` | `TEXT` | Yes | `Import` or `Cleanup` in `raw.db`; `Convert` or `Refine` in `derived.db` |
+| `Operation` | `TEXT` | Yes | `Import` or `Cleanup` in `raw.db`; `Convert` or `Refine` in `graph.db` |
 | `Type` | `TEXT` | Yes | PascalCase source table name for import, conversion, and cleanup (e.g. `MicrosoftEmail`), or refinement processor name (e.g. `ContactDeduplication`) |
 | `State` | `TEXT` | Yes | `Running`, `Completed`, `Interrupted`, or `Faulted` for imports; `Completed`, `Faulted`, or `Canceled` for conversion, refinement, and cleanup; `Partial` for refinement with item errors |
 | `DetailsJson` | `TEXT` | Yes | Provider-specific import checkpoint or stage summary with counts |
@@ -300,13 +300,13 @@ Evelyn also keeps:
 - The most recently completed import for each source, which supplies the incremental baseline even if another import started later.
 - The most recently started successful conversion for each source. Later failures do not supersede it. Refinement has no equivalent exception.
 
-The [raw](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) and [derived](../src/Summerdawn.Evelyn.Database/Derived/Sql/Run.sql) databases implement these rules with an `AFTER INSERT` trigger named `TR_Run_Retention`. Each insert prunes only the new row's `(Operation, Type)` group. Updates alone do not trigger pruning.
+The [raw](../src/Summerdawn.Evelyn.Database/Raw/Sql/Run.sql) and [graph](../src/Summerdawn.Evelyn.Database/Graph/Sql/Run.sql) databases implement these rules with an `AFTER INSERT` trigger named `TR_Run_Retention`. Each insert prunes only the new row's `(Operation, Type)` group. Updates alone do not trigger pruning.
 
 The triggers rank the entire group by `CreatedAtUtc DESC, rowid DESC` before applying exceptions and use `UpdatedAtUtc` for the 30-day cutoff. The latest successful conversion uses the same start-time ordering, while the latest completed import uses `UpdatedAtUtc DESC, rowid DESC`.
 
 ## Application Database
 
-`app.db` stores application state. It is intentionally separate from `derived.db`, so credentials and other non-relationship data do not become queryable relationship-graph data.
+`app.db` stores application state. It is intentionally separate from `graph.db`, so credentials and other non-relationship data do not become queryable relationship-graph data.
 
 ### Table List
 

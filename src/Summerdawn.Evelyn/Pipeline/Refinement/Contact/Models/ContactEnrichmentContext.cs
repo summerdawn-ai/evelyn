@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
@@ -6,7 +6,7 @@ namespace Summerdawn.Evelyn.Pipeline.Refinement;
 /// <summary>
 /// Represents the full source bundle used to build one contact-enrichment prompt.
 /// </summary>
-/// <param name="Contact">The derived contact row being enriched.</param>
+/// <param name="Contact">The graph contact row being enriched.</param>
 /// <param name="RawMicrosoftContact">The matching raw Microsoft contact, when one exists.</param>
 /// <param name="RawLinkedInConnection">The matching raw LinkedIn connection, when one exists.</param>
 public sealed record ContactEnrichmentContext(ContactEntity Contact, MicrosoftContactRecord? RawMicrosoftContact, LinkedInConnectionRecord? RawLinkedInConnection);

@@ -12,7 +12,7 @@ using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Agents.Tools;
 using Summerdawn.Evelyn.Clients;
 using Summerdawn.Evelyn.Database.App;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.DependencyInjection;
 
 namespace Summerdawn.Evelyn.Tests.Agents;
@@ -191,14 +191,14 @@ public sealed class ChatClientFactoryTests
     {
         using var handler = new StarvationHandler();
         using var appConnection = new SqliteConnection("Data Source=:memory:");
-        using var derivedConnection = new SqliteConnection("Data Source=:memory:");
+        using var graphConnection = new SqliteConnection("Data Source=:memory:");
         await appConnection.OpenAsync();
-        await derivedConnection.OpenAsync();
+        await graphConnection.OpenAsync();
 
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDbContextFactory<EvelynAppDbContext>(options => options.UseSqlite(appConnection));
-        services.AddDbContextFactory<EvelynDerivedDbContext>(options => options.UseSqlite(derivedConnection));
+        services.AddDbContextFactory<EvelynGraphDbContext>(options => options.UseSqlite(graphConnection));
         services.Configure<A2AClientOptions>(_ => { });
         services.AddHttpClient<A2AClient>();
         services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => handler);

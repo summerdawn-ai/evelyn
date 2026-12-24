@@ -1,50 +1,50 @@
 using Microsoft.EntityFrameworkCore;
 
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Provides EF Core access to the derived Evelyn SQLite database.
+/// Provides EF Core access to the Evelyn SQLite graph database.
 /// </summary>
-public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbContext> options)
+public sealed class EvelynGraphDbContext(DbContextOptions<EvelynGraphDbContext> options)
     : EvelynDbContextBase(options)
 {
     /// <summary>
-    /// Gets the derived contacts.
+    /// Gets the graph contacts.
     /// </summary>
     public DbSet<ContactEntity> Contacts => Set<ContactEntity>();
 
     /// <summary>
-    /// Gets the derived contact identities.
+    /// Gets the graph contact identities.
     /// </summary>
     public DbSet<ContactIdentityEntity> ContactIdentities => Set<ContactIdentityEntity>();
 
     /// <summary>
-    /// Gets the derived interactions.
+    /// Gets the graph interactions.
     /// </summary>
     public DbSet<InteractionEntity> Interactions => Set<InteractionEntity>();
 
     /// <summary>
-    /// Gets the derived participations.
+    /// Gets the graph participations.
     /// </summary>
     public DbSet<ParticipationEntity> Participations => Set<ParticipationEntity>();
 
     /// <summary>
-    /// Gets the derived contact attributes.
+    /// Gets the graph contact attributes.
     /// </summary>
     public DbSet<ContactAttributeEntity> ContactAttributes => Set<ContactAttributeEntity>();
 
     /// <summary>
-    /// Gets the derived contact notes.
+    /// Gets the graph contact notes.
     /// </summary>
     public DbSet<ContactNoteEntity> ContactNotes => Set<ContactNoteEntity>();
 
     /// <summary>
-    /// Gets the derived interaction attributes.
+    /// Gets the graph interaction attributes.
     /// </summary>
     public DbSet<InteractionAttributeEntity> InteractionAttributes => Set<InteractionAttributeEntity>();
 
     /// <summary>
-    /// Gets the derived interaction notes.
+    /// Gets the graph interaction notes.
     /// </summary>
     public DbSet<InteractionNoteEntity> InteractionNotes => Set<InteractionNoteEntity>();
 
@@ -54,7 +54,7 @@ public sealed class EvelynDerivedDbContext(DbContextOptions<EvelynDerivedDbConte
     public DbSet<RunEntity> Runs => Set<RunEntity>();
 
     /// <inheritdoc />
-    protected override string ResourceNamespace => typeof(EvelynDerivedDbContext).Namespace
-        ?? throw new InvalidOperationException($"{typeof(EvelynDerivedDbContext).FullName} does not have a namespace.");
+    protected override string ResourceNamespace => typeof(EvelynGraphDbContext).Namespace
+        ?? throw new InvalidOperationException($"{typeof(EvelynGraphDbContext).FullName} does not have a namespace.");
 
 }

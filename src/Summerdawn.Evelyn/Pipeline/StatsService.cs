@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Database;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline;
@@ -9,7 +9,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// <summary>
 /// Provides read-only database totals and pending pipeline-work statistics.
 /// </summary>
-public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDerivedDbContext derivedDbContext, ILogger<StatsService> logger)
+public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynGraphDbContext graphDbContext, ILogger<StatsService> logger)
 {
     private static readonly IReadOnlyList<InteractionType> EnrichableInteractionTypes =
     [
@@ -23,26 +23,26 @@ public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDeriv
     /// </summary>
     public async Task<StatsResult> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Collecting database statistics for raw and derived databases.");
+        logger.LogInformation("Collecting database statistics for raw and graph databases.");
 
         var rawTables = await rawRepository.CountRowsByTableAsync(cancellationToken);
-        var derivedTables = await CountRowsByTableAsync(derivedDbContext, cancellationToken);
+        var graphTables = await CountRowsByTableAsync(graphDbContext, cancellationToken);
 
-        int interactionsNeedingEnrichment = await derivedDbContext.Interactions.CountAsync(
+        int interactionsNeedingEnrichment = await graphDbContext.Interactions.CountAsync(
             interaction =>
                 interaction.NeedsEnrichment &&
                 EnrichableInteractionTypes.Contains(interaction.Type),
             cancellationToken);
 
-        int contactsNeedingEnrichment = await derivedDbContext.Contacts.CountAsync(
+        int contactsNeedingEnrichment = await graphDbContext.Contacts.CountAsync(
             contact => contact.NeedsEnrichment,
             cancellationToken);
 
-        int contactIdentitiesNeedingDeduplication = await derivedDbContext.ContactIdentities.CountAsync(
+        int contactIdentitiesNeedingDeduplication = await graphDbContext.ContactIdentities.CountAsync(
             identity => identity.ContactId == null,
             cancellationToken);
 
-        int contactsNeedingAttribution = await derivedDbContext.Contacts.CountAsync(
+        int contactsNeedingAttribution = await graphDbContext.Contacts.CountAsync(
             contact =>
                 contact.LastRollupUtc == null &&
                 contact.Identities.Any(identity =>
@@ -51,9 +51,9 @@ public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDeriv
                     identity.SourceCreatedUtc != null),
             cancellationToken);
 
-        int contactsNeedingRollup = await derivedDbContext.Contacts.CountAsync(
+        int contactsNeedingRollup = await graphDbContext.Contacts.CountAsync(
             contact =>
-                derivedDbContext.Participations.Any(participation =>
+                graphDbContext.Participations.Any(participation =>
                     participation.ContactIdentity.ContactId == contact.Id &&
                     !participation.Interaction.NeedsEnrichment &&
                     !participation.Interaction.IsConfidential &&
@@ -65,7 +65,7 @@ public sealed class StatsService(IEvelynRawRepository rawRepository, EvelynDeriv
 
         return new StatsResult(
             rawTables,
-            derivedTables,
+            graphTables,
             interactionsNeedingEnrichment,
             contactsNeedingEnrichment,
             contactIdentitiesNeedingDeduplication,

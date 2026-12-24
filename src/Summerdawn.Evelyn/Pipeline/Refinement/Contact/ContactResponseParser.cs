@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.StringHelper;
 

@@ -5,7 +5,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Agents.Tools;
 
@@ -45,7 +45,7 @@ internal static class QueryDatabaseToolHandler
 
     private static AIFunction Create(IServiceProvider services, string toolName, string descriptionFileName)
     {
-        var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynDerivedDbContext>>();
+        var dbContextFactory = services.GetRequiredService<IDbContextFactory<EvelynGraphDbContext>>();
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(QueryDatabaseToolHandler).FullName!) ?? NullLogger.Instance;
 
         async Task<string> QueryDatabase(string query, CancellationToken cancellationToken)

@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Pipeline;
@@ -39,7 +39,7 @@ public sealed class PipelineOrchestratorTests
 
         // Microsoft raw data is present, but conversion waits until the selected LinkedIn imports finish too.
         Assert.Equal(1, await fixture.CreateRawRepository().CountAsync("MicrosoftContact"));
-        await using (var beforeConversion = fixture.CreateDerivedDbContext())
+        await using (var beforeConversion = fixture.CreateGraphDbContext())
         {
             Assert.Equal(0, await beforeConversion.Contacts.CountAsync());
         }
@@ -65,7 +65,7 @@ public sealed class PipelineOrchestratorTests
             """;
         Assert.Equal(5L, await command.ExecuteScalarAsync());
 
-        await using var convertedContext = fixture.CreateDerivedDbContext();
+        await using var convertedContext = fixture.CreateGraphDbContext();
         Assert.Equal(1, await convertedContext.ContactIdentities.CountAsync(identity =>
             identity.Type == ContactIdentityType.LinkedInProfileUrl && identity.ContactId != null));
         Assert.True(await convertedContext.Contacts.AnyAsync(contact => contact.Summary == "Pipeline test enrichment."));
@@ -97,7 +97,7 @@ public sealed class PipelineOrchestratorTests
         Assert.Equal(microsoft ? 0 : 1, await fixture.CreateRawRepository().CountAsync("LinkedInConnection"));
         Assert.Equal(microsoft, microsoftHandler.RequestCount > 0);
         Assert.Equal(!microsoft, linkedInHandler.RequestCount > 0);
-        await using var convertedContext = fixture.CreateDerivedDbContext();
+        await using var convertedContext = fixture.CreateGraphDbContext();
         Assert.Equal(microsoft ? 1 : 0, await convertedContext.Contacts.CountAsync());
         Assert.Equal(microsoft ? 0 : 1, await convertedContext.ContactIdentities.CountAsync(identity =>
             identity.Type == ContactIdentityType.LinkedInProfileUrl));
@@ -254,7 +254,7 @@ public sealed class PipelineOrchestratorTests
         using var linkedInHandler = new BlockingPipelineHandler(CreateLinkedInResponse);
         using var services = CreateServices(fixture, microsoftHandler, linkedInHandler, microsoftConfigured: false, linkedInConfigured: false,
             configureServices: provider => provider.AddSingleton<IAIAgentFactory, UnexpectedAgentFactory>());
-        await using var dbContext = fixture.CreateDerivedDbContext();
+        await using var dbContext = fixture.CreateGraphDbContext();
         dbContext.Interactions.Add(new InteractionEntity
         {
             Id = "event-1",
@@ -295,7 +295,7 @@ public sealed class PipelineOrchestratorTests
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refinement);
 
-        await using var dbContext = fixture.CreateDerivedDbContext();
+        await using var dbContext = fixture.CreateGraphDbContext();
         Assert.True(await dbContext.Contacts.AnyAsync(contact => contact.Summary == "Pipeline test enrichment."));
     }
 
@@ -459,7 +459,7 @@ public sealed class PipelineOrchestratorTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         while (true)
         {
-            await using var context = fixture.CreateDerivedDbContext();
+            await using var context = fixture.CreateGraphDbContext();
             if (await context.Contacts.AnyAsync(contact => contact.Summary == "Pipeline test enrichment.", timeout.Token))
             {
                 return;

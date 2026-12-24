@@ -3,18 +3,18 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
 namespace Summerdawn.Evelyn.Pipeline;
 
 /// <summary>
-/// Dispatches conversion of raw source data by resource type into the derived relationship graph.
+/// Dispatches conversion of raw source data by resource type into the relationship graph.
 /// </summary>
 public sealed class ConversionService(MicrosoftContactConversionWorker microsoftContactWorker,
     LinkedInConnectionConversionWorker linkedInConnectionWorker, MicrosoftEmailConversionWorker microsoftEmailWorker,
     LinkedInConversationConversionWorker linkedInConversationWorker, MicrosoftEventConversionWorker microsoftEventWorker,
-    EvelynDerivedDbContext dbContext, IDbContextFactory<EvelynDerivedDbContext> dbContextFactory, ILogger<ConversionService> logger)
+    EvelynGraphDbContext dbContext, IDbContextFactory<EvelynGraphDbContext> dbContextFactory, ILogger<ConversionService> logger)
 {
     /// <summary>
     /// Converts all available raw records for the selected Microsoft resource type.
@@ -29,7 +29,7 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
             MicrosoftResource.Calendar => ConvertMicrosoftEventsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported Microsoft conversion resource."),
         };
-        var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
+        var result = await RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
             () => convert(cancellationToken), Summarize);
         logger.LogInformation(
             "Finished Microsoft conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",
@@ -49,7 +49,7 @@ public sealed class ConversionService(MicrosoftContactConversionWorker microsoft
             LinkedInResource.Inbox => ConvertLinkedInConversationsAsync,
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, "Unsupported LinkedIn conversion resource."),
         };
-        var result = await RunHelper.ExecuteDerivedAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
+        var result = await RunHelper.ExecuteGraphAsync(dbContext, dbContextFactory, logger, "Convert", RunHelper.GetSourceType(resource),
             () => convert(cancellationToken), Summarize);
         logger.LogInformation(
             "Finished LinkedIn conversion for {Resource} with {SourceCount} source records, {CreatedCount} created, {UpdatedCount} updated, and {SkippedCount} skipped.",

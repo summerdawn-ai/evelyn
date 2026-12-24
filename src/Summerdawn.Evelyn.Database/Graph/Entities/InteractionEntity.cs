@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
-/// Represents a derived interaction row and its related graph edges.
+/// Represents a graph interaction row and its related graph edges.
 /// </summary>
 [Table("Interaction")]
 public sealed class InteractionEntity : IHasCreatedUtc, IHasLastUpdatedUtc

@@ -1,4 +1,4 @@
-namespace Summerdawn.Evelyn.Database.Derived;
+namespace Summerdawn.Evelyn.Database.Graph;
 
 /// <summary>
 /// Specifies the user-facing derived state shown for a contact row.

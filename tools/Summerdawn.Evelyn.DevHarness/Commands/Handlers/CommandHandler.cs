@@ -40,17 +40,17 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Creates the derived Evelyn database.
+    /// Creates the Evelyn graph database.
     /// </summary>
     /// <param name="arguments">Optional positional arguments for the command.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
-    public async Task CreateDerivedDbAsync(string[] arguments, CancellationToken cancellationToken)
+    public async Task CreateGraphDbAsync(string[] arguments, CancellationToken cancellationToken)
     {
         string path = GetOptionalTypedArgument<string>(arguments, 0)
-            ?? GetConfiguredDatabasePath("derived.db");
+            ?? GetConfiguredDatabasePath("graph.db");
         EnsureDatabaseDoesNotExist(path);
-        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Derived", cancellationToken);
-        Console.WriteLine($"Derived database created at: {path}");
+        await ManifestSqlRunner.CreateAsync(path, "Summerdawn.Evelyn.Database.Graph", cancellationToken);
+        Console.WriteLine($"Graph database created at: {path}");
     }
 
     /// <summary>
@@ -196,7 +196,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs refinement on derived interactions.
+    /// Runs refinement on graph interactions.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -215,7 +215,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs refinement for one chosen derived interaction identifier.
+    /// Runs refinement for one chosen graph interaction identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -234,7 +234,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs refinement on derived contacts.
+    /// Runs refinement on graph contacts.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -252,7 +252,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs refinement for one chosen derived contact identifier.
+    /// Runs refinement for one chosen graph contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -324,7 +324,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs contact attribution for one chosen derived contact identifier.
+    /// Runs contact attribution for one chosen graph contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>
@@ -342,7 +342,7 @@ internal sealed class CommandHandler(IServiceProvider services)
     }
 
     /// <summary>
-    /// Runs contact rollup for one chosen derived contact identifier.
+    /// Runs contact rollup for one chosen graph contact identifier.
     /// </summary>
     /// <param name="arguments">Raw command arguments.</param>
     /// <param name="cancellationToken">Cancellation token for the command.</param>

@@ -1,6 +1,6 @@
 using System.Text;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 

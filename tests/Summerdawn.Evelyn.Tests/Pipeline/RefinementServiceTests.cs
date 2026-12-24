@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -11,7 +11,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task DeduplicateContactsAsync_WithNoUnresolvedIdentities_RecordsCompletedPass()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var attributionProcessor = new FakeContactAttributionProcessor(_ => throw new InvalidOperationException());
         await using var provider = CreateServiceProvider(fixture, attributionProcessor, new FakeContactRollupProcessor());
         await using var scope = provider.CreateAsyncScope();
@@ -33,7 +33,7 @@ public sealed class RefinementServiceTests
     [InlineData(null)]
     public async Task RollupContactsAsync_WithNoCandidateEvents_DoesNotProcessContactUntilCandidateIsImported(int? maxConcurrentWorkers)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"));
@@ -66,7 +66,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WithCandidateEventsImportedBeforeContact_AttributesTheContact()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(CreateInteraction("event-1", "AI Meetup", "2026-06-19T18:00:00Z"));
         await fixture.SeedAsync(
             CreateContact("contact-1"),
@@ -87,7 +87,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WhenOneAttributionFails_RecordsPartialPrepassAndIndependentRollupCounts()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var secondIdentity = CreateLinkedInIdentity("identity-2", "contact-2", "2026-06-20T00:00:00Z");
         secondIdentity.Value = "https://www.linkedin.com/in/bob-example";
         await fixture.SeedAsync(CreateContact("contact-1"), CreateLinkedInIdentity("identity-1", "contact-1", "2026-06-20T00:00:00Z"),
@@ -118,7 +118,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WithNewCandidateEvent_ReattributesUsingAllCandidatesAndReplacesInference()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"),
@@ -149,7 +149,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WithCandidateImportedDuringAttribution_RetriesWithoutAdvancingRollupWatermark()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"),
@@ -177,7 +177,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WithGenuineInteractionBeforeConnection_DoesNotSelectContactForAttribution()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"),
@@ -200,7 +200,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_WithNewGenuineInteractionBeforeConnection_RemovesPriorInferenceWithoutCallingAgent()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await fixture.SeedAsync(
             CreateContact("contact-1"),
             CreateLinkedInIdentity("identity-linkedin", "contact-1", "2026-06-20T00:00:00Z"),
@@ -227,7 +227,7 @@ public sealed class RefinementServiceTests
     [Fact]
     public async Task RollupContactsAsync_CompleteResult_ReplacesOnlyRollupAttributesAndPreservesNotes()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         var contact = CreateContact("contact-1");
         contact.Attributes =
         [
@@ -286,12 +286,12 @@ public sealed class RefinementServiceTests
             };
     }
 
-    private static ServiceProvider CreateServiceProvider(DerivedDatabaseFixture fixture, IContactAttributionProcessor attributionProcessor,
+    private static ServiceProvider CreateServiceProvider(GraphDatabaseFixture fixture, IContactAttributionProcessor attributionProcessor,
         IContactRollupProcessor rollupProcessor, int? maxConcurrentWorkers = 1)
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton<IDbContextFactory<EvelynDerivedDbContext>>(fixture);
+        services.AddSingleton<IDbContextFactory<EvelynGraphDbContext>>(fixture);
         services.AddScoped(_ => fixture.CreateDbContext());
         services.AddScoped<ContactAttributionWorker>();
         services.AddScoped<ContactRollupWorker>();

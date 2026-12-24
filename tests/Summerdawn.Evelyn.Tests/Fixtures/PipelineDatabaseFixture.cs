@@ -1,5 +1,5 @@
 using Summerdawn.Evelyn.Database;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Tests;
@@ -11,12 +11,12 @@ internal sealed class PipelineDatabaseFixture : DatabaseFixtureBase
     {
     }
 
-    public EvelynDerivedDbContext CreateDerivedDbContext()
+    public EvelynGraphDbContext CreateGraphDbContext()
     {
-        var options = new DbContextOptionsBuilder<EvelynDerivedDbContext>()
-            .UseSqlite($"Data Source={Path.Combine(DirectoryPath, "derived.db")};Foreign Keys=True;Pooling=False;")
+        var options = new DbContextOptionsBuilder<EvelynGraphDbContext>()
+            .UseSqlite($"Data Source={Path.Combine(DirectoryPath, "graph.db")};Foreign Keys=True;Pooling=False;")
             .Options;
-        return new EvelynDerivedDbContext(options);
+        return new EvelynGraphDbContext(options);
     }
 
     public SqliteEvelynRawRepository CreateRawRepository() => new(Path.Combine(DirectoryPath, "raw.db"));
@@ -24,8 +24,8 @@ internal sealed class PipelineDatabaseFixture : DatabaseFixtureBase
     public override ValueTask DisposeAsync()
     {
         // Cleanup reads the graph through a separate read-only pool, which otherwise locks the fixture on Windows.
-        using var derived = new SqliteConnection($"Data Source={Path.Combine(DirectoryPath, "derived.db")};Mode=ReadOnly");
-        SqliteConnection.ClearPool(derived);
+        using var graph = new SqliteConnection($"Data Source={Path.Combine(DirectoryPath, "graph.db")};Mode=ReadOnly");
+        SqliteConnection.ClearPool(graph);
         return base.DisposeAsync();
     }
 
@@ -34,7 +34,7 @@ internal sealed class PipelineDatabaseFixture : DatabaseFixtureBase
         string directoryPath = CreateDirectory("evelyn-pipeline-tests");
         Directory.CreateDirectory(directoryPath);
         await CreateDatabaseAsync(Path.Combine(directoryPath, "raw.db"), typeof(SqliteEvelynRawRepository).Namespace!);
-        await CreateDatabaseAsync(Path.Combine(directoryPath, "derived.db"), typeof(EvelynDerivedDbContext).Namespace!);
+        await CreateDatabaseAsync(Path.Combine(directoryPath, "graph.db"), typeof(EvelynGraphDbContext).Namespace!);
         return new PipelineDatabaseFixture(directoryPath);
     }
 

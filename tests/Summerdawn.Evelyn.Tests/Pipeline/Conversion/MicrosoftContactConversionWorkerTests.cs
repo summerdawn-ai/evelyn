@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Conversion;
 
@@ -10,7 +10,7 @@ public sealed class MicrosoftContactConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithChangedSourceVersion_RefreshesMicrosoftDataAndPreservesContactProfile()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         var existingContact = new ContactEntity
         {
@@ -122,7 +122,7 @@ public sealed class MicrosoftContactConversionWorkerTests
     [InlineData("old-change-key")]
     public async Task RunAsync_WithoutIncomingChangeKey_SkipsExistingContact(string? storedVersion)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         seedContext.Contacts.Add(new ContactEntity
         {
@@ -163,7 +163,7 @@ public sealed class MicrosoftContactConversionWorkerTests
     [InlineData(true)]
     public async Task RunAsync_WithMatchingPromotedInteractionContact_MergesIntoTouchedMicrosoftContact(bool updateExistingMicrosoftContact)
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
 
         if (updateExistingMicrosoftContact)
@@ -328,7 +328,7 @@ public sealed class MicrosoftContactConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithMatchingUnresolvedInteractionParticipant_AttachesIdentityToCreatedMicrosoftContact()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.ContactIdentities.AddAsync(
             new ContactIdentityEntity
@@ -370,7 +370,7 @@ public sealed class MicrosoftContactConversionWorkerTests
     [Fact]
     public async Task RunAsync_WithMatchingParticipantOnAnotherMicrosoftContact_SkipsMerge()
     {
-        await using var fixture = await DerivedDatabaseFixture.CreateAsync();
+        await using var fixture = await GraphDatabaseFixture.CreateAsync();
         await using var seedContext = fixture.CreateDbContext();
         await seedContext.Contacts.AddAsync(
             new ContactEntity

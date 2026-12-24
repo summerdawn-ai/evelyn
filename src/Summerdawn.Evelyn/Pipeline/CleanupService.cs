@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 
 using Summerdawn.Evelyn.Clients;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 using Summerdawn.Evelyn.Pipeline.Cleanup;
 
@@ -15,7 +15,7 @@ namespace Summerdawn.Evelyn.Pipeline;
 /// Each resource has its own transaction and terminal run. The orchestrator selects resources independently of
 /// active connectors and schedules database maintenance once after the selected cleanups succeed.
 /// </remarks>
-public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDerivedDbContext derived, ILogger<CleanupService> logger)
+public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynGraphDbContext graph, ILogger<CleanupService> logger)
 {
     /// <summary>
     /// Cleans one Microsoft resource and records the outcome in the raw database.
@@ -183,7 +183,7 @@ public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDer
     private async Task<(int SourceCount, List<(object Id, string RunReference)> Candidates)> SelectDeletionCandidatesAsync(string resource,
         DataSourceKind kind, bool force, CancellationToken cancellationToken)
     {
-        // Fix the coverage boundary before reading pending work. Forced cleanup needs neither derived query.
+        // Fix the coverage boundary before reading pending work. Forced cleanup needs neither graph query.
         var conversionStart = force ? null : await GetLatestConversionStartAsync(resource, cancellationToken);
         if (!force && conversionStart is null)
         {
@@ -225,7 +225,7 @@ public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDer
     /// </summary>
     private async Task<DateTime?> GetLatestConversionStartAsync(string resource, CancellationToken cancellationToken)
     {
-        var rows = await derived.ExecuteReadOnlyQueryAsync($"""
+        var rows = await graph.ExecuteReadOnlyQueryAsync($"""
             SELECT MAX(CreatedAtUtc) AS Start FROM Run
             WHERE Operation = 'Convert' AND Type = '{resource}' AND State = 'Completed'
             """, cancellationToken);
@@ -237,7 +237,7 @@ public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDer
     /// </summary>
     private async Task LoadPendingInteractionsAsync(CleanupPendingSources pending, DataSourceKind kind, CancellationToken cancellationToken)
     {
-        var rows = await derived.ExecuteReadOnlyQueryAsync($"""
+        var rows = await graph.ExecuteReadOnlyQueryAsync($"""
             SELECT SourceReference FROM Interaction WHERE SourceKind = '{kind}' AND NeedsEnrichment = 1
             """, cancellationToken);
         foreach (var row in rows)
@@ -273,7 +273,7 @@ public sealed class CleanupService(IEvelynRawRepositoryForCleanup raw, EvelynDer
     {
         var identity = kind == DataSourceKind.MicrosoftContact ? ContactIdentityType.MicrosoftContactId : ContactIdentityType.LinkedInProfileUrl;
         // Read both sides of an identity assignment in one snapshot. A pending contact may use identities from several sources.
-        var rows = await derived.ExecuteReadOnlyQueryAsync($"""
+        var rows = await graph.ExecuteReadOnlyQueryAsync($"""
             SELECT SourceReference, NULL AS SourceKey FROM Contact WHERE SourceKind = '{kind}' AND NeedsEnrichment = 1
             UNION ALL
             SELECT CASE WHEN i.SourceKind = '{kind}' THEN i.SourceReference END, CASE WHEN i.Type = '{identity}' THEN i.Value END

@@ -1,23 +1,23 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Database.Tests;
 
-internal sealed class DerivedDatabaseFixture : IAsyncDisposable
+internal sealed class GraphDatabaseFixture : IAsyncDisposable
 {
     private readonly string directoryPath;
     private readonly string databasePath;
 
-    private DerivedDatabaseFixture(string directoryPath, string databasePath)
+    private GraphDatabaseFixture(string directoryPath, string databasePath)
     {
         this.directoryPath = directoryPath;
         this.databasePath = databasePath;
     }
 
-    public EvelynDerivedDbContext CreateDbContext()
+    public EvelynGraphDbContext CreateDbContext()
     {
-        var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+        var optionsBuilder = new DbContextOptionsBuilder<EvelynGraphDbContext>();
         optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-        return new EvelynDerivedDbContext(optionsBuilder.Options);
+        return new EvelynGraphDbContext(optionsBuilder.Options);
     }
 
     public async Task InsertContactAsync(string id, string createdUtc, string lastUpdatedUtc, string? lastRollupUtc = null)
@@ -101,16 +101,16 @@ internal sealed class DerivedDatabaseFixture : IAsyncDisposable
             lastRollupUtc);
     }
 
-    public static async Task<DerivedDatabaseFixture> CreateAsync()
+    public static async Task<GraphDatabaseFixture> CreateAsync()
     {
         string directoryPath = Path.Combine(Path.GetTempPath(), $"evelyn-database-tests-{Guid.NewGuid():N}");
-        string databasePath = Path.Combine(directoryPath, "derived.db");
+        string databasePath = Path.Combine(directoryPath, "graph.db");
         Directory.CreateDirectory(directoryPath);
 
-        await ManifestSqlRunner.CreateAsync(databasePath, "Summerdawn.Evelyn.Database.Derived");
-        await ManifestSqlRunner.MigrateAsync(databasePath, "Summerdawn.Evelyn.Database.Derived");
+        await ManifestSqlRunner.CreateAsync(databasePath, "Summerdawn.Evelyn.Database.Graph");
+        await ManifestSqlRunner.MigrateAsync(databasePath, "Summerdawn.Evelyn.Database.Graph");
 
-        return new DerivedDatabaseFixture(directoryPath, databasePath);
+        return new GraphDatabaseFixture(directoryPath, databasePath);
     }
 
     public ValueTask DisposeAsync()

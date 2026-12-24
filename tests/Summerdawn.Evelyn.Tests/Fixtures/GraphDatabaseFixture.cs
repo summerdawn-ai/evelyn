@@ -1,23 +1,23 @@
 using Summerdawn.Evelyn.Database;
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Tests;
 
-internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase, IDbContextFactory<EvelynDerivedDbContext>
+internal sealed class GraphDatabaseFixture : DatabaseFixtureBase, IDbContextFactory<EvelynGraphDbContext>
 {
     private readonly string databasePath;
 
-    private DerivedDatabaseFixture(string directoryPath, string databasePath)
+    private GraphDatabaseFixture(string directoryPath, string databasePath)
         : base(directoryPath)
     {
         this.databasePath = databasePath;
     }
 
-    public EvelynDerivedDbContext CreateDbContext()
+    public EvelynGraphDbContext CreateDbContext()
     {
-        var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+        var optionsBuilder = new DbContextOptionsBuilder<EvelynGraphDbContext>();
         optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-        return new EvelynDerivedDbContext(optionsBuilder.Options);
+        return new EvelynGraphDbContext(optionsBuilder.Options);
     }
 
     public async Task<List<RunEntity>> LoadRunsAsync()
@@ -183,19 +183,19 @@ internal sealed class DerivedDatabaseFixture : DatabaseFixtureBase, IDbContextFa
         return await dbContext.Participations.OrderBy(participation => participation.InteractionId).ToListAsync();
     }
 
-    public static async Task<DerivedDatabaseFixture> CreateAsync()
+    public static async Task<GraphDatabaseFixture> CreateAsync()
     {
         string directoryPath = CreateDirectory("evelyn-tests");
-        string databasePath = Path.Combine(directoryPath, "derived.db");
+        string databasePath = Path.Combine(directoryPath, "graph.db");
         Directory.CreateDirectory(directoryPath);
 
-        var optionsBuilder = new DbContextOptionsBuilder<EvelynDerivedDbContext>();
+        var optionsBuilder = new DbContextOptionsBuilder<EvelynGraphDbContext>();
         optionsBuilder.UseSqlite($"Data Source={databasePath};Foreign Keys=True;Pooling=False;");
-        await using var dbContext = new EvelynDerivedDbContext(optionsBuilder.Options);
-        await ManifestSqlRunner.CreateAsync(databasePath, "Summerdawn.Evelyn.Database.Derived");
-        await ManifestSqlRunner.MigrateAsync(databasePath, "Summerdawn.Evelyn.Database.Derived");
+        await using var dbContext = new EvelynGraphDbContext(optionsBuilder.Options);
+        await ManifestSqlRunner.CreateAsync(databasePath, "Summerdawn.Evelyn.Database.Graph");
+        await ManifestSqlRunner.MigrateAsync(databasePath, "Summerdawn.Evelyn.Database.Graph");
 
-        return new DerivedDatabaseFixture(directoryPath, databasePath);
+        return new GraphDatabaseFixture(directoryPath, databasePath);
     }
 
 }

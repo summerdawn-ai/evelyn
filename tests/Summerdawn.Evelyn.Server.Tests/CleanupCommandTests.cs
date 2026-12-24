@@ -61,8 +61,8 @@ public sealed class CleanupCommandTests
         finally
         {
             // Release only this test's read-only pool before deleting the database on Windows.
-            using var derived = new SqliteConnection($"Data Source={Path.Combine(directory, "derived.db")};Mode=ReadOnly");
-            SqliteConnection.ClearPool(derived);
+            using var graph = new SqliteConnection($"Data Source={Path.Combine(directory, "graph.db")};Mode=ReadOnly");
+            SqliteConnection.ClearPool(graph);
             Directory.Delete(directory, recursive: true);
         }
     }

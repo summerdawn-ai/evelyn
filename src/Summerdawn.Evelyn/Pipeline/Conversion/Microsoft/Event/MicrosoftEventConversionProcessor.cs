@@ -1,11 +1,11 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>
-/// Converts raw calendar events into derived interactions and participations.
+/// Converts raw calendar events into graph interactions and participations.
 /// </summary>
 public sealed class MicrosoftEventConversionProcessor(IContactManager contactManager, IInteractionFilter interactionFilter)
 {
@@ -14,7 +14,7 @@ public sealed class MicrosoftEventConversionProcessor(IContactManager contactMan
     /// </summary>
     /// <param name="events">The calendar events to convert.</param>
     /// <param name="cancellationToken">Cancels interaction conversion.</param>
-    /// <returns>The derived interactions with their deterministic participations.</returns>
+    /// <returns>The graph interactions with their deterministic participations.</returns>
     public async Task<IReadOnlyList<InteractionEntity>> ConvertAsync(IReadOnlyCollection<MicrosoftEventRecord> events, CancellationToken cancellationToken = default)
     {
         var results = new List<InteractionEntity>();

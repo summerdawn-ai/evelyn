@@ -16,7 +16,7 @@ internal static class ConsoleHelper
         var lines = new List<string>
         {
             FormatDatabaseSection("raw", results.RawTables),
-            FormatDatabaseSection("derived", results.DerivedTables),
+            FormatDatabaseSection("graph", results.GraphTables),
             FormatTasksSection(results),
             $"per:     {timestamp:O}",
         };

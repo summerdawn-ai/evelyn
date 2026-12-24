@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 using static Summerdawn.Evelyn.StringHelper;
@@ -8,9 +8,9 @@ namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>
-/// Loads raw Microsoft contacts and upserts their deterministic derived contact state.
+/// Loads raw Microsoft contacts and upserts their deterministic graph contact state.
 /// </summary>
-public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext, MicrosoftContactConversionProcessor contactConversionProcessor,
+public sealed class MicrosoftContactConversionWorker(IEvelynRawRepository rawRepository, EvelynGraphDbContext dbContext, MicrosoftContactConversionProcessor contactConversionProcessor,
     ILogger<MicrosoftContactConversionWorker> logger)
 {
     public async Task<(int SourceContactCount, int CreatedContactCount, int UpdatedContactCount, int SkippedContactCount, int SourceNoteCount)> RunAsync(

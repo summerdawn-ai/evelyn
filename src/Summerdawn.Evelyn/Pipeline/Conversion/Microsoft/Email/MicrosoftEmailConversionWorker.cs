@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 
 /// <summary>
-/// Loads raw email messages and incrementally upserts derived email-conversation interactions.
+/// Loads raw email messages and incrementally upserts email-conversation interactions in the graph.
 /// </summary>
-public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
+public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepository, EvelynGraphDbContext dbContext,
     MicrosoftEmailConversationSplitter emailConversationSplitter, MicrosoftEmailConversionProcessor emailConversationConversionProcessor,
     ILogger<MicrosoftEmailConversionWorker> logger)
 {
@@ -24,7 +24,7 @@ public sealed class MicrosoftEmailConversionWorker(IEvelynRawRepository rawRepos
             emailConversations.Count,
             emailMessages.Count);
 
-        // Load existing derived interactions so the extender can decide skip, extend, or insert per conversation.
+        // Load existing graph interactions so the extender can decide skip, extend, or insert per conversation.
         var existingInteractions = await LoadExistingInteractionsAsync(cancellationToken);
         int createdCount = 0;
         int updatedCount = 0;

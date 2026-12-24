@@ -1,15 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 using static Summerdawn.Evelyn.StringHelper;
 
 namespace Summerdawn.Evelyn;
 
 /// <summary>
-/// Serializes interaction-identity lookup and creation against the derived store.
+/// Serializes interaction-identity lookup and creation against the graph store.
 /// </summary>
-internal sealed class ContactManager(EvelynDerivedDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
+internal sealed class ContactManager(EvelynGraphDbContext dbContext, IUserIdentityHelper userIdentityHelper) : IContactManager, IAsyncDisposable
 {
     // Serialize this manager's lookups and writes; the gate does not coordinate other instances or DbContext users.
     private readonly SemaphoreSlim gate = new(1, 1);

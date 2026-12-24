@@ -1,4 +1,4 @@
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 
 namespace Summerdawn.Evelyn.Pipeline.Refinement;
 
@@ -37,7 +37,7 @@ internal sealed class InteractionPromptBuilder(EmailInteractionPromptBuilder ema
         Resolve(enrichmentPromptBuilders, interaction.Type)(interaction, rawContent);
 
     /// <summary>
-    /// Looks up the type-specific builder delegate for a derived interaction type.
+    /// Looks up the type-specific builder delegate for a graph interaction type.
     /// </summary>
     private static TValue Resolve<TValue>(IReadOnlyDictionary<InteractionType, TValue> dictionary, InteractionType interactionType) =>
         dictionary.TryGetValue(interactionType, out var value)

@@ -1,14 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 
-using Summerdawn.Evelyn.Database.Derived;
+using Summerdawn.Evelyn.Database.Graph;
 using Summerdawn.Evelyn.Database.Raw;
 
 namespace Summerdawn.Evelyn.Pipeline.Conversion;
 
 /// <summary>
-/// Loads raw LinkedIn messages and incrementally upserts derived LinkedIn-conversation interactions.
+/// Loads raw LinkedIn messages and incrementally upserts LinkedIn-conversation interactions in the graph.
 /// </summary>
-public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository rawRepository, EvelynDerivedDbContext dbContext,
+public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository rawRepository, EvelynGraphDbContext dbContext,
     LinkedInConversationSplitter linkedInConversationSplitter, LinkedInConversationConversionProcessor linkedInConversationConversionProcessor,
     ILogger<LinkedInConversationConversionWorker> logger)
 {
@@ -23,7 +23,7 @@ public sealed class LinkedInConversationConversionWorker(IEvelynRawRepository ra
             linkedInConversations.Count,
             linkedInMessages.Count);
 
-        // Load existing derived interactions so the extender can decide skip, extend, or insert per conversation.
+        // Load existing graph interactions so the extender can decide skip, extend, or insert per conversation.
         var existingInteractions = await LoadExistingInteractionsAsync(cancellationToken);
         int createdCount = 0;
         int updatedCount = 0;
