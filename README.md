@@ -104,3 +104,15 @@ For a manual run against the checked-in sample databases, see [tests/Summerdawn.
 ### Packaging and Publishing
 
 Refer to [the repository's 'release.yml' workflow](.github/workflows/release.yml) for the exact commands used to publish the server as platform-dependent, standalone, self-contained binaries.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for security reporting guidance.
+
+## License
+
+This project is licensed under the Functional Source License, Version 1.1, MIT Future License (FSL-1.1-MIT). See [LICENSE.md](LICENSE.md) for details.
