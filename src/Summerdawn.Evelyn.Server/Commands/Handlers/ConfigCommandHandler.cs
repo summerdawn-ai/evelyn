@@ -107,35 +107,41 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Adds a persisted agent role.
     /// </summary>
-    internal Task AddAgentAsync(string path, AgentType type, string provider, string model, ReasoningEffort? reasoningEffort, ReasoningOutput? reasoningOutput,
-        string[] tools, CancellationToken cancellationToken) => MutateAsync(path, document =>
+    internal Task AddAgentAsync(string path, AgentType type, string provider, string model, int? conversationTokenBudget, ReasoningEffort? reasoningEffort,
+        ReasoningOutput? reasoningOutput, string[] tools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var agent = new AgentTypeDefinition();
-        AddOrUpdateAgent(agent, provider, model, reasoningEffort, false, reasoningOutput, false, tools, false);
+        AddOrUpdateAgent(agent, type, provider, model, conversationTokenBudget, false, reasoningEffort, false, reasoningOutput, false, tools, false);
         document.Add(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
 
     /// <summary>
-    /// Updates an agent role and optionally removes its reasoning overrides.
+    /// Updates an agent role and optionally removes its overrides.
     /// </summary>
-    internal Task UpdateAgentAsync(string path, AgentType type, string? provider, string? model,
-        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, string[] allowedTools, bool clearAllowedTools,
-        CancellationToken cancellationToken) => MutateAsync(path, document =>
+    internal Task UpdateAgentAsync(string path, AgentType type, string? provider, string? model, int? conversationTokenBudget, bool clearConversationTokenBudget,
+        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, string[] allowedTools,
+        bool clearAllowedTools, CancellationToken cancellationToken) => MutateAsync(path, document =>
     {
         var agent = document.Read<AgentTypeDefinition>(required: true, "Evelyn", "Agents", "Types", type.ToString());
-        AddOrUpdateAgent(agent, provider, model, reasoningEffort, clearReasoningEffort, reasoningOutput, clearReasoningOutput, allowedTools, clearAllowedTools);
+        AddOrUpdateAgent(agent, type, provider, model, conversationTokenBudget, clearConversationTokenBudget, reasoningEffort, clearReasoningEffort,
+            reasoningOutput, clearReasoningOutput, allowedTools, clearAllowedTools);
         document.Update(agent, "Evelyn", "Agents", "Types", type.ToString());
     }, cancellationToken);
 
     /// <summary>
-    /// Applies supplied agent settings and explicit reasoning clears, retaining omitted values.
+    /// Applies supplied agent settings and explicit clears, retaining omitted values.
     /// </summary>
-    private static void AddOrUpdateAgent(AgentTypeDefinition agent, string? provider, string? model,
-        ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput, string[] allowedTools, bool clearAllowedTools)
+    private static void AddOrUpdateAgent(AgentTypeDefinition agent, AgentType type, string? provider, string? model, int? conversationTokenBudget,
+        bool clearConversationTokenBudget, ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput,
+        string[] allowedTools, bool clearAllowedTools)
     {
+        CommandValidationException.ThrowIf(type != AgentType.Interactive && (conversationTokenBudget.HasValue || clearConversationTokenBudget),
+            "Conversation token budgets are only supported for the Interactive agent role.");
+
         // Omitted hints keep the stored values; clear flags restore the inherited provider behavior.
         agent.Provider = provider ?? agent.Provider;
         agent.Model = model ?? agent.Model;
+        agent.ConversationTokenBudget = clearConversationTokenBudget ? null : conversationTokenBudget ?? agent.ConversationTokenBudget;
         agent.ReasoningEffort = clearReasoningEffort ? null : reasoningEffort ?? agent.ReasoningEffort;
         agent.ReasoningOutput = clearReasoningOutput ? null : reasoningOutput ?? agent.ReasoningOutput;
         agent.AllowedTools = clearAllowedTools ? [] : allowedTools.Length > 0 ? allowedTools : agent.AllowedTools;

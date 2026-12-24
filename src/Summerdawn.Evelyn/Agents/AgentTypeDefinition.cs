@@ -18,6 +18,15 @@ public sealed class AgentTypeDefinition
     public string Model { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the estimated token budget for interactive messages before automatic context compaction.
+    /// </summary>
+    /// <remarks>
+    /// The maximum context size depends on the configured model and provider, and the budget
+    /// should leave room for instructions, tool definitions, output, and estimation error.
+    /// </remarks>
+    public int? ConversationTokenBudget { get; set; }
+
+    /// <summary>
     /// Gets or sets the optional reasoning effort for this agent type.
     /// </summary>
     public ReasoningEffort? ReasoningEffort { get; set; }

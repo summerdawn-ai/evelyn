@@ -68,6 +68,13 @@ internal sealed class ConfigAgentCommand
         public string Model { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the estimated conversation token budget for interactive agents.
+        /// </summary>
+        [CliOption(Required = false, Description = "Estimated message token budget for Interactive agents only",
+            ValidationPattern = @"^[1-9][0-9]*$", ValidationMessage = "Specify a positive value.")]
+        public int? ConversationTokenBudget { get; set; }
+
+        /// <summary>
         /// Gets or sets the model reasoning effort hint.
         /// </summary>
         [CliOption(Required = false, Description = "Reasoning effort hint passed to the model", AllowedValues = ["None", "Low", "Medium", "High", "ExtraHigh"])]
@@ -90,7 +97,8 @@ internal sealed class ConfigAgentCommand
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.AddAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ReasoningOutput, AllowedTools, cancellationToken));
+            (handler, path, cancellationToken) => handler.AddAgentAsync(path, AgentType, Provider, Model, ConversationTokenBudget, ReasoningEffort,
+                ReasoningOutput, AllowedTools, cancellationToken));
     }
 
     [CliCommand(Name = "update", Description = "Update one configured agent role")]
@@ -115,6 +123,19 @@ internal sealed class ConfigAgentCommand
         [CliOption(Required = false, Description = "New model or deployment name for this agent role",
             ValidationPattern = @"\S", ValidationMessage = "Specify a nonempty value.")]
         public string? Model { get; set; }
+
+        /// <summary>
+        /// Gets or sets the estimated conversation token budget for interactive agents.
+        /// </summary>
+        [CliOption(Required = false, Description = "Estimated message token budget for Interactive agents only",
+            ValidationPattern = @"^[1-9][0-9]*$", ValidationMessage = "Specify a positive value.", Group = "ConversationTokenBudget")]
+        public int? ConversationTokenBudget { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the conversation token budget override is cleared.
+        /// </summary>
+        [CliOption(Required = false, Description = "Clear the Interactive conversation token budget override", Group = "ConversationTokenBudget")]
+        public bool ClearConversationTokenBudget { get; set; }
 
         /// <summary>
         /// Gets or sets the replacement reasoning effort hint.
@@ -159,8 +180,8 @@ internal sealed class ConfigAgentCommand
         /// Runs the configuration command and reports validation errors.
         /// </summary>
         public Task<int> RunAsync(CliContext context) => RunAsync(context,
-            (handler, path, cancellationToken) => handler.UpdateAgentAsync(path, AgentType, Provider, Model, ReasoningEffort, ClearReasoningEffort,
-                ReasoningOutput, ClearReasoningOutput, AllowedTools, ClearAllowedTools, cancellationToken));
+            (handler, path, cancellationToken) => handler.UpdateAgentAsync(path, AgentType, Provider, Model, ConversationTokenBudget, ClearConversationTokenBudget,
+                ReasoningEffort, ClearReasoningEffort, ReasoningOutput, ClearReasoningOutput, AllowedTools, ClearAllowedTools, cancellationToken));
     }
 
     [CliCommand(Name = "remove", Description = "Remove one configured agent role")]

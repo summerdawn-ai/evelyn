@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -114,6 +115,15 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
         var typeConfig = agentOptions.Value.Types[config.Type];
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
+        // Reduce only outgoing requests inside the tool loop. The session store needs the full history to append by position.
+        if (config.Type == AgentType.Interactive && typeConfig.ConversationTokenBudget is int budget)
+        {
+#pragma warning disable MAAI001, MEAI001 // Agent Framework compaction and chat reducers are experimental.
+            var strategy = new SlidingWindowCompactionStrategy(CompactionTriggers.TokensExceed(budget), minimumPreservedTurns: 1);
+            chatClient = new ReducingChatClient(chatClient, strategy.AsChatReducer());
+#pragma warning restore MAAI001, MEAI001
+        }
+
         // Enable detailed tool errors for specific (pipeline) agents, otherwise the agents only receive 
         // "Error: Function failed", which is not very useful for e.g. invalid SQL during database queries.
         // The framework logs failed tool call attempts at Error either way, but allows the agent to try 
@@ -129,6 +139,7 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
             {
                 Name = key,
                 Description = config.Description,
+                ChatHistoryProvider = new InMemoryChatHistoryProvider(),
                 ChatOptions = new ChatOptions
                 {
                     Instructions = instructions,

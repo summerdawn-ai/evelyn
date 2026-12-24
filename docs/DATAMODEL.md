@@ -36,6 +36,7 @@ flowchart LR
   end
 
   subgraph APP["app.db"]
+    CONV["Conversation"] --> CM["ConversationMessage"]
     CR["Credential"]
     FG["FederationGrant"]
     FP["FederationPeer"]
@@ -275,8 +276,6 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 
 ### Run Table
 
-`raw.db` and `derived.db` use the same `Run` columns. Each row represents one execution, including a pass that changed nothing. Imports update the same row as pages commit; conversion, refinement, and cleanup insert a row when the processor finishes.
-
 | Column | SQLite Type | Required | Notes |
 | --- | --- | --- | --- |
 | `Id` | `TEXT` | Yes | Run identifier (primary key) |
@@ -288,7 +287,7 @@ In addition, the following common columns are also defined: `Id`, `SourceMethod`
 | `CreatedAtUtc` | `TEXT` | Yes | When the run started |
 | `UpdatedAtUtc` | `TEXT` | Yes | When the checkpoint or outcome was last written |
 
-A successful conversion covers a completed, interrupted, or faulted import of the same `Type` only if the conversion started (`CreatedAtUtc`) strictly after the import finished (`UpdatedAtUtc`).
+The raw database shares exactly the same columns for its `Run` table.
 
 #### Run Pruning
 
@@ -313,9 +312,60 @@ The triggers rank the entire group by `CreatedAtUtc DESC, rowid DESC` before app
 
 | Table | Entity | Purpose |
 | --- | --- | --- |
+| [`Conversation`](../src/Summerdawn.Evelyn.Database/App/Sql/Conversation.sql) | [`ConversationEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/ConversationEntity.cs) | Local assistant or federation conversation |
+| [`ConversationMessage`](../src/Summerdawn.Evelyn.Database/App/Sql/ConversationMessage.sql) | [`ConversationMessageEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/ConversationMessageEntity.cs) | Ordered message for display and replay |
 | [`Credential`](../src/Summerdawn.Evelyn.Database/App/Sql/Credential.sql) | [`CredentialEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/CredentialEntity.cs) | Saved external credential with its payload format and protection method |
 | [`FederationGrant`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationGrant.sql) | [`FederationGrantEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationGrantEntity.cs) | Inbound sharing grant for a remote caller, including its API key and plain-language policy |
 | [`FederationPeer`](../src/Summerdawn.Evelyn.Database/App/Sql/FederationPeer.sql) | [`FederationPeerEntity`](../src/Summerdawn.Evelyn.Database/App/Entities/FederationPeerEntity.cs) | Configured remote Evelyn peer, including its A2A endpoint, API key, and last known caller policy |
+
+### Conversation Table
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- | --- |
+| `Id` | `TEXT` | Yes | Application-owned primary key |
+| `AgentKey` | `TEXT` | Yes | Assistant or federation agent key |
+| `IsolationKey` | `TEXT` | Yes | Ordered session partitions serialized as JSON, including the caller scope (`owner` or `grant:<grant-id>`) |
+| `SessionKey` | `TEXT` | Yes | Opaque local session ID, AG-UI thread ID, or A2A context ID |
+| `MessageCount` | `INTEGER` | Yes | Number of committed messages and the next sequence number to assign |
+| `CreatedUtc` | `TEXT` | Yes | Row creation timestamp |
+| `LastUpdatedUtc` | `TEXT` | Yes | Row update timestamp; last completed turn |
+
+`AgentKey`, `IsolationKey`, and `SessionKey` together are unique.
+
+### Conversation Message Table
+
+| Column | SQLite Type | Required | Notes |
+| --- | --- | --- | --- |
+| `Id` | `TEXT` | Yes | Application-owned primary key, independent of the provider message ID |
+| `ConversationId` | `TEXT` | Yes | Owning conversation; deletion cascades to its messages |
+| `ParentMessageId` | `TEXT` | No | References the preceding message in the agent's session, or `NULL` when the session started empty |
+| `Sequence` | `INTEGER` | Yes | Zero-based position in commit order, used for replay |
+| `Role` | `TEXT` | Yes | Message role, such as user, assistant, or tool |
+| `Text` | `TEXT` | Yes | Plain text, possibly empty for structured content |
+| `MessageJson` | `TEXT` | Yes | Serialized chat message including tool calls and results where present |
+| `CreatedUtc` | `TEXT` | Yes | Row creation timestamp |
+
+`ConversationId` and `Sequence` together are unique.
+
+#### Conversation History and Context
+
+After each completed turn, Evelyn appends user messages, assistant responses, tool calls and results to the conversation message table. For subsequent requests, Evelyn combines the stored history with current agent instructions, tool definitions and system messages. When the estimated token count exceeds the conversation budget, a sliding window omits older turns from the request without changing the stored history.
+
+For example, after two turns, Evelyn builds the context for an assistant request as follows:
+
+```text
+instructions: CURRENT agent instructions
+tools:        CURRENT tool definitions
+input:
+    user       First question
+    assistant  First answer
+    user       Second question
+    assistant  Second answer
+    system     CURRENT federation peers or grant
+    user       New question
+```
+
+The first two question-and-answer pairs come from stored history, while Evelyn supplies the items marked `CURRENT` separately.
 
 ### Credential Table
 

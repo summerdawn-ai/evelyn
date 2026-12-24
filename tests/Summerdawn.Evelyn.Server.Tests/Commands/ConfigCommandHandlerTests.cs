@@ -208,7 +208,7 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("{}");
 
-        await fixture.Handler.AddAgentAsync(fixture.Path, AgentType.Pipeline, "Provider", "model", ReasoningEffort.Low, ReasoningOutput.Summary,
+        await fixture.Handler.AddAgentAsync(fixture.Path, AgentType.Pipeline, "Provider", "model", null, ReasoningEffort.Low, ReasoningOutput.Summary,
             ["web_search", "get_profile"], CancellationToken.None);
 
         AssertJsonEqual("""
@@ -225,7 +225,7 @@ public sealed class ConfigCommandHandlerTests
                 "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
             """);
 
-        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", ReasoningEffort.High, false,
+        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", null, false, ReasoningEffort.High, false,
             ReasoningOutput.Full, false, ["new", "tool"], false, CancellationToken.None);
 
         AssertJsonEqual("""
@@ -241,7 +241,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync(
             """{"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model","AllowedTools":["one","two"]}}}}}""");
 
-        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, null, null, false, null, false, [], true,
+        await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, null, null, false, null, false, null, false, [], true,
             CancellationToken.None);
 
         AssertJsonEqual(

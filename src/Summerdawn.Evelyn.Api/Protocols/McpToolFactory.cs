@@ -21,7 +21,7 @@ internal static class McpToolFactory
         return McpServerTool.Create(AskAgentAsync, new()
         {
             Name = "ask_agent",
-            Description = "Asks Evelyn a question about the user's contacts, relationships, and interaction history. Include all context needed to answer the question."
+            Description = "Ask Evelyn about contacts, relationships, and interaction history. For follow-ups, include the conversationId returned by the previous call."
         });
     }
 

@@ -8,7 +8,7 @@ For the coding agent instructions on how to work in this repository, see [AGENTS
 
 Agent definitions are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Each definition selects an embedded instruction resource, an agent type, runtime messages, and model-facing tools.
 
-Static instructions define the agent’s role, decision rules and response format. Runtime messages supply current information from Evelyn, such as the available sharing peers or the caller’s approved federation grant. A refinement prompt supplies the evidence for one pipeline decision as a user message. See [Input Data](../src/Summerdawn.Evelyn/Agents/Instructions/README.md#input-data) for how to present and reference these inputs.
+Static instructions define the agent's role, decision rules and response format. Runtime messages supply current information from Evelyn, such as the available sharing peers or the caller's approved federation grant. A refinement prompt supplies the evidence for one pipeline decision as a user message. See [Input Data](../src/Summerdawn.Evelyn/Agents/Instructions/README.md#input-data) for how to present and reference these inputs.
 
 ### Agent Types
 
@@ -30,6 +30,10 @@ Evelyn agents have three types of tools at their disposal:
 A provider tool is available only when its name is configured on the agent type's provider, listed in the agent type's `AllowedTools`, and the named agent has `AllowProviderTools` enabled in `agents.json`. Likewise, an MCP tool is available only when its name is configured on a server, listed in the agent type's `AllowedTools`, and the named agent has `AllowMcpTools` enabled in `agents.json`.
 
 ## Interactive Agents
+
+Interactive agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
+
+To continue a conversation, Evelyn automatically loads user messages, assistant responses, tool calls and results from [conversation history](DATAMODEL.md#conversation-history-and-context).
 
 ### Assistant
 
@@ -64,6 +68,8 @@ The federation query capability currently shares the same read-only executor as 
 Federation agents do not have access to MCP tools for security and cost reasons.
 
 ## Pipeline Agents
+
+Like interactive agents, pipeline agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
 
 ### Privacy Filter
 

@@ -55,11 +55,11 @@ An animated `...` indicates that Evelyn is working. While working, the dashboard
 
 ### Conversations
 
-You can ask follow-up questions within the same conversation. If the API says the current conversation no longer exists, the dashboard starts a new thread and retries the same question. Use the **New conversation** button to clear the current chat and begin a fresh conversation.
+You can ask follow-up questions within the same conversation. Use the **New conversation** button to clear the current chat and begin a fresh conversation.
 
 The Dashboard saves the active conversation in your browser. Closing the browser or navigating away does not normally remove the active conversation. When you later return to the Dashboard at the same address in the same browser, it restores that conversation and can continue it when you send a follow-up.
 
-Conversation history is lost when you clear the browser's saved site data. Opening the dashboard from a different browser, browser account, or device starts with a separate conversation.
+Clearing saved site data removes the browser's copy and thread ID, not the history in Evelyn's application storage. Opening the dashboard from a different browser, browser account, or device starts with a separate conversation.
 
 ## Configuration
 

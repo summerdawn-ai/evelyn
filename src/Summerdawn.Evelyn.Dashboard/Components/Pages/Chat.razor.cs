@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -176,7 +173,7 @@ public partial class Chat
         }
 
         var conversation = GetActiveConversation();
-        string? conversationId = conversation.ConversationId;
+        conversation.ConversationId ??= Guid.NewGuid().ToString();
 
         inputText = string.Empty;
         shouldResizeComposer = true;
@@ -191,14 +188,7 @@ public partial class Chat
 
         try
         {
-            await AskWithFallbackAsync(question, conversation, conversationId, queryCancellation.Token);
-            var targetConversation = GetActiveConversation();
-            if (errorMessage is null && targetConversation.ConversationId is null)
-            {
-                conversations.Add(new ConversationState());
-                activeConversationIndex = conversations.Count - 1;
-            }
-
+            await AskAsync(question, conversation.ConversationId, queryCancellation.Token);
             await SaveStateAsync();
         }
         catch (OperationCanceledException) when (queryCancellation?.IsCancellationRequested == true)
@@ -263,26 +253,9 @@ public partial class Chat
         return conversations[activeConversationIndex];
     }
 
-    private async Task AskWithFallbackAsync(string question, ConversationState conversation, string? conversationId, CancellationToken cancellationToken)
+    private async Task AskAsync(string question, string conversationId, CancellationToken cancellationToken)
     {
         using var response = await ApiClient.SendAgentRequestAsync(question, conversationId, cancellationToken);
-        if (conversationId is not null
-            && response.StatusCode is HttpStatusCode.BadRequest
-            && (await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken))?.GetValueOrDefault("code") is "conversation_not_found")
-        {
-            RemovePartialAssistantActivities(conversation);
-            RemoveUnansweredUserMessage(conversation);
-
-            var freshConversation = new ConversationState();
-            conversations.Add(freshConversation);
-            activeConversationIndex = conversations.Count - 1;
-            freshConversation.Messages.Add(new ChatActivity { Text = question, IsUser = true });
-            await SaveStateAsync();
-
-            await AskWithFallbackAsync(question, freshConversation, conversationId: null, cancellationToken);
-            return;
-        }
-
         response.EnsureSuccessStatusCode();
         bool runEnded = false;
         await foreach (var streamEvent in EvelynApiClient.ReadAgentEventsAsync(response, cancellationToken))

@@ -2,7 +2,12 @@ using System.Text.Json.Nodes;
 
 using DotMake.CommandLine;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Server.Commands;
+using Summerdawn.Evelyn.Server.DependencyInjection;
 
 namespace Summerdawn.Evelyn.Server.Tests.Commands;
 
@@ -127,6 +132,7 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("--model", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "")]
     [InlineData("--provider", "agent", "update", "Interactive", "--provider", "   ")]
+    [InlineData("--conversation-token-budget", "agent", "update", "Interactive", "--conversation-token-budget", "0")]
     [InlineData("--max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "0")]
     [InlineData("--api-key", "auth", "update", "--api-key", "")]
     [InlineData("--user-id", "connector", "update", "microsoft", "--user-id", "   ")]
@@ -145,6 +151,8 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("--credential", "--clear-credential", "provider", "update", "Foundry", "--credential", "TenantId=new", "--clear-credential")]
     [InlineData("--tools", "--clear-tools", "provider", "update", "Foundry", "--tools", "web_search", "--clear-tools")]
+    [InlineData("--conversation-token-budget", "--clear-conversation-token-budget", "agent", "update", "Interactive",
+        "--conversation-token-budget", "32000", "--clear-conversation-token-budget")]
     [InlineData("--reasoning-effort", "--clear-reasoning-effort", "agent", "update", "Interactive", "--reasoning-effort", "High", "--clear-reasoning-effort")]
     [InlineData("--reasoning-output", "--clear-reasoning-output", "agent", "update", "Interactive", "--reasoning-output", "Full", "--clear-reasoning-output")]
     [InlineData("--max-concurrent-workers", "--clear-max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "5", "--clear-max-concurrent-workers")]
@@ -172,6 +180,7 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("Expected Type", "remote", "update", "--credential", "Type=AzureCliCredential")]
     [InlineData("--endpoint", "remote", "update", "--endpoint", "https://example.test/api/a2a?query=1")]
+    [InlineData("Interactive", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "model", "--conversation-token-budget", "32000")]
     [InlineData("Expected Type", "provider", "update", "Chat", "--credential", "Type=AzureCliCredential")]
     [InlineData("Unknown property 'ApiKey'.", "provider", "update", "Foundry", "--credential", "ApiKey=key")]
     [InlineData("Unknown property 'TenantId'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--credential", "TenantId=tenant")]
@@ -359,6 +368,34 @@ public sealed class ConfigCommandTests
     #endregion
 
     #region Agent
+
+    [Fact]
+    public async Task AgentUpdate_ConversationTokenBudget_OverridesAndRestoresInteractiveDefault()
+    {
+        await WithSettingsAsync("{}", async path =>
+        {
+            await using var defaults = ServiceProviderFactory.Build([path], noDefaultSettings: false, verbose: false);
+            var types = defaults.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.Types;
+            int? defaultBudget = types[AgentType.Interactive].ConversationTokenBudget;
+            Assert.True(defaultBudget > 0);
+            Assert.Null(types[AgentType.Pipeline].ConversationTokenBudget);
+
+            Assert.Equal(0, (await RunAsync(path, "agent", "add", "Interactive", "--provider", "Default", "--model", "model", "--conversation-token-budget", "32000")).ExitCode);
+            Assert.Equal(32000, ReadBudget());
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--conversation-token-budget", "16000")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--model", "replacement")).ExitCode);
+            Assert.Equal(16000, ReadBudget());
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--clear-conversation-token-budget")).ExitCode);
+            Assert.Equal(defaultBudget, ReadBudget());
+            Assert.Null(ReadBudget(noDefaultSettings: true));
+
+            int? ReadBudget(bool noDefaultSettings = false)
+            {
+                using var services = ServiceProviderFactory.Build([path], noDefaultSettings, verbose: false);
+                return services.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.Types[AgentType.Interactive].ConversationTokenBudget;
+            }
+        });
+    }
 
     [Fact]
     public async Task AgentUpdate_AllowedTools_ReplacesAllowedTools()

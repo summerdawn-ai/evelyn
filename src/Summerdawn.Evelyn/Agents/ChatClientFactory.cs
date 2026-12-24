@@ -22,17 +22,6 @@ public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, ILog
         return providerRegistry.CreateChatClient(GetProviderKey(agentType), model);
     }
 
-    /// <summary>
-    /// Tries to create a provider-hosted conversation for the specified agent type.
-    /// </summary>
-    /// <param name="agentType">The agent type key from <c>agents.json</c>.</param>
-    /// <param name="cancellationToken">Cancels the conversation creation request.</param>
-    /// <returns>A provider conversation ID, or <see langword="null"/> when the provider does not support hosted conversations.</returns>
-    public Task<string?> TryCreateConversationIdAsync(AgentType agentType, CancellationToken cancellationToken = default)
-    {
-        return providerRegistry.TryCreateConversationIdAsync(GetProviderKey(agentType), cancellationToken);
-    }
-
     /// <inheritdoc />
     public void Dispose()
     {

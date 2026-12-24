@@ -1,4 +1,6 @@
 [
+  "Sql/Conversation.sql",
+  "Sql/ConversationMessage.sql",
   "Sql/Credential.sql",
   "Sql/FederationGrant.sql",
   "Sql/FederationPeer.sql"

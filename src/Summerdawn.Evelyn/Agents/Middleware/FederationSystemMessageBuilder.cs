@@ -43,7 +43,7 @@ internal static class FederationSystemMessageBuilder
             ?? throw new InvalidOperationException("This request has no approved federation grant, so there is no policy to add to the agent context.");
 
         return new ChatMessage(ChatRole.System, $"""
-            ## Caller’s Approved Federation Grant
+            ## Caller's Approved Federation Grant
 
             Grant name: {federationGrant.Name}
             Policy: {federationGrant.PolicyText}

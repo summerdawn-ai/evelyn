@@ -58,15 +58,10 @@ public static class WebApplicationExtensions
         // Add AG-UI endpoint.
         // The AG-UI stream currently includes rawEvent payloads; we are waiting for https://github.com/ag-ui-protocol/ag-ui/issues/2297 before disabling them here.
         var aguiEndpoints = app.MapGroup("");
-        aguiEndpoints.AddEndpointFilter<FoundryConversationThreadIdEndpointFilter>();
-        aguiEndpoints.AddEndpointFilter<FoundryConversationErrorEndpointFilter>();
         aguiEndpoints.MapAGUIServer(AgentKeys.Assistant, "/api/agent");
 
-        // Add A2A endpoints. The decorator injects the provider-owned conversation ID before the native server resolves a session.
-        // A2A currently reports an unknown conversation as a generic agent error; we are waiting for the release containing https://github.com/a2aproject/a2a-dotnet/pull/365 before mapping it to a proper A2A error here.
-        var a2aRequestHandler = new FoundryConversationA2ARequestHandler(
-            app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Assistant),
-            app.Services.GetRequiredService<ChatClientFactory>());
+        // Add A2A endpoints.
+        var a2aRequestHandler = app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Assistant);
         var a2aAgentCard = A2AAgentCardFactory.Create(
             "Evelyn",
             "Evelyn's general-purpose assistant for questions over configured data and tools.",
@@ -101,9 +96,7 @@ public static class WebApplicationExtensions
     private static void MapFederationApi(WebApplication app)
     {
         const string federationA2APath = "/api/a2a/federation";
-        var federationRequestHandler = new FoundryConversationA2ARequestHandler(
-            app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation),
-            app.Services.GetRequiredService<ChatClientFactory>());
+        var federationRequestHandler = app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation);
         var federationAgentCard = A2AAgentCardFactory.Create(
             "Evelyn Federation",
             "Evelyn's restricted federation assistant for approved external callers.",

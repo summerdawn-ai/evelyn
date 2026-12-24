@@ -421,31 +421,6 @@ public partial class Chat
                 || (kind == ToolActivityKind && activity.ToolCallId == id)
                 || (kind == ReasoningActivityKind && activity.MessageId == id)));
 
-    private static void RemovePartialAssistantActivities(ConversationState conversation)
-    {
-        int lastUserIndex = conversation.Messages.FindLastIndex(activity => activity.IsUser);
-        if (lastUserIndex >= 0 && lastUserIndex < conversation.Messages.Count - 1)
-        {
-            conversation.Messages.RemoveRange(lastUserIndex + 1, conversation.Messages.Count - lastUserIndex - 1);
-        }
-    }
-
-    private static void RemoveUnansweredUserMessage(ConversationState conversation)
-    {
-        if (conversation.Messages.Count == 0)
-        {
-            return;
-        }
-
-        int lastMessageIndex = conversation.Messages.Count - 1;
-        if (!conversation.Messages[lastMessageIndex].IsUser)
-        {
-            return;
-        }
-
-        conversation.Messages.RemoveAt(lastMessageIndex);
-    }
-
     private static string RenderMarkdown(string text)
         => Markdown.ToHtml(text, MarkdownPipeline);
 

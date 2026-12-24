@@ -1,12 +1,12 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
 
-using Azure.AI.Extensions.OpenAI;
 using Azure.AI.Projects;
 
 using Microsoft.Extensions.AI;
 
 using OpenAI;
+using OpenAI.Responses;
 
 using Summerdawn.Evelyn.Security;
 
@@ -32,18 +32,6 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         return GetRegistration(providerKey).CreateChatClient(model);
-    }
-
-    /// <summary>
-    /// Tries to create a provider-hosted conversation for the specified configured provider.
-    /// </summary>
-    /// <param name="providerKey">The configured provider key.</param>
-    /// <param name="cancellationToken">Cancels the conversation creation request.</param>
-    /// <returns>A provider conversation ID, or <see langword="null"/> when the provider does not support hosted conversations.</returns>
-    internal Task<string?> TryCreateConversationIdAsync(string providerKey, CancellationToken cancellationToken)
-    {
-        var tryCreateConversationId = GetRegistration(providerKey).TryCreateConversationIdAsync;
-        return tryCreateConversationId is null ? Task.FromResult<string?>(null) : tryCreateConversationId(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -118,7 +106,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     private static AgentProviderRegistration CreateChatRegistration(ChatProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
-        return new(model => client.GetChatClient(model).AsIChatClient(), null, httpClient);
+        return new(model => client.GetChatClient(model).AsIChatClient(), httpClient);
     }
 
     /// <summary>
@@ -127,7 +115,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     private static AgentProviderRegistration CreateResponsesRegistration(ResponsesProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
         var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
-        return new(model => client.GetResponsesClient().AsIChatClient(model), null, httpClient);
+        return new(model => CreateStatelessClient(client.GetResponsesClient(), model), httpClient);
     }
 
     /// <summary>
@@ -146,14 +134,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
                 NetworkTimeout = Timeout.InfiniteTimeSpan,
             });
         var openAIClient = projectClient.ProjectOpenAIClient;
-        var conversationsClient = openAIClient.GetProjectConversationsClient();
-
-        return new(
-            // Foundry project endpoints require the project-scoped Responses client so the SDK
-            // targets the project's model route rather than the account-level Responses route.
-            model => openAIClient.GetProjectResponsesClientForModel(model).AsIChatClient(model),
-            cancellationToken => CreateFoundryProjectConversationAsync(conversationsClient, cancellationToken),
-            httpClient);
+        return new(model => CreateStatelessClient(openAIClient.GetProjectResponsesClientForModel(model), model), httpClient);
     }
 
     private static CredentialDefinition GetOpenAICredential(IAgentProviderDefinition provider) => provider switch
@@ -195,18 +176,20 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
             ProcessNextAsync(message, pipeline, index);
     }
 
+    /// <summary>
+    /// Creates a client that disables provider storage for every inference request, including those in the tool loop.
+    /// </summary>
+    private static IChatClient CreateStatelessClient(ResponsesClient client, string model) => client.AsIChatClient(model).AsBuilder()
+        .ConfigureOptions(options =>
+        {
+            options.ConversationId = null;
+            options.RawRepresentationFactory = static _ => new CreateResponseOptions { StoredOutputEnabled = false };
+        })
+        .Build();
+
     #endregion
 
     #region Provider Utilities
-
-    /// <summary>
-    /// Creates an empty Microsoft Foundry project conversation through the project-scoped SDK client.
-    /// </summary>
-    private static async Task<string?> CreateFoundryProjectConversationAsync(ProjectConversationsClient conversationsClient, CancellationToken cancellationToken)
-    {
-        var conversation = await conversationsClient.CreateProjectConversationAsync(null, cancellationToken);
-        return conversation.Value.Id;
-    }
 
     /// <summary>
     /// Normalizes provider URLs to the root endpoint expected by the OpenAI client constructors.
@@ -250,8 +233,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
 
     #region Registration Shape
 
-    private sealed record AgentProviderRegistration(Func<string, IChatClient> CreateChatClient,
-        Func<CancellationToken, Task<string?>>? TryCreateConversationIdAsync, HttpClient HttpClient);
+    private sealed record AgentProviderRegistration(Func<string, IChatClient> CreateChatClient, HttpClient HttpClient);
 
     #endregion
 }

@@ -10,7 +10,7 @@ Evelyn currently uses three local SQLite databases:
 |---|---|
 | `raw.db` | Imported Microsoft and LinkedIn source material, plus import and cleanup history |
 | `derived.db` | Contacts, contact identities, interactions, participations, attributes, workflow state, and conversion and refinement history |
-| `app.db` | Application state, including credentials, federation grants, and known federation peer agents |
+| `app.db` | Application state, including agent conversations, credentials, federation grants, and known federation peer agents |
 
 The raw database uses separate repositories for imports, reads, and cleanup. The derived and application databases are exposed through EF Core `DbContext` types (`EvelynDerivedDbContext`, `EvelynAppDbContext`), with a shared base (`EvelynDbContextBase`) providing manifest-driven schema creation, migration execution, read-only SQL helpers, UTC audit timestamps, and string-backed enum persistence.
 
@@ -76,6 +76,8 @@ The current global identity-type preference order is `MicrosoftContactId`, `Link
 
 It owns:
 
+- `Conversation`
+- `ConversationMessage`
 - `Credential`
 - `FederationGrant`
 - `FederationPeer`
