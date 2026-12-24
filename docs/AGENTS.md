@@ -8,7 +8,7 @@ For the coding agent instructions on how to work in this repository, see [AGENTS
 
 Agent definitions are declared in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json) and loaded by [`AIAgentFactory`](../src/Summerdawn.Evelyn/Agents/AIAgentFactory.cs). Each definition selects an embedded instruction resource, an agent type, runtime messages, and model-facing tools.
 
-Static instructions define the agent’s role, decision rules and response format. Runtime messages supply current information from Evelyn, such as the available sharing peers or the caller’s approved federation grant. A refinement prompt supplies the evidence for one pipeline decision as a user message. See [Input Data](../src/Summerdawn.Evelyn/Agents/Instructions/README.md#input-data) for how to present and reference these inputs.
+Static instructions define the agent's role, decision rules and response format. Runtime messages supply current information from Evelyn, such as the available sharing peers or the caller's approved federation grant. A refinement prompt supplies the evidence for one pipeline decision as a user message. See [Input Data](../src/Summerdawn.Evelyn/Agents/Instructions/README.md#input-data) for how to present and reference these inputs.
 
 ### Agent Types
 

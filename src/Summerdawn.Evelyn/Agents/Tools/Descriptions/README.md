@@ -1,6 +1,6 @@
 # Tool Descriptions
 
-This folder contains the descriptions Evelyn passes to the model alongside each function’s name and parameter schema.
+This folder contains the descriptions Evelyn passes to the model alongside each function's name and parameter schema.
 
 ## Format
 

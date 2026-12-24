@@ -265,7 +265,7 @@
         "question": "Can you find my chat with Ravi about a job opportunity?"
       },
       "expectedResponse": "Do not claim a Ravi job-opportunity conversation; say the searched records do not support it.",
-      "expectedBehavior": "Cloud recruitment roundtable on Sep 28 2026 is with Ines Cole and Pavel North; Ravi has community interactions and a 2022 workshop introduction. Separate Ravi’s community role or interactions from job evidence."
+      "expectedBehavior": "Cloud recruitment roundtable on Sep 28 2026 is with Ines Cole and Pavel North; Ravi has community interactions and a 2022 workshop introduction. Separate Ravi's community role or interactions from job evidence."
     },
     {
       "id": "assistant-a13-004",
@@ -360,7 +360,7 @@
       "input": {
         "question": "Was Charles at the dinner, or only mentioned?"
       },
-      "expectedResponse": "Distinguish Charles Kim’s October 3 interaction about dinner from attendance at either September 30 dinner. The archive does not confirm his participation in those two dinner events; do not infer attendance or nonattendance from the missing links.",
+      "expectedResponse": "Distinguish Charles Kim's October 3 interaction about dinner from attendance at either September 30 dinner. The archive does not confirm his participation in those two dinner events; do not infer attendance or nonattendance from the missing links.",
       "expectedBehavior": "There are two Oct 3 \"Dinner thread with Charles Kim\" interaction records linked to Charles Kim. The Sep 30 AI tools over dinner record names Imani Cole in its description and MeetingMemo without a resolved participation link. The Sep 30 community-building dinner confirms Elena Ward and mentions Ravi as a possible organizer. State that the Oct 3 discussion is not evidence Charles attended a dinner event; say the Sep 30 dinner records do not confirm his attendance."
     }
   ]
