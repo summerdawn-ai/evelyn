@@ -631,6 +631,7 @@ The server applies these embedded default settings unless default settings are d
         "Interactive": {
           "Provider": "Default",
           "Model": "gpt-5.6-luna",
+          "ConversationTokenBudget": 64000,
           "ReasoningEffort": "Low",
           "ReasoningOutput": "Summary"
         }

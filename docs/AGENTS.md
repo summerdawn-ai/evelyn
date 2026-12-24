@@ -31,6 +31,10 @@ A provider tool is available only when its name is configured on the agent type'
 
 ## Interactive Agents
 
+Interactive agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
+
+To continue a conversation, Evelyn automatically loads user messages, assistant responses, tool calls and results from [conversation history](DATAMODEL.md#conversation-history-and-context).
+
 ### Assistant
 
 **Key:** `assistant`  
@@ -64,6 +68,8 @@ The federation query capability currently shares the same read-only executor as 
 Federation agents do not have access to MCP tools for security and cost reasons.
 
 ## Pipeline Agents
+
+Like interactive agents, pipeline agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
 
 ### Privacy Filter
 

@@ -153,6 +153,7 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
         "Interactive": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini",
+          "ConversationTokenBudget": 64000,
           "ReasoningEffort": "Medium",
           "ReasoningOutput": "Summary"
         }
@@ -264,9 +265,12 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 |----|----|-----------|-------|
 |Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"my-provider"`|
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
+|ConversationTokenBudget|`int` (optional)|Message token budget for `Interactive` agents before automatic context compaction|`64000`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 |ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
 |AllowedTools|`string[]` (optional)|Names of provider or MCP tools that agents of this type may use; defaults to no tools|`["web_search", "get_linkedin_profile"]`|
+
+Set `ConversationTokenBudget` below the model's context limit, leaving room for instructions, tool definitions, output, and estimation error. Without a budget, agents replay the full conversation on each turn.
 
 `AllowedTools` only defines which tools agents of this type _may_ use, and if neither the agent's provider nor an MCP server registers a tool with that name, it will not be available to the agent. See [Agents: Providers](#agents-providers) and [Agents: MCP Servers](#agents-mcp-servers) for how to register provider and MCP tools, respectively.
 
