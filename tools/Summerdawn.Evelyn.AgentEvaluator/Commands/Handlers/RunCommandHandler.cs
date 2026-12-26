@@ -68,7 +68,7 @@ internal static class RunCommandHandler
                     var clock = Stopwatch.StartNew();
                     foreach (var (id, item) in run.Request.Cases)
                     {
-                        if (item.Messages is null)
+                        if (!item.IsEligible())
                         {
                             continue;
                         }
@@ -76,12 +76,12 @@ internal static class RunCommandHandler
                         // Give each case its own database context so tracked entities cannot leak between conversations.
                         await using var scope = services.CreateAsyncScope();
                         var runner = new AgentRunner(fixture, scope.ServiceProvider, () => clients.Attempts);
-                        var answer = await runner.RunAsync(run.Request, item, clients.Create(config.Provider, config.Model), token);
+                        var answer = await runner.RunAsync(run.Request, item, () => clients.Create(config.Provider, config.Model), token);
                         // Save each completed answer so an interrupted run can still be graded.
                         run.Answers.Add(id, answer);
                         EvaluationFiles.Save(path, run);
                         string details = answer.Error ?? string.Join(", ", answer.FailedChecks ?? []);
-                        string usage = $"{answer.ToolCalls.Count} calls, {answer.ToolRounds} tool rounds, {answer.DurationMs} ms";
+                        string usage = $"{answer.CountCalls()} calls, {answer.ToolRounds} tool rounds, {answer.DurationMs} ms";
                         Console.WriteLine($"{variant.Name} / {id}: {answer.Status} ({usage}) {details}".TrimEnd());
                         if (answer.Status is not ("answered" or "passed"))
                         {

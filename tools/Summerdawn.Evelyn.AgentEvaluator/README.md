@@ -66,7 +66,9 @@ $variants = "$tool/Resources/Variants"
 
 ### Data and Tool Access
 
-Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers, write tools and remote federation calls are excluded.
+Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers and write tools are excluded.
+
+Peer calls are off by default. To let the assistant send real questions to peers, start the test instances listed in the fixture's `FederationPeer` table and add `"ask_another_agent": {}` under `configuration.tools` in a [variant](#variants). Check the endpoints and grants first. Peers may store conversations and incur model charges.
 
 Provider-hosted `web_search` can send queries externally. Preparation includes it when the agent, role and provider enable it. An explicit variant can opt in for a supported agent on a Responses or Foundry provider configured with that tool.
 
@@ -212,20 +214,66 @@ The scenario tells the evaluator which agent to test, where to find the database
 
 `run` checks the company in `expectedOutput` exactly. `grade` accepts paraphrases of `expectedResponse` and uses `expectedBehavior` as guidance. You can use either kind of expectation or both on different fields. The agent sees none of them.
 
-The database folder is relative to the scenario file. Each case needs a unique ID and one input that matches the agent.
+The database folder is relative to the scenario file. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`.
 
-| Agent | Required field in `input` |
+Each case needs a unique ID. Each input must match the agent and can also list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
+
+| Agent | Required fields |
 | --- | --- |
-| Assistant or federation | `question` |
-| Privacy and importance filters, conversation and event enrichment | `interactionId` |
-| Contact deduplication | `identityId` |
-| Contact attribution, enrichment and rollup | `contactId` |
+| Assistant | `input.question` or `input.messages` |
+| Federation | `input.question` or `input.messages`, plus a fictional `grant` at the scenario level |
+| Privacy and importance filters, conversation and event enrichment | `input.interactionId` |
+| Contact deduplication | `input.identityId` |
+| Contact attribution, enrichment and rollup | `input.contactId` |
 
-Optional `context` precedes each question. Federation requires a fictional `grant`. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`. A case can list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
+#### Interactive Agents
+
+Assistant and federation cases support three formats. The examples below use the [Network database](Resources/Databases/Network/).
+
+- **Single question** — Use `input.question` for a standalone request. If the scenario defines `context`, `prepare` puts it before the question in the same user message. Use this to set a shared reference date for synthetic data.
+- **Single question with fixed history** — Use `input.messages` to supply the earlier conversation and the final question. `prepare` preserves the roles and message order and skips the scenario’s `context`. The agent generates only the final reply.
+- **Multiple turns** — Put each input and its expectations in a `turns` array. The evaluator runs the turns in order, carries forward the agent’s actual replies and tool history, and grades the whole conversation once.
+
+In this fixed-history example, the supplied reply tells the agent who “he” refers to. Each message needs a `system`, `user` or `assistant` role and nonblank content. The last message must come from the user.
+
+```json
+{
+  "id": "nathan-follow-up",
+  "input": {
+    "messages": [
+      { "role": "user", "content": "Who were we discussing?" },
+      { "role": "assistant", "content": "Nathan Reed." },
+      { "role": "user", "content": "Where does he work?" }
+    ],
+    "profiles": ["nathan-reed-fixture"]
+  },
+  "expectedResponse": "The profile lists Nathan Reed as a Research Fellow at Open Commons."
+}
+```
+
+In this ongoing conversation, the assistant has to resolve “that lunch” from its own first reply. Each turn can use `input.question` or append `input.messages` to the existing history.
+
+```json
+{
+  "id": "mira-lunch",
+  "turns": [
+    {
+      "input": { "question": "When did I last speak with Mira?" },
+      "expectedResponse": "At the London AI lunch on 4 October 2026."
+    },
+    {
+      "input": { "question": "What did we discuss at that lunch?" },
+      "expectedResponse": "Practical AI tools during Mira's London visit."
+    }
+  ]
+}
+```
+
+Earlier user messages, assistant replies, tool calls and results carry forward. System messages apply only to the current turn.
 
 ### Inputs
 
-`prepare` looks up the contact and calls Evelyn's prompt builder. In `inputs.json`, the case ID is now a key. Look under `messages` to see the text the agent will receive.
+For the `current-role` example, `prepare` looks up the contact and calls Evelyn's prompt builder. In `inputs.json`, the case ID is now a key. Look under `messages` to see the text the agent will receive.
 
 ```json
 {
@@ -240,7 +288,7 @@ Optional `context` precedes each question. Federation requires a fictional `gran
 }
 ```
 
-The full file also holds the instructions, system messages, tools, expectations and database hashes. Check `preparation` for the source scenario, build and timestamp. A case without `messages` was skipped by the agent's eligibility checks.
+The full file also holds the instructions, system messages, tools, expectations and database hashes. Check `preparation` for the source scenario, build and timestamp. A case without `messages` or `turns` was skipped by the agent's eligibility checks.
 
 ### Variants
 
@@ -250,7 +298,22 @@ To try another model with the same prompt, save this as `candidate.json` and pas
 { "configuration": { "model": "gpt-6-luna" } }
 ```
 
-Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages).
+Each patch starts from the same inputs. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages). Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence except for `turns`.
+
+The evaluator matches turns by position, so include one entry per original turn. This variant rephrases only the follow-up in the [`mira-lunch` conversation](#interactive-agents). The first `{}` keeps “When did I last speak with Mira?” unchanged. The evaluator still runs that turn and carries its reply into the second turn.
+
+```json
+{
+  "cases": {
+    "mira-lunch": {
+      "turns": [
+        {},
+        { "messages": [{ "role": "user", "content": "What did we talk about then?" }] }
+      ]
+    }
+  }
+}
+```
 
 Use inline `instructions`, `description` and `content` or their file equivalents, `instructionsFile`, `descriptionFile` and `contentFile`. Paths are relative to the file declaring them. A file containing `agent` replaces the entire baseline for that variant. Comparisons require the same agent, case IDs and expectations.
 
@@ -277,6 +340,8 @@ Scenarios and variants accept comments and trailing commas. Use `.jsonc` for com
 ```
 
 Here, `passed` means the company matched. The summary still needs a grade. For an assistant question, read `finalMessage` for the answer and `toolCalls` for the lookups behind it.
+
+Prepared inputs and results preserve an explicit `turns` array even for one turn. Each entry in `answers.<id>.turns` records its own reply and tool activity. The case totals cover the whole conversation.
 
 ### Rubrics and Grades
 

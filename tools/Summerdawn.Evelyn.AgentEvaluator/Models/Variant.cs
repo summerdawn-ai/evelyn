@@ -43,20 +43,15 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
                 {
                     throw new InvalidDataException($"Only configuration and cases can be patched in '{file}'.");
                 }
-                if (changes.ContainsKey("cases"))
+                var merged = original.DeepClone().AsObject();
+                if (changes.Remove("cases", out var patches))
                 {
-                    var cases = changes["cases"] as JsonObject ?? throw new InvalidDataException("Patch cases by ID.");
-                    foreach (var (id, item) in cases)
+                    var cases = patches as JsonObject ?? throw new InvalidDataException("Patch cases by ID.");
+                    foreach (var (id, patch) in cases)
                     {
-                        if (!baseline.Cases.ContainsKey(id) || item is not JsonObject patch || patch.Any(p => p.Key != "messages" || p.Value is null))
-                        {
-                            throw new InvalidDataException($"Only messages of existing cases may change. Check '{id}' in '{file}'.");
-                        }
+                        PatchMessages(merged["cases"]?[id], patch, id);
                     }
                 }
-
-                // Start each patch from the original input so changing the order of variants cannot change their requests.
-                var merged = original.DeepClone().AsObject();
                 Merge(merged, changes);
                 request = Parse(merged, prepared);
                 EnsureComparable(baseline, request);
@@ -73,6 +68,32 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
         return [.. variants];
     }
 
+    // Match by position so a message patch cannot replace expectations or add turns.
+    private static void PatchMessages(JsonNode? target, JsonNode? patch, string id)
+    {
+        if (target is not JsonObject item || patch is not JsonObject fields)
+        {
+            throw new InvalidDataException($"Unknown or invalid case '{id}'.");
+        }
+        if (item["turns"] is JsonArray turns)
+        {
+            if (fields.Count != 1 || fields["turns"] is not JsonArray updates || updates.Count != turns.Count)
+            {
+                throw new InvalidDataException($"Provide one patch per turn for '{id}'.");
+            }
+            foreach (var (turn, update) in turns.Zip(updates))
+            {
+                PatchMessages(turn, update, id);
+            }
+            return;
+        }
+        if (fields.Any(p => p.Key != "messages" || p.Value is null))
+        {
+            throw new InvalidDataException($"Only messages of existing turns may change. Check case '{id}'.");
+        }
+        Merge(item, fields);
+    }
+
     public static void EnsureComparable(PreparedRun baseline, PreparedRun other)
     {
         if (baseline.Agent != other.Agent || baseline.Cases.Count != other.Cases.Count)
@@ -81,11 +102,10 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
         }
         foreach (var (id, item) in baseline.Cases)
         {
-            if (!other.Cases.TryGetValue(id, out var candidate) || item.ExpectedBehavior != candidate.ExpectedBehavior
-                || !JsonElement.DeepEquals(JsonSerializer.SerializeToElement(item.ExpectedResponse), JsonSerializer.SerializeToElement(candidate.ExpectedResponse))
-                || !JsonElement.DeepEquals(JsonSerializer.SerializeToElement(item.ExpectedOutput), JsonSerializer.SerializeToElement(candidate.ExpectedOutput)))
+            if (!other.Cases.TryGetValue(id, out var candidate) || item.Turns?.Length != candidate.Turns?.Length ||
+                !item.GetTurns().Zip(candidate.GetTurns(), SameExpectations).All(equal => equal))
             {
-                throw new InvalidDataException($"Case '{id}' is missing or has different expectations.");
+                throw new InvalidDataException($"Case '{id}' is missing or has different turns or expectations.");
             }
         }
         // Different data can be intentional when comparing checkouts. Warn after verifying the grading criteria still match.
@@ -94,6 +114,11 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
             Console.Error.WriteLine("Warning: the compared databases or profile fixtures differ.");
         }
     }
+
+    private static bool SameExpectations(PreparedRun.Case left, PreparedRun.Case right) =>
+        left.ExpectedBehavior == right.ExpectedBehavior &&
+        JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left.ExpectedResponse), JsonSerializer.SerializeToElement(right.ExpectedResponse)) &&
+        JsonElement.DeepEquals(JsonSerializer.SerializeToElement(left.ExpectedOutput), JsonSerializer.SerializeToElement(right.ExpectedOutput));
 
     private static PreparedRun Parse(JsonObject data, string file)
     {
@@ -113,11 +138,19 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
         }
         foreach (var (id, item) in run.Cases)
         {
-            Scenario.Validate(id, item.ExpectedOutput, item.ExpectedResponse);
-            if (item.Messages is { } messages && (messages.LastOrDefault()?.Role != "user" ||
-                messages.Any(m => m.Role is not ("system" or "user" or "assistant") || string.IsNullOrWhiteSpace(m.Content))))
+            if (item.Turns is not null && (run.Agent is not (AgentKeys.Assistant or AgentKeys.Federation) || item.Turns.Length == 0 ||
+                item.Input is not null || item.Messages is not null || item.ExpectedOutput is not null || item.ExpectedResponse is not null ||
+                item.ExpectedBehavior is not null))
             {
-                throw new InvalidDataException($"Case '{id}' needs valid chat messages ending with a user message.");
+                throw new InvalidDataException($"Case '{id}' must contain only a nonempty list of interactive turns.");
+            }
+            foreach (var turn in item.GetTurns())
+            {
+                if (turn?.Input is null || turn.Turns is not null || (item.Turns is not null && turn.Messages is null))
+                {
+                    throw new InvalidDataException($"Invalid prepared turn in case '{id}'.");
+                }
+                Scenario.Validate(id, turn.ExpectedOutput, turn.ExpectedResponse, turn.Messages);
             }
         }
         if (Path.IsPathRooted(run.Database) || run.Preparation.Scenario is { } scenario && Path.IsPathRooted(scenario))
@@ -145,7 +178,8 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
         }
         foreach (var item in data["cases"]?.AsObject() ?? [])
         {
-            foreach (var message in item.Value?["messages"]?.AsArray() ?? [])
+            var turns = item.Value?["turns"]?.AsArray();
+            foreach (var message in (turns?.AsEnumerable() ?? [item.Value]).SelectMany(t => t?["messages"]?.AsArray() ?? []))
             {
                 Expand(message, "content");
             }
