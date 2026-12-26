@@ -66,7 +66,9 @@ $variants = "$tool/Resources/Variants"
 
 ### Data and Tool Access
 
-Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers, write tools and remote federation calls are excluded.
+Use trusted fictional data only. Each experiment works on temporary copies of the selected databases. The agent can use its read-only database lookup and a local profile function for cases with profile IDs. Installed databases, MCP servers and write tools are excluded.
+
+Peer calls are off by default. To let the assistant send real questions to peers, start the test instances listed in the fixture's `FederationPeer` table and add `"ask_another_agent": {}` under `configuration.tools` in a [variant](#variants). Check the endpoints and grants first. Peers may store conversations and incur model charges.
 
 Provider-hosted `web_search` can send queries externally. Preparation includes it when the agent, role and provider enable it. An explicit variant can opt in for a supported agent on a Responses or Foundry provider configured with that tool.
 
@@ -296,7 +298,22 @@ To try another model with the same prompt, save this as `candidate.json` and pas
 { "configuration": { "model": "gpt-6-luna" } }
 ```
 
-Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence except for `turns`. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages). For a conversation, supply one entry per turn in order, using `{}` for unchanged turns.
+Each patch starts from the same inputs. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages). Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence except for `turns`.
+
+The evaluator matches turns by position, so include one entry per original turn. This variant rephrases only the follow-up in the [`mira-lunch` conversation](#interactive-agents). The first `{}` keeps “When did I last speak with Mira?” unchanged. The evaluator still runs that turn and carries its reply into the second turn.
+
+```json
+{
+  "cases": {
+    "mira-lunch": {
+      "turns": [
+        {},
+        { "messages": [{ "role": "user", "content": "What did we talk about then?" }] }
+      ]
+    }
+  }
+}
+```
 
 Use inline `instructions`, `description` and `content` or their file equivalents, `instructionsFile`, `descriptionFile` and `contentFile`. Paths are relative to the file declaring them. A file containing `agent` replaces the entire baseline for that variant. Comparisons require the same agent, case IDs and expectations.
 
