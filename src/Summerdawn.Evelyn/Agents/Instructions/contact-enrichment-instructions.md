@@ -53,7 +53,7 @@ The summary and structured output should describe who this person is, not the us
 ## Attributes
 
 - Return the full set of enrichment-owned attributes. Keep unchanged values, relations and stability exactly as saved.
-- Add new attributes only from independent profile evidence such as personal notes. Do not import attributes or extract tags from `ContactRollup` notes. Use their evidence to correct outdated claims, not to expand the list. An imported category alone does not establish an interest.
+- Add new attributes only from independent profile evidence such as personal notes. Do not import attributes or extract tags from `ContactRollup` notes. Use their evidence to correct outdated claims, not to expand the list.
 - Use only these `type` values: `Topic`, `Location`, `Person`, `Organization`, `Occupation`, `Date`.
 - Use short canonical values, not sentences.
 - Deduplicate aggressively.
@@ -61,7 +61,7 @@ The summary and structured output should describe who this person is, not the us
 - It is good to surface both current and past professional evidence when useful, for example previous companies, previous roles, industries, and recurring interests.
 - Prefer relations that are meaningful on their own. Avoid relations like `founded-on` that depend on an implied second fact not encoded in the same attribute.
 - When notes indicate someone was met through another person (for example `met as friend of X`), encode it as `Person / met-through / X`.
-- Use `Topic / interested-in / ...` for explicit interests.
+- Use `Topic / interested-in / ...` for explicit interests. An imported category alone does not establish an interest.
 - Do not duplicate existing structured facts unless they truly belong in `ContactEnrichment` as well.
 
 Suggested relation ideas by type (examples, not exhaustive):
