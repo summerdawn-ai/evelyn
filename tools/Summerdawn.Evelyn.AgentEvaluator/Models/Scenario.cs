@@ -13,9 +13,12 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
     public sealed record Case(string Id, Input Input, JsonElement? ExpectedOutput = null, JsonElement? ExpectedResponse = null, string? ExpectedBehavior = null);
 
     public sealed record Input(string? Question = null, string? ContactId = null, string? InteractionId = null, string? IdentityId = null,
-        string[]? Profiles = null);
+        string[]? Profiles = null, PreparedRun.Message[]? Messages = null);
 
-    public static void Validate(string id, JsonElement? output, JsonElement? response)
+    /// <summary>
+    /// Checks expectations and message history for both authored and prepared cases.
+    /// </summary>
+    public static void Validate(string id, JsonElement? output, JsonElement? response, PreparedRun.Message[]? messages)
     {
         if (output is null && response is null)
         {
@@ -25,6 +28,12 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
         if (output is { } exact && response is { } approximate)
         {
             CheckDistinct(id, exact, approximate);
+        }
+
+        if (messages is not null && (messages.LastOrDefault()?.Role != "user" ||
+            messages.Any(m => m?.Role is not ("system" or "user" or "assistant") || string.IsNullOrWhiteSpace(m.Content))))
+        {
+            throw new InvalidDataException($"Case '{id}' needs valid chat messages ending with a user message.");
         }
     }
 
@@ -54,7 +63,7 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
 
         foreach (var item in Cases)
         {
-            Validate(item.Id, item.ExpectedOutput, item.ExpectedResponse);
+            Validate(item.Id, item.ExpectedOutput, item.ExpectedResponse, item.Input.Messages);
         }
 
         if (ids.Except(Cases.Select(c => c.Id)).FirstOrDefault() is { } unknown)

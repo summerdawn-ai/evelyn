@@ -58,9 +58,11 @@ internal static class PrepareCommandHandler
             await using var caseScope = services.CreateAsyncScope();
             try
             {
-                string? prompt = await new PromptBuilder(caseScope.ServiceProvider).BuildAsync(scenario, item.Input, token);
-                prepared.Cases.Add(item.Id, new(item.Input, item.ExpectedOutput, item.ExpectedResponse, prompt is null ? null : [new("user", prompt)], item.ExpectedBehavior));
-                if (prompt is null)
+                var prompts = await new PromptBuilder(caseScope.ServiceProvider).BuildAsync(scenario, item.Input, token);
+                // Keep the transcript in one place so a variant can replace it without leaving a second copy in the input.
+                var input = item.Input.Messages is { } history ? item.Input with { Question = history[^1].Content, Messages = null } : item.Input;
+                prepared.Cases.Add(item.Id, new(input, item.ExpectedOutput, item.ExpectedResponse, prompts, item.ExpectedBehavior));
+                if (prompts is null)
                 {
                     Console.WriteLine($"{item.Id}: skipped by eligibility checks");
                 }

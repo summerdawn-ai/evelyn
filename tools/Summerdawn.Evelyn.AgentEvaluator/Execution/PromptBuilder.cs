@@ -16,15 +16,25 @@ internal sealed class PromptBuilder(IServiceProvider services)
     private readonly EvelynGraphDbContext db = services.GetRequiredService<EvelynGraphDbContext>();
     private readonly ContactPromptBuilder contacts = services.GetRequiredService<ContactPromptBuilder>();
 
-    public async Task<string?> BuildAsync(Scenario scenario, Scenario.Input input, CancellationToken token)
+    public async Task<PreparedRun.Message[]?> BuildAsync(Scenario scenario, Scenario.Input input, CancellationToken token)
     {
+        if (input.Messages is { } messages)
+        {
+            if (scenario.Agent is not (AgentKeys.Assistant or AgentKeys.Federation) ||
+                input is not { Question: null, InteractionId: null, ContactId: null, IdentityId: null })
+            {
+                throw new InvalidDataException("Only assistant and federation cases can use messages instead of a question or record ID.");
+            }
+            return messages;
+        }
+
         if (new[] { input.Question, input.InteractionId, input.ContactId, input.IdentityId }.Count(s => !string.IsNullOrWhiteSpace(s)) != 1)
         {
             throw new InvalidDataException("Each case needs exactly one question or record ID.");
         }
 
         // Several agents accept the same record ID. The scenario selects the worker whose prompt we need.
-        return scenario.Agent switch
+        string? prompt = scenario.Agent switch
         {
             AgentKeys.Assistant or AgentKeys.Federation when input.Question is { } question =>
                 string.IsNullOrWhiteSpace(scenario.Context) ? question : $"{scenario.Context}\n\n{question}",
@@ -36,6 +46,7 @@ internal sealed class PromptBuilder(IServiceProvider services)
                 await InteractionAsync(scenario.Agent, id, token),
             _ => throw new InvalidDataException($"Invalid input for agent '{scenario.Agent}'.")
         };
+        return prompt is null ? null : [new("user", prompt)];
     }
 
     private async Task<string?> InteractionAsync(string agent, string id, CancellationToken token)

@@ -113,12 +113,7 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
         }
         foreach (var (id, item) in run.Cases)
         {
-            Scenario.Validate(id, item.ExpectedOutput, item.ExpectedResponse);
-            if (item.Messages is { } messages && (messages.LastOrDefault()?.Role != "user" ||
-                messages.Any(m => m.Role is not ("system" or "user" or "assistant") || string.IsNullOrWhiteSpace(m.Content))))
-            {
-                throw new InvalidDataException($"Case '{id}' needs valid chat messages ending with a user message.");
-            }
+            Scenario.Validate(id, item.ExpectedOutput, item.ExpectedResponse, item.Messages);
         }
         if (Path.IsPathRooted(run.Database) || run.Preparation.Scenario is { } scenario && Path.IsPathRooted(scenario))
         {

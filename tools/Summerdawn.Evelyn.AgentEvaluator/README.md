@@ -212,16 +212,40 @@ The scenario tells the evaluator which agent to test, where to find the database
 
 `run` checks the company in `expectedOutput` exactly. `grade` accepts paraphrases of `expectedResponse` and uses `expectedBehavior` as guidance. You can use either kind of expectation or both on different fields. The agent sees none of them.
 
-The database folder is relative to the scenario file. Each case needs a unique ID and one input that matches the agent.
+The database folder is relative to the scenario file. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`.
+
+Each case needs a unique ID and one input that matches the agent. A case can also list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
 
 | Agent | Required field in `input` |
 | --- | --- |
-| Assistant or federation | `question` |
+| Assistant or federation | `question` or `messages` |
 | Privacy and importance filters, conversation and event enrichment | `interactionId` |
 | Contact deduplication | `identityId` |
 | Contact attribution, enrichment and rollup | `contactId` |
 
-Optional `context` precedes each question. Federation requires a fictional `grant`. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`. A case can list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
+#### Interactive Agents
+
+For assistant and federation cases, choose one of two ways to ask a question. Federation scenarios also require a fictional `grant`.
+
+- **Single question** — Use `input.question` for a standalone request. If the scenario defines `context`, `prepare` puts it before each question in the same user message. This is useful for a shared reference date or a description of the fictional owner.
+- **Follow-up** — Use `input.messages` to supply a fixed conversation. `prepare` preserves the roles and message order and skips the scenario's `context`. The evaluator generates and grades only the reply to the final user message.
+
+Each message needs a `system`, `user` or `assistant` role and nonblank content. The last message must come from the user. In this example from the Network database, the earlier reply tells the agent who “he” refers to.
+
+```json
+{
+  "id": "nathan-follow-up",
+  "input": {
+    "messages": [
+      { "role": "user", "content": "Who were we discussing?" },
+      { "role": "assistant", "content": "Nathan Reed." },
+      { "role": "user", "content": "Where does he work?" }
+    ],
+    "profiles": ["nathan-reed-fixture"]
+  },
+  "expectedResponse": "The profile lists Nathan Reed as a Research Fellow at Open Commons."
+}
+```
 
 ### Inputs
 
