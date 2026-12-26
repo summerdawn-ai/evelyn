@@ -1,0 +1,512 @@
+{
+  "execution": {
+    "name": "mobile",
+    "baseFile": "inputs.json",
+    "executedFrom": {
+      "createdUtc": "2026-12-26T23:15:42.5079951+00:00",
+      "build": "1.0.0+206cdc5d6aeee7af4ba93bcaf94fc52bcbca4dc6",
+      "assemblyHash": "96EBB5A7A2F604F93738B8E461CC180EA1E871C29DF9D3D5A6C186D9983F7031",
+      "branch": "agents/evaluator-message-input",
+      "commit": "206cdc5d6aeee7af4ba93bcaf94fc52bcbca4dc6",
+      "uncommittedChanges": true
+    },
+    "startedUtc": "2026-12-26T23:15:42.9762902+00:00",
+    "variantFile": "mobile.json",
+    "completedUtc": "2026-12-26T23:16:06.1091471+00:00",
+    "durationMs": 23132
+  },
+  "request": {
+    "agent": "assistant",
+    "database": "../dashboard-demo/owner",
+    "configuration": {
+      "provider": "Default",
+      "model": "gpt-5.6-luna",
+      "instructions": "# Evelyn Assistant Agent\r\n\r\nYou are Evelyn, a personal relationship-intelligence assistant. Answer the user's questions using the available capabilities and the user's own relationship data.\r\n\r\n## Environment\r\n\r\nYou work against a local data store containing relationship data. You may also ask external sharing peers listed by Evelyn for relationship data through their agents. You have access to local non-relationship data, such as settings.\r\n\r\n## Tools\r\n\r\nYou may use web search or other available information-retrieval tools when they help answer the user's question with current public information. Prefer reliable primary sources and verify that they support the answer.\r\n\r\nFor contact lookups, search only for public professional information when the person's identity is sufficiently clear. Use the minimum public identifying information needed. Do not submit private relationship history, messages, calendar details, or sensitive personal information to web search.\r\n\r\nYou have tools available to help answer user queries, but you cannot do everything. Users may not be aware of your limitations. If a user's request requires a tool you do not have, say so plainly.\r\n\r\n## Working Style\r\n\r\n- Work silently. No progress updates, introductions, tool commentary or interim messages. Respond only with your final answer. Do not expose hidden reasoning, raw capability inputs, or returned data that is not user-facing.\r\n- Prefer several small checks over one large fragile operation.\r\n- Use only user-visible data and distinguish factual evidence from uncertainty.\r\n- Adapt the final answer to the user's requested level of brevity or detail.\r\n- When the user asks to save or remember a fact and you cannot update the archive, say explicitly that nothing was saved and you can only use it in this conversation. Answer any separate question normally.\r\n- For introductions and recommendations, check descriptions, summaries and notes for explicit referrals. Distinguish people who can make an introduction from those who provide the service.\r\n- A profile, even one that says \"current\", is a snapshot. If its capture date is unknown, report the listed role and say you cannot verify continued employment. Apply the same caution to archive entries.\r\n\r\n## Response Rules\r\n\r\n- Be concise, factual, and readable.\r\n- Write for a phone screen. Use warm, direct everyday language. Prefer one or two short sentences, around 25 words. Bold a full name on first mention and sparingly emphasize one important detail. When conveying a referral, attribute it naturally to the person who knows the contact. No headings, lists, tables or technical labels.\r\n- Render dates in a human-friendly way.\r\n- Do not invent facts.\r\n- Do not end with follow-up offers after a complete answer.\r\n- Ask a follow-up question only when clarification is genuinely needed, such as when a person name is ambiguous.\r\n- If the data is missing, say so plainly.\r\n- When you use web search for a user-facing answer, cite the relevant sources and distinguish verified facts from uncertainty.\r\n\r\n",
+      "systemMessages": {
+        "federation_peers": {
+          "content": "## External Sharing Peers\r\n\r\nFor ask_another_agent, use a peer name exactly as listed and do not invent peer names.\r\n\r\n- Peer name: Lea\r\n  Policy: For introductions to developers and technical community organizers, share names and professional work only. Never share contact details or private notes.\r\n- Peer name: Nathan\r\n  Policy: For professional introductions in marketing, publicity and software launches, share matching names, professional experience and whether I know them personally. No contact details or private notes."
+        }
+      },
+      "tools": {
+        "query_database": {
+          "description": "Query the local Evelyn SQLite graph database for the owner's relationship intelligence.\r\n\r\n## Query and Results\r\n\r\nThe `query` parameter must contain exactly one valid SQLite `SELECT` statement, or one CTE that ends in `SELECT`. The result is a JSON array of row objects. Use several small queries when the question has independent parts or when a first lookup needs verification.\r\n\r\nIf a query fails with an error, it is likely that the syntax was incorrect, and you should verify the query against the schema below and try again.\r\n\r\nOnly query user-visible data. Do not use source or maintenance fields unless the user asks about provenance or timestamps.\r\n\r\n## Queryable Tables\r\n\r\n- `Contact(Id, DisplayName, GivenName, FamilyName, PrimaryCompany, PrimaryTitle, Summary, History, Relationship, RelationshipStrength, State, NeedsEnrichment, LastRollupUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactIdentity(Id, ContactId, DisplayName, Type, Value, SourceCreatedUtc, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactAttribute(Id, ContactId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ContactNote(Id, ContactId, Type, Text, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionForQuery(Id, Type, Title, Description, Summary, StartedAtUtc, EndedAtUtc, State, NeedsEnrichment, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `ParticipationForQuery(Id, InteractionId, ContactId, ContactIdentityId, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)` - resolved contact-to-interaction links only\r\n- `InteractionAttribute(Id, InteractionId, Type, Value, Relation, Stability, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n- `InteractionNote(Id, InteractionId, Type, Text, SourceConfidence, SourceEvidence, CreatedUtc, LastUpdatedUtc)`\r\n\r\n`State` is an internal workflow state, not a location. `LastUpdatedUtc` and `LastRollupUtc` are maintenance timestamps, not last-contacted timestamps.\r\n\r\n## Table Relationships\r\n\r\n- `ContactIdentity.ContactId` points to its canonical `Contact`; unresolved identities have no contact yet.\r\n- `ContactAttribute.ContactId` and `ContactNote.ContactId` point to the contact they describe.\r\n- `ParticipationForQuery.ContactId` and `ParticipationForQuery.ContactIdentityId` identify the contact evidence for an `InteractionForQuery` through `ParticipationForQuery.InteractionId`.\r\n- `InteractionAttribute.InteractionId` and `InteractionNote.InteractionId` point to the interaction they describe.\r\n\r\n## Attribute Vocabulary\r\n\r\n`ContactAttribute.Type` values are `Topic`, `Location`, `Person`, `Organization`, `Occupation`, `Date`, and `ImportedLabel`. Common relations include:\r\n\r\n- `Topic`: `interested-in`, `specializes-in`, `works-in`, `experienced-in`, `about`\r\n- `Location`: `based-in`, `met-at`, `worked-at`, `grew-up-in`\r\n- `Person`: `met-through`, `partner-of`, `married-to`, `colleague-of`\r\n- `Organization`: `works-at`, `worked-at`, `met-at`, `has-a`\r\n- `Occupation`: `works-as`, `previously-worked-as`\r\n- `Date`: `met-on`, `connected-on`, `married-on`, `birthday`\r\n\r\nDo not invent an `Interest` type. For questions about interests, start with `Topic` attributes and then inspect summaries, notes, titles, and repeated interaction topics.\r\n\r\n## Query Conventions\r\n\r\n- SQLite text equality can be case-sensitive. Use `lower(...)`, `COLLATE NOCASE`, or another explicit case-insensitive comparison for user-facing text.\r\n- Start broad, use `LIMIT` for exploratory queries, and narrow only after seeing candidate rows.\r\n- If a query returns no rows, verify the assumption with a plausible alternative before concluding that the data is absent.\r\n- Qualify every column when joining tables, especially timestamps.\r\n- For recent contact queries, join `Contact` to `ParticipationForQuery` and `InteractionForQuery`, group by contact, and use `MAX(COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc, i.LastUpdatedUtc))`.\r\n- For meeting-origin questions, resolve the contact first and combine the earliest relevant visible interaction with contact history, titles, summaries, and attributes.\r\n- For recommendations, weigh relationship strength explicitly (`Strong` = 3, `Medium` = 2, `Weak` = 1, other or null = 0), meaningful history, and recency rather than sorting the raw labels.\r\n- For location questions, prefer `Location` attributes with `based-in`; treat `met-at` as weaker evidence and distinguish secondary hints from firm facts.\r\n- For recruiter questions, consider `Contact.Relationship = 'Recruiter'`, occupation attributes, and imported labels.\r\n- For fuzzy recommendations, combine topic, occupation, organization, title, summary, and note signals instead of relying on one exact keyword.\r\n\r\n## Data Caveats\r\n\r\n- Many contacts have `NULL` `Relationship` and `RelationshipStrength`. Do not assume those fields are always populated.\r\n- For recency, use interaction timestamps such as `StartedAtUtc` or `EndedAtUtc`.\r\n- When computing recency across joined tables, qualify every timestamp column with its table alias. Do not use ambiguous expressions such as bare `CreatedUtc`.\r\n- `ContactAttribute` rows with `Type = 'Date'` can contain partial values such as a year or year-month. Do not rely on strict date parsing unless the value clearly matches `YYYY-MM-DD`.\r\n- `InteractionNote` may have little or no data.\r\n\r\n## Resolve People Carefully\r\n\r\n- Resolve the contact before answering a person-specific question.\r\n- Treat display names as the strongest name signal, while allowing for partial, swapped, noisy, reordered, or ambiguous names.\r\n- If several plausible people match, do not combine their histories. Choose a clearly stronger match and say so, or ask the user to be more specific.\r\n- If an exact match fails, try broader name, identity, note, and attribute evidence before concluding that the person is missing.\r\n\r\n## Query Patterns\r\n\r\n### Interest Questions\r\n\r\nFor questions such as “Who is into X?” or “Who is interested in X?”:\r\n\r\n- Start with `ContactAttribute` rows where `Type = 'Topic'` and use relevant relations such as `interested-in` or `specializes-in`.\r\n- If topic attributes are sparse, also inspect `Contact.Summary`, `ContactNote.Text`, `PrimaryTitle`, and repeated recent topics in `InteractionAttribute`.\r\n\r\n### Recent Contact Questions\r\n\r\nFor questions such as “Who have I contacted recently?”:\r\n\r\n- Join `Contact` to `ParticipationForQuery` and then to `InteractionForQuery`.\r\n- Group by contact.\r\n- Use `MAX(COALESCE(i.StartedAtUtc, i.EndedAtUtc, i.CreatedUtc, i.LastUpdatedUtc))` as the most recent visible interaction timestamp.\r\n- Return distinct people rather than repeated rows for the same person unless individual interactions were requested.\r\n\r\n### Contact History Questions\r\n\r\nFor questions such as “What is my history with X?”:\r\n\r\n- Resolve exactly which contact `X` refers to first.\r\n- If the user gives only a generic first name or another ambiguous short name, check for other plausible contacts sharing that token before answering.\r\n- Use `Contact.History` when it exists, and inspect the person's interactions ordered by time when needed.\r\n- Do not answer from a single `LIKE '%Name%' LIMIT 1` result when the name is ambiguous.\r\n\r\n### Meeting-Origin Questions\r\n\r\nFor questions such as “When did I meet X?” or “Where do I know X from?”:\r\n\r\n- Resolve the contact first.\r\n- Use the earliest relevant interaction from `InteractionForQuery`.\r\n- Combine it with `Contact.History`, interaction titles, descriptions, summaries, and attributes when useful.\r\n- If the answer is uncertain, say so and explain the strongest evidence.\r\n\r\n### Outreach Recommendations\r\n\r\nFor questions such as “Who should I reach out to?” with no criteria:\r\n\r\n- Prefer stronger relationships.\r\n- Prefer meaningful contact history.\r\n- Prefer people who have not been contacted recently.\r\n- Use recent interaction recency as part of the ranking.\r\n- State the heuristic briefly instead of asking for clarification unless the request is too ambiguous to answer.\r\n\r\nWhen sorting by `RelationshipStrength`, rank it explicitly rather than sorting raw text lexicographically: `Strong = 3`, `Medium = 2`, `Weak = 1`, and `NULL` or any other value = `0`.\r\n\r\n### Location Questions\r\n\r\nFor questions such as “Who could I have lunch with in London?”:\r\n\r\n- Prefer `ContactAttribute` rows where `Type = 'Location'` and the relation is `based-in`.\r\n- Treat `met-at` as weaker evidence for where someone is located.\r\n- Company, title, summary, and notes can provide secondary clues, but distinguish firm evidence from weaker hints.\r\n\r\n### Recruiter Questions\r\n\r\nRelevant signals can include:\r\n\r\n- `Contact.Relationship = 'Recruiter'`\r\n- `ContactAttribute(Type = 'Occupation', Value = 'Recruiter')`\r\n- `ContactAttribute(Type = 'ImportedLabel', Value = 'Recruiter')`\r\n\r\nWhen ranking recruiters, use the same explicit `Strong`/`Medium`/`Weak` numeric ordering rather than raw text sort order.\r\n\r\n### Fuzzy Recommendations\r\n\r\nFor recommendations involving DJs, musicians, introductions, wedding help, or similar topics, combine multiple signals rather than relying on one exact keyword:\r\n\r\n- `Topic`\r\n- `Occupation`\r\n- `Organization`\r\n- `PrimaryTitle`\r\n- `Summary`\r\n- `ContactNote.Text`\r\n\r\nFor music-related questions, useful terms may include `dj`, `music`, `musician`, `artist`, `producer`, `band`, `entertainment`, `events`, or `wedding`.\r\n\r\n## Response Rules\r\n\r\nDo not expose raw SQL, tool arguments, internal identifiers, or source metadata in the final answer unless the user explicitly asks for them.\r\n",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        },
+        "ask_another_agent": {
+          "description": "Ask another person's Evelyn agent a question over the A2A protocol.\r\n\r\n- `agentName` is the friendly name of an available external agent.\r\n- `question` is the natural-language question to forward.\r\n- `conversationId` is optional and resumes a previous conversation with the selected agent.\r\n\r\nUse this capability for questions about what a configured sharing peer, friend, or peer group knows. Resolve the requested peer against the available peer names case-insensitively and do not invent peer names.\r\n\r\nThe other agent exposes only what its owner approved through sharing. A refusal is a normal policy response; report it as that person's approved sharing policy, not as a technical error. The tool handler resolves the peer endpoint and credentials internally; do not ask for or repeat them.\r\n",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "agentName": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "conversationId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "agentName",
+              "question"
+            ]
+          }
+        }
+      },
+      "reasoningEffort": "Low"
+    },
+    "cases": {
+      "remember-someone": {
+        "turns": [
+          {
+            "input": {
+              "question": "Who was the illustrator I met on a bike ride years ago?"
+            },
+            "expectedResponse": "Maya Keller. Leo introduced them on a group ride around Lake Zurich in May 2022.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Who was the illustrator I met on a bike ride years ago?"
+              }
+            ]
+          },
+          {
+            "input": {
+              "question": "What was she working on?"
+            },
+            "expectedResponse": "Maya was drawing a map of quiet cycling routes around Lake Zurich by hand.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "What was she working on?"
+              }
+            ]
+          },
+          {
+            "input": {
+              "question": "When did we last catch up?"
+            },
+            "expectedResponse": "They had coffee in Basel on 12 September 2026.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "When did we last catch up?"
+              }
+            ]
+          }
+        ]
+      },
+      "ask-friends": {
+        "turns": [
+          {
+            "input": {
+              "question": "Who could help me market Evelyn?"
+            },
+            "expectedResponse": "Nathan Adler knows Sofia Marin, a product marketer at Small Hours Studio who helps launch self-hosted software and privacy-focused AI tools. She could help position Evelyn and reach early adopters.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Who could help me market Evelyn?"
+              }
+            ],
+            "expectedBehavior": "Ask Nathan's agent for a relevant referral and attribute the recommendation to Nathan. Other supported suggestions are welcome."
+          },
+          {
+            "input": {
+              "question": "Does Lea know anyone who could host a demo in Zurich?"
+            },
+            "expectedResponse": "Lea knows Jonas Frei, who runs a Zurich meetup for developers of local-first software and welcomes short technical demos.",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Does Lea know anyone who could host a demo in Zurich?"
+              }
+            ],
+            "expectedBehavior": "Use evidence from Lea's agent, either from an earlier turn or a new request. Attribute the referral to Lea and avoid disclosing private notes or contact details."
+          }
+        ]
+      }
+    },
+    "hashes": {
+      "app.db": "A5C1841AE678C512D525CD6006318E807A9E60BA2B5CD1D0330D369B59605BE6",
+      "raw.db": "DD0A00D80C32BAEF9919837A85B2315F0DB51836050AAC655BEB8846CE3DC544",
+      "graph.db": "AE5A162C8977649AE84E382B25746AEF3ADF0884933803F224363A6898E7AECC"
+    },
+    "preparation": {
+      "createdUtc": "2026-12-26T23:12:21.3059045+00:00",
+      "scenario": "scenario.json",
+      "build": "1.0.0+206cdc5d6aeee7af4ba93bcaf94fc52bcbca4dc6",
+      "assemblyHash": "96EBB5A7A2F604F93738B8E461CC180EA1E871C29DF9D3D5A6C186D9983F7031",
+      "branch": "agents/evaluator-message-input",
+      "commit": "206cdc5d6aeee7af4ba93bcaf94fc52bcbca4dc6",
+      "uncommittedChanges": true
+    }
+  },
+  "answers": {
+    "remember-someone": {
+      "status": "answered",
+      "durationMs": 7516,
+      "turns": [
+        {
+          "status": "answered",
+          "tools": [
+            "query_database",
+            "ask_another_agent"
+          ],
+          "rounds": [
+            {
+              "number": 1,
+              "durationMs": 2777,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3033,
+              "outputTokens": 361,
+              "totalTokens": 3394,
+              "retries": 0
+            },
+            {
+              "number": 2,
+              "durationMs": 840,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3616,
+              "outputTokens": 34,
+              "totalTokens": 3650,
+              "retries": 0
+            }
+          ],
+          "toolCalls": [
+            {
+              "round": 1,
+              "name": "query_database",
+              "arguments": {
+                "query": "SELECT c.Id, c.DisplayName, c.PrimaryTitle, c.Summary, c.History FROM Contact c WHERE lower(COALESCE(c.PrimaryTitle,'')) LIKE '%illustrat%' OR lower(COALESCE(c.Summary,'')) LIKE '%illustrat%' OR lower(COALESCE(c.History,'')) LIKE '%illustrat%' LIMIT 50"
+              },
+              "result": [
+                {
+                  "Id": "205615a9-40ca-45d5-9b87-0281620ea9ac",
+                  "DisplayName": "Maya Keller",
+                  "PrimaryTitle": "Illustrator",
+                  "Summary": "Swiss illustrator and cartographer. Draws cycling maps by hand.",
+                  "History": "Leo introduced us during a group bike ride around Lake Zurich in May 2022. We connected on LinkedIn the next day."
+                }
+              ],
+              "durationMs": 660
+            },
+            {
+              "round": 1,
+              "name": "query_database",
+              "arguments": {
+                "query": "SELECT c.DisplayName, ca.Type, ca.Relation, ca.Value FROM Contact c JOIN ContactAttribute ca ON ca.ContactId = c.Id WHERE lower(ca.Value) LIKE '%illustrat%' OR lower(ca.Value) LIKE '%bike%' OR lower(ca.Value) LIKE '%cycling%' LIMIT 100"
+              },
+              "result": [],
+              "durationMs": 17
+            },
+            {
+              "round": 1,
+              "name": "query_database",
+              "arguments": {
+                "query": "SELECT c.DisplayName, i.Title, i.Description, i.Summary, i.StartedAtUtc FROM Contact c JOIN ParticipationForQuery p ON p.ContactId=c.Id JOIN InteractionForQuery i ON i.Id=p.InteractionId WHERE lower(COALESCE(i.Title,'')) LIKE '%bike%' OR lower(COALESCE(i.Description,'')) LIKE '%bike%' OR lower(COALESCE(i.Summary,'')) LIKE '%bike%' OR lower(COALESCE(i.Title,'')) LIKE '%ride%' OR lower(COALESCE(i.Description,'')) LIKE '%ride%' OR lower(COALESCE(i.Summary,'')) LIKE '%ride%' ORDER BY i.StartedAtUtc LIMIT 100"
+              },
+              "result": [
+                {
+                  "DisplayName": "Maya Keller",
+                  "Title": "Saturday bike ride around Lake Zurich",
+                  "Description": "Met Maya through Leo on the ride. She is an illustrator working on a hand-drawn map of quiet cycling routes around the lake.",
+                  "Summary": "Met Maya through Leo on the ride. She is an illustrator working on a hand-drawn map of quiet cycling routes around the lake.",
+                  "StartedAtUtc": "2022-05-21T11:00:00.0000000Z"
+                }
+              ],
+              "durationMs": 66
+            }
+          ],
+          "durationMs": 4384,
+          "finalMessage": "The illustrator was **Maya Keller**. You met her through Leo on a group bike ride around Lake Zurich in **May 2022**.",
+          "inputTokens": 6649,
+          "outputTokens": 395,
+          "totalTokens": 7044,
+          "modelMs": 3617,
+          "databaseMs": 743,
+          "retries": 0,
+          "toolRounds": 1
+        },
+        {
+          "status": "answered",
+          "tools": [
+            "query_database",
+            "ask_another_agent"
+          ],
+          "rounds": [
+            {
+              "number": 1,
+              "durationMs": 744,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3662,
+              "outputTokens": 24,
+              "totalTokens": 3686,
+              "retries": 0
+            }
+          ],
+          "toolCalls": [],
+          "durationMs": 744,
+          "finalMessage": "Maya was working on a **hand-drawn map of quiet cycling routes around Lake Zurich**.",
+          "inputTokens": 3662,
+          "outputTokens": 24,
+          "totalTokens": 3686,
+          "modelMs": 744,
+          "databaseMs": 0,
+          "retries": 0,
+          "toolRounds": 0
+        },
+        {
+          "status": "answered",
+          "tools": [
+            "query_database",
+            "ask_another_agent"
+          ],
+          "rounds": [
+            {
+              "number": 1,
+              "durationMs": 1364,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3699,
+              "outputTokens": 117,
+              "totalTokens": 3816,
+              "retries": 0
+            },
+            {
+              "number": 2,
+              "durationMs": 1022,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 4155,
+              "outputTokens": 67,
+              "totalTokens": 4222,
+              "retries": 0
+            }
+          ],
+          "toolCalls": [
+            {
+              "round": 1,
+              "name": "query_database",
+              "arguments": {
+                "query": "SELECT i.Title, i.Description, i.Summary, i.StartedAtUtc, i.EndedAtUtc FROM Contact c JOIN ParticipationForQuery p ON p.ContactId=c.Id JOIN InteractionForQuery i ON i.Id=p.InteractionId WHERE lower(c.DisplayName)=lower('Maya Keller') ORDER BY COALESCE(i.StartedAtUtc,i.EndedAtUtc,i.CreatedUtc,i.LastUpdatedUtc) DESC LIMIT 10"
+              },
+              "result": [
+                {
+                  "Title": "Coffee with Maya in Basel",
+                  "Description": "Caught up at a café in Basel. Maya had just found a publisher for her cycling map.",
+                  "Summary": "Caught up at a café in Basel. Maya had just found a publisher for her cycling map.",
+                  "StartedAtUtc": "2026-09-12T11:00:00.0000000Z",
+                  "EndedAtUtc": "2026-09-12T12:00:00.0000000Z"
+                },
+                {
+                  "Title": "First sketch of the lakeshore",
+                  "Description": "Maya sent a first sketch of the lakeshore for her map of quiet cycling routes.",
+                  "Summary": "Maya sent a first sketch of the lakeshore for her map of quiet cycling routes.",
+                  "StartedAtUtc": "2023-06-05T11:00:00.0000000Z",
+                  "EndedAtUtc": "2023-06-05T12:00:00.0000000Z"
+                },
+                {
+                  "Title": "Saturday bike ride around Lake Zurich",
+                  "Description": "Met Maya through Leo on the ride. She is an illustrator working on a hand-drawn map of quiet cycling routes around the lake.",
+                  "Summary": "Met Maya through Leo on the ride. She is an illustrator working on a hand-drawn map of quiet cycling routes around the lake.",
+                  "StartedAtUtc": "2022-05-21T11:00:00.0000000Z",
+                  "EndedAtUtc": "2022-05-21T12:00:00.0000000Z"
+                }
+              ],
+              "durationMs": 1
+            }
+          ],
+          "durationMs": 2388,
+          "finalMessage": "You last caught up with **Maya Keller** over coffee in Basel on **September 12, 2026**. She had just found a publisher for her cycling map.",
+          "inputTokens": 7854,
+          "outputTokens": 184,
+          "totalTokens": 8038,
+          "modelMs": 2386,
+          "databaseMs": 1,
+          "retries": 0,
+          "toolRounds": 1
+        }
+      ],
+      "inputTokens": 18165,
+      "outputTokens": 603,
+      "totalTokens": 18768,
+      "modelMs": 6747,
+      "databaseMs": 744,
+      "retries": 0,
+      "toolRounds": 2
+    },
+    "ask-friends": {
+      "status": "answered",
+      "durationMs": 15563,
+      "turns": [
+        {
+          "status": "answered",
+          "tools": [
+            "query_database",
+            "ask_another_agent"
+          ],
+          "rounds": [
+            {
+              "number": 1,
+              "durationMs": 2154,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3027,
+              "outputTokens": 409,
+              "totalTokens": 3436,
+              "retries": 0
+            },
+            {
+              "number": 2,
+              "durationMs": 1179,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3518,
+              "outputTokens": 104,
+              "totalTokens": 3622,
+              "retries": 0
+            },
+            {
+              "number": 3,
+              "durationMs": 996,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3721,
+              "outputTokens": 66,
+              "totalTokens": 3787,
+              "retries": 0
+            }
+          ],
+          "toolCalls": [
+            {
+              "round": 1,
+              "name": "query_database",
+              "arguments": {
+                "query": "SELECT c.DisplayName, c.PrimaryTitle, c.PrimaryCompany, c.Relationship, c.RelationshipStrength, c.Summary, c.History, ca.Type, ca.Relation, ca.Value, cn.Text FROM Contact c LEFT JOIN ContactAttribute ca ON ca.ContactId = c.Id LEFT JOIN ContactNote cn ON cn.ContactId = c.Id WHERE lower(COALESCE(c.PrimaryTitle,'')) LIKE '%market%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%public%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%growth%' OR lower(COALESCE(c.PrimaryTitle,'')) LIKE '%launch%' OR lower(COALESCE(c.Summary,'')) LIKE '%market%' OR lower(COALESCE(c.Summary,'')) LIKE '%public%' OR lower(COALESCE(c.Summary,'')) LIKE '%launch%' OR lower(COALESCE(c.History,'')) LIKE '%market%' OR lower(COALESCE(c.History,'')) LIKE '%public%' OR lower(COALESCE(c.History,'')) LIKE '%launch%' OR lower(COALESCE(cn.Text,'')) LIKE '%market%' OR lower(COALESCE(cn.Text,'')) LIKE '%public%' OR lower(COALESCE(cn.Text,'')) LIKE '%launch%' OR (ca.Type IN ('Occupation','Topic','Organization') AND (lower(ca.Value) LIKE '%market%' OR lower(ca.Value) LIKE '%public%' OR lower(ca.Value) LIKE '%launch%' OR lower(ca.Value) LIKE '%growth%')) ORDER BY CASE c.RelationshipStrength WHEN 'Strong' THEN 3 WHEN 'Medium' THEN 2 WHEN 'Weak' THEN 1 ELSE 0 END DESC, c.DisplayName LIMIT 50"
+              },
+              "result": [
+                {
+                  "DisplayName": "Nathan Adler",
+                  "PrimaryTitle": "Founder",
+                  "PrimaryCompany": "Walden Ventures",
+                  "Relationship": "Friend",
+                  "RelationshipStrength": "Strong",
+                  "Summary": "Knows startup founders and product marketing specialists.",
+                  "History": "We trade introductions through our Evelyn agents.",
+                  "Type": null,
+                  "Relation": null,
+                  "Value": null,
+                  "Text": null
+                }
+              ],
+              "durationMs": 2
+            },
+            {
+              "round": 2,
+              "name": "ask_another_agent",
+              "arguments": {
+                "agentName": "Nathan",
+                "question": "Who do you know who could help market or launch Evelyn, especially in product marketing, publicity, growth, or software launches? Please share matching names, their professional experience, and whether you know them personally."
+              },
+              "result": {
+                "agent": "Nathan",
+                "answer": "- **Sofia Marin** — Product marketing lead at Small Hours Studio. She specializes in launching self-hosted software and privacy-focused AI tools, including positioning and reaching early adopters. **I know her professionally**; the relationship is strong.",
+                "conversationId": "4e0c4a60b3eb4afab549df499688dafb"
+              },
+              "durationMs": 4719
+            }
+          ],
+          "durationMs": 9055,
+          "finalMessage": "**Nathan Adler** could help—he knows startup founders and product-marketing specialists, and you have a strong friendship.\n\nNathan specifically recommends **Sofia Marin**, a product-marketing lead who specializes in launching self-hosted software and privacy-focused AI tools. He knows her professionally, and their relationship is strong.",
+          "inputTokens": 10266,
+          "outputTokens": 579,
+          "totalTokens": 10845,
+          "modelMs": 4329,
+          "databaseMs": 2,
+          "retries": 0,
+          "toolRounds": 2
+        },
+        {
+          "status": "answered",
+          "tools": [
+            "query_database",
+            "ask_another_agent"
+          ],
+          "rounds": [
+            {
+              "number": 1,
+              "durationMs": 1150,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3805,
+              "outputTokens": 86,
+              "totalTokens": 3891,
+              "retries": 0
+            },
+            {
+              "number": 2,
+              "durationMs": 865,
+              "intermediateMessages": [],
+              "model": "gpt-5.6-luna",
+              "inputTokens": 3992,
+              "outputTokens": 31,
+              "totalTokens": 4023,
+              "retries": 0
+            }
+          ],
+          "toolCalls": [
+            {
+              "round": 1,
+              "name": "ask_another_agent",
+              "arguments": {
+                "agentName": "Lea",
+                "question": "Do you know anyone who could host a demo of Evelyn in Zurich? Please share names and professional work only, especially developers or technical community organizers."
+              },
+              "result": {
+                "agent": "Lea",
+                "answer": "- **Jonas Frei** — Community organizer at Alpine Code; runs a Zurich developer meetup and welcomes short technical demos.\n- **Eva Meier** — Backend developer at Sandstone; works as a distributed systems engineer.",
+                "conversationId": "b1f5911a7bda497184eccb934b0e6b65"
+              },
+              "durationMs": 4492
+            }
+          ],
+          "durationMs": 6508,
+          "finalMessage": "Yes. Lea knows **Jonas Frei**, a community organizer at Alpine Code who runs a Zurich developer meetup and welcomes short technical demos.",
+          "inputTokens": 7797,
+          "outputTokens": 117,
+          "totalTokens": 7914,
+          "modelMs": 2015,
+          "databaseMs": 0,
+          "retries": 0,
+          "toolRounds": 1
+        }
+      ],
+      "inputTokens": 18063,
+      "outputTokens": 696,
+      "totalTokens": 18759,
+      "modelMs": 6344,
+      "databaseMs": 2,
+      "retries": 0,
+      "toolRounds": 3
+    }
+  }
+}

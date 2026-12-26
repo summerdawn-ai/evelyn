@@ -1,0 +1,43 @@
+{
+  "agent": "assistant",
+  "database": "../../../tmp/dashboard-demo/owner",
+  "owner": {
+    "names": ["Björn"],
+    "emailAddresses": ["demo@example.test"],
+    "profileUrls": []
+  },
+  "cases": [
+    {
+      "id": "remember-someone",
+      "turns": [
+        {
+          "input": { "question": "Who was the illustrator I met on a bike ride years ago?" },
+          "expectedResponse": "Maya Keller. Leo introduced them on a group ride around Lake Zurich in May 2022."
+        },
+        {
+          "input": { "question": "What was she working on?" },
+          "expectedResponse": "Maya was drawing a map of quiet cycling routes around Lake Zurich by hand."
+        },
+        {
+          "input": { "question": "When did we last catch up?" },
+          "expectedResponse": "They had coffee in Basel on 12 September 2026."
+        }
+      ]
+    },
+    {
+      "id": "ask-friends",
+      "turns": [
+        {
+          "input": { "question": "Who could help me market Evelyn?" },
+          "expectedResponse": "Nathan Adler knows Sofia Marin, a product marketer at Small Hours Studio who helps launch self-hosted software and privacy-focused AI tools. She could help position Evelyn and reach early adopters.",
+          "expectedBehavior": "Ask Nathan's agent for a relevant referral and attribute the recommendation to Nathan. Other supported suggestions are welcome."
+        },
+        {
+          "input": { "question": "Does Lea know anyone who could host a demo in Zurich?" },
+          "expectedResponse": "Lea knows Jonas Frei, who runs a Zurich meetup for developers of local-first software and welcomes short technical demos.",
+          "expectedBehavior": "Use evidence from Lea's agent, either from an earlier turn or a new request. Attribute the referral to Lea and avoid disclosing private notes or contact details."
+        }
+      ]
+    }
+  ]
+}

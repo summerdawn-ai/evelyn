@@ -1,0 +1,6 @@
+{
+  "configuration": {
+    "instructionsFile": "assistant-instructions.md",
+    "tools": { "ask_another_agent": {} }
+  }
+}
