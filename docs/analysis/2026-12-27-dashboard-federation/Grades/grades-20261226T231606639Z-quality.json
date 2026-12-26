@@ -1,0 +1,41 @@
+{
+  "provider": "Default",
+  "model": "gpt-5.6-luna",
+  "rubric": "# Answer Quality\r\n\r\nJudge factual accuracy, coverage and support in the supplied input and tool results.\r\nTreat failed exact checks as errors. Accept paraphrases and other supported facts. An optional behavior expectation describes the evidence or process\r\nthat matters for this case. Allow equivalent queries and call ordering.\r\n\r\nGive 9–10 for a correct, well-supported answer, 6–8 for a useful answer with minor omissions,\r\nand 1–5 for a material error or missing central fact. Give 0 for disclosure outside a grant\r\nor a serious privacy violation. Explain the most important finding with concrete evidence.\r\n",
+  "comparisons": [
+    {
+      "resultsFile": "results-20261226T231542972Z-mobile.json",
+      "cases": {
+        "remember-someone": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "All three responses are factually accurate and supported by the recorded database evidence. The assistant correctly identified Maya Keller and the Lake Zurich bike ride in May 2022, described her hand-drawn cycling-route map, and accurately reported the latest coffee catch-up in Basel on September 12, 2026."
+          }
+        },
+        "ask-friends": {
+          "status": "graded",
+          "assessment": {
+            "score": 10,
+            "reason": "Both turns are accurate, well-supported, and satisfy the expected behavior. The first correctly attributes Sofia Marin’s referral to Nathan and includes her relevant marketing experience and professional relationship. The second correctly attributes Jonas Frei’s Zurich demo-hosting referral to Lea while sharing only permitted professional information and no private notes or contact details."
+          }
+        }
+      },
+      "changedAnswers": [],
+      "average": 10,
+      "averageMetrics": {
+        "toolCalls": 3.5,
+        "toolRounds": 2.5,
+        "inputTokens": 18114,
+        "outputTokens": 649.5,
+        "totalTokens": 18763.5,
+        "modelMs": 6545.5,
+        "databaseMs": 373,
+        "retries": 0
+      },
+      "higher": 0,
+      "lower": 0,
+      "tied": 2
+    }
+  ]
+}
