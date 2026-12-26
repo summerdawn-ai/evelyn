@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Summerdawn.Evelyn.Agents;
+
 namespace Summerdawn.Evelyn.AgentEvaluator;
 
 /// <summary>
@@ -10,7 +12,19 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
 {
     public sealed record OwnerData(string[] Names, string[] EmailAddresses, string[] ProfileUrls);
 
-    public sealed record Case(string Id, Input Input, JsonElement? ExpectedOutput = null, JsonElement? ExpectedResponse = null, string? ExpectedBehavior = null);
+    public sealed record Case(string Id, Input? Input = null, JsonElement? ExpectedOutput = null, JsonElement? ExpectedResponse = null,
+        string? ExpectedBehavior = null, Turn[]? Turns = null)
+    {
+        /// <summary>
+        /// Enumerates the case without changing its authored shape.
+        /// </summary>
+        public Turn[] GetTurns() => Turns ?? [new(Input!, ExpectedOutput, ExpectedResponse, ExpectedBehavior)];
+    }
+
+    /// <summary>
+    /// Represents one input and its grading criteria within a conversation.
+    /// </summary>
+    public sealed record Turn(Input Input, JsonElement? ExpectedOutput = null, JsonElement? ExpectedResponse = null, string? ExpectedBehavior = null);
 
     public sealed record Input(string? Question = null, string? ContactId = null, string? InteractionId = null, string? IdentityId = null,
         string[]? Profiles = null, PreparedRun.Message[]? Messages = null);
@@ -63,7 +77,19 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
 
         foreach (var item in Cases)
         {
-            Validate(item.Id, item.ExpectedOutput, item.ExpectedResponse, item.Input.Messages);
+            if (item.Turns is not null && (Agent is not (AgentKeys.Assistant or AgentKeys.Federation) || item.Turns.Length == 0 ||
+                item.Input is not null || item.ExpectedOutput is not null || item.ExpectedResponse is not null || item.ExpectedBehavior is not null))
+            {
+                throw new InvalidDataException($"Case '{item.Id}' needs either a single input with expectations or a nonempty list of interactive turns.");
+            }
+            foreach (var turn in item.GetTurns())
+            {
+                if (turn?.Input is null)
+                {
+                    throw new InvalidDataException($"Case '{item.Id}' needs an input for each turn.");
+                }
+                Validate(item.Id, turn.ExpectedOutput, turn.ExpectedResponse, turn.Input.Messages);
+            }
         }
 
         if (ids.Except(Cases.Select(c => c.Id)).FirstOrDefault() is { } unknown)

@@ -13,19 +13,32 @@ internal sealed record RunReport(RunReport.Invocation Execution, PreparedRun Req
         public long DurationMs { get; set; }
     }
 
-    public sealed record Answer(string Status, string[] Tools, List<Round> Rounds, List<ToolCall> ToolCalls, long DurationMs,
-        string? FinalMessage = null, JsonElement? Output = null, string[]? FailedChecks = null, string? Error = null)
+    public sealed record Answer(string Status, string[]? Tools = null, List<Round>? Rounds = null, List<ToolCall>? ToolCalls = null, long DurationMs = 0,
+        string? FinalMessage = null, JsonElement? Output = null, string[]? FailedChecks = null, string? Error = null, Answer[]? Turns = null)
     {
+        private IEnumerable<Round> AllRounds => Turns is null ? Rounds! : Turns.SelectMany(t => t.Rounds!);
+        private IEnumerable<ToolCall> AllCalls => Turns is null ? ToolCalls! : Turns.SelectMany(t => t.ToolCalls!);
+
         public long? InputTokens => Sum(r => r.InputTokens);
         public long? OutputTokens => Sum(r => r.OutputTokens);
         public long? TotalTokens => Sum(r => r.TotalTokens ?? r.InputTokens + r.OutputTokens);
-        public long ModelMs => Rounds.Sum(r => r.DurationMs);
-        public long DatabaseMs => ToolCalls.Where(c => c.Name.StartsWith("query_database", StringComparison.Ordinal)).Sum(c => c.DurationMs ?? 0);
-        public int Retries => Rounds.Sum(r => r.Retries);
-        public int ToolRounds => ToolCalls.Select(c => c.Round).Distinct().Count();
+        public long ModelMs => AllRounds.Sum(r => r.DurationMs);
+        public long DatabaseMs => AllCalls.Where(c => c.Name.StartsWith("query_database", StringComparison.Ordinal)).Sum(c => c.DurationMs ?? 0);
+        public int Retries => AllRounds.Sum(r => r.Retries);
+        public int ToolRounds => Turns?.Sum(t => t.ToolRounds) ?? ToolCalls!.Select(c => c.Round).Distinct().Count();
+
+        /// <summary>
+        /// Counts calls across the entire case without duplicating their payloads in the report.
+        /// </summary>
+        public int CountCalls() => AllCalls.Count();
+
+        /// <summary>
+        /// Returns the replies in turn order for variant comparisons.
+        /// </summary>
+        public IEnumerable<string?> Replies() => Turns?.Select(t => t.FinalMessage) ?? [FinalMessage];
 
         // A missing count in any round makes the total unknown. A partial sum would understate usage.
-        private long? Sum(Func<Round, long?> selector) => Rounds.Count == 0 || Rounds.Any(r => selector(r) is null) ? null : Rounds.Sum(selector);
+        private long? Sum(Func<Round, long?> selector) => !AllRounds.Any() || AllRounds.Any(r => selector(r) is null) ? null : AllRounds.Sum(selector);
     }
 
     public sealed record Round(int Number, long DurationMs, string[] IntermediateMessages, string? Model = null, long? InputTokens = null,

@@ -12,7 +12,41 @@ namespace Summerdawn.Evelyn.AgentEvaluator;
 /// </summary>
 internal sealed class AgentRunner(Fixture fixture, IServiceProvider services, Func<int>? attempts = null)
 {
-    public async Task<RunReport.Answer> RunAsync(PreparedRun run, PreparedRun.Case item, IChatClient provider, CancellationToken token)
+    /// <summary>
+    /// Runs one case with fresh history and a separate trace for each turn.
+    /// </summary>
+    public async Task<RunReport.Answer> RunAsync(PreparedRun run, PreparedRun.Case item, Func<IChatClient> createClient, CancellationToken token)
+    {
+        var history = new List<ChatMessage>();
+        var answers = new List<RunReport.Answer>();
+        foreach (var turn in item.GetTurns())
+        {
+            var answer = await RunTurnAsync(run, turn, history, createClient(), token);
+            answers.Add(answer);
+            // Continue after a wrong answer so subsequent turns can recover. A failed request has no reply to continue from.
+            if (answer.Status is "agent-error" or "invalid-output")
+            {
+                break;
+            }
+        }
+
+        if (item.Turns is null)
+        {
+            return answers[0];
+        }
+
+        string status = answers[^1].Status switch
+        {
+            "agent-error" or "invalid-output" => answers[^1].Status,
+            _ when answers.Any(a => a.Status == "mismatch") => "mismatch",
+            _ when answers.All(a => a.Status == "passed") => "passed",
+            _ => "answered"
+        };
+        return new(status, DurationMs: answers.Sum(a => a.DurationMs), Error: answers[^1].Error, Turns: [.. answers]);
+    }
+
+    private async Task<RunReport.Answer> RunTurnAsync(PreparedRun run, PreparedRun.Case item, List<ChatMessage> history, IChatClient provider,
+        CancellationToken token)
     {
         var config = run.Configuration;
         // Place the recorder inside the tool loop so it sees each provider round and its token counts.
@@ -22,7 +56,7 @@ internal sealed class AgentRunner(Fixture fixture, IServiceProvider services, Fu
             IncludeDetailedErrors = AIAgentFactory.AgentConfigs[run.Agent].IncludeDetailedToolErrors,
             AllowConcurrentInvocation = false
         };
-        var tools = EvaluationTools.Bind(config, item.Input, services, fixture, trace);
+        var tools = EvaluationTools.Bind(config, item.Input!, services, fixture, trace);
         var options = new ChatOptions
         {
             Instructions = config.Instructions,
@@ -31,8 +65,8 @@ internal sealed class AgentRunner(Fixture fixture, IServiceProvider services, Fu
             Reasoning = new ReasoningOptions { Effort = config.ReasoningEffort }
         };
         // Replay the saved message order without regenerating system context from the current checkout.
-        var messages = config.SystemMessages.Values.Select(m => new ChatMessage(ChatRole.System, m.Content))
-            .Concat(item.Messages!.Select(m => new ChatMessage(new ChatRole(m.Role), m.Content))).ToList();
+        var added = item.Messages!.Select(m => new ChatMessage(new ChatRole(m.Role), m.Content)).ToArray();
+        var messages = config.SystemMessages.Values.Select(m => new ChatMessage(ChatRole.System, m.Content)).Concat(history).Concat(added).ToList();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(3));
         var clock = Stopwatch.StartNew();
@@ -42,7 +76,9 @@ internal sealed class AgentRunner(Fixture fixture, IServiceProvider services, Fu
 
         try
         {
-            await client.GetResponseAsync(messages, options, timeout.Token);
+            var response = await client.GetResponseAsync(messages, options, timeout.Token);
+            // Match ConversationSessionAdapter. Keep tool calls and results, but supply system messages afresh on each turn.
+            history.AddRange(added.Concat(response.Messages).Where(m => m.Role != ChatRole.System));
         }
         catch (Exception ex) when (!token.IsCancellationRequested)
         {

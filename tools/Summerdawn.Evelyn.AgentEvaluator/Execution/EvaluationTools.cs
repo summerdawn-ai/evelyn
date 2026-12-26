@@ -22,7 +22,7 @@ internal static class EvaluationTools
         {
             tools.Add(name, new(AIAgentFactory.Tools[name](services).Description));
         }
-        if (cases.Any(c => c.Input.Profiles is not null))
+        if (cases.SelectMany(c => c.GetTurns()).Any(t => t.Input.Profiles is not null))
         {
             tools.Add(ProfileTool, new("Look up a public profile using the supplied LinkedIn URL."));
         }
@@ -56,7 +56,7 @@ internal static class EvaluationTools
             // Validate all referenced snapshots before paying for a run. Each case later gets only its own profiles.
             if (name == ProfileTool)
             {
-                foreach (string key in run.Cases.Values.SelectMany(c => c.Input.Profiles ?? []))
+                foreach (string key in run.Cases.Values.SelectMany(c => c.GetTurns()).SelectMany(t => t.Input!.Profiles ?? []))
                 {
                     if (!fixture.Profiles.ContainsKey(key))
                     {

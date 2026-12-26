@@ -214,7 +214,7 @@ The scenario tells the evaluator which agent to test, where to find the database
 
 The database folder is relative to the scenario file. For refinement, `owner` can supply `names`, `emailAddresses` and `profileUrls`.
 
-Each case needs a unique ID and one input that matches the agent. A case can also list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
+Each case needs a unique ID. Each input must match the agent and can also list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
 
 | Agent | Required field in `input` |
 | --- | --- |
@@ -225,10 +225,10 @@ Each case needs a unique ID and one input that matches the agent. A case can als
 
 #### Interactive Agents
 
-For assistant and federation cases, choose one of two ways to ask a question. Federation scenarios also require a fictional `grant`.
+For assistant and federation cases, choose an input for each turn. Federation scenarios also require a fictional `grant`.
 
-- **Single question** — Use `input.question` for a standalone request. If the scenario defines `context`, `prepare` puts it before each question in the same user message. This is useful for a shared reference date or a description of the fictional owner.
-- **Follow-up** — Use `input.messages` to supply a fixed conversation. `prepare` preserves the roles and message order and skips the scenario's `context`. The evaluator generates and grades only the reply to the final user message.
+- **Question** — Use `input.question` for one user message. If the scenario defines `context`, `prepare` puts it before each question in the same user message. This is useful for a shared reference date or a description of the fictional owner.
+- **Fixed history** — Use `input.messages` to supply several messages at once. `prepare` preserves the roles and message order and skips the scenario's `context`. The agent replies to the last user message.
 
 Each message needs a `system`, `user` or `assistant` role and nonblank content. The last message must come from the user. In this example from the Network database, the earlier reply tells the agent who “he” refers to.
 
@@ -247,9 +247,29 @@ Each message needs a `system`, `user` or `assistant` role and nonblank content. 
 }
 ```
 
+To test an ongoing conversation, put each input and its expectations in a `turns` array. The evaluator runs the turns in order and grades the conversation once. This Network case tests whether the assistant can resolve “that lunch” from its own reply.
+
+```json
+{
+  "id": "mira-lunch",
+  "turns": [
+    {
+      "input": { "question": "When did I last speak with Mira?" },
+      "expectedResponse": "At the London AI lunch on 4 October 2026."
+    },
+    {
+      "input": { "question": "What did we discuss at that lunch?" },
+      "expectedResponse": "Practical AI tools during Mira's London visit."
+    }
+  ]
+}
+```
+
+Any turn can append `input.messages` to the conversation. Earlier user messages, assistant replies, tool calls and results carry forward. System messages apply only to the current turn.
+
 ### Inputs
 
-`prepare` looks up the contact and calls Evelyn's prompt builder. In `inputs.json`, the case ID is now a key. Look under `messages` to see the text the agent will receive.
+For the `current-role` example, `prepare` looks up the contact and calls Evelyn's prompt builder. In `inputs.json`, the case ID is now a key. Look under `messages` to see the text the agent will receive.
 
 ```json
 {
@@ -264,7 +284,7 @@ Each message needs a `system`, `user` or `assistant` role and nonblank content. 
 }
 ```
 
-The full file also holds the instructions, system messages, tools, expectations and database hashes. Check `preparation` for the source scenario, build and timestamp. A case without `messages` was skipped by the agent's eligibility checks.
+The full file also holds the instructions, system messages, tools, expectations and database hashes. Check `preparation` for the source scenario, build and timestamp. A case without `messages` or `turns` was skipped by the agent's eligibility checks.
 
 ### Variants
 
@@ -274,7 +294,7 @@ To try another model with the same prompt, save this as `candidate.json` and pas
 { "configuration": { "model": "gpt-6-luna" } }
 ```
 
-Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages).
+Each patch starts from the same inputs. Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence except for `turns`. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages). For a conversation, supply one entry per turn in order, using `{}` for unchanged turns.
 
 Use inline `instructions`, `description` and `content` or their file equivalents, `instructionsFile`, `descriptionFile` and `contentFile`. Paths are relative to the file declaring them. A file containing `agent` replaces the entire baseline for that variant. Comparisons require the same agent, case IDs and expectations.
 
@@ -301,6 +321,8 @@ Scenarios and variants accept comments and trailing commas. Use `.jsonc` for com
 ```
 
 Here, `passed` means the company matched. The summary still needs a grade. For an assistant question, read `finalMessage` for the answer and `toolCalls` for the lookups behind it.
+
+Prepared inputs and results preserve an explicit `turns` array even for one turn. Each entry in `answers.<id>.turns` records its own reply and tool activity. The case totals cover the whole conversation.
 
 ### Rubrics and Grades
 

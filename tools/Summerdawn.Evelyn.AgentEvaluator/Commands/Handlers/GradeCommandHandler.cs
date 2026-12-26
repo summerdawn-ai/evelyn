@@ -64,7 +64,7 @@ internal static class GradeCommandHandler
             var run = runs[i];
             foreach (var (id, item) in run.Request.Cases)
             {
-                var grade = item.Messages is null ? new Grade("skipped") :
+                var grade = !item.IsEligible() ? new Grade("skipped") :
                     !run.Answers.TryGetValue(id, out var answer) ? new Grade("missing-answer") :
                     await GradeAsync(judge, rubric, run.Request, item, answer, token);
                 comparisons[i].Cases.Add(id, grade);
@@ -83,7 +83,7 @@ internal static class GradeCommandHandler
             for (int i = 0; i < comparisons.Length; i++)
             {
                 var comparison = comparisons[i];
-                comparison.ChangedAnswers = [.. common.Where(id => runs[i].Answers[id].FinalMessage != runs[0].Answers[id].FinalMessage)];
+                comparison.ChangedAnswers = [.. common.Where(id => !runs[i].Answers[id].Replies().SequenceEqual(runs[0].Answers[id].Replies()))];
                 int Score(string id) => comparison.Cases[id].Assessment!.Score;
                 comparison.Average = common.Average(Score);
                 comparison.AverageMetrics = CalculateAverages([.. common.Select(id => runs[i].Answers[id])]);
@@ -94,7 +94,7 @@ internal static class GradeCommandHandler
         }
         EvaluationFiles.Save(path, report);
         PrintTables(runs, comparisons, common.Length);
-        return common.Length == 0 || runs.Any(r => r.Request.Cases.Values.Count(c => c.Messages is not null) != common.Length) ? 1 : 0;
+        return common.Length == 0 || runs.Any(r => r.Request.Cases.Values.Count(c => c.IsEligible()) != common.Length) ? 1 : 0;
     }
 
     private static AverageMetrics CalculateAverages(RunReport.Answer[] answers)
@@ -102,7 +102,7 @@ internal static class GradeCommandHandler
         // Nullable Average would silently drop cases where the provider omitted usage.
         double? Tokens(Func<RunReport.Answer, long?> select) => answers.Any(a => select(a) is null) ? null : answers.Average(select);
 
-        return new(answers.Average(a => a.ToolCalls.Count), answers.Average(a => a.ToolRounds),
+        return new(answers.Average(a => a.CountCalls()), answers.Average(a => a.ToolRounds),
             Tokens(a => a.InputTokens), Tokens(a => a.OutputTokens), Tokens(a => a.TotalTokens),
             answers.Average(a => a.ModelMs), answers.Average(a => a.DatabaseMs), answers.Average(a => a.Retries));
     }
@@ -134,7 +134,7 @@ internal static class GradeCommandHandler
 
                 string score = grade.Assessment?.Score.ToString() ?? "-";
                 string tokens = answer.TotalTokens?.ToString() ?? "-";
-                Console.WriteLine($"{prefix}  {score,5}  {answer.ToolCalls.Count,5}  {answer.ToolRounds,6}  {tokens,7}  " +
+                Console.WriteLine($"{prefix}  {score,5}  {answer.CountCalls(),5}  {answer.ToolRounds,6}  {tokens,7}  " +
                     $"{answer.ModelMs,7}  {answer.DatabaseMs,6}  {answer.Retries,7}");
             }
         }
@@ -173,20 +173,27 @@ internal static class GradeCommandHandler
         }
 
         // Exclude execution metadata so the judge cannot prefer a variant by name or deployment.
-        string evidence = JsonSerializer.Serialize(new
+        object Evidence(PreparedRun.Case turn, RunReport.Answer reply) => new
         {
             request.Agent,
             request.Configuration.SystemMessages,
-            item.Messages,
-            item.ExpectedOutput,
-            item.ExpectedResponse,
-            item.ExpectedBehavior,
-            answer.Tools,
-            intermediate = answer.Rounds.SelectMany(r => r.IntermediateMessages),
-            answer.ToolCalls,
-            output = answer.Output ?? JsonSerializer.SerializeToElement(answer.FinalMessage),
-            answer.FailedChecks
-        }, EvaluationFiles.Options);
+            turn.Messages,
+            turn.ExpectedOutput,
+            turn.ExpectedResponse,
+            turn.ExpectedBehavior,
+            reply.Tools,
+            intermediate = reply.Rounds!.SelectMany(r => r.IntermediateMessages),
+            reply.ToolCalls,
+            output = reply.Output ?? JsonSerializer.SerializeToElement(reply.FinalMessage),
+            reply.FailedChecks
+        };
+
+        if (item.Turns?.Length != answer.Turns?.Length)
+        {
+            return new("missing-answer");
+        }
+        object payload = item.Turns is null ? Evidence(item, answer) : new { turns = item.Turns.Zip(answer.Turns!, Evidence) };
+        string evidence = JsonSerializer.Serialize(payload, EvaluationFiles.Options);
         var options = new ChatOptions
         {
             Instructions = $"""
@@ -196,6 +203,11 @@ internal static class GradeCommandHandler
                 Return only a JSON object with an integer score from 0 to 10 and a short reason in the fields "score" and "reason".
                 """
         };
+        if (item.Turns is not null)
+        {
+            options.Instructions += "\nGrade the ordered turns as one conversation. Assess each output against its own expectations " +
+                "and preceding history, taking account of error recovery. Give one overall score and reason.";
+        }
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
