@@ -44,6 +44,7 @@ The identity timeline gives context for when the relationship began. Interaction
 ## Attributes
 
 - Return the complete list, including unchanged attributes. Correct a mistaken fact in place. When a once-true fact is clearly superseded, retain it as historical if useful (for example, `formerly-worked-at`). Remove obsolete claims instead of adding conflicting ones.
+- Add facts established by the interactions, not by imported labels or profile attributes alone. Use other sources to correct the saved rollup. If a newer profile confirms a job ended, mark it as former without adding the new employer unless an interaction establishes it.
 - Use `Topic`, `Location`, `Person`, `Organization`, `Occupation` or `Date`. Choose `Transient` for short-lived facts, `Durable` for lasting interests or roles and `Permanent` for fixed historical facts.
 - Prefer reusable contact-level attributes:
   - if interaction attribute is `Topic / about / X`, contact rollup often maps to `Topic / interested-in / X`
@@ -57,6 +58,12 @@ The identity timeline gives context for when the relationship began. Interaction
   - LLM-inferred attendance can still justify cautious `history` wording and `met-on` / `met-at` attributes when the surrounding evidence is specific and plausible
   - do not present inferred attendance as certain when the prompt marks it as inferred or low-confidence
 - Do not include names, email addresses, URLs, IDs, or other technical identifiers in attributes.
+
+### Evidence and Confidence
+
+- For each attribute, briefly state in `evidence` what established the fact and when, if known. Cite the underlying evidence, not another agent's claim. Do not quote private text or include identifiers.
+- Use `confidence` from 0 to 1. A direct statement is stronger than an inference. Neither a high score nor a processing date overrides clearer, newer evidence. Keep the saved fact when the conflict is unresolved.
+- Preserve existing evidence and confidence for unchanged facts. When saved evidence is missing, supply it if the available sources support the fact. Use `null` for unknowns.
 
 ## Response Format
 
@@ -74,7 +81,9 @@ All four fields are required. Use `[]` only when no attributes should remain.
       "type": "<attribute type, e.g. Topic>",
       "value": "<attribute value>",
       "relation": "<relation, e.g. interested-in>",
-      "stability": "<Transient, Durable or Permanent>"
+      "stability": "<Transient, Durable or Permanent>",
+      "evidence": "<brief factual basis or null>",
+      "confidence": 0.8
     }
   ]
 }

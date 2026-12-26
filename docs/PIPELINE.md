@@ -242,13 +242,13 @@ Contact enrichment runs after deduplication so it can process newly promoted con
 
 Because this worker depends on contact-local source material rather than on enriched interactions, it can be scheduled independently of interaction enrichment. The main exclusion is interaction-only unresolved identities that do not yet have a canonical contact with source-backed profile material to enrich.
 
-`Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched.
+`Contact.Summary` is owned by this worker; `Contact.History`, `Contact.Relationship`, and `Contact.RelationshipStrength` are owned by contact rollup. The two workers write to separate fields so reruns of either leave the other's output untouched. Both workers see all contact attributes, but each replaces only its own attributes; other attributes are read-only context.
 
 - **Worker:** `ContactEnrichmentWorker`
 - **Scope:** one graph contact with source-backed profile material
 - **Criteria / Eligibility:** `Contact.NeedsEnrichment = 1`
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact aggregate and contact-level identities, raw Microsoft contact data when available, raw LinkedIn connection data when available, and any additional available contact data; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
+- **Loaded Context:** the tracked contact, its identities, attributes and notes, plus any available raw Microsoft contact and LinkedIn connection records; source-backed lookup keys are resolved from attached identities such as `MicrosoftContactId` and `LinkedInProfileUrl`
 - **Work:** when a raw record or LinkedIn profile URL is available, revise the saved profile using the available evidence; missing records alone do not invalidate earlier facts; the final JSON input includes canonical details, the summary and all enrichment-owned attributes and notes; notes and attributes from other sources remain separate evidence
 - **Output:** updated canonical fields and `Contact.Summary`, the complete replacement set of `ContactEnrichment` attributes and notes, and updated `Contact.NeedsEnrichment`
 - **Post-Condition:** after a successful enrichment or reviewed skip, `Contact.NeedsEnrichment = 0`; `Contact.LastRollupUtc` is unchanged by this worker
@@ -284,7 +284,7 @@ Incremental reruns use recent interactions to keep the relationship history curr
 - **Scope:** one canonical contact plus the enriched interactions that currently belong to that contact
 - **Criteria / Eligibility:** a contact has at least one visible interaction where `Interaction.LastUpdatedUtc > Contact.LastRollupUtc` or, after an initial rollup, an identity where `Identity.LastUpdatedUtc > Contact.LastRollupUtc`; with `LastRollupUtc IS NULL`, any visible interaction qualifies; a successful attribution outcome also queues the contact so no-evidence outcomes receive the same completed-review watermark
 - **Input:** `contactId`
-- **Loaded Context:** the tracked contact, its identities, attributes, and all linked interactions; the prompt includes the identity timeline, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON
+- **Loaded Context:** the tracked contact, its identities, all attributes, and all linked interactions; the prompt includes the identity timeline, visible interaction summaries, notes, participation evidence, and attribute counts, followed by the saved rollup as JSON
   - use full history for the first rollup, missing history, or up to ten visible interactions
   - use full history when `Contact.LastRollupUtc` falls in an earlier period; `Evelyn:Pipeline:FullRollupIntervalDays` sets the period length from `Contact.CreatedUtc` (default seven days, zero for full history every time)
   - otherwise use the latest ten by start time; a reply to an older conversation can wait until the next full review

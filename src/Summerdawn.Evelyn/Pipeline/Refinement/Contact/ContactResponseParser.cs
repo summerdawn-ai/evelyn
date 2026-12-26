@@ -205,7 +205,8 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability));
+            attributes.Add(new ContactEnrichmentAttribute(type, value, relation, stability,
+                NormalizeNull(ReadOptionalString(attributeElement, "evidence")), ParseConfidence(attributeElement)));
         }
 
         return attributes;
@@ -267,11 +268,16 @@ internal static class ContactResponseParser
                 continue;
             }
 
-            notes.Add(new ContactEnrichmentNote(type, text));
+            notes.Add(new ContactEnrichmentNote(type, text,
+                NormalizeNull(ReadOptionalString(noteElement, "evidence")), ParseConfidence(noteElement)));
         }
 
         return notes;
     }
+
+    private static double? ParseConfidence(JsonElement element) =>
+        element.TryGetProperty("confidence", out var score) && score.ValueKind == JsonValueKind.Number &&
+        score.TryGetDouble(out double value) && value is >= 0 and <= 1 ? value : null;
 
     private static bool TryParseEnum<T>(JsonElement element, string propertyName, out T value) where T : struct, Enum
     {
