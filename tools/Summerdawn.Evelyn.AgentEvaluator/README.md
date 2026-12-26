@@ -216,21 +216,23 @@ The database folder is relative to the scenario file. For refinement, `owner` ca
 
 Each case needs a unique ID. Each input must match the agent and can also list local profile IDs in `input.profiles` for [profile lookup](Resources/Scenarios/contact-enrichment-profiles.json).
 
-| Agent | Required field in `input` |
+| Agent | Required fields |
 | --- | --- |
-| Assistant or federation | `question` or `messages` |
-| Privacy and importance filters, conversation and event enrichment | `interactionId` |
-| Contact deduplication | `identityId` |
-| Contact attribution, enrichment and rollup | `contactId` |
+| Assistant | `input.question` or `input.messages` |
+| Federation | `input.question` or `input.messages`, plus a fictional `grant` at the scenario level |
+| Privacy and importance filters, conversation and event enrichment | `input.interactionId` |
+| Contact deduplication | `input.identityId` |
+| Contact attribution, enrichment and rollup | `input.contactId` |
 
 #### Interactive Agents
 
-For assistant and federation cases, choose an input for each turn. Federation scenarios also require a fictional `grant`.
+Assistant and federation cases support three formats. The examples below use the [Network database](Resources/Databases/Network/).
 
-- **Question** — Use `input.question` for one user message. If the scenario defines `context`, `prepare` puts it before each question in the same user message. This is useful for a shared reference date or a description of the fictional owner.
-- **Fixed history** — Use `input.messages` to supply several messages at once. `prepare` preserves the roles and message order and skips the scenario's `context`. The agent replies to the last user message.
+- **Single question** — Use `input.question` for a standalone request. If the scenario defines `context`, `prepare` puts it before the question in the same user message. Use this to set a shared reference date for synthetic data.
+- **Single question with fixed history** — Use `input.messages` to supply the earlier conversation and the final question. `prepare` preserves the roles and message order and skips the scenario’s `context`. The agent generates only the final reply.
+- **Multiple turns** — Put each input and its expectations in a `turns` array. The evaluator runs the turns in order, carries forward the agent’s actual replies and tool history, and grades the whole conversation once.
 
-Each message needs a `system`, `user` or `assistant` role and nonblank content. The last message must come from the user. In this example from the Network database, the earlier reply tells the agent who “he” refers to.
+In this fixed-history example, the supplied reply tells the agent who “he” refers to. Each message needs a `system`, `user` or `assistant` role and nonblank content. The last message must come from the user.
 
 ```json
 {
@@ -247,7 +249,7 @@ Each message needs a `system`, `user` or `assistant` role and nonblank content. 
 }
 ```
 
-To test an ongoing conversation, put each input and its expectations in a `turns` array. The evaluator runs the turns in order and grades the conversation once. This Network case tests whether the assistant can resolve “that lunch” from its own reply.
+In this ongoing conversation, the assistant has to resolve “that lunch” from its own first reply. Each turn can use `input.question` or append `input.messages` to the existing history.
 
 ```json
 {
@@ -265,7 +267,7 @@ To test an ongoing conversation, put each input and its expectations in a `turns
 }
 ```
 
-Any turn can append `input.messages` to the conversation. Earlier user messages, assistant replies, tool calls and results carry forward. System messages apply only to the current turn.
+Earlier user messages, assistant replies, tool calls and results carry forward. System messages apply only to the current turn.
 
 ### Inputs
 
