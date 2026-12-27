@@ -308,14 +308,14 @@ public sealed class ConfigCommandTests
         string json = settings.ToJsonString();
         await WithSettingsAsync(json, async path =>
         {
-            string[] typeOptions = providerName == "Foundry" ? ["--type", "Chat"] : [];
+            string[] typeOptions = providerName == "Foundry" ? ["--type", "Chat", "--clear-credential"] : [];
             string[] clearOptions = clearTools ? ["--clear-tools"] : [];
             var (exitCode, error) = await RunAsync(path, ["provider", "update", providerName, .. typeOptions, .. clearOptions]);
 
             if (!clearTools)
             {
                 Assert.Equal(1, exitCode);
-                Assert.Contains("Option '--tools' is not allowed if '--type' is 'Chat'.", error);
+                Assert.Contains("The stored tools are incompatible with 'Chat'. Use '--clear-tools' in the same update.", error);
                 Assert.Equal(json, await File.ReadAllTextAsync(path));
                 return;
             }
@@ -327,6 +327,43 @@ public sealed class ConfigCommandTests
             Assert.Null(provider["Tools"]);
             Assert.Equal(settings["Evelyn"]!["Agents"]!["Providers"]![providerName]!["BaseUrl"]!.GetValue<string>(),
                 provider["BaseUrl"]!.GetValue<string>());
+        });
+    }
+
+    [Theory]
+    [InlineData("Chat", "FoundryProject", "AzureCliCredential")]
+    [InlineData("Foundry", "Responses", "None")]
+    public async Task ProviderUpdate_IncompatibleStoredCredential_RequiresClearOrReplacement(string name, string type, string replacement)
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, "provider", "update", name, "--type", type);
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--clear-credential", error);
+            Assert.Equal(ConfigSettings, await File.ReadAllTextAsync(path));
+
+            Assert.Equal(0, (await RunAsync(path, "provider", "update", name, "--type", type, "--credential", $"Type={replacement}")).ExitCode);
+            var provider = JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]![name]!;
+            Assert.Equal(type, provider["Type"]!.GetValue<string>());
+            Assert.Equal(replacement, provider["Credential"]!["Type"]!.GetValue<string>());
+            Assert.Single(provider["Credential"]!.AsObject());
+        });
+    }
+
+    [Fact]
+    public async Task ProviderUpdate_ResponsesToChat_PreservesApiKeyAndRequiresClearingTools()
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            Assert.Equal(0, (await RunAsync(path, "provider", "update", "Chat", "--type", "Responses", "--tools", "web_search")).ExitCode);
+            string before = await File.ReadAllTextAsync(path);
+            var (exitCode, error) = await RunAsync(path, "provider", "update", "Chat", "--type", "Chat");
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--clear-tools", error);
+            Assert.Equal(before, await File.ReadAllTextAsync(path));
+
+            Assert.Equal(0, (await RunAsync(path, "provider", "update", "Chat", "--type", "Chat", "--clear-tools")).ExitCode);
+            AssertJsonEqual(ConfigSettings, await File.ReadAllTextAsync(path));
         });
     }
 
