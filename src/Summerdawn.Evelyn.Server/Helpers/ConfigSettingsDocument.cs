@@ -47,23 +47,21 @@ internal sealed class ConfigSettingsDocument(JsonObject root)
     }
 
     /// <summary>
-    /// Reads the stored provider type before applying any requested type change.
+    /// Reads the stored provider fields for validation against the requested provider type.
     /// </summary>
-    internal (IAgentProviderDefinition Provider, string[] Tools) ReadProvider(string name)
+    internal (AgentProviderType Type, string BaseUrl, Dictionary<string, string?> Credential, string[] Tools) ReadProvider(string name)
     {
         string[] path = ["Evelyn", "Agents", "Providers", name];
         var node = Find(path) ?? throw MissingEntry(path);
-        IAgentProviderDefinition provider = node["Type"]?.Deserialize<AgentProviderType>(JsonOptions) switch
+        var type = node["Type"]?.Deserialize<AgentProviderType>(JsonOptions);
+        if (type is null || !Enum.IsDefined(type.Value))
         {
-            AgentProviderType.Chat => node.Deserialize<ChatProviderDefinition>(JsonOptions)!,
-            AgentProviderType.Responses => node.Deserialize<ResponsesProviderDefinition>(JsonOptions)!,
-            AgentProviderType.FoundryProject => node.Deserialize<FoundryProjectProviderDefinition>(JsonOptions)!,
-            _ => throw new CommandValidationException($"Provider '{name}' has a missing or unsupported type."),
-        };
+            throw new CommandValidationException($"Provider '{name}' has a missing or unsupported type.");
+        }
 
-        // Preserve unsupported tools in a hand-edited Chat entry until the caller explicitly clears them.
-        string[] tools = provider is ChatProviderDefinition ? node["Tools"]?.Deserialize<string[]>(JsonOptions) ?? [] : provider.Tools;
-        return (provider, tools);
+        // Binding to a provider class here would silently drop unsupported credential fields or tools before validation.
+        return (type.Value, node["BaseUrl"]?.GetValue<string>() ?? string.Empty,
+            node["Credential"]?.Deserialize<Dictionary<string, string?>>(JsonOptions) ?? [], node["Tools"]?.Deserialize<string[]>(JsonOptions) ?? []);
     }
 
     /// <summary>
