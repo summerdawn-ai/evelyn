@@ -142,7 +142,7 @@ internal sealed record Variant(string Name, string? File, PreparedRun Request, s
                 item.Input is not null || item.Messages is not null || item.ExpectedOutput is not null || item.ExpectedResponse is not null ||
                 item.ExpectedBehavior is not null))
             {
-                throw new InvalidDataException($"Case '{id}' must contain only a nonempty list of interactive turns.");
+                throw new InvalidDataException($"Case '{id}' must contain only a nonempty list of conversation turns.");
             }
             foreach (var turn in item.GetTurns())
             {

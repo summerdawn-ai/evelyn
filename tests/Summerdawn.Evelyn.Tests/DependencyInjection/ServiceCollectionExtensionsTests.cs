@@ -50,8 +50,8 @@ public sealed class ServiceCollectionExtensionsTests
             ["Evelyn:Agents:Providers:Foundry:BaseUrl"] = "https://foundry.example/api/projects/default",
             ["Evelyn:Agents:Providers:Foundry:Credential:Type"] = "AzureCliCredential",
             ["Evelyn:Agents:Providers:Foundry:Credential:TenantId"] = "tenant",
-            ["Evelyn:Agents:Types:Interactive:Provider"] = "Foundry",
-            ["Evelyn:Agents:Types:Interactive:Model"] = "model",
+            ["Evelyn:Agents:Types:Assistant:Provider"] = "Foundry",
+            ["Evelyn:Agents:Types:Assistant:Model"] = "model",
             ["Evelyn:Connectors:Microsoft:UserId"] = "owner@example.com",
             ["Evelyn:Connectors:Microsoft:Credential:Type"] = "DefaultAzureCredential",
             ["Evelyn:Connectors:Microsoft:Filter:Resources:0"] = "Email",
@@ -70,7 +70,7 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Equal("tenant", foundry.Credential.TenantId);
         var selected = configuration.GetSection("Evelyn:Agents:Providers:Foundry").GetAgentProviderDefinition();
         Assert.Equal(foundry.Credential.TenantId, Assert.IsType<FoundryProjectProviderDefinition>(selected).Credential.TenantId);
-        Assert.Equal("model", section.Agents.Types[AgentType.Interactive].Model);
+        Assert.Equal("model", section.Agents.Types[AgentType.Assistant].Model);
         Assert.Equal([MicrosoftResource.Email], section.Connectors.Microsoft.Filter.Resources);
         Assert.Equal("P1Y", section.Connectors.Microsoft.Filter.InteractionMaxAge);
         Assert.Equal("P6M", section.Connectors.LinkedIn.Filter.InteractionMaxAge);
@@ -83,7 +83,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         var agents = provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
         Assert.Equal(foundry.Credential.TenantId, Assert.IsType<FoundryProjectProviderDefinition>(agents.Providers["Foundry"]).Credential.TenantId);
-        Assert.Equal(section.Agents.Types[AgentType.Interactive].Model, agents.Types[AgentType.Interactive].Model);
+        Assert.Equal(section.Agents.Types[AgentType.Assistant].Model, agents.Types[AgentType.Assistant].Model);
         var microsoft = provider.GetRequiredService<IOptions<MicrosoftConnectorOptions>>().Value;
         Assert.Equal(section.Connectors.Microsoft.Filter.Resources, microsoft.Filter.Resources);
         Assert.Equal(section.Connectors.Microsoft.Filter.InteractionMaxAge, microsoft.Filter.InteractionMaxAge);
@@ -107,17 +107,17 @@ public sealed class ServiceCollectionExtensionsTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Evelyn:Agents:Providers:interactive-provider:Type"] = nameof(AgentProviderType.Chat),
-                    ["Evelyn:Agents:Providers:interactive-provider:BaseUrl"] = "https://interactive-provider.example",
-                    ["Evelyn:Agents:Providers:interactive-provider:Credential:ApiKey"] = "test-key-1",
+                    ["Evelyn:Agents:Providers:assistant-provider:Type"] = nameof(AgentProviderType.Chat),
+                    ["Evelyn:Agents:Providers:assistant-provider:BaseUrl"] = "https://assistant-provider.example",
+                    ["Evelyn:Agents:Providers:assistant-provider:Credential:ApiKey"] = "test-key-1",
                     ["Evelyn:Agents:Providers:pipeline-provider:Type"] = nameof(AgentProviderType.Responses),
                     ["Evelyn:Agents:Providers:pipeline-provider:BaseUrl"] = "https://pipeline-provider.example",
                     ["Evelyn:Agents:Providers:pipeline-provider:Credential:ApiKey"] = "test-key-2",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Type"] = nameof(AgentProviderType.FoundryProject),
                     ["Evelyn:Agents:Providers:foundry-project-provider:BaseUrl"] = "https://foundry-project.example/api/projects/default",
                     ["Evelyn:Agents:Providers:foundry-project-provider:Credential:Type"] = nameof(DefaultAzureCredential),
-                    ["Evelyn:Agents:Types:Interactive:Provider"] = "interactive-provider",
-                    ["Evelyn:Agents:Types:Interactive:Model"] = "gpt-4.1",
+                    ["Evelyn:Agents:Types:Assistant:Provider"] = "assistant-provider",
+                    ["Evelyn:Agents:Types:Assistant:Model"] = "gpt-4.1",
                     ["Evelyn:Agents:Types:Pipeline:Provider"] = "pipeline-provider",
                     ["Evelyn:Agents:Types:Pipeline:Model"] = "gpt-5-mini",
                 })
@@ -131,7 +131,7 @@ public sealed class ServiceCollectionExtensionsTests
 
         var chatClientFactory = provider.GetRequiredService<ChatClientFactory>();
 
-        Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Interactive, "gpt-4.1"));
+        Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Assistant, "gpt-4.1"));
         Assert.NotNull(chatClientFactory.CreateChatClient(AgentType.Pipeline, "gpt-5-mini"));
         Assert.NotNull(provider.GetRequiredService<IAIAgentFactory>());
     }
@@ -147,7 +147,7 @@ public sealed class ServiceCollectionExtensionsTests
                     ["Evelyn:Agents:McpServers:ExternalContacts:Url"] = "https://localhost:7025",
                     ["Evelyn:Agents:McpServers:ExternalContacts:Tools:0"] = "lookup_contact",
                     ["Evelyn:Agents:Types:Pipeline:AllowedTools:0"] = "lookup_contact",
-                    ["Evelyn:Agents:Types:Interactive:AllowedTools:0"] = "lookup_contact",
+                    ["Evelyn:Agents:Types:Assistant:AllowedTools:0"] = "lookup_contact",
                 })
             .Build();
 
@@ -163,7 +163,7 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Equal(["lookup_contact"], server.Tools);
         var agentOptions = provider.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
         Assert.Equal(["lookup_contact"], agentOptions.Types[AgentType.Pipeline].AllowedTools);
-        Assert.Equal(["lookup_contact"], agentOptions.Types[AgentType.Interactive].AllowedTools);
+        Assert.Equal(["lookup_contact"], agentOptions.Types[AgentType.Assistant].AllowedTools);
         Assert.Same(provider.GetRequiredService<IMcpToolRegistry>(), provider.GetRequiredService<IMcpToolRegistry>());
     }
 

@@ -7,7 +7,7 @@ ASP.NET Core host that exposes Evelyn's functionality over web interfaces.
 The API loads configuration, registers Evelyn services, and exposes four complementary surfaces:
 
 - **REST** provides deterministic, structured resource access for the dashboard and external clients.
-- **AG-UI** provides rich, interactive agent streaming for the dashboard and other user interfaces.
+- **AG-UI** lets the dashboard and other user interfaces send user messages and receive rich streamed responses.
 - **A2A** provides high-level agent-to-agent delegation.
 - **MCP** provides access from consumer agent clients that support remote MCP servers.
 

@@ -76,7 +76,7 @@ Provider-hosted `web_search` can send queries externally. Preparation includes i
 
 `prepare` resolves the agent type's provider, deployment and reasoning effort. If the default provider is named `Default` but only one differently named provider exists, the CLI prints and uses that provider. Set `--provider` or `--model` to override the selection.
 
-`run` uses the saved selection and looks up its connection by provider name. `grade` defaults to the interactive provider and deployment and accepts its own `--provider` and `--model`.
+`run` uses the saved selection and looks up its connection by provider name. `grade` defaults to the assistant provider and deployment and accepts its own `--provider` and `--model`.
 
 ### Comparing Models
 
@@ -226,7 +226,7 @@ Each case needs a unique ID. Each input must match the agent and can also list l
 | Contact deduplication | `input.identityId` |
 | Contact attribution, enrichment and rollup | `input.contactId` |
 
-#### Interactive Agents
+#### Conversational Agents
 
 Assistant and federation cases support three formats. The examples below use the [Network database](Resources/Databases/Network/).
 
@@ -300,7 +300,7 @@ To try another model with the same prompt, save this as `candidate.json` and pas
 
 Each patch starts from the same inputs. You can change `configuration` or replace a case's [messages](#comparing-instructions-tools-or-messages). Omitted fields stay unchanged, objects merge by key, `null` removes a key and arrays replace the entire sequence except for `turns`.
 
-The evaluator matches turns by position, so include one entry per original turn. This variant rephrases only the follow-up in the [`mira-lunch` conversation](#interactive-agents). The first `{}` keeps “When did I last speak with Mira?” unchanged. The evaluator still runs that turn and carries its reply into the second turn.
+The evaluator matches turns by position, so include one entry per original turn. This variant rephrases only the follow-up in the [`mira-lunch` conversation](#conversational-agents). The first `{}` keeps “When did I last speak with Mira?” unchanged. The evaluator still runs that turn and carries its reply into the second turn.
 
 ```json
 {
@@ -401,6 +401,6 @@ The evaluator loads settings in the following order, with later sources overridi
 2. **Working-directory settings file** — `appsettings.json` in the current working directory, if present.
 3. **Application-data settings file** — `%LOCALAPPDATA%\Summerdawn.ai\Evelyn\appsettings.json`, if present and no explicit settings files are supplied.
 4. **Explicit settings files** — Files passed with `--settings`, in argument order.
-5. **Environment variables** — For example, `Evelyn__Agents__Types__Interactive__Model` overrides the interactive model in settings files.
+5. **Environment variables** — For example, `Evelyn__Agents__Types__Assistant__Model` overrides the assistant model in settings files.
 
 Pass `--settings` on each command that needs custom settings. Relative paths must stay within the current working directory or its subdirectories. Use an absolute path for files outside that directory.

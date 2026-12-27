@@ -252,18 +252,21 @@ Providers of type `Responses` and `FoundryProject` can use `--tools` to register
 
 #### Agent
 
-Use `config agent` to manage the `Pipeline` and `Interactive` agent roles:
+Use `config agent` to configure `Pipeline` for refinement, `Assistant` for your assistant and `Federation` for incoming peer questions.
 
 ```bash
 evelyn config agent add Pipeline --provider Default --model gpt-5.6-luna
-evelyn config agent add Interactive --provider Default --model gpt-5.6-luna --reasoning-effort Low --reasoning-output Summary
+evelyn config agent add Assistant --provider Default --model gpt-6.1-terra --reasoning-effort High --reasoning-output Summary
+evelyn config agent add Federation --provider Default --model gpt-6.1-terra --reasoning-effort Low
 evelyn config agent list
 evelyn config agent show Pipeline
-evelyn config agent update Pipeline --provider Default --model gpt-5.6-luna
+evelyn config agent update Pipeline --model gpt-6-luna
 evelyn config agent remove Pipeline
 ```
 
-Both roles have embedded defaults. Use `add` with `--provider` and `--model` when a role is not already defined in your settings file, or `update` to change an existing persisted role. Removing persisted settings restores the embedded defaults unless `--no-default-settings` is used; `add` also lets a no-default-settings deployment define its own roles.
+All three roles have embedded defaults. Use `add` with `--provider` and `--model` when a role is not already defined in your settings file, or `update` to change an existing persisted role. Removing persisted settings restores the embedded defaults unless `--no-default-settings` is used; `add` also lets a no-default-settings deployment define its own roles.
+
+`Federation` starts with the same defaults as `Assistant`. Changes to either role apply only to that role. If you use a named provider other than `Default` for both, configure it on both roles. Federation ignores custom tools and uses only its built-in database query tool.
 
 #### MCP
 
@@ -468,7 +471,7 @@ External MCP tools extend Evelyn's information gathering during refinement and a
 
 ### Connect an Existing MCP Server
 
-1. Choose the exact tool names advertised by the server and where they should be available: `Pipeline` for enrichment, `Interactive` for the assistant, or both.
+1. Choose the exact tool names advertised by the server and where they should be available: `Pipeline` for enrichment, `Assistant` for the assistant, or both.
 2. Register the server using the `evelyn config mcp add` command with the selected tools, for example:
 
    ```bash
@@ -479,7 +482,7 @@ External MCP tools extend Evelyn's information gathering during refinement and a
 
    ```bash
    evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
-   evelyn config agent update Interactive --allowed-tools get_linkedin_profile
+   evelyn config agent update Assistant --allowed-tools get_linkedin_profile
    ```
 
 4. If the server is using HTTP mode, ensure that it is running.
@@ -524,7 +527,7 @@ If the information you want to retrieve is available through an HTTP API, you ca
 
    ```bash
    evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
-   evelyn config agent update Interactive --allowed-tools get_linkedin_profile
+   evelyn config agent update Assistant --allowed-tools get_linkedin_profile
    ```
 5. Check the connection using the `evelyn health mcp` command, for example:
 
@@ -628,7 +631,14 @@ The server applies these embedded default settings unless default settings are d
           "Provider": "Default",
           "Model": "gpt-5.6-luna"
         },
-        "Interactive": {
+        "Assistant": {
+          "Provider": "Default",
+          "Model": "gpt-5.6-luna",
+          "ConversationTokenBudget": 64000,
+          "ReasoningEffort": "Low",
+          "ReasoningOutput": "Summary"
+        },
+        "Federation": {
           "Provider": "Default",
           "Model": "gpt-5.6-luna",
           "ConversationTokenBudget": 64000,

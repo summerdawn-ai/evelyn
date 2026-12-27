@@ -18,7 +18,7 @@ public sealed class AgentTypeDefinition
     public string Model { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the estimated token budget for interactive messages before automatic context compaction.
+    /// Gets or sets the estimated token budget for conversation messages before automatic context compaction.
     /// </summary>
     /// <remarks>
     /// The maximum context size depends on the configured model and provider, and the budget
@@ -36,7 +36,7 @@ public sealed class AgentTypeDefinition
     /// </summary>
     /// <remarks>
     /// This is an internal deployment setting, not a user-facing option, and is relevant only to
-    /// interactive agents. When omitted, reasoning output remains disabled.
+    /// conversational agents. When omitted, reasoning output remains disabled.
     /// </remarks>
     public ReasoningOutput? ReasoningOutput { get; set; }
 

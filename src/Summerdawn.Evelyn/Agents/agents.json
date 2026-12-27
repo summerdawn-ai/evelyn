@@ -2,7 +2,7 @@
   "Agents": [
     {
       "Key": "assistant",
-      "Type": "Interactive",
+      "Type": "Assistant",
       "Description": "Answers questions and manages the user's relationship intelligence",
       "InstructionsFile": "Instructions/assistant-instructions.md",
       "SystemMessages": [ "federation_peers" ],
@@ -12,7 +12,7 @@
     },
     {
       "Key": "federation",
-      "Type": "Interactive",
+      "Type": "Federation",
       "Description": "Answers external callers within their approved federation grant policy",
       "InstructionsFile": "Instructions/federation-instructions.md",
       "SystemMessages": [ "federation_grant" ],

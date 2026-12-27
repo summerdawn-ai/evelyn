@@ -217,7 +217,7 @@ public sealed class AIAgentFactoryTests
         Types = new Dictionary<AgentType, AgentTypeDefinition>
         {
             [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
-            [AgentType.Interactive] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
+            [AgentType.Assistant] = new() { Provider = "test", Model = "test-model", AllowedTools = allowedTools ?? [toolName] },
         },
         Providers = new Dictionary<string, IAgentProviderDefinition>
         {

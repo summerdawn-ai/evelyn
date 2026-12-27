@@ -222,7 +222,7 @@ public sealed class ConfigCommandHandlerTests
         await using var fixture = await SettingsFixture.CreateAsync("""
             {"Evelyn":{"Agents":{"Types":{
                 "Pipeline":{"Provider":"Provider","Model":"old-model","AllowedTools":["old"],"ReasoningEffort":"Low","ReasoningOutput":"Summary","Extra":"discard"},
-                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+                "Assistant":{"Provider":"Other","Model":"assistant-model","Extra":"preserve"}}}}}
             """);
 
         await fixture.Handler.UpdateAgentAsync(fixture.Path, AgentType.Pipeline, null, "replacement-model", null, false, ReasoningEffort.High, false,
@@ -231,7 +231,7 @@ public sealed class ConfigCommandHandlerTests
         AssertJsonEqual("""
             {"Evelyn":{"Agents":{"Types":{
                 "Pipeline":{"Provider":"Provider","Model":"replacement-model","AllowedTools":["new","tool"],"ReasoningEffort":"High","ReasoningOutput":"Full"},
-                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+                "Assistant":{"Provider":"Other","Model":"assistant-model","Extra":"preserve"}}}}}
             """, await fixture.ReadAsync());
     }
 
@@ -254,13 +254,13 @@ public sealed class ConfigCommandHandlerTests
     {
         await using var fixture = await SettingsFixture.CreateAsync("""
             {"Evelyn":{"Agents":{"Types":{"Pipeline":{"Provider":"Provider","Model":"model"},
-                "Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+                "Assistant":{"Provider":"Other","Model":"assistant-model","Extra":"preserve"}}}}}
             """);
 
         await fixture.Handler.RemoveAgentAsync(fixture.Path, AgentType.Pipeline, CancellationToken.None);
 
         AssertJsonEqual("""
-            {"Evelyn":{"Agents":{"Types":{"Interactive":{"Provider":"Other","Model":"interactive-model","Extra":"preserve"}}}}}
+            {"Evelyn":{"Agents":{"Types":{"Assistant":{"Provider":"Other","Model":"assistant-model","Extra":"preserve"}}}}}
             """, await fixture.ReadAsync());
     }
 

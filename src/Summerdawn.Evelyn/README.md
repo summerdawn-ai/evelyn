@@ -150,12 +150,17 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
           "Model": "gpt-5-mini",
           "AllowedTools": [ "web_search", "get_linkedin_profile" ]
         },
-        "Interactive": {
+        "Assistant": {
           "Provider": "my-provider",
           "Model": "gpt-5-mini",
           "ConversationTokenBudget": 64000,
           "ReasoningEffort": "Medium",
           "ReasoningOutput": "Summary"
+        },
+        "Federation": {
+          "Provider": "MyChatProvider",
+          "Model": "openai/gpt-5-mini",
+          "ConversationTokenBudget": 64000
         }
       },
       "Providers": {
@@ -259,13 +264,13 @@ When `DataDirectory` is unset, Evelyn defaults to `%LOCALAPPDATA%\Summerdawn.ai\
 
 #### Agents: Types
 
-The `Agents:Types` dictionary maps each agent type to a named provider and model. The supported types are `Pipeline` for bounded data-processing agents and `Interactive` for the conversational assistant agent and federation agent. Each entry key is an `AgentType` enum name:
+The `Agents:Types` dictionary maps each agent type to a named provider and model. Configure `Pipeline` for refinement, `Assistant` for the owner's assistant and `Federation` for incoming peer questions. Each type has independent settings.
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
 |Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"my-provider"`|
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
-|ConversationTokenBudget|`int` (optional)|Message token budget for `Interactive` agents before automatic context compaction|`64000`|
+|ConversationTokenBudget|`int` (optional)|Message token budget for `Assistant` and `Federation` before automatic context compaction|`64000`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
 |ReasoningOutput|`ReasoningOutput` (optional)|Controls whether provider reasoning content is returned and at what level|`"Summary"`|
 |AllowedTools|`string[]` (optional)|Names of provider or MCP tools that agents of this type may use; defaults to no tools|`["web_search", "get_linkedin_profile"]`|
@@ -274,7 +279,7 @@ Set `ConversationTokenBudget` below the model's context limit, leaving room for 
 
 `AllowedTools` only defines which tools agents of this type _may_ use, and if neither the agent's provider nor an MCP server registers a tool with that name, it will not be available to the agent. See [Agents: Providers](#agents-providers) and [Agents: MCP Servers](#agents-mcp-servers) for how to register provider and MCP tools, respectively.
 
-Tool availability to specific agents is further restricted internally: tools for `Pipeline` agents are made available only to enrichment agents, and tools for `Interactive` agents are made available to the owner's assistant agent (but not federation agents).
+Only enrichment agents can use configured `Pipeline` tools. The owner's assistant uses `Assistant` tools. `Federation` ignores `AllowedTools` and uses only its built-in database query tool.
 
 #### Agents: Providers
 

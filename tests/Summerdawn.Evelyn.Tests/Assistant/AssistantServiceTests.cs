@@ -134,6 +134,7 @@ public sealed class AssistantServiceTests
         await agent.RunAsync("New question", resumed);
         await sessions.SaveSessionAsync(agent, key, resumed);
 
+        Assert.All(requests, request => Assert.Equal("peer-model", request.GetProperty("model").GetString()));
         Assert.Contains("Previous policy", requests[0].GetProperty("input").ToString());
         string input = requests[1].GetProperty("input").ToString();
         Assert.Contains("Current policy", input);
@@ -237,9 +238,15 @@ public sealed class AssistantServiceTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Evelyn:DataDirectory"] = fixture.DirectoryPath,
-            ["Evelyn:Agents:Types:Interactive:Provider"] = "test",
-            ["Evelyn:Agents:Types:Interactive:Model"] = "test-model",
-            ["Evelyn:Agents:Types:Interactive:ConversationTokenBudget"] = budget,
+            ["Evelyn:Agents:Types:Assistant:Provider"] = "test",
+            ["Evelyn:Agents:Types:Assistant:Model"] = "test-model",
+            ["Evelyn:Agents:Types:Assistant:ConversationTokenBudget"] = budget,
+            ["Evelyn:Agents:Types:Federation:Provider"] = "peer",
+            ["Evelyn:Agents:Types:Federation:Model"] = "peer-model",
+            ["Evelyn:Agents:Types:Federation:ConversationTokenBudget"] = budget,
+            ["Evelyn:Agents:Providers:peer:Type"] = "Responses",
+            ["Evelyn:Agents:Providers:peer:BaseUrl"] = "https://peer.invalid",
+            ["Evelyn:Agents:Providers:peer:Credential:ApiKey"] = "peer-key",
             ["Evelyn:Agents:Providers:test:Type"] = "Responses",
             ["Evelyn:Agents:Providers:test:BaseUrl"] = "https://example.invalid",
             ["Evelyn:Agents:Providers:test:Credential:ApiKey"] = "test-key"
@@ -250,7 +257,8 @@ public sealed class AssistantServiceTests
             services.AddSingleton(grant);
         }
 
-        services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => new ResponsesHandler(requests, toolRequest));
+        services.AddHttpClient("agents-test").ConfigurePrimaryHttpMessageHandler(() => new ResponsesHandler(requests, toolRequest, "test-model"));
+        services.AddHttpClient("agents-peer").ConfigurePrimaryHttpMessageHandler(() => new ResponsesHandler(requests, toolRequest, "peer-model"));
         return services.BuildServiceProvider();
     }
 
@@ -259,15 +267,16 @@ public sealed class AssistantServiceTests
         public FederationContext FederationContext => new("one");
     }
 
-    private sealed class ResponsesHandler(List<JsonElement> requests, int? toolRequest) : HttpMessageHandler
+    private sealed class ResponsesHandler(List<JsonElement> requests, int? toolRequest, string model) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             requests.Add(JsonSerializer.Deserialize<JsonElement>(await request.Content!.ReadAsStringAsync(cancellationToken)));
+            Assert.Equal(model, requests[^1].GetProperty("model").GetString());
             string item = requests.Count == toolRequest
                 ? """{"type":"function_call","name":"list_federation_peers","id":"fc_test","call_id":"call_peers","arguments":"{}","status":"completed"}"""
                 : """{"type":"message","id":"msg_test","role":"assistant","status":"completed","content":[{"type":"output_text","text":"None","annotations":[]}]}""";
-            string json = $$"""{"id":"resp_test","object":"response","created_at":1,"status":"completed","model":"test-model","output":[{{item}}]}""";
+            string json = $$"""{"id":"resp_test","object":"response","created_at":1,"status":"completed","model":"{{model}}","output":[{{item}}]}""";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
     }

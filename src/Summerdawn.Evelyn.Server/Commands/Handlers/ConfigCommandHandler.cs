@@ -135,8 +135,8 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         bool clearConversationTokenBudget, ReasoningEffort? reasoningEffort, bool clearReasoningEffort, ReasoningOutput? reasoningOutput, bool clearReasoningOutput,
         string[] allowedTools, bool clearAllowedTools)
     {
-        CommandValidationException.ThrowIf(type != AgentType.Interactive && (conversationTokenBudget.HasValue || clearConversationTokenBudget),
-            "Conversation token budgets are only supported for the Interactive agent role.");
+        CommandValidationException.ThrowIf(type == AgentType.Pipeline && (conversationTokenBudget.HasValue || clearConversationTokenBudget),
+            "Conversation token budgets are only supported for the Assistant and Federation agent roles.");
 
         // Omitted hints keep the stored values; clear flags restore the inherited provider behavior.
         agent.Provider = provider ?? agent.Provider;

@@ -60,7 +60,7 @@ internal sealed class HealthCommand : ServerCommandBase
         /// <summary>
         /// Gets or sets the agent type to check.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent type", AllowedValues = ["Pipeline", "Interactive"])]
+        [CliArgument(Required = true, Description = "Agent type", AllowedValues = ["Pipeline", "Assistant", "Federation"])]
         public AgentType AgentType { get; set; }
 
         public Task<int> RunAsync(CliContext context) => RunAsync(context, (handler, cancellationToken) => handler.CheckAgentAsync(AgentType, cancellationToken));

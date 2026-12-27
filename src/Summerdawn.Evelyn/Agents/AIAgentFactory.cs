@@ -116,7 +116,7 @@ internal sealed class AIAgentFactory(ChatClientFactory chatClientFactory, IMcpTo
         var chatClient = chatClientFactory.CreateChatClient(config.Type, typeConfig.Model);
 
         // Reduce only outgoing requests inside the tool loop. The session store needs the full history to append by position.
-        if (config.Type == AgentType.Interactive && typeConfig.ConversationTokenBudget is int budget)
+        if (config.Type is AgentType.Assistant or AgentType.Federation && typeConfig.ConversationTokenBudget is int budget)
         {
 #pragma warning disable MAAI001, MEAI001 // Agent Framework compaction and chat reducers are experimental.
             var strategy = new SlidingWindowCompactionStrategy(CompactionTriggers.TokensExceed(budget), minimumPreservedTurns: 1);
