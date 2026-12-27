@@ -50,7 +50,7 @@ public sealed class ConfigurationBuilderExtensionsTests
         try
         {
             File.WriteAllText(firstPath, """ { "Value": "first" } """);
-            File.WriteAllText(secondPath, """ { "Value": "second" } """);
+            File.WriteAllText(secondPath, """ { "Value": "second", "Setting": "explicit" } """);
 
             const string environmentVariableName = "EVELYN_CONFIGURATION_TEST_Value";
             Environment.SetEnvironmentVariable(environmentVariableName, "environment");
@@ -58,10 +58,13 @@ public sealed class ConfigurationBuilderExtensionsTests
             try
             {
                 var configuration = new ConfigurationManager();
+                configuration.AddEnvironmentVariables("DOTNET_");
+                configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Setting"] = "local" });
                 configuration.AddEnvironmentVariables("EVELYN_CONFIGURATION_TEST_");
                 configuration.AddEvelynSettings<ConfigurationBuilderExtensionsTests>(noDefaultSettings: true, noApplicationDataSettings: false,
                     [firstPath, secondPath], verboseSettings: false);
 
+                Assert.Equal("explicit", configuration["Setting"]);
                 Assert.Equal("environment", configuration["Value"]);
             }
             finally
