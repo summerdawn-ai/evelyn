@@ -75,6 +75,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     {
         using var session = CreateSession();
         await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        handler.AccountObjectId = "33333333-3333-3333-3333-333333333333";
         handler.AccessToken = "replacement";
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
@@ -82,7 +83,8 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
         await session.LoginAsync(async _ =>
         {
             await using var context = database.CreateDbContext();
-            await using var writer = await context.Database.BeginTransactionAsync(timeout.Token);
+            await context.Database.OpenConnectionAsync(timeout.Token);
+            using var writer = ((SqliteConnection)context.Database.GetDbConnection()).BeginTransaction(deferred: false);
             var reads = Enumerable.Range(0, 8).Select(_ => Task.Run(() => session.AcquireTokenAsync(timeout.Token)));
             var tokens = await Task.WhenAll(reads).WaitAsync(timeout.Token);
             Assert.All(tokens, token => Assert.Equal("fixture-access-token", token.Token));

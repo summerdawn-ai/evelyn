@@ -95,7 +95,8 @@ public sealed class LinkedInAuthenticationSessionTests
         await session.LoginAsync((_, _) => Task.FromResult("accepted"), unencrypted: true);
 
         await using var context = database.CreateDbContext();
-        await using var writer = await context.Database.BeginTransactionAsync();
+        await context.Database.OpenConnectionAsync();
+        using var writer = ((SqliteConnection)context.Database.GetDbConnection()).BeginTransaction(deferred: false);
         var reads = Enumerable.Range(0, 8).Select(_ => Task.Run(() => session.GetAccessTokenAsync(default)));
         string[] tokens = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(10));
 

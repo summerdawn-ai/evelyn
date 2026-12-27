@@ -1,6 +1,7 @@
 using Azure.Core;
 using Azure.Identity;
 
+using Microsoft.Extensions.ObjectPool;
 using Microsoft.Identity.Client;
 
 using Summerdawn.Evelyn.Database.App;
@@ -27,6 +28,7 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
     ];
 
     private readonly SemaphoreSlim sessionGate = new(1, 1);
+    private readonly DefaultObjectPool<IPublicClientApplication> readers = new(new OfflineReaderPolicy(application));
     private byte[]? cachePayload;
 
     private void LoadCache(byte[]? payload)
@@ -203,15 +205,19 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
     /// </summary>
     private async Task<AccessToken?> TryReadTokenAsync(byte[] snapshot, CancellationToken cancellationToken)
     {
-        // Give each reader its own cache callbacks so concurrent lookups cannot overwrite one another's snapshots.
-        // Silent acquisition can still send a refresh request, so block HTTP until we hold the SQLite reservation.
-        var reader = PublicClientApplicationBuilder.Create(application.AppConfig.ClientId)
-            .WithAuthority(application.Authority)
-            .WithInstanceDiscovery(false)
-            .WithHttpClientFactory(OfflineHttpClientFactory.Instance)
-            .Build();
+        // MSAL callbacks belong to the application. Borrow one reader per lookup so concurrent reads never share callbacks or wait on a gate.
+        var reader = readers.Get();
+        bool loaded = false;
         bool changed = false;
-        reader.UserTokenCache.SetBeforeAccess(args => args.TokenCache.DeserializeMsalV3(snapshot, shouldClearExistingCache: true));
+        reader.UserTokenCache.SetBeforeAccess(args =>
+        {
+            // Account discovery and silent acquisition use the same private snapshot.
+            if (!loaded)
+            {
+                args.TokenCache.DeserializeMsalV3(snapshot, shouldClearExistingCache: true);
+                loaded = true;
+            }
+        });
         reader.UserTokenCache.SetAfterAccess(args => changed |= args.HasStateChanged);
         try
         {
@@ -220,6 +226,12 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
             if (changed || result.AuthenticationResultMetadata.RefreshOn <= DateTimeOffset.UtcNow)
             {
                 return null;
+            }
+            // MSAL exposes its serializer through notifications. Trigger one last read to clear the decrypted cache before reuse.
+            reader.UserTokenCache.SetBeforeAccess(static args => args.TokenCache.DeserializeMsalV3(null, shouldClearExistingCache: true));
+            if (!(await reader.GetAccountsAsync().ConfigureAwait(false)).Any())
+            {
+                readers.Return(reader);
             }
             return new AccessToken(result.AccessToken, result.ExpiresOn);
         }
@@ -240,10 +252,23 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
         return await client.AcquireTokenSilent(GraphScopes, accounts[0]).ExecuteAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed class OfflineHttpClientFactory : IMsalHttpClientFactory
+    private sealed class OfflineReaderPolicy(IPublicClientApplication application) : IPooledObjectPolicy<IPublicClientApplication>, IMsalHttpClientFactory
     {
-        public static OfflineHttpClientFactory Instance { get; } = new();
+        public IPublicClientApplication Create() => PublicClientApplicationBuilder.Create(application.AppConfig.ClientId)
+            .WithAuthority(application.Authority)
+            .WithInstanceDiscovery(false)
+            .WithHttpClientFactory(this)
+            .Build();
 
+        public bool Return(IPublicClientApplication reader)
+        {
+            // Release the callbacks that capture the request's credential bytes.
+            reader.UserTokenCache.SetBeforeAccess(null);
+            reader.UserTokenCache.SetAfterAccess(null);
+            return true;
+        }
+
+        // Silent acquisition can still send a refresh request. Only the shared application may contact the issuer under the writer reservation.
         public HttpClient GetHttpClient() => throw new MsalClientException("cache_miss", "Token acquisition requires a coordinated cache update.");
     }
 
