@@ -32,7 +32,7 @@ public sealed class ConfigCommandTests
                 "Providers":{
                     "Chat":{"Type":"Chat","BaseUrl":"https://example.test","Credential":{"ApiKey":"model-key"}},
                     "Foundry":{"Type":"FoundryProject","BaseUrl":"https://foundry.example.test","Credential":{"TenantId":"tenant"},"Tools":["web_search"]}},
-                "Types":{"Interactive":{"Provider":"Chat","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}},
+                "Types":{"Assistant":{"Provider":"Chat","Model":"model","ReasoningEffort":"Low","ReasoningOutput":"Summary"}}}},
             "Other":{"Extra":"preserve"}}
         """;
 
@@ -43,7 +43,7 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("provider", "update", "Chat")]
     [InlineData("provider", "update", "Foundry")]
-    [InlineData("agent", "update", "Interactive")]
+    [InlineData("agent", "update", "Assistant")]
     [InlineData("pipeline", "update")]
     [InlineData("user", "update")]
     [InlineData("auth", "update")]
@@ -63,12 +63,12 @@ public sealed class ConfigCommandTests
 
     [Theory]
     [InlineData("Evelyn:Agents:Providers:Foundry", "{\"Type\":\"FoundryProject\",\"BaseUrl\":\"https://example.test\"}", "provider", "update", "Foundry", "--clear-credential")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningOutput\":\"Summary\"}",
-        "agent", "update", "Interactive", "--clear-reasoning-effort")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningEffort\":\"Low\"}",
-        "agent", "update", "Interactive", "--clear-reasoning-output")]
-    [InlineData("Evelyn:Agents:Types:Interactive", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"]}",
-        "agent", "update", "Interactive", "--clear-reasoning-effort", "--clear-reasoning-output")]
+    [InlineData("Evelyn:Agents:Types:Assistant", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningOutput\":\"Summary\"}",
+        "agent", "update", "Assistant", "--clear-reasoning-effort")]
+    [InlineData("Evelyn:Agents:Types:Assistant", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"],\"ReasoningEffort\":\"Low\"}",
+        "agent", "update", "Assistant", "--clear-reasoning-output")]
+    [InlineData("Evelyn:Agents:Types:Assistant", "{\"Provider\":\"Default\",\"Model\":\"model\",\"AllowedTools\":[\"old-tool\"]}",
+        "agent", "update", "Assistant", "--clear-reasoning-effort", "--clear-reasoning-output")]
     [InlineData("Evelyn:Pipeline", "{}", "pipeline", "update", "--clear-max-concurrent-workers")]
     [InlineData("Evelyn:User", "{\"EmailAddresses\":[\"me@example.com\"],\"ProfileUrls\":[\"https://profile.example/me\"]}", "user", "update", "--clear-names")]
     [InlineData("Evelyn:User", "{\"Names\":[\"Name\"],\"ProfileUrls\":[\"https://profile.example/me\"]}",
@@ -92,7 +92,7 @@ public sealed class ConfigCommandTests
         const string json = """
             {"Evelyn":{"Pipeline":{"MaxConcurrentWorkers":3},"User":{"EmailAddresses":["me@example.com"],"Names":["Name"],"ProfileUrls":["https://profile.example/me"]},
                 "Connectors":{"Microsoft":{"UserId":"me","Credential":{"TenantId":"tenant"},"Filter":{"Resources":["Email"],"InteractionMaxAge":"P90D"}}},
-                "Agents":{"Providers":{"Foundry":{"Type":"FoundryProject","BaseUrl":"https://example.test","Credential":{"TenantId":"tenant"}}},"Types":{"Interactive":{"Provider":"Default","Model":"model","AllowedTools":["old-tool"],"ReasoningEffort":"Low","ReasoningOutput":"Summary"}},
+                "Agents":{"Providers":{"Foundry":{"Type":"FoundryProject","BaseUrl":"https://example.test","Credential":{"TenantId":"tenant"}}},"Types":{"Assistant":{"Provider":"Default","Model":"model","AllowedTools":["old-tool"],"ReasoningEffort":"Low","ReasoningOutput":"Summary"}},
                     "McpServers":{"Stdio":{"Type":"Stdio","Command":"node","Args":["file.js"],"Env":{"KEY":"VALUE"},"Tools":["foo"]}}}}}
             """;
         await WithSettingsAsync(json, async path =>
@@ -131,8 +131,8 @@ public sealed class ConfigCommandTests
 
     [Theory]
     [InlineData("--model", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "")]
-    [InlineData("--provider", "agent", "update", "Interactive", "--provider", "   ")]
-    [InlineData("--conversation-token-budget", "agent", "update", "Interactive", "--conversation-token-budget", "0")]
+    [InlineData("--provider", "agent", "update", "Assistant", "--provider", "   ")]
+    [InlineData("--conversation-token-budget", "agent", "update", "Assistant", "--conversation-token-budget", "0")]
     [InlineData("--max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "0")]
     [InlineData("--api-key", "auth", "update", "--api-key", "")]
     [InlineData("--user-id", "connector", "update", "microsoft", "--user-id", "   ")]
@@ -151,10 +151,10 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("--credential", "--clear-credential", "provider", "update", "Foundry", "--credential", "TenantId=new", "--clear-credential")]
     [InlineData("--tools", "--clear-tools", "provider", "update", "Foundry", "--tools", "web_search", "--clear-tools")]
-    [InlineData("--conversation-token-budget", "--clear-conversation-token-budget", "agent", "update", "Interactive",
+    [InlineData("--conversation-token-budget", "--clear-conversation-token-budget", "agent", "update", "Assistant",
         "--conversation-token-budget", "32000", "--clear-conversation-token-budget")]
-    [InlineData("--reasoning-effort", "--clear-reasoning-effort", "agent", "update", "Interactive", "--reasoning-effort", "High", "--clear-reasoning-effort")]
-    [InlineData("--reasoning-output", "--clear-reasoning-output", "agent", "update", "Interactive", "--reasoning-output", "Full", "--clear-reasoning-output")]
+    [InlineData("--reasoning-effort", "--clear-reasoning-effort", "agent", "update", "Assistant", "--reasoning-effort", "High", "--clear-reasoning-effort")]
+    [InlineData("--reasoning-output", "--clear-reasoning-output", "agent", "update", "Assistant", "--reasoning-output", "Full", "--clear-reasoning-output")]
     [InlineData("--max-concurrent-workers", "--clear-max-concurrent-workers", "pipeline", "update", "--max-concurrent-workers", "5", "--clear-max-concurrent-workers")]
     [InlineData("--email-addresses", "--clear-email-addresses", "user", "update", "--email-addresses", "me@example.com", "--clear-email-addresses")]
     [InlineData("--names", "--clear-names", "user", "update", "--names", "New", "--clear-names")]
@@ -180,7 +180,7 @@ public sealed class ConfigCommandTests
     [Theory]
     [InlineData("Expected Type", "remote", "update", "--credential", "Type=AzureCliCredential")]
     [InlineData("--endpoint", "remote", "update", "--endpoint", "https://example.test/api/a2a?query=1")]
-    [InlineData("Interactive", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "model", "--conversation-token-budget", "32000")]
+    [InlineData("Assistant", "agent", "add", "Pipeline", "--provider", "Chat", "--model", "model", "--conversation-token-budget", "32000")]
     [InlineData("Expected Type", "provider", "update", "Chat", "--credential", "Type=AzureCliCredential")]
     [InlineData("Unknown property 'ApiKey'.", "provider", "update", "Foundry", "--credential", "ApiKey=key")]
     [InlineData("Unknown property 'TenantId'.", "provider", "add", "New", "--type", "Chat", "--base-url", "https://example.test", "--credential", "TenantId=tenant")]
@@ -369,30 +369,33 @@ public sealed class ConfigCommandTests
 
     #region Agent
 
-    [Fact]
-    public async Task AgentUpdate_ConversationTokenBudget_OverridesAndRestoresInteractiveDefault()
+    [Theory]
+    [InlineData(AgentType.Assistant)]
+    [InlineData(AgentType.Federation)]
+    public async Task AgentUpdate_ConversationTokenBudget_OverridesAndRestoresRoleDefault(AgentType type)
     {
         await WithSettingsAsync("{}", async path =>
         {
             await using var defaults = ServiceProviderFactory.Build([path], noDefaultSettings: false, verbose: false);
             var types = defaults.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.Types;
-            int? defaultBudget = types[AgentType.Interactive].ConversationTokenBudget;
+            int? defaultBudget = types[type].ConversationTokenBudget;
             Assert.True(defaultBudget > 0);
             Assert.Null(types[AgentType.Pipeline].ConversationTokenBudget);
 
-            Assert.Equal(0, (await RunAsync(path, "agent", "add", "Interactive", "--provider", "Default", "--model", "model", "--conversation-token-budget", "32000")).ExitCode);
+            string role = type.ToString();
+            Assert.Equal(0, (await RunAsync(path, "agent", "add", role, "--provider", "Default", "--model", "model", "--conversation-token-budget", "32000")).ExitCode);
             Assert.Equal(32000, ReadBudget());
-            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--conversation-token-budget", "16000")).ExitCode);
-            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--model", "replacement")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", role, "--conversation-token-budget", "16000")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", role, "--model", "replacement")).ExitCode);
             Assert.Equal(16000, ReadBudget());
-            Assert.Equal(0, (await RunAsync(path, "agent", "update", "Interactive", "--clear-conversation-token-budget")).ExitCode);
+            Assert.Equal(0, (await RunAsync(path, "agent", "update", role, "--clear-conversation-token-budget")).ExitCode);
             Assert.Equal(defaultBudget, ReadBudget());
             Assert.Null(ReadBudget(noDefaultSettings: true));
 
             int? ReadBudget(bool noDefaultSettings = false)
             {
                 using var services = ServiceProviderFactory.Build([path], noDefaultSettings, verbose: false);
-                return services.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.Types[AgentType.Interactive].ConversationTokenBudget;
+                return services.GetRequiredService<IOptions<AgentFactoryOptions>>().Value.Types[type].ConversationTokenBudget;
             }
         });
     }
@@ -402,13 +405,13 @@ public sealed class ConfigCommandTests
     {
         await WithSettingsAsync(ConfigSettings, async path =>
         {
-            var (exitCode, error) = await RunAsync(path, "agent", "update", "Interactive", "--allowed-tools", "Lookup_Contact", "web_search");
+            var (exitCode, error) = await RunAsync(path, "agent", "update", "Assistant", "--allowed-tools", "Lookup_Contact", "web_search");
 
             Assert.Equal(0, exitCode);
             Assert.Empty(error);
             var settings = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
             AssertJsonEqual("""["Lookup_Contact","web_search"]""",
-                settings["Evelyn"]!["Agents"]!["Types"]!["Interactive"]!["AllowedTools"]!.ToJsonString());
+                settings["Evelyn"]!["Agents"]!["Types"]!["Assistant"]!["AllowedTools"]!.ToJsonString());
         });
     }
 

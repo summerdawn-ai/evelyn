@@ -47,7 +47,7 @@ public sealed class ChatClientFactoryTests
             Types = new Dictionary<AgentType, AgentTypeDefinition>
             {
                 [AgentType.Pipeline] = new() { Provider = "first", Model = "test-model" },
-                [AgentType.Interactive] = new() { Provider = "second", Model = "test-model" },
+                [AgentType.Assistant] = new() { Provider = "second", Model = "test-model" },
             },
             Providers = new Dictionary<string, IAgentProviderDefinition>
             {
@@ -56,7 +56,7 @@ public sealed class ChatClientFactoryTests
             },
         }));
         using var first = factory.CreateChatClient(AgentType.Pipeline, "test-model");
-        using var second = factory.CreateChatClient(AgentType.Interactive, "test-model");
+        using var second = factory.CreateChatClient(AgentType.Assistant, "test-model");
         ChatMessage[] messages = [new(ChatRole.User, "Synthetic question")];
 
         await Assert.ThrowsAsync<ClientResultException>(() => first.GetResponseAsync(messages));
@@ -213,7 +213,7 @@ public sealed class ChatClientFactoryTests
         {
             Types = new Dictionary<AgentType, AgentTypeDefinition>
             {
-                [AgentType.Interactive] = new() { Provider = "test", Model = "test-model" },
+                [AgentType.Assistant] = new() { Provider = "test", Model = "test-model" },
                 [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" },
             },
             Providers = new Dictionary<string, IAgentProviderDefinition>

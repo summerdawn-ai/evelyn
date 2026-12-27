@@ -52,7 +52,7 @@ internal static class GradeCommandHandler
         string parent = Path.GetDirectoryName(files[0])!;
         string folder = Path.GetFileName(parent).Equals("Results", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(parent)! : parent;
         using var settings = command.LoadSettings();
-        var role = ModelClients.Defaults(settings, AgentType.Interactive, command.Provider, command.Model);
+        var role = ModelClients.Defaults(settings, AgentType.Assistant, command.Provider, command.Model);
         using var clients = new ModelClients(settings, [role.Provider]);
         using var judge = clients.Create(role.Provider, role.Model);
         string path = EvaluationFiles.NewPath(command.Output ?? Path.Combine(folder, "Grades", $"grades-{EvaluationFiles.Timestamp()}-{name}.json"), "grades");

@@ -21,15 +21,15 @@ internal sealed class GradeCommand : EvaluatorCommandBase
     public string? Rubric { get; set; }
 
     /// <summary>
-    /// Gets or sets judge provider (default: interactive provider).
+    /// Gets or sets judge provider (default: assistant provider).
     /// </summary>
-    [CliOption(Required = false, Description = "Judge provider (default: interactive provider)")]
+    [CliOption(Required = false, Description = "Judge provider (default: assistant provider)")]
     public string? Provider { get; set; }
 
     /// <summary>
-    /// Gets or sets judge model (default: interactive model).
+    /// Gets or sets judge model (default: assistant model).
     /// </summary>
-    [CliOption(Required = false, Description = "Judge model (default: interactive model)")]
+    [CliOption(Required = false, Description = "Judge model (default: assistant model)")]
     public string? Model { get; set; }
 
     /// <summary>

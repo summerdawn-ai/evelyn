@@ -80,7 +80,7 @@ internal sealed record Scenario(string Agent, string Database, Scenario.Case[] C
             if (item.Turns is not null && (Agent is not (AgentKeys.Assistant or AgentKeys.Federation) || item.Turns.Length == 0 ||
                 item.Input is not null || item.ExpectedOutput is not null || item.ExpectedResponse is not null || item.ExpectedBehavior is not null))
             {
-                throw new InvalidDataException($"Case '{item.Id}' needs either a single input with expectations or a nonempty list of interactive turns.");
+                throw new InvalidDataException($"Case '{item.Id}' needs either a single input with expectations or a nonempty list of conversation turns.");
             }
             foreach (var turn in item.GetTurns())
             {

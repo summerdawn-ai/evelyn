@@ -34,7 +34,7 @@ internal sealed class ConfigAgentCommand
         /// <summary>
         /// Gets or sets the agent role to show.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Interactive"])]
+        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Assistant", "Federation"])]
         public AgentType AgentType { get; set; }
 
         /// <summary>
@@ -50,7 +50,7 @@ internal sealed class ConfigAgentCommand
         /// <summary>
         /// Gets or sets the agent role to add.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Interactive"])]
+        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Assistant", "Federation"])]
         public AgentType AgentType { get; set; }
 
         /// <summary>
@@ -68,9 +68,9 @@ internal sealed class ConfigAgentCommand
         public string Model { get; set; } = string.Empty;
 
         /// <summary>
-        /// Gets or sets the estimated conversation token budget for interactive agents.
+        /// Gets or sets the estimated conversation token budget for conversational agents.
         /// </summary>
-        [CliOption(Required = false, Description = "Estimated message token budget for Interactive agents only",
+        [CliOption(Required = false, Description = "Estimated message token budget for Assistant and Federation agents",
             ValidationPattern = @"^[1-9][0-9]*$", ValidationMessage = "Specify a positive value.")]
         public int? ConversationTokenBudget { get; set; }
 
@@ -107,7 +107,7 @@ internal sealed class ConfigAgentCommand
         /// <summary>
         /// Gets or sets the agent role to update.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Interactive"])]
+        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Assistant", "Federation"])]
         public AgentType AgentType { get; set; }
 
         /// <summary>
@@ -125,16 +125,16 @@ internal sealed class ConfigAgentCommand
         public string? Model { get; set; }
 
         /// <summary>
-        /// Gets or sets the estimated conversation token budget for interactive agents.
+        /// Gets or sets the estimated conversation token budget for conversational agents.
         /// </summary>
-        [CliOption(Required = false, Description = "Estimated message token budget for Interactive agents only",
+        [CliOption(Required = false, Description = "Estimated message token budget for Assistant and Federation agents",
             ValidationPattern = @"^[1-9][0-9]*$", ValidationMessage = "Specify a positive value.", Group = "ConversationTokenBudget")]
         public int? ConversationTokenBudget { get; set; }
 
         /// <summary>
         /// Gets or sets whether the conversation token budget override is cleared.
         /// </summary>
-        [CliOption(Required = false, Description = "Clear the Interactive conversation token budget override", Group = "ConversationTokenBudget")]
+        [CliOption(Required = false, Description = "Clear the conversation token budget override", Group = "ConversationTokenBudget")]
         public bool ClearConversationTokenBudget { get; set; }
 
         /// <summary>
@@ -190,7 +190,7 @@ internal sealed class ConfigAgentCommand
         /// <summary>
         /// Gets or sets the agent role to remove.
         /// </summary>
-        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Interactive"])]
+        [CliArgument(Required = true, Description = "Agent role", AllowedValues = ["Pipeline", "Assistant", "Federation"])]
         public AgentType AgentType { get; set; }
 
         /// <summary>

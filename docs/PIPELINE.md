@@ -6,7 +6,7 @@ For the LLM agents used by the pipeline, see [AGENTS.md](AGENTS.md). For the dat
 
 ## Overview
 
-Evelyn uses a pipeline architecture to ingest, transform, and refine data from various sources into structured data that can be consumed by interactive agents. The pipeline separates scheduling, stage coordination, work execution, and transformation:
+Evelyn uses a pipeline architecture to ingest, transform, and refine data from various sources into structured data that can be consumed by conversational agents. The pipeline separates scheduling, stage coordination, work execution, and transformation:
 
 - **Orchestrator:** selects configured sources and ordered stage operations; it can repeat the selected cycle but does not process individual work items.
 - **Services:** expose stage-level operations, dispatch to workers, and coordinate eligible work. A service may run independent workers concurrently within its stage.

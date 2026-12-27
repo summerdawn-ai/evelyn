@@ -6,12 +6,17 @@ namespace Summerdawn.Evelyn.Agents;
 public enum AgentType
 {
     /// <summary>
-    /// Indicates a conversational agent that interacts directly with a person or another agent.
-    /// </summary>
-    Interactive,
-
-    /// <summary>
     /// Indicates an agent that performs bounded work within the data-processing pipeline.
     /// </summary>
-    Pipeline
+    Pipeline,
+
+    /// <summary>
+    /// Indicates the owner's conversational assistant.
+    /// </summary>
+    Assistant,
+
+    /// <summary>
+    /// Indicates the conversational agent that answers external callers under a federation grant.
+    /// </summary>
+    Federation
 }

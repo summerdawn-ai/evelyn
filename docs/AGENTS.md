@@ -12,10 +12,11 @@ Static instructions define the agent's role, decision rules and response format.
 
 ### Agent Types
 
-Evelyn has two agent types:
+Evelyn has three agent types.
 
-- **Interactive** agents maintain conversational sessions while serving a person or another agent.
 - **Pipeline** agents are stateless, single-turn workers. Each processes one unit of data and returns a structured JSON result.
+- **Assistant** answers the owner's questions and maintains the owner's conversation history.
+- **Federation** answers external callers and keeps conversation history separate for each grant.
 
 Model selection is configured separately through `Evelyn:Agents:Types`. See the [core project configuration](../src/Summerdawn.Evelyn/README.md#configuration).
 
@@ -23,22 +24,22 @@ Model selection is configured separately through `Evelyn:Agents:Types`. See the 
 
 Evelyn agents have three types of tools at their disposal:
 
-- **Built-in tools** provide core functionality to both interactive and pipeline agents, and are defined by Evelyn.
+- **Built-in tools** provide core functionality across all three agent types and are defined by Evelyn.
 - **Provider tools** are optional and are executed by a model provider rather than by Evelyn.
 - **MCP tools** are optional, configured by the user, and provided and described by their MCP servers (or by gateways such as [Mcpifier](https://github.com/summerdawn-ai/mcpifier/)).
 
 A provider tool is available only when its name is configured on the agent type's provider, listed in the agent type's `AllowedTools`, and the named agent has `AllowProviderTools` enabled in `agents.json`. Likewise, an MCP tool is available only when its name is configured on a server, listed in the agent type's `AllowedTools`, and the named agent has `AllowMcpTools` enabled in `agents.json`.
 
-## Interactive Agents
+## Conversational Agents
 
-Interactive agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
+The assistant and federation agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
 
 To continue a conversation, Evelyn automatically loads user messages, assistant responses, tool calls and results from [conversation history](DATAMODEL.md#conversation-history-and-context).
 
 ### Assistant
 
 **Key:** `assistant`  
-**Type:** `Interactive`  
+**Type:** `Assistant`\
 **Instructions:** [`assistant-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/assistant-instructions.md)  
 **Built-in tools:** `query_database`, `ask_another_agent`, `list_federation_peers`, `list_federation_grants`, `create_federation_grant`, `update_federation_grant`, `delete_federation_grant`  
 **Provider tools:** Yes  
@@ -54,7 +55,7 @@ If MCP tools are configured, the assistant may use them to retrieve up-to-date p
 ### Federation
 
 **Key:** `federation`  
-**Type:** `Interactive`  
+**Type:** `Federation`\
 **Instructions:** [`federation-instructions.md`](../src/Summerdawn.Evelyn/Agents/Instructions/federation-instructions.md)  
 **Built-in tools:** `query_database_federation`  
 **Provider tools:** No  
@@ -69,7 +70,7 @@ Federation agents do not have access to MCP tools for security and cost reasons.
 
 ## Pipeline Agents
 
-Like interactive agents, pipeline agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
+Like conversational agents, pipeline agents are defined in [`agents.json`](../src/Summerdawn.Evelyn/Agents/agents.json), with instructions embedded as Markdown files from [`Agents/Instructions`](../src/Summerdawn.Evelyn/Agents/Instructions).
 
 ### Privacy Filter
 
