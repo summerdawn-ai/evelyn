@@ -86,6 +86,23 @@ public sealed class LinkedInAuthenticationSessionTests
     }
 
     [Fact]
+    public async Task GetAccessTokenAsync_ValidLogin_ReadsWhileAnotherConnectionHoldsWriter()
+    {
+        using var database = new AuthenticationDatabaseFixture();
+        using var client = new HttpClient(new LinkedInHandler());
+        var session = new LinkedInAuthenticationSession(client, Options.Create(new LinkedInConnectorOptions { UserId = "alice" }), new CredentialStore(database),
+            new CredentialProtection(_ => throw new InvalidOperationException()), NullLogger<LinkedInAuthenticationSession>.Instance);
+        await session.LoginAsync((_, _) => Task.FromResult("accepted"), unencrypted: true);
+
+        await using var context = database.CreateDbContext();
+        await using var writer = await context.Database.BeginTransactionAsync();
+        var reads = Enumerable.Range(0, 8).Select(_ => Task.Run(() => session.GetAccessTokenAsync(default)));
+        string[] tokens = await Task.WhenAll(reads).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.All(tokens, token => Assert.Equal("accepted", token));
+    }
+
+    [Fact]
     public async Task GetAccessTokenAsync_ManualCredential_UsesConfiguredTokenAndRejectsSessionCommands()
     {
         var options = new LinkedInConnectorOptions { UserId = "alice", Credential = new() { Type = "AccessTokenCredential", AccessToken = "manual" } };

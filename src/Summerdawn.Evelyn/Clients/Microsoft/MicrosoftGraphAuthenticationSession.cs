@@ -32,7 +32,7 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
     private void LoadCache(byte[]? payload)
     {
         cachePayload = payload;
-        // MSAL exposes serialization through notifications; the session gate and database transaction span all notifications.
+        // Only the gated path uses the shared application's cache notifications.
         application.UserTokenCache.SetBeforeAccess(args => args.TokenCache.DeserializeMsalV3(cachePayload, shouldClearExistingCache: true));
         application.UserTokenCache.SetAfterAccess(args =>
         {
@@ -143,6 +143,15 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
     /// </summary>
     public async Task<AccessToken> AcquireTokenAsync(CancellationToken cancellationToken = default)
     {
+        byte[] snapshot = await store.ReadAsync(CredentialCategory.Connector, "Microsoft", CredentialValueType.MsalCache, protection.Read, cancellationToken)
+            .ConfigureAwait(false) ?? throw LoginRequired();
+        var cached = await TryReadTokenAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        if (cached.HasValue)
+        {
+            return cached.Value;
+        }
+
+        // The gate protects the shared MSAL callbacks. The SQLite reservation coordinates renewal across processes.
         await sessionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         CredentialEntity? written = null;
         bool committed = false;
@@ -154,15 +163,10 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
                 {
                     throw LoginRequired();
                 }
+                // Use the row read under the reservation. Another process may have renewed or replaced the login while we waited.
                 byte[] original = protection.Read(existing);
                 LoadCache(original);
-                var accounts = (await application.GetAccountsAsync().ConfigureAwait(false)).ToArray();
-                if (accounts.Length != 1)
-                {
-                    throw LoginRequired();
-                }
-
-                var result = await application.AcquireTokenSilent(GraphScopes, accounts[0]).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+                var result = await AcquireSilentAsync(application, cancellationToken).ConfigureAwait(false);
                 byte[] updated = cachePayload!;
                 CredentialEntity? previous = null;
                 if (!updated.AsSpan().SequenceEqual(original))
@@ -175,6 +179,7 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
                 }
                 return (Token: new AccessToken(result.AccessToken, result.ExpiresOn), Previous: previous);
             }, cancellationToken).ConfigureAwait(false);
+            // Keep the old secret available until the database points to the replacement.
             committed = true;
             DeletePreviousSecret(acquired.Previous);
             return acquired.Token;
@@ -191,6 +196,55 @@ public sealed class MicrosoftGraphAuthenticationSession(IPublicClientApplication
             }
             sessionGate.Release();
         }
+    }
+
+    /// <summary>
+    /// Lets MSAL select the account and validate scopes and expiry in an isolated cache that cannot contact the issuer.
+    /// </summary>
+    private async Task<AccessToken?> TryReadTokenAsync(byte[] snapshot, CancellationToken cancellationToken)
+    {
+        // Give each reader its own cache callbacks so concurrent lookups cannot overwrite one another's snapshots.
+        // Silent acquisition can still send a refresh request, so block HTTP until we hold the SQLite reservation.
+        var reader = PublicClientApplicationBuilder.Create(application.AppConfig.ClientId)
+            .WithAuthority(application.Authority)
+            .WithInstanceDiscovery(false)
+            .WithHttpClientFactory(OfflineHttpClientFactory.Instance)
+            .Build();
+        bool changed = false;
+        reader.UserTokenCache.SetBeforeAccess(args => args.TokenCache.DeserializeMsalV3(snapshot, shouldClearExistingCache: true));
+        reader.UserTokenCache.SetAfterAccess(args => changed |= args.HasStateChanged);
+        try
+        {
+            var result = await AcquireSilentAsync(reader, cancellationToken).ConfigureAwait(false);
+            // MSAL can request proactive renewal before expiry. Handle that and any cache changes under the reservation.
+            if (changed || result.AuthenticationResultMetadata.RefreshOn <= DateTimeOffset.UtcNow)
+            {
+                return null;
+            }
+            return new AccessToken(result.AccessToken, result.ExpiresOn);
+        }
+        catch (MsalException)
+        {
+            // Retry with the authoritative cache and normal MSAL error handling under the reservation.
+            return null;
+        }
+    }
+
+    private static async Task<AuthenticationResult> AcquireSilentAsync(IPublicClientApplication client, CancellationToken cancellationToken)
+    {
+        var accounts = (await client.GetAccountsAsync().ConfigureAwait(false)).ToArray();
+        if (accounts.Length != 1)
+        {
+            throw LoginRequired();
+        }
+        return await client.AcquireTokenSilent(GraphScopes, accounts[0]).ExecuteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private sealed class OfflineHttpClientFactory : IMsalHttpClientFactory
+    {
+        public static OfflineHttpClientFactory Instance { get; } = new();
+
+        public HttpClient GetHttpClient() => throw new MsalClientException("cache_miss", "Token acquisition requires a coordinated cache update.");
     }
 
     private static CredentialEntity CreateCredential() => new()

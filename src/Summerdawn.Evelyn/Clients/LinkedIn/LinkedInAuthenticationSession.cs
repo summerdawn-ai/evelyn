@@ -93,24 +93,23 @@ public sealed class LinkedInAuthenticationSession(HttpClient client, IOptions<Li
     /// <summary>
     /// Reads the saved login on each request so a running process observes logout and reauthorization.
     /// </summary>
-    internal Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
+    internal async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
     {
         var credential = options.Value.Credential;
         credential.Validate();
         if (!IsInteractive)
         {
-            return Task.FromResult(credential.AccessToken!);
+            return credential.AccessToken!;
         }
 
-        return store.ExecuteAsync(CredentialCategory.Connector, Connector, CredentialValueType.LinkedInAccessToken, (_, existing) =>
+        // Expired LinkedIn tokens require explicit login, so this lookup never needs to reserve the writer for renewal.
+        byte[]? payload = await store.ReadAsync(CredentialCategory.Connector, Connector, CredentialValueType.LinkedInAccessToken, protection.Read, cancellationToken);
+        var login = payload is null ? null : JsonSerializer.Deserialize<Login>(payload);
+        if (login is null || login.ExpiresAt <= DateTimeOffset.UtcNow || !string.Equals(login.UserId, options.Value.UserId, StringComparison.Ordinal))
         {
-            var login = existing is null ? null : JsonSerializer.Deserialize<Login>(protection.Read(existing));
-            if (login is null || login.ExpiresAt <= DateTimeOffset.UtcNow || !string.Equals(login.UserId, options.Value.UserId, StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("LinkedIn login is required for this user. Run 'evelyn login connector LinkedIn' with the same settings.");
-            }
-            return Task.FromResult(login.AccessToken);
-        }, cancellationToken);
+            throw new InvalidOperationException("LinkedIn login is required for this user. Run 'evelyn login connector LinkedIn' with the same settings.");
+        }
+        return login.AccessToken;
     }
 
     private void DeleteUnusedSecret(CredentialEntity credential)

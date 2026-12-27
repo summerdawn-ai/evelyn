@@ -140,3 +140,4 @@ The following table shows important design descision made during Evelyn's develo
 | 2026-12-24 | Database | Storage | Rename the `derived.db` database to `graph.db` to better reflect its purpose. Use 'graph' wording throughout. |
 | 2026-12-23 | Pipeline | Contact Attributes | Show both agents the evidence behind all contact attributes, but keep writes scoped to each producer. A partial history or sparse profile can omit evidence the other agent needs, and confidence alone cannot establish freshness. |
 | 2026-12-27 | Server | Configuration | Validate updated config before saving instead of silently discarding incompatible value. Have users resolve any conflicts, for example by clearing hosted tools with `--clear-tools` when switching to `Chat`. |
+| 2026-12-28 | Connectors | Authentication | Reserve the database SQLite writer only on token renewal, not on reading valid tokens, to minimize contention. |
