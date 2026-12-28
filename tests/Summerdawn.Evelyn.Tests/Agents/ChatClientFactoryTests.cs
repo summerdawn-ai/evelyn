@@ -42,7 +42,7 @@ public sealed class ChatClientFactoryTests
                 options.Retry.Delay = TimeSpan.FromMilliseconds(1);
             });
         using var provider = services.BuildServiceProvider();
-        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
+        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
             Types = new Dictionary<AgentType, AgentTypeDefinition>
             {
@@ -84,7 +84,7 @@ public sealed class ChatClientFactoryTests
                 options.Retry.Delay = TimeSpan.FromMilliseconds(1);
             });
         using var provider = services.BuildServiceProvider();
-        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
+        using var factory = new ChatClientFactory(provider.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance, Options.Create(new AgentFactoryOptions
         {
             Types = new Dictionary<AgentType, AgentTypeDefinition> { [AgentType.Pipeline] = new() { Provider = "test", Model = "test-model" } },
             Providers = new Dictionary<string, IAgentProviderDefinition>
@@ -225,7 +225,7 @@ public sealed class ChatClientFactoryTests
                 },
             },
         });
-        using var chatClientFactory = new ChatClientFactory(serviceProvider.GetRequiredService<IHttpClientFactory>(),
+        using var chatClientFactory = new ChatClientFactory(serviceProvider.GetRequiredService<IHttpClientFactory>(), null,
             serviceProvider.GetRequiredService<ILoggerFactory>(), agentOptions);
         await using var registry = new McpToolRegistry(serviceProvider.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
         var agentFactory = new AIAgentFactory(chatClientFactory, registry, agentOptions);
@@ -253,25 +253,6 @@ public sealed class ChatClientFactoryTests
         {
             handler.ReleasePipelineCalls();
             await Task.WhenAll(pipelineCalls).WaitAsync(TimeSpan.FromSeconds(5));
-        }
-    }
-
-    private sealed class FastRetryTimeProvider : TimeProvider
-    {
-        private int retryTimerCount;
-
-        public int RetryTimerCount => retryTimerCount;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            // Timeout timers start disabled and are armed through Change; keep those unchanged.
-            if (dueTime != Timeout.InfiniteTimeSpan)
-            {
-                Interlocked.Increment(ref retryTimerCount);
-                dueTime = TimeSpan.FromMilliseconds(1);
-            }
-
-            return new Timer(callback, state, dueTime, period);
         }
     }
 

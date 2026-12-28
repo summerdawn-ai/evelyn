@@ -94,7 +94,7 @@ public sealed class AIAgentFactoryTests
             Credential = new() { ApiKey = "test-key" },
             Tools = [toolName],
         };
-        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
+        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance, options);
         await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
 
         var error = Assert.Throws<InvalidOperationException>(() => new AIAgentFactory(clientFactory, registry, options));
@@ -116,7 +116,7 @@ public sealed class AIAgentFactoryTests
             Tools = ["web_search"],
         };
         options.Value.Types[AgentType.Pipeline].Model = string.Empty;
-        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, options);
+        using var clientFactory = new ChatClientFactory(services.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance, options);
         await using var registry = new McpToolRegistry(services.GetRequiredService<IHttpClientFactory>(), NullLogger<McpToolRegistry>.Instance);
         var factory = new AIAgentFactory(clientFactory, registry, options);
 
@@ -210,7 +210,7 @@ public sealed class AIAgentFactoryTests
     }
 
     private static ChatClientFactory CreateClientFactory(IServiceProvider services) =>
-        new(services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance, CreateOptions("tool_a"));
+        new(services.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance, CreateOptions("tool_a"));
 
     private static IOptions<AgentFactoryOptions> CreateOptions(string toolName, string[]? allowedTools = null) => Options.Create(new AgentFactoryOptions
     {

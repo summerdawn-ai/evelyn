@@ -1,3 +1,4 @@
+using System.ClientModel.Primitives;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -27,9 +28,10 @@ public sealed class HealthCommandHandlerTests
         int exitCode = await fixture.Handler.CheckConnectorAsync("Microsoft", CancellationToken.None);
 
         Assert.Equal(1, exitCode);
-        Assert.Equal(
-            "Health check for connector Microsoft failed. Invalid client secret.",
-            Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error).Message);
+        var error = Assert.Single(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Error);
+        Assert.Equal("Health check for connector Microsoft failed. Invalid client secret.", error.Message);
+        Assert.Null(error.Exception);
+        Assert.Contains(fixture.LoggerProvider.Messages, log => log.Level == LogLevel.Debug && log.Exception is AuthenticationFailedException);
     }
 
     [Fact]
@@ -77,6 +79,31 @@ public sealed class HealthCommandHandlerTests
         var error = Assert.Single(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error);
         Assert.Contains("Federation", error.Message);
         Assert.Contains("Missing", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_FederationUsesChatGpt_FailsBeforeSignIn(bool aggregate)
+    {
+        var agents = new AgentFactoryOptions
+        {
+            Providers =
+            {
+                ["Default"] = new ResponsesProviderDefinition { BaseUrl = "https://api.openai.com/v1/responses", Credential = { Type = "ChatGptLoginCredential" } }
+            },
+            Types = { [AgentType.Federation] = new() { Provider = "default", Model = "test" } }
+        };
+        using var fixture = CreateAgentFixture(agents, new RecordingHealthHandler());
+
+        int exitCode = aggregate
+            ? await fixture.Handler.CheckAllAsync(CancellationToken.None)
+            : await fixture.Handler.CheckProviderAsync("Default", CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        var error = Assert.Single(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error);
+        Assert.Contains("Federation", error.Message);
+        Assert.Contains("Sign in with ChatGPT", error.Message);
     }
 
     [Theory]
@@ -180,6 +207,7 @@ public sealed class HealthCommandHandlerTests
     {
         var services = CreateServices(new MicrosoftConnectorOptions { UserId = "user@example.test" }, agents);
         services.AddHttpClient().ConfigureHttpClientDefaults(builder => builder.ConfigurePrimaryHttpMessageHandler(() => requests));
+        services.AddSingleton<Func<string, AuthenticationPolicy>>((string _) => throw new NotSupportedException("These providers use API keys."));
         services.AddSingleton<ChatClientFactory>();
         services.AddSingleton(new MicrosoftGraphPageClient(new HttpClient(requests), NullLogger<MicrosoftGraphPageClient>.Instance));
         return CreateFixture(services);
@@ -198,7 +226,7 @@ public sealed class HealthCommandHandlerTests
     {
         var provider = services.BuildServiceProvider();
         var loggerProvider = new RecordingLoggerProvider();
-        var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
+        var loggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug).AddProvider(loggerProvider));
         var handler = CreateHandler(provider, loggerFactory);
         return new HealthCheckFixture(handler, provider, loggerProvider, loggerFactory);
     }
@@ -293,7 +321,7 @@ public sealed class HealthCommandHandlerTests
 
     private sealed class RecordingLoggerProvider : ILoggerProvider
     {
-        internal List<(LogLevel Level, string Message)> Messages { get; } = [];
+        internal List<(LogLevel Level, string Message, Exception? Exception)> Messages { get; } = [];
 
         public ILogger CreateLogger(string categoryName) => new RecordingLogger(this);
 
@@ -308,7 +336,7 @@ public sealed class HealthCommandHandlerTests
             public bool IsEnabled(LogLevel logLevel) => true;
 
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-                => provider.Messages.Add((logLevel, formatter(state, exception)));
+                => provider.Messages.Add((logLevel, formatter(state, exception), exception));
         }
     }
 }

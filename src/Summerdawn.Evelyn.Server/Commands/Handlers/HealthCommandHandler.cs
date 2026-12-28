@@ -217,7 +217,8 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Health check for {HealthCheckName} failed. {FailureReason}", name, exception.Message);
+            logger.LogError("Health check for {HealthCheckName} failed. {FailureReason}", name, exception.Message);
+            logger.LogDebug(exception, "Health check for {HealthCheckName} raised an exception.", name);
             return 1;
         }
     }

@@ -1,16 +1,18 @@
+using System.ClientModel.Primitives;
+
 using Microsoft.Extensions.AI;
 
 namespace Summerdawn.Evelyn.Agents;
 
-
 /// <summary>
 /// Creates runtime chat clients from configured agent types and named providers.
 /// </summary>
-public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, IOptions<AgentFactoryOptions> options) : IDisposable
+public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, Func<string, AuthenticationPolicy>? chatGptPolicyFactory,
+    ILoggerFactory loggerFactory, IOptions<AgentFactoryOptions> options) : IDisposable
 {
     private readonly IReadOnlyDictionary<AgentType, string> agentProviders = options.Value.Types
         .ToDictionary(pair => pair.Key, pair => pair.Value.Provider);
-    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers, httpClientFactory, loggerFactory);
+    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers, httpClientFactory, chatGptPolicyFactory, loggerFactory);
 
     /// <summary>
     /// Creates the chat client configured for the specified agent type.
@@ -19,6 +21,12 @@ public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, ILog
     /// <param name="model">The provider model or deployment name configured for the agent type.</param>
     public IChatClient CreateChatClient(AgentType agentType, string model)
     {
+        // Reject Sign in with ChatGPT for Federation because peer requests cannot use the owner's ChatGPT plan.
+        if (agentType == AgentType.Federation && AgentProviderValidation.GetFederationProviderError(options.Value) is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
         return providerRegistry.CreateChatClient(GetProviderKey(agentType), model);
     }
 

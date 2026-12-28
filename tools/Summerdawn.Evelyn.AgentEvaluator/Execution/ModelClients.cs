@@ -38,7 +38,7 @@ internal sealed class ModelClients : IDisposable
             http.AddHttpMessageHandler(() => new AttemptHandler(this));
         }
         services = collection.BuildServiceProvider();
-        registry = new AgentProviderRegistry(selected, services.GetRequiredService<IHttpClientFactory>(), NullLoggerFactory.Instance);
+        registry = new AgentProviderRegistry(selected, services.GetRequiredService<IHttpClientFactory>(), null, NullLoggerFactory.Instance);
     }
 
     /// <summary>

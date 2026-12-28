@@ -292,9 +292,15 @@ The `Agents:Providers` dictionary defines named provider endpoints. Each entry k
 |Credential|object|`Type` defaults to `ApiKeyCredential` for `Chat` and `Responses`, or `DefaultAzureCredential` for `FoundryProject`.|`{ "ApiKey": "example-key" }`|
 |Tools|`string[]` (optional)|Provider-hosted tools available to agent types that allow them; empty by default. |`["web_search"]`|
 
-For `Chat` and `Responses`, set `Credential:ApiKey` or use `"Credential": { "Type": "None" }` for an unauthenticated endpoint. `FoundryProject` supports `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`. Only `Responses` and `FoundryProject` support provider-hosted tools.
+Configure `Credential` as follows:
 
-Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in the [Pipeline section](#pipeline-1) to safely stay within the available quota.
+- For `Chat` and `Responses`, set `ApiKey` to the key, or set `Type` to `None` for an unauthenticated endpoint.
+- For [Sign In with ChatGPT](../Summerdawn.Evelyn.Server/README.md#sign-in-with-chatgpt), use `Responses` with `Type` set to `ChatGptLoginCredential` and `BaseUrl` set to `https://api.openai.com/v1/responses`.
+- `FoundryProject` supports setting `Type` to `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`.
+
+Only `Responses` and `FoundryProject` support provider-hosted tools.
+
+Each agent provider has an independent HTTP resilience pipeline, which uses exponential backoff and jitter to recover from transient failures, and ignores retry-after headers so short hints cannot override backoff. However, resilience policies alone cannot guarantee staying within a request or token-rate budget, so if excessive throttling `429` responses occur, adjust `MaxConcurrentWorkers` as described in [Pipeline](#pipeline-1) to safely stay within the available quota.
 
 #### Agents: MCP Servers
 

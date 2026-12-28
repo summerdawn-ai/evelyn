@@ -323,7 +323,11 @@ evelyn config remote update --clear-endpoint --clear-credential
 
 ### Login and Logout
 
-Use `login` and `logout` to manage connector sign-in. Configure the [connector](#config) first. Login and logout require `InteractiveLoginCredential`.
+Use `login` and `logout` to manage interactive sign-ins for connectors and agent providers. Use Ctrl+C to cancel a login attempt, stop running Evelyn processes before using `logout`, and rerun `login` with the same settings if Evelyn asks you to sign in again.
+
+#### Connector
+
+Use `login connector` and `logout connector` to manage sign-ins for connectors:
 
 ```bash
 evelyn login connector Microsoft
@@ -339,11 +343,24 @@ evelyn health connector LinkedIn
 evelyn logout connector LinkedIn
 ```
 
-By default, `login` opens a browser on the same machine as Evelyn. For Microsoft only, use `--device-code` to open the printed URL on another device and enter the code. Use Ctrl+C to cancel. After signing in, use `health connector Microsoft` to check access to the configured mailbox.
+Login and logout require a configured connector with `InteractiveLoginCredential`, the default for both Microsoft and LinkedIn.
 
-Evelyn reuses the saved sign-in for health checks and imports without prompting. If it asks you to sign in again, rerun `login` with the same settings.
+For Microsoft only, use `--device-code` to open the printed URL on another device and enter the code. After signing in, use `health connector Microsoft` to check access to the configured mailbox.
 
-Stop running Evelyn processes before using `logout`. Logout removes the saved local sign-in, but does not delete imported data or configuration, sign you out of your browser, or revoke permissions granted to the application.
+Evelyn reuses the saved sign-in for health checks and imports without prompting. Logout removes the saved local sign-in, but does not delete imported data or configuration, sign you out of your browser, or revoke permissions granted to the application.
+
+#### Provider
+
+Use `login provider` and `logout provider` to manage logins for providers:
+
+```bash
+evelyn login provider ChatGPT
+evelyn logout provider ChatGPT
+```
+
+Provider login and logout require a `Responses` provider configured with `ChatGptLoginCredential` as described in [Provider Credentials](#provider-credentials). Use the configured provider name.
+
+When logging out, Evelyn tries to revoke the ChatGPT session, and clears local tokens even if revocation fails. By default, it keeps the registration for the same account. To switch accounts, use `--clear` to remove the local registration and create a new registration on the next sign-in.
 
 #### Token Storage
 
@@ -579,12 +596,19 @@ evelyn config connector update linkedin --credential Type=AccessTokenCredential
 
 ### Agent Providers
 
-At least one agent provider is required. Configure either:
+#### API Keys
 
-- a Foundry project endpoint and an Azure credential with access to that project; or
-- an OpenAI-compatible endpoint and its API key, or `Credential:Type` set to `None` for anonymous access.
+`Chat` and `Responses` providers use an API key by default. The key needs access to the selected model and permission to call the Chat Completions or Responses endpoint, respectively. See [OpenAI's API key permissions](https://help.openai.com/en/articles/8867743-assign-api-key-permissions) and [Provider Credentials](#provider-credentials).
 
-Foundry project authentication uses the configured Azure credential, or `DefaultAzureCredential` when no custom credential is configured. See [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
+#### Foundry Projects
+
+Foundry project authentication uses the configured Azure credential, or `DefaultAzureCredential` when no custom credential is configured. The credential needs access to the project. See [Provider Credentials](#provider-credentials) and [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
+
+#### Sign In with ChatGPT
+
+To use your own ChatGPT plan, configure a `Responses` provider as described in [Provider Credentials](#provider-credentials). Then sign in as described in [Providers](#providers). Evelyn receives the browser callback at `http://127.0.0.1:1455/auth/callback`.
+
+> Note: You cannot use Sign in with ChatGPT for `Federation`. Assigning this provider to `Pipeline`, including through `Default`, means that you authorize background refinement on your ChatGPT plan. If you do not want to use your ChatGPT plan for background refinement, configure a separate provider for `Pipeline` as described in [Agent](#agent). See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) for details.
 
 ## Configuration
 

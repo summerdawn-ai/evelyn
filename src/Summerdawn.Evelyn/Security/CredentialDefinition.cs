@@ -1,7 +1,7 @@
 namespace Summerdawn.Evelyn.Security;
 
 /// <summary>
-/// Represents an API key or anonymous access for a model or remote endpoint.
+/// Represents the configured authentication method for a model or remote endpoint.
 /// </summary>
 public sealed class CredentialDefinition
 {
