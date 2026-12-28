@@ -21,9 +21,16 @@ public sealed class LinkedInAuthenticationSession(HttpClient client, IOptions<Li
     internal bool IsInteractive => options.Value.Credential.IsInteractive;
 
     /// <summary>
+    /// Signs in through the system browser and a localhost callback.
+    /// </summary>
+    public Task LoginBrowserAsync(bool unencrypted = false, CancellationToken cancellationToken = default) =>
+        LoginCoreAsync(LinkedInAuthenticationReceiver.AuthorizeAsync, unencrypted, cancellationToken);
+
+    /// <summary>
     /// Exchanges the browser authorization code and replaces the saved login only after verifying LinkedIn API access.
     /// </summary>
-    public async Task LoginAsync(Func<string, CancellationToken, Task<string>> authorize, bool unencrypted = false, CancellationToken cancellationToken = default)
+    internal async Task LoginCoreAsync(Func<string, CancellationToken, Task<string>> authorize, bool unencrypted = false,
+        CancellationToken cancellationToken = default)
     {
         string userId = RequireInteractiveLogin();
         logger.LogInformation("Starting LinkedIn login.");
