@@ -71,24 +71,76 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task AcquireTokenAsync_ValidCacheDuringLogin_BypassesSessionGateAndDatabaseWriter()
+    {
+        using var session = CreateSession();
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        handler.AccountObjectId = "33333333-3333-3333-3333-333333333333";
+        handler.AccessToken = "replacement";
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        // The device-code callback runs under the gate, before login replaces the saved account.
+        await session.LoginAsync(async _ =>
+        {
+            await using var context = database.CreateDbContext();
+            await context.Database.OpenConnectionAsync(timeout.Token);
+            using var writer = ((SqliteConnection)context.Database.GetDbConnection()).BeginTransaction(deferred: false);
+            var reads = Enumerable.Range(0, 8).Select(_ => Task.Run(() => session.AcquireTokenAsync(timeout.Token)));
+            var tokens = await Task.WhenAll(reads).WaitAsync(timeout.Token);
+            Assert.All(tokens, token => Assert.Equal("fixture-access-token", token.Token));
+            Assert.Equal(1, handler.TokenRequestCount);
+        }, unencrypted: true, timeout.Token);
+
+        Assert.Equal("replacement", (await session.AcquireTokenAsync()).Token);
+        Assert.Equal(2, handler.TokenRequestCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AcquireTokenAsync_LoginChangesWhileWaitingForRenewal_UsesCurrentLogin(bool logout)
+    {
+        await SaveExpiredLoginAsync();
+        using var session = CreateSession();
+        using var other = CreateSession();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        Task<AccessToken>? pending = null;
+
+        // Hold the session gate while the expired read queues for renewal. A separate session wins the writer.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.LoginAsync(async _ =>
+        {
+            pending = session.AcquireTokenAsync();
+            Assert.False(pending.IsCompleted);
+            if (logout)
+            {
+                await other.LogoutAsync();
+            }
+            else
+            {
+                handler.AccessToken = "replacement";
+                await other.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+            }
+            await cancellation.CancelAsync();
+        }, unencrypted: true, cancellation.Token));
+
+        Assert.NotNull(pending);
+        if (logout)
+        {
+            await Assert.ThrowsAsync<AuthenticationFailedException>(() => pending);
+            Assert.Null(await database.ReadAsync());
+            Assert.Equal(1, handler.TokenRequestCount);
+        }
+        else
+        {
+            Assert.Equal("replacement", (await pending).Token);
+            Assert.Equal(2, handler.TokenRequestCount);
+        }
+    }
+
+    [Fact]
     public async Task AcquireTokenAsync_ConcurrentInstances_PersistOneRefreshAndReuseItAfterRestart()
     {
-        using (var session = CreateSession())
-        {
-            await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
-        }
-        await using (var context = database.CreateDbContext())
-        {
-            var credential = await context.Credentials.SingleAsync();
-            var document = JsonNode.Parse(credential.Value)!;
-            foreach (var entry in document["AccessToken"]!.AsObject())
-            {
-                entry.Value!["expires_on"] = "0";
-                entry.Value["extended_expires_on"] = "0";
-            }
-            credential.Value = Encoding.UTF8.GetBytes(document.ToJsonString());
-            await context.SaveChangesAsync();
-        }
+        await SaveExpiredLoginAsync();
         handler.AccessToken = "refreshed-access-token";
         handler.RefreshToken = "refreshed-refresh-token";
         handler.TokenDelay = TimeSpan.FromMilliseconds(150);
@@ -103,6 +155,25 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
         using var restarted = CreateSession();
         Assert.Equal(handler.AccessToken, (await restarted.AcquireTokenAsync()).Token);
         Assert.Equal(2, handler.TokenRequestCount);
+    }
+
+    [Fact]
+    public async Task AcquireTokenAsync_RefreshRejected_PreservesSavedCacheAndReleasesWriter()
+    {
+        // MSAL throttles rejected requests across application instances in the same process.
+        handler.AccountObjectId = "44444444-4444-4444-4444-444444444444";
+        handler.RefreshToken = "rejected-refresh-token";
+        await SaveExpiredLoginAsync();
+        var original = (await database.ReadAsync())!;
+        using var session = CreateSession();
+        handler.RejectRefresh = true;
+
+        await Assert.ThrowsAsync<AuthenticationFailedException>(() => session.AcquireTokenAsync());
+
+        Assert.Equal(original.Value, (await database.ReadAsync())!.Value);
+        Assert.Equal(2, handler.TokenRequestCount);
+        await session.LogoutAsync();
+        Assert.Null(await database.ReadAsync());
     }
 
     [Fact]
@@ -221,6 +292,22 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
         Assert.Equal(0, handler.TokenRequestCount);
     }
 
+    private async Task SaveExpiredLoginAsync()
+    {
+        using var session = CreateSession();
+        await session.LoginAsync(_ => Task.CompletedTask, unencrypted: true);
+        await using var context = database.CreateDbContext();
+        var credential = await context.Credentials.SingleAsync();
+        var document = JsonNode.Parse(credential.Value)!;
+        foreach (var entry in document["AccessToken"]!.AsObject())
+        {
+            entry.Value!["expires_on"] = "0";
+            entry.Value["extended_expires_on"] = "0";
+        }
+        credential.Value = Encoding.UTF8.GetBytes(document.ToJsonString());
+        await context.SaveChangesAsync();
+    }
+
     private MicrosoftGraphAuthenticationSession CreateSession(bool invalidState = false, string clientId = ClientId)
     {
         var application = PublicClientApplicationBuilder.Create(clientId)
@@ -301,6 +388,7 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
         public string AccessToken { get; set; } = "fixture-access-token";
         public string RefreshToken { get; set; } = "fixture-refresh-token";
         public TimeSpan TokenDelay { get; set; }
+        public bool RejectRefresh { get; set; }
         public int TokenRequestCount { get; private set; }
         public IPublicClientApplication? LastApplication { get; set; }
         public Dictionary<string, string> AuthorizationParameters { get; set; } = [];
@@ -339,6 +427,13 @@ public sealed class MicrosoftGraphAuthenticationSessionTests : IDisposable
                 TokenRequestCount++;
                 await Task.Delay(TokenDelay, cancellationToken);
                 TokenParameters = ParseParameters(await request.Content!.ReadAsStringAsync(cancellationToken));
+                if (RejectRefresh && TokenParameters["grant_type"] == "refresh_token")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("""{"error":"invalid_grant","error_description":"Fixture rejection"}""", Encoding.UTF8, "application/json"),
+                    };
+                }
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 string idToken = $"{Encode(new { alg = "none" })}.{Encode(new
                 {
