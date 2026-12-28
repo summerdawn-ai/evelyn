@@ -79,16 +79,25 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
                 return new FoundryProjectProviderDefinition { BaseUrl = baseUrl, Credential = AzureCredential(credential, interactive: false), Tools = tools };
             }
 
-            modelCredential = ApiKeyCredential(credential);
+            modelCredential = EndpointCredential(credential, allowChatGpt: type == AgentProviderType.Responses);
         }
         catch (CommandValidationException) when (retainCredential)
         {
             throw new CommandValidationException($"The stored credential is incompatible with '{type}'. Use '--credential' or '--clear-credential' in the same update.");
         }
 
-        return type == AgentProviderType.Chat
-            ? new ChatProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential }
-            : new ResponsesProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential, Tools = tools };
+        if (type == AgentProviderType.Chat)
+        {
+            return new ChatProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential };
+        }
+
+        // An edit to the URL alone can invalidate a retained ChatGPT credential. Check the final pair before saving.
+        var responses = new ResponsesProviderDefinition { BaseUrl = baseUrl, Credential = modelCredential, Tools = tools };
+        if (AgentProviderValidation.GetChatGptEndpointError(responses) is { } error)
+        {
+            throw new CommandValidationException(error);
+        }
+        return responses;
     }
 
     #endregion
@@ -261,7 +270,7 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
         remote.Endpoint = clearEndpoint ? null : endpoint ?? remote.Endpoint;
         if (clearCredential || credential.Length > 0)
         {
-            remote.Credential = ApiKeyCredential(KeyValues(credential, "credential"));
+            remote.Credential = EndpointCredential(KeyValues(credential, "credential"));
         }
 
         document.Update(remote, "Evelyn", "Remote");
@@ -537,9 +546,10 @@ internal sealed class ConfigCommandHandler(ILogger<ConfigCommandHandler> logger)
     /// <summary>
     /// Parses a replacement credential for a model or remote endpoint.
     /// </summary>
-    private static CredentialDefinition ApiKeyCredential(Dictionary<string, string?> values)
+    private static CredentialDefinition EndpointCredential(Dictionary<string, string?> values, bool allowChatGpt = false)
     {
-        var fields = Credential(values, ["Type", "ApiKey"], ["ApiKeyCredential", "None"]);
+        string[] types = allowChatGpt ? ["ApiKeyCredential", "ChatGptLoginCredential", "None"] : ["ApiKeyCredential", "None"];
+        var fields = Credential(values, ["Type", "ApiKey"], types);
         return new() { Type = fields.GetValueOrDefault("Type"), ApiKey = fields.GetValueOrDefault("ApiKey") };
     }
 

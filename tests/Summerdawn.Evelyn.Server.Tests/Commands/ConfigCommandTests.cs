@@ -330,6 +330,30 @@ public sealed class ConfigCommandTests
         });
     }
 
+    [Fact]
+    public async Task ProviderUpdate_ChatGptLogin_RequiresExplicitClearOnSwitchToChat()
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            Assert.Equal(0, (await RunAsync(path, "provider", "update", "Chat", "--type", "Responses",
+                "--base-url", "https://api.openai.com/v1/responses", "--credential", "Type=ChatGptLoginCredential")).ExitCode);
+            var provider = JsonNode.Parse(await File.ReadAllTextAsync(path))!["Evelyn"]!["Agents"]!["Providers"]!["Chat"]!;
+            Assert.Equal("Responses", provider["Type"]!.GetValue<string>());
+            Assert.Equal("ChatGptLoginCredential", provider["Credential"]!["Type"]!.GetValue<string>());
+            Assert.Null(provider["Credential"]!["ApiKey"]);
+            Assert.Null(provider["UsesChatGpt"]);
+
+            string before = await File.ReadAllTextAsync(path);
+            var (exitCode, error) = await RunAsync(path, "provider", "update", "Chat", "--type", "Chat");
+            Assert.Equal(1, exitCode);
+            Assert.Contains("--clear-credential", error);
+            Assert.Equal(before, await File.ReadAllTextAsync(path));
+
+            Assert.Equal(0, (await RunAsync(path, "provider", "update", "Chat", "--type", "Chat", "--clear-credential")).ExitCode);
+            Assert.DoesNotContain("ChatGptLoginCredential", await File.ReadAllTextAsync(path));
+        });
+    }
+
     [Theory]
     [InlineData("Chat", "FoundryProject", "AzureCliCredential")]
     [InlineData("Foundry", "Responses", "None")]
@@ -364,6 +388,22 @@ public sealed class ConfigCommandTests
 
             Assert.Equal(0, (await RunAsync(path, "provider", "update", "Chat", "--type", "Chat", "--clear-tools")).ExitCode);
             AssertJsonEqual(ConfigSettings, await File.ReadAllTextAsync(path));
+        });
+    }
+
+    [Theory]
+    [InlineData("Responses", "--base-url", "https://example.test/v1/responses", "--credential", "Type=ChatGptLoginCredential")]
+    [InlineData("Responses", "--base-url", "https://api.openai.com/v1", "--credential", "Type=ChatGptLoginCredential")]
+    [InlineData("Chat", "--base-url", "https://api.openai.com/v1/responses", "--credential", "Type=ChatGptLoginCredential")]
+    [InlineData("Responses")]
+    public async Task ProviderAdd_IncompatibleOptions_FailsWithoutChangingSettings(params string[] options)
+    {
+        await WithSettingsAsync(ConfigSettings, async path =>
+        {
+            var (exitCode, error) = await RunAsync(path, ["provider", "add", "Plan", "--type", .. options]);
+            Assert.Equal(1, exitCode);
+            Assert.NotEmpty(error);
+            Assert.Equal(ConfigSettings, await File.ReadAllTextAsync(path));
         });
     }
 

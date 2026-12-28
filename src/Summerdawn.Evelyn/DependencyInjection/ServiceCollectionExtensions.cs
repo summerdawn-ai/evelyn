@@ -1,3 +1,4 @@
+using System.ClientModel.Primitives;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -150,8 +151,8 @@ public static class ServiceCollectionExtensions
             .AddHttpMessageHandler<MicrosoftGraphAuthenticationHandler>()
             .AddStandardResilienceHandler(ConfigureLongTailResilienceHandler);
 
-        // Register Microsoft and LinkedIn connector auth.
-        services.AddMicrosoftAndLinkedInAuthentication();
+        // --- Register authentication and credential storage for connectors and providers. ---
+        services.AddEvelynAuthentication();
 
         // --- Register the assistant and pipeline services. ---
 #pragma warning disable MAAI001 // Agent Framework session storage is experimental.
@@ -199,11 +200,11 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers Microsoft and LinkedIn authentication services and shared credential storage.
+    /// Registers authentication services for connectors and model providers along with their shared credential store.
     /// </summary>
-    private static void AddMicrosoftAndLinkedInAuthentication(this IServiceCollection services)
+    private static void AddEvelynAuthentication(this IServiceCollection services)
     {
-        // Both connectors use the same database and OS protection for local logins.
+        // Connectors and model providers share the same database and OS protection.
         services.AddSingleton<CredentialStore>();
         services.AddSingleton<CredentialProtection>();
 
@@ -220,6 +221,12 @@ public static class ServiceCollectionExtensions
                 .Build();
             return Storage.Create(properties);
         });
+
+        // Bind each policy to its provider name so the shared session retrieves the correct account on every request.
+        services.AddHttpClient(nameof(ChatGptAuthenticationSession));
+        services.AddSingleton<ChatGptAuthenticationSession>();
+        services.AddSingleton<Func<string, AuthenticationPolicy>>(provider =>
+            name => new ChatGptAuthenticationPolicy(name, provider.GetRequiredService<ChatGptAuthenticationSession>()));
 
         // Share one MSAL application across explicit login and silent token acquisition, using the configured application and tenant.
         services.AddSingleton<IPublicClientApplication>(provider =>

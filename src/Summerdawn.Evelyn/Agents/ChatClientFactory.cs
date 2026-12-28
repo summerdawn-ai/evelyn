@@ -1,16 +1,18 @@
+using System.ClientModel.Primitives;
+
 using Microsoft.Extensions.AI;
 
 namespace Summerdawn.Evelyn.Agents;
 
-
 /// <summary>
 /// Creates runtime chat clients from configured agent types and named providers.
 /// </summary>
-public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, IOptions<AgentFactoryOptions> options) : IDisposable
+public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, Func<string, AuthenticationPolicy>? chatGptPolicyFactory,
+    ILoggerFactory loggerFactory, IOptions<AgentFactoryOptions> options) : IDisposable
 {
     private readonly IReadOnlyDictionary<AgentType, string> agentProviders = options.Value.Types
         .ToDictionary(pair => pair.Key, pair => pair.Value.Provider);
-    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers, httpClientFactory, loggerFactory);
+    private readonly AgentProviderRegistry providerRegistry = new(options.Value.Providers, httpClientFactory, chatGptPolicyFactory, loggerFactory);
 
     /// <summary>
     /// Creates the chat client configured for the specified agent type.

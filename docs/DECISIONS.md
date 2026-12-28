@@ -142,3 +142,5 @@ The following table shows important design descision made during Evelyn's develo
 | 2026-12-27 | Server | Configuration | Validate updated config before saving instead of silently discarding incompatible value. Have users resolve any conflicts, for example by clearing hosted tools with `--clear-tools` when switching to `Chat`. |
 | 2026-12-28 | Connectors | Authentication | Reserve the database SQLite writer only on token renewal, not on reading valid tokens, to minimize contention. |
 | 2026-12-28 | Connectors | Authentication | Use HTTP rather than HTTPS for LinkedIn’s loopback callback so users do not need a trusted `localhost` certificate. Authorization and token exchange stay on HTTPS. |
+| 2026-12-28 | Agents | ChatGPT | Implement Sign in with ChatGPT as a credential type for the existing `Responses` provider, not as a new provider type, following Evelyn's standard handling of outgoing credential types. |
+| 2026-12-28 | Agents | ChatGPT | Store ChatGPT credentials by provider name to be consistent with connector logins, and follow OpenAI's guidance and keep the user-account-linking registration on logout unless the user specifies `--clear`. |

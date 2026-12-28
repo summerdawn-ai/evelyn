@@ -19,9 +19,10 @@ namespace Summerdawn.Evelyn.Agents;
 /// Creates and owns the configured provider operations shared by agent chat clients.
 /// </summary>
 internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDefinition> configuredProviders, IHttpClientFactory httpClientFactory,
-    ILoggerFactory loggerFactory) : IDisposable
+    Func<string, AuthenticationPolicy>? chatGptPolicyFactory, ILoggerFactory loggerFactory) : IDisposable
 {
-    private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations = BuildRegistrations(configuredProviders, httpClientFactory, loggerFactory);
+    private readonly IReadOnlyDictionary<string, AgentProviderRegistration> registrations =
+        BuildRegistrations(configuredProviders, httpClientFactory, chatGptPolicyFactory, loggerFactory);
 
     /// <summary>
     /// Creates a chat client for the specified configured provider and model.
@@ -67,7 +68,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     /// Builds the provider registrations from configuration.
     /// </summary>
     private static Dictionary<string, AgentProviderRegistration> BuildRegistrations(IDictionary<string, IAgentProviderDefinition> configuredProviders,
-        IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory)
+        IHttpClientFactory httpClientFactory, Func<string, AuthenticationPolicy>? chatGptPolicyFactory, ILoggerFactory loggerFactory)
     {
         if (configuredProviders.Count == 0)
         {
@@ -79,8 +80,15 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
         foreach (var (providerKey, provider) in configuredProviders)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(providerKey);
-            ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
-            if (provider is ChatProviderDefinition or ResponsesProviderDefinition)
+
+            // ChatGPT checks the exact endpoint on first use so a bad URL cannot prevent other providers from loading.
+            if (provider is not ResponsesProviderDefinition { UsesChatGpt: true })
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(provider.BaseUrl);
+            }
+
+            // Only these endpoints use the API key or anonymous credential settings. ChatGPT obtains tokens from its session.
+            if (provider is ChatProviderDefinition or ResponsesProviderDefinition { UsesChatGpt: false })
             {
                 GetOpenAICredential(provider).Validate($"Evelyn:Agents:Providers:{providerKey}:Credential");
             }
@@ -91,7 +99,8 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
             registrations[providerKey] = provider switch
             {
                 ChatProviderDefinition chat => CreateChatRegistration(chat, httpClient, loggerFactory),
-                ResponsesProviderDefinition responses => CreateResponsesRegistration(responses, httpClient, loggerFactory),
+                ResponsesProviderDefinition { UsesChatGpt: false } responses => CreateResponsesRegistration(responses, httpClient, loggerFactory),
+                ResponsesProviderDefinition chatGpt => CreateChatGptRegistration(chatGpt, httpClient, providerKey, chatGptPolicyFactory, loggerFactory),
                 FoundryProjectProviderDefinition foundry => CreateFoundryProjectRegistration(foundry, httpClient, loggerFactory),
                 _ => throw new InvalidOperationException($"Agent provider '{providerKey}' uses unsupported type '{provider.Type}'.")
             };
@@ -105,7 +114,7 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     /// </summary>
     private static AgentProviderRegistration CreateChatRegistration(ChatProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(provider, httpClient, null, loggerFactory);
         return new(model => client.GetChatClient(model).AsIChatClient(), httpClient);
     }
 
@@ -114,8 +123,28 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     /// </summary>
     private static AgentProviderRegistration CreateResponsesRegistration(ResponsesProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
     {
-        var client = CreateOpenAIClient(provider, httpClient, loggerFactory);
+        var client = CreateOpenAIClient(provider, httpClient, null, loggerFactory);
         return new(model => CreateStatelessClient(client.GetResponsesClient(), model), httpClient);
+    }
+
+    /// <summary>
+    /// Creates a registration that shares one authenticated Responses client across the provider's ChatGPT models.
+    /// </summary>
+    private static AgentProviderRegistration CreateChatGptRegistration(ResponsesProviderDefinition provider, HttpClient httpClient, string providerName,
+        Func<string, AuthenticationPolicy>? chatGptPolicyFactory, ILoggerFactory loggerFactory)
+    {
+        // Defer validation until this provider is selected so a bad endpoint cannot block health checks for other providers.
+        var client = new Lazy<ResponsesClient>(() =>
+        {
+            if (AgentProviderValidation.GetChatGptEndpointError(provider) is { } error)
+            {
+                throw new InvalidOperationException(error);
+            }
+            var chatGptPolicy = chatGptPolicyFactory?.Invoke(providerName) ?? throw new InvalidOperationException("Sign in with ChatGPT requires a local session.");
+            return CreateOpenAIClient(provider, httpClient, chatGptPolicy, loggerFactory).GetResponsesClient();
+        });
+
+        return new(model => new ChatGptChatClient(providerName, model, client.Value), httpClient);
     }
 
     /// <summary>
@@ -145,9 +174,10 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
     };
 
     /// <summary>
-    /// Creates the OpenAI-compatible client for a chat or Responses provider.
+    /// Creates an OpenAI SDK client using the supplied authentication policy or the configured endpoint credentials.
     /// </summary>
-    private static OpenAIClient CreateOpenAIClient(IAgentProviderDefinition provider, HttpClient httpClient, ILoggerFactory loggerFactory)
+    private static OpenAIClient CreateOpenAIClient(IAgentProviderDefinition provider, HttpClient httpClient, AuthenticationPolicy? policy,
+        ILoggerFactory loggerFactory)
     {
         var options = new OpenAIClientOptions
         {
@@ -159,6 +189,12 @@ internal sealed class AgentProviderRegistry(IDictionary<string, IAgentProviderDe
             RetryPolicy = new ClientRetryPolicy(0),
             NetworkTimeout = Timeout.InfiniteTimeSpan,
         };
+
+        // The policy obtains a current token per request, so the shared SDK client can outlive an access token.
+        if (policy is not null)
+        {
+            return new OpenAIClient(policy, options);
+        }
 
         var credential = GetOpenAICredential(provider);
         return string.Equals(credential.Type, "None", StringComparison.OrdinalIgnoreCase)

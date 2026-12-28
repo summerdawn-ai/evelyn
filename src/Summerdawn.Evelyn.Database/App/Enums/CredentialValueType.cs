@@ -14,4 +14,14 @@ public enum CredentialValueType
     /// Specifies a LinkedIn access token, local account and expiry.
     /// </summary>
     LinkedInAccessToken,
+
+    /// <summary>
+    /// Specifies a ChatGPT registration and its optional OAuth tokens.
+    /// </summary>
+    ChatGptSession,
+
+    /// <summary>
+    /// Specifies the non-secret ChatGPT host identifier shared by this installation.
+    /// </summary>
+    ChatGptHostId,
 }
