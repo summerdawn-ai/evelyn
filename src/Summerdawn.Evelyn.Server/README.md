@@ -557,7 +557,7 @@ See [Usage](#usage) for details on any commands.
 
 ### Examples
 
-See the [MCP examples folder](../../tools/Mcp/README.md) for examples of MCP servers that can be used with Evelyn.
+See the [MCP examples folder](https://github.com/summerdawn-ai/evelyn/blob/main/tools/Mcp/README.md) for examples of MCP servers that can be used with Evelyn.
 
 ## Authorization
 
@@ -612,7 +612,7 @@ To use your own ChatGPT plan, configure a `Responses` provider as described in [
 
 ## Configuration
 
-Evelyn settings under the `Evelyn` key are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration). The hosted API's user authentication is a separate, top-level `Authentication` section:
+Evelyn settings under the `Evelyn` key are documented in the corresponding section of the [Core project README](https://github.com/summerdawn-ai/evelyn/blob/main/src/Summerdawn.Evelyn/README.md#configuration). The hosted API's user authentication is a separate, top-level `Authentication` section:
 
 | Setting | Type | Description |
 |---|---|---|
