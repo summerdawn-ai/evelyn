@@ -608,7 +608,7 @@ Foundry project authentication uses the configured Azure credential, or `Default
 
 To use your own ChatGPT plan, configure a `Responses` provider as described in [Provider Credentials](#provider-credentials). Then sign in as described in [Providers](#providers). Evelyn receives the browser callback at `http://127.0.0.1:1455/auth/callback`.
 
-> Note: Sign in with ChatGPT is subject to certain usage restrictions. Assigning this provider to `Pipeline`, including through `Default`, means that you authorize background refinement on your ChatGPT plan. If you do not want to use your ChatGPT plan for background refinement, configure a separate provider for `Pipeline` as described in [Agent](#agent). See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) for details.
+> Note: You cannot use Sign in with ChatGPT for `Federation`. Assigning this provider to `Pipeline`, including through `Default`, means that you authorize background refinement on your ChatGPT plan. If you do not want to use your ChatGPT plan for background refinement, configure a separate provider for `Pipeline` as described in [Agent](#agent). See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) for details.
 
 ## Configuration
 

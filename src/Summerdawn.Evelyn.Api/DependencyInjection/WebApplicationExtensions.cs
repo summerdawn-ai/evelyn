@@ -2,6 +2,7 @@ using A2A;
 using A2A.AspNetCore;
 
 using Microsoft.Agents.AI.Hosting.AGUI.AspNetCore;
+using Microsoft.Extensions.Options;
 
 using Summerdawn.Evelyn.Agents;
 using Summerdawn.Evelyn.Api.Configuration;
@@ -95,6 +96,14 @@ public static class WebApplicationExtensions
 
     private static void MapFederationApi(WebApplication app)
     {
+        // Do not register the Federation A2A endpoints if the Federation agent is not configured correctly.
+        var agents = app.Services.GetRequiredService<IOptions<AgentFactoryOptions>>().Value;
+        if (AgentProviderValidation.GetFederationProviderError(agents) is { } error)
+        {
+            app.Logger.LogWarning("{FederationRestriction}", error);
+            return;
+        }
+
         const string federationA2APath = "/api/a2a/federation";
         var federationRequestHandler = app.Services.GetRequiredKeyedService<A2AServer>(AgentKeys.Federation);
         var federationAgentCard = A2AAgentCardFactory.Create(

@@ -84,6 +84,31 @@ public sealed class HealthCommandHandlerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task CheckAsync_FederationUsesChatGpt_FailsBeforeSignIn(bool aggregate)
+    {
+        var agents = new AgentFactoryOptions
+        {
+            Providers =
+            {
+                ["Default"] = new ResponsesProviderDefinition { BaseUrl = "https://api.openai.com/v1/responses", Credential = { Type = "ChatGptLoginCredential" } }
+            },
+            Types = { [AgentType.Federation] = new() { Provider = "default", Model = "test" } }
+        };
+        using var fixture = CreateAgentFixture(agents, new RecordingHealthHandler());
+
+        int exitCode = aggregate
+            ? await fixture.Handler.CheckAllAsync(CancellationToken.None)
+            : await fixture.Handler.CheckProviderAsync("Default", CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        var error = Assert.Single(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error);
+        Assert.Contains("Federation", error.Message);
+        Assert.Contains("Sign in with ChatGPT", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task CheckAsync_UnassignedProvider_WarnsWithoutProbingOrFailing(bool aggregate)
     {
         var agents = new AgentFactoryOptions { Providers = { ["Unused"] = TestProvider() } };

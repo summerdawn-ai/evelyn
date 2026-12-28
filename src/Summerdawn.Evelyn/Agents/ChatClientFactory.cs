@@ -21,6 +21,12 @@ public sealed class ChatClientFactory(IHttpClientFactory httpClientFactory, Func
     /// <param name="model">The provider model or deployment name configured for the agent type.</param>
     public IChatClient CreateChatClient(AgentType agentType, string model)
     {
+        // Reject Sign in with ChatGPT for Federation because peer requests cannot use the owner's ChatGPT plan.
+        if (agentType == AgentType.Federation && AgentProviderValidation.GetFederationProviderError(options.Value) is { } error)
+        {
+            throw new InvalidOperationException(error);
+        }
+
         return providerRegistry.CreateChatClient(GetProviderKey(agentType), model);
     }
 
