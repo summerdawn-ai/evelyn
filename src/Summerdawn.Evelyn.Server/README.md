@@ -353,7 +353,7 @@ If protected storage is unavailable (e.g. if Evelyn is running in a Docker conta
 
 ### Health
 
-Use `health` to verify configured providers, connectors, and MCP servers without importing or changing data:
+Use `health` to verify configured agents, providers, connectors, and MCP servers without importing or changing data:
 
 ```bash
 # Check everything
@@ -366,7 +366,9 @@ evelyn health agent pipeline
 evelyn health mcp LinkedInProfileLoader
 ```
 
-Health checks verify each target without importing or changing data. MCP checks verify server reachability and selected-tool availability without calling tools.
+`health` checks each configured agent once, even if another agent using the same provider fails. `health provider` checks only the agents assigned to that provider. Both commands warn and skip providers with no assigned agents because there is no model to test. These warnings do not affect the exit code.
+
+MCP checks verify server reachability and selected-tool availability without calling tools.
 
 Missing optional connectors are reported as warnings during aggregate health checks. Aggregate health returns a failure exit code if any configured check fails or if neither source connector is configured. A named health check fails when its target is absent, incomplete, or cannot authenticate.
 

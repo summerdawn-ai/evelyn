@@ -15,15 +15,23 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
     ILogger<HealthCommandHandler> logger)
 {
     /// <summary>
-    /// Checks every configured provider, MCP server, and connector.
+    /// Checks each configured agent, MCP server, and connector and reports unused providers.
     /// </summary>
     internal async Task<int> CheckAllAsync(CancellationToken cancellationToken)
     {
         var settings = agentOptions.Value;
         int exitCode = 0;
-        foreach (string providerName in settings.Providers.Keys)
+        // Start from the agents so a missing provider cannot hide an assignment or prevent another model from being checked.
+        foreach (var agentType in settings.Types.Keys)
         {
-            exitCode |= await CheckAsync($"provider {providerName}", () => CheckProviderCoreAsync(providerName, cancellationToken), cancellationToken);
+            exitCode |= await CheckAgentAsync(agentType, cancellationToken);
+        }
+
+        // Each agent already tested its provider. Only providers without a model assignment remain.
+        var assigned = settings.Types.Values.Select(agent => agent.Provider);
+        foreach (string providerName in settings.Providers.Keys.Except(assigned, StringComparer.OrdinalIgnoreCase))
+        {
+            WarnUnassignedProvider(providerName);
         }
 
         foreach (string serverName in settings.McpServers.Keys)
@@ -64,33 +72,42 @@ internal sealed class HealthCommandHandler(IServiceProvider services, IOptions<A
     /// <summary>
     /// Checks one named provider through every configured agent that uses it.
     /// </summary>
-    internal Task<int> CheckProviderAsync(string providerName, CancellationToken cancellationToken) =>
-        CheckAsync($"provider {providerName}", () => CheckProviderCoreAsync(providerName, cancellationToken), cancellationToken);
-
-    private async Task CheckProviderCoreAsync(string providerName, CancellationToken cancellationToken)
+    internal async Task<int> CheckProviderAsync(string providerName, CancellationToken cancellationToken)
     {
         var settings = agentOptions.Value;
         if (!settings.Providers.ContainsKey(providerName))
         {
-            throw new InvalidOperationException($"The provider '{providerName}' is not configured.");
+            logger.LogError("Provider {ProviderName} is not configured.", providerName);
+            return 1;
         }
 
-        var factory = services.GetRequiredService<ChatClientFactory>();
+        // Model selection belongs to the agent. An unused provider has no model to probe.
         var agentTypes = settings.Types
             .Where(pair => string.Equals(pair.Value.Provider, providerName, StringComparison.OrdinalIgnoreCase))
+            .Select(pair => pair.Key)
             .ToArray();
         if (agentTypes.Length == 0)
         {
-            throw new InvalidOperationException($"Provider '{providerName}' is not assigned to an agent, so its health cannot be checked.");
+            WarnUnassignedProvider(providerName);
+            return 0;
         }
 
+        // A failure on one model must not skip other agents using the same provider.
+        int exitCode = 0;
         foreach (var agentType in agentTypes)
         {
-            await factory.CreateChatClient(agentType.Key, agentType.Value.Model).CheckHealthAsync(cancellationToken);
+            exitCode |= await CheckAgentAsync(agentType, cancellationToken);
         }
 
-        logger.LogInformation("Provider {ProviderName} is healthy.", providerName);
+        if (exitCode == 0)
+        {
+            logger.LogInformation("Provider {ProviderName} is healthy.", providerName);
+        }
+        return exitCode;
     }
+
+    private void WarnUnassignedProvider(string providerName) =>
+        logger.LogWarning("Skipped the health check for provider {ProviderName} because no agent is assigned to it.", providerName);
 
     /// <summary>
     /// Verifies fresh MCP discovery without invoking MCP tools.

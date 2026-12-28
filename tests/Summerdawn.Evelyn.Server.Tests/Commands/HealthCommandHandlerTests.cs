@@ -1,3 +1,7 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
 using Azure.Identity;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +62,81 @@ public sealed class HealthCommandHandlerTests
     }
 
     [Fact]
+    public async Task CheckAllAsync_AgentReferencesMissingProvider_ReportsAgentFailure()
+    {
+        var agents = new AgentFactoryOptions
+        {
+            Providers = { ["Available"] = TestProvider() },
+            Types = { [AgentType.Federation] = new() { Provider = "Missing", Model = "test" } }
+        };
+        using var fixture = CreateAgentFixture(agents, new RecordingHealthHandler());
+
+        int exitCode = await fixture.Handler.CheckAllAsync(CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        var error = Assert.Single(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error);
+        Assert.Contains("Federation", error.Message);
+        Assert.Contains("Missing", error.Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_UnassignedProvider_WarnsWithoutProbingOrFailing(bool aggregate)
+    {
+        var agents = new AgentFactoryOptions { Providers = { ["Unused"] = TestProvider() } };
+        var requests = new RecordingHealthHandler();
+        using var fixture = CreateAgentFixture(agents, requests);
+
+        int exitCode = aggregate
+            ? await fixture.Handler.CheckAllAsync(CancellationToken.None)
+            : await fixture.Handler.CheckProviderAsync("Unused", CancellationToken.None);
+
+        Assert.Equal(0, exitCode);
+        Assert.Empty(requests.Models);
+        Assert.Single(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Warning && entry.Message.Contains("Unused"));
+        Assert.DoesNotContain(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Information && entry.Message.Contains("Unused"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_FirstModelFails_StillProbesEachAgentOnce(bool aggregate)
+    {
+        var agents = new AgentFactoryOptions
+        {
+            Providers = { ["Shared"] = TestProvider() },
+            Types =
+            {
+                [AgentType.Pipeline] = new() { Provider = "Shared", Model = "broken" },
+                [AgentType.Assistant] = new() { Provider = "shared", Model = "working" }
+            }
+        };
+        var requests = new RecordingHealthHandler();
+        using var fixture = CreateAgentFixture(agents, requests);
+
+        int exitCode = aggregate
+            ? await fixture.Handler.CheckAllAsync(CancellationToken.None)
+            : await fixture.Handler.CheckProviderAsync("Shared", CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(["broken", "working"], requests.Models);
+        Assert.Contains(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error && entry.Message.Contains("Pipeline"));
+        Assert.Contains(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Information && entry.Message.Contains("Assistant"));
+    }
+
+    [Fact]
+    public async Task CheckProviderAsync_UnknownProvider_ReturnsFailure()
+    {
+        using var fixture = CreateFixture();
+
+        int exitCode = await fixture.Handler.CheckProviderAsync("Missing", CancellationToken.None);
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains(fixture.LoggerProvider.Messages, entry => entry.Level == LogLevel.Error && entry.Message.Contains("Missing"));
+    }
+
+    [Fact]
     public async Task CheckConnectorAsync_WithNoMicrosoftMailbox_LogsUnhealthyWithoutThrowing()
     {
         var services = CreateServices(microsoft: new MicrosoftConnectorOptions());
@@ -95,12 +174,28 @@ public sealed class HealthCommandHandlerTests
         Assert.Equal(0, registry.ToolRequests);
     }
 
+    private static ChatProviderDefinition TestProvider() => new() { BaseUrl = "https://model.example.test/v1", Credential = new() { ApiKey = "test" } };
+
+    private static HealthCheckFixture CreateAgentFixture(AgentFactoryOptions agents, RecordingHealthHandler requests)
+    {
+        var services = CreateServices(new MicrosoftConnectorOptions { UserId = "user@example.test" }, agents);
+        services.AddHttpClient().ConfigureHttpClientDefaults(builder => builder.ConfigurePrimaryHttpMessageHandler(() => requests));
+        services.AddSingleton<ChatClientFactory>();
+        services.AddSingleton(new MicrosoftGraphPageClient(new HttpClient(requests), NullLogger<MicrosoftGraphPageClient>.Instance));
+        return CreateFixture(services);
+    }
+
     private static HealthCheckFixture CreateFixture(bool includeMicrosoftSettings = true)
     {
         var services = CreateServices(microsoft: new MicrosoftConnectorOptions { UserId = includeMicrosoftSettings ? "user@example.com" : null })
             .AddSingleton(new MicrosoftGraphPageClient(
                 new HttpClient(new ThrowingHttpMessageHandler(new AuthenticationFailedException("Invalid client secret."))),
                 NullLogger<MicrosoftGraphPageClient>.Instance));
+        return CreateFixture(services);
+    }
+
+    private static HealthCheckFixture CreateFixture(IServiceCollection services)
+    {
         var provider = services.BuildServiceProvider();
         var loggerProvider = new RecordingLoggerProvider();
         var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(loggerProvider));
@@ -144,6 +239,31 @@ public sealed class HealthCommandHandlerTests
         {
             loggerFactory.Dispose();
             services.Dispose();
+        }
+    }
+
+    private sealed class RecordingHealthHandler : HttpMessageHandler
+    {
+        internal List<string> Models { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            // A successful contacts page keeps the aggregate exit code independent of connector configuration.
+            if (request.Method == HttpMethod.Get)
+            {
+                return new HttpResponseMessage { Content = new StringContent("""{"value":[]}""") };
+            }
+
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            string model = body.RootElement.GetProperty("model").GetString()!;
+            Models.Add(model);
+            return model == "broken" ? new HttpResponseMessage(HttpStatusCode.BadRequest) : new HttpResponseMessage
+            {
+                Content = new StringContent("""
+                    {"id":"chat_test","object":"chat.completion","created":1,"model":"working",
+                     "choices":[{"index":0,"message":{"role":"assistant","content":"OK"},"finish_reason":"stop"}]}
+                    """, Encoding.UTF8, "application/json")
+            };
         }
     }
 
