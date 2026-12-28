@@ -353,7 +353,7 @@ If protected storage is unavailable (e.g. if Evelyn is running in a Docker conta
 
 ### Health
 
-Use `health` to verify configured providers, connectors, and MCP servers without importing or changing data:
+Use `health` to verify configured providers, connectors, agents, and MCP servers without importing or changing data:
 
 ```bash
 # Check everything
