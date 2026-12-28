@@ -14,7 +14,7 @@ namespace Summerdawn.Evelyn.Tests.Clients;
 public sealed class LinkedInAuthenticationSessionTests
 {
     [Fact]
-    public async Task LoginAsync_ValidProfile_PreservesAccountIsolationAndSupportsReconnectAndLogout()
+    public async Task LoginCoreAsync_ValidProfile_PreservesAccountIsolationAndSupportsReconnectAndLogout()
     {
         await using var database = await AppDatabaseFixture.CreateAsync();
         using var client = new HttpClient(new LinkedInHandler());
@@ -22,7 +22,7 @@ public sealed class LinkedInAuthenticationSessionTests
         var session = new LinkedInAuthenticationSession(client, Options.Create(options), new CredentialStore(database.CreateDbContextFactory()),
             new CredentialProtection(_ => throw new InvalidOperationException()), NullLogger<LinkedInAuthenticationSession>.Instance);
 
-        Task LoginAsync(string code) => session.LoginAsync((scope, _) =>
+        Task LoginAsync(string code) => session.LoginCoreAsync((scope, _) =>
         {
             Assert.Equal("r_dma_portability_3rd_party", scope);
             return Task.FromResult(code);
@@ -53,7 +53,7 @@ public sealed class LinkedInAuthenticationSessionTests
     }
 
     [Fact]
-    public async Task LoginAsync_DefaultCredential_UsesSavedLoginForInitialAndIncrementalImports()
+    public async Task LoginCoreAsync_DefaultCredential_UsesSavedLoginForInitialAndIncrementalImports()
     {
         await using var database = await PipelineDatabaseFixture.CreateAsync();
         string path = Path.Combine(database.DirectoryPath, "app.db");
@@ -72,7 +72,7 @@ public sealed class LinkedInAuthenticationSessionTests
         services.AddHttpClient<LinkedInDmaPageClient>().ConfigurePrimaryHttpMessageHandler(() => new LinkedInHandler());
         using var provider = services.BuildServiceProvider();
         var session = provider.GetRequiredService<LinkedInAuthenticationSession>();
-        await session.LoginAsync((_, _) => Task.FromResult("accepted"), unencrypted: !OperatingSystem.IsWindows());
+        await session.LoginCoreAsync((_, _) => Task.FromResult("accepted"), unencrypted: !OperatingSystem.IsWindows());
 
         var pipeline = provider.GetRequiredService<PipelineOrchestrator>();
         await pipeline.RunLinkedInImportAsync();
@@ -92,7 +92,7 @@ public sealed class LinkedInAuthenticationSessionTests
         using var client = new HttpClient(new LinkedInHandler());
         var session = new LinkedInAuthenticationSession(client, Options.Create(new LinkedInConnectorOptions { UserId = "alice" }), new CredentialStore(database),
             new CredentialProtection(_ => throw new InvalidOperationException()), NullLogger<LinkedInAuthenticationSession>.Instance);
-        await session.LoginAsync((_, _) => Task.FromResult("accepted"), unencrypted: true);
+        await session.LoginCoreAsync((_, _) => Task.FromResult("accepted"), unencrypted: true);
 
         await using var context = database.CreateDbContext();
         await context.Database.OpenConnectionAsync();
@@ -110,7 +110,7 @@ public sealed class LinkedInAuthenticationSessionTests
         using var client = new HttpClient(new LinkedInHandler());
         var session = new LinkedInAuthenticationSession(client, Options.Create(options), null!, null!, NullLogger<LinkedInAuthenticationSession>.Instance);
         Assert.Equal("manual", await session.GetAccessTokenAsync(default));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.LoginAsync(null!));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.LoginBrowserAsync());
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.LogoutAsync());
     }
 

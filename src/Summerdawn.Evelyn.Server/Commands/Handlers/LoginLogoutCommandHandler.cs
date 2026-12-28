@@ -33,8 +33,7 @@ internal sealed class LoginLogoutCommandHandler(IServiceProvider services)
             throw new ArgumentException("LinkedIn requires browser login. Only Microsoft supports --device-code.");
         }
 
-        return services.GetRequiredService<LinkedInAuthenticationSession>()
-            .LoginAsync(LinkedInAuthenticationReceiver.AuthorizeAsync, unencrypted, cancellationToken);
+        return services.GetRequiredService<LinkedInAuthenticationSession>().LoginBrowserAsync(unencrypted, cancellationToken);
     }
 
     /// <summary>

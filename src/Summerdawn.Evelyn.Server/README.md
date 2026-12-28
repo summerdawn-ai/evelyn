@@ -567,7 +567,7 @@ See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-u
 
 ### LinkedIn
 
-Run `evelyn login connector LinkedIn` on the machine with your browser. Approve Member Data Portability access for Evelyn. After saving the login, Evelyn logs the LinkedIn member name. Evelyn receives the browser callback at `https://localhost:52381/linkedin/callback`. This requires a trusted localhost certificate available to ASP.NET Core. With the .NET SDK installed, you can use `dotnet dev-certs https --trust`.
+Run `evelyn login connector LinkedIn` on the machine with your browser. Approve Member Data Portability access for Evelyn. After saving the login, Evelyn logs the LinkedIn member name. Evelyn receives the browser callback at `http://localhost:8784/auth/callback`.
 
 Evelyn exchanges the authorization code through the [LinkedIn OAuth bridge](https://github.com/summerdawn-ai/linkedin-oauth-bridge) and saves the token and expiry locally. Run login again if access expires or LinkedIn revokes it. Logout removes the saved login from this installation.
 
