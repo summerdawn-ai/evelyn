@@ -41,11 +41,15 @@ Summerdawn.Evelyn.Server/
 
    `init` creates initial databases and an `appsettings.json` without overwriting existing files. When you provide `--directory`, pass that directory's `appsettings.json` to subsequent commands with `--settings`.
 
-     > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
+   > Note: Evelyn uses SQLite [write-ahead logging](https://www.sqlite.org/wal.html) for data storage, which does not support network shares, so do not place the data directory on a NAS or network-mounted filesystem.
 
-3. Configure the source connectors and default agent provider and login, for example:
+3. Configure the default agent provider and source connectors, then sign in to the connectors. This example uses an OpenAI API key as described in [API Keys](#api-keys):
 
    ```bash
+   evelyn config provider add Default --type Responses --base-url https://api.openai.com/v1
+
+   export EVELYN__AGENTS__PROVIDERS__DEFAULT__CREDENTIAL__APIKEY="<openai-api-key>"
+
    evelyn config connector add microsoft --user-id me@example.com
    evelyn config connector add linkedin --user-id me@example.com
 
@@ -53,12 +57,12 @@ Summerdawn.Evelyn.Server/
    evelyn login connector LinkedIn
    ```
 
-   See [Config](#config) and [Login and Logout](#login-and-logout) for details, and see [Authorization](#authorization) for provider requirements and custom credentials.
+   Run the remaining commands in the same shell so Evelyn can read the API key. See [Config](#config) and [Login and Logout](#login-and-logout) for details, and [Authorization](#authorization) for provider requirements and custom credentials.
 4. Optionally configure external data-retrieval tools (and start the MCP server), for example:
 
    ```bash
    evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile
-   evelyn config agent update Pipeline --allowed-tools get_linkedin_profile
+   evelyn config agent add Pipeline --provider Default --model gpt-5.6-luna --allowed-tools get_linkedin_profile
    ```
   
    See [Configuring MCP Tools](#configuring-mcp-tools) for details.
@@ -196,8 +200,6 @@ evelyn config connector remove microsoft
 
 Options `--resources` and `--interaction-max-age` are optional and default to all resources and all interactions, respectively. Connector `show` and `list` redact access tokens and credential values.
 
-Microsoft and LinkedIn use browser login by default. See [Authorization](#authorization) for authorization details, and [Login and Logout](#login-and-logout) for interactive login commands.
-
 ##### Microsoft Credentials
 
 Normally, you do not need to specify `--credential` for a Microsoft connector if you are using interactive login. However, if you have trouble signing in to a specific Entra tenant or a personal Microsoft account, use `--credential` to set `TenantId`:
@@ -210,13 +212,25 @@ evelyn config connector update microsoft --credential "TenantId=<tenant-id-or-do
 evelyn config connector update microsoft --credential TenantId=consumers
 ```
 
-Only set credential `Type`, `ClientId`, or `ClientSecret` when you want a completely separate authentication setup. For example, use your own application with application permissions and a client secret:
+To use a client secret, register your application as described in [Custom Credentials](#custom-credentials). Then configure the connector and supply the client secret as an environment variable:
 
 ```bash
-evelyn config connector update microsoft --credential Type=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>" "ClientSecret=<secret>"
+evelyn config connector update microsoft --credential Type=ClientSecretCredential "TenantId=<tenant>" "ClientId=<client>"
+
+# Set the client secret for the current shell session
+export EVELYN__CONNECTORS__MICROSOFT__CREDENTIAL__CLIENTSECRET="<my-client-secret>"
 ```
 
-See [Custom Credentials](#custom-credentials) for app registration and permission requirements.
+##### LinkedIn Credentials
+
+You do not need to specify `--credential` for a LinkedIn connector unless you want to use a personal access token. In that case, generate a token as described in [Custom Developer Token](#custom-developer-token). Then configure the connector and supply the token as an environment variable:
+
+```bash
+evelyn config connector update linkedin --credential Type=AccessTokenCredential
+
+# Set the access token for the current shell session
+export EVELYN__CONNECTORS__LINKEDIN__CREDENTIAL__ACCESSTOKEN="<my-personal-token>"
+```
 
 #### User
 
@@ -240,15 +254,33 @@ evelyn config provider update Default --credential "ApiKey=<secret>"
 evelyn config provider remove Default
 ```
 
-`Chat` and `Responses` default to `ApiKeyCredential`. For an unauthenticated endpoint such as [local Ollama](https://docs.ollama.com/api/openai-compatibility), select `None` explicitly.
+Providers of type `Responses` and `FoundryProject` can use `--tools` to register provider-hosted tools. Currently, the only supported tool is `web_search`, which is disabled by default due to privacy implications.
+
+When changing provider type, clear or replace incompatible settings in the same command. For example, switching a provider with hosted tools to `Chat` requires `--clear-tools`.
+
+##### Provider Credentials
+
+`Chat` and `Responses` providers use `ApiKeyCredential` by default. Obtain a key with the permissions described in [API Keys](#api-keys). Then supply it as an environment variable, for example:
+
+```bash
+export EVELYN__AGENTS__PROVIDERS__DEFAULT__CREDENTIAL__APIKEY="<provider-api-key>"
+```
+
+For an unauthenticated endpoint such as [local Ollama](https://docs.ollama.com/api/openai-compatibility), select `None` explicitly:
 
 ```bash
 evelyn config provider add Local --type Responses --base-url http://localhost:11434/v1 --credential Type=None
 ```
 
-`FoundryProject` uses the Azure credentials described in [Agent Providers](#agent-providers). For both providers and connectors, `--credential` replaces the entire credential section with the supplied `KEY=VALUE` entries. Omit it to preserve existing settings or use `--clear-credential` to remove the override. The `show` and `list` commands redact credentials.
+To use your ChatGPT plan as described in [Sign In with ChatGPT](#sign-in-with-chatgpt), configure a `Responses` provider with `ChatGptLoginCredential` and set `--base-url` to exactly `https://api.openai.com/v1/responses`:
 
-Providers of type `Responses` and `FoundryProject` can use `--tools` to register provider-hosted tools. Currently, the only supported tool is `web_search`, which is disabled by default due to privacy implications.
+```bash
+evelyn config provider add ChatGPT --type Responses --base-url https://api.openai.com/v1/responses --credential Type=ChatGptLoginCredential
+```
+
+`FoundryProject` uses `DefaultAzureCredential` by default. See [Agents: Providers](https://github.com/summerdawn-ai/evelyn/blob/main/src/Summerdawn.Evelyn/README.md#agents-providers) in the core library README for other supported credential types.
+
+For both providers and connectors, `--credential` replaces the entire credential section with the supplied `KEY=VALUE` entries. Omit it to preserve existing settings or use `--clear-credential` to remove the override. The `show` and `list` commands redact credentials.
 
 #### Agent
 
@@ -277,7 +309,7 @@ Use `config mcp` to manage MCP servers and their tools:
 evelyn config mcp add LinkedInProfileLoader --type Http --url http://localhost:5157 --tools get_linkedin_profile
 
 # Add a stdio MCP server
-evelyn config mcp add LocalLookup --type Stdio --command node --args .\lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact
+evelyn config mcp add LocalLookup --type Stdio --command node --args ./lookup-server.js --env LOOKUP_API_KEY=replace-me --tools lookup_contact
 
 # Inspect, update, or remove MCP servers
 evelyn config mcp list
@@ -313,7 +345,7 @@ This controls access to Evelyn, not authentication to Microsoft or other externa
 
 #### Remote
 
-Use `config remote` to set the endpoint for [`ask --remote`](#ask). The API key can come from `Evelyn__Remote__Credential__ApiKey`.
+Use `config remote` to set the endpoint for `ask --remote` as described in [Ask](#ask). The API key can come from `EVELYN__REMOTE__CREDENTIAL__APIKEY`.
 
 ```bash
 evelyn config remote update --endpoint https://evelyn.example/api/a2a --credential Type=ApiKeyCredential
@@ -351,7 +383,7 @@ Evelyn reuses the saved sign-in for health checks and imports without prompting.
 
 #### Provider
 
-Use `login provider` and `logout provider` to manage logins for providers:
+Use `login provider` and `logout provider` to manage sign-ins for providers:
 
 ```bash
 evelyn login provider ChatGPT
@@ -364,7 +396,7 @@ When logging out, Evelyn tries to revoke the ChatGPT session, and clears local t
 
 #### Token Storage
 
-Evelyn saves login tokens in its application database, using OS-protected storage by default (DPAPI on Windows, keyring on Linux). OS-protected tokens are not portable; run login and subsequent commands as the same user, and sign in again when moving to another machine.
+Evelyn saves login tokens in its application database, using OS-protected storage by default (DPAPI on Windows, keyring on Linux, Keychain on macOS). OS-protected tokens are not portable. Run `login` and subsequent commands as the same user, and sign in again when moving to another machine.
 
 If protected storage is unavailable (e.g. if Evelyn is running in a Docker container), use `--unencrypted` at login to store tokens in the application database unencrypted. Protect the data directory and its backups when using this option.
 
@@ -461,9 +493,9 @@ evelyn ask "What else happened then?" --conversation-id "<conversation-id>"
 To ask a designated remote Evelyn instance, set the remote A2A endpoint and credential in the same session and use `--remote`:
 
 ```bash
-export Evelyn__Remote__Endpoint="https://evelyn.example/api/a2a"
-export Evelyn__Remote__Credential__Type=ApiKeyCredential
-export Evelyn__Remote__Credential__ApiKey="<remote-api-key>"
+export EVELYN__REMOTE__ENDPOINT="https://evelyn.example/api/a2a"
+export EVELYN__REMOTE__CREDENTIAL__TYPE=ApiKeyCredential
+export EVELYN__REMOTE__CREDENTIAL__APIKEY="<remote-api-key>"
 
 evelyn ask "Who knows Sam?" --remote
 ```
@@ -516,7 +548,7 @@ For HTTP, Evelyn connects to an existing endpoint and does not start the server.
 
 If the information you want to retrieve is available through an HTTP API, you can use the open-source [Mcpifier](https://github.com/summerdawn-ai/mcpifier) gateway to expose that API as MCP tools.
 
-1. Follow Mcpifier's [Tool Mapping guide](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md#tool-mapping) to create mappings and configure access to the upstream API. The [mapping reference](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier/README.md) describes the file format.
+1. See the [Mcpifier server README](https://github.com/summerdawn-ai/mcpifier/blob/main/src/Summerdawn.Mcpifier.Server/README.md) to create tool mappings and configure access to the upstream API.
 2. Give each tool a useful description: explain what information it retrieves, when a lookup is worthwhile, and when existing information should be reused. For example:
 
    > Get the public LinkedIn profile for a contact from their full profile URL. This tool can incur external API charges. Use it during refinement if, and only if, there is no existing public-profile information for that contact that is newer than 30 days, or when the user explicitly asks for the latest LinkedIn profile information for a specific contact. The response is JSON. Do not store or reproduce the raw JSON; summarize relevant profile details in prose.
@@ -557,7 +589,7 @@ See [Usage](#usage) for details on any commands.
 
 ### Examples
 
-See the [MCP examples folder](../../tools/Mcp/README.md) for examples of MCP servers that can be used with Evelyn.
+See the [MCP examples folder](https://github.com/summerdawn-ai/evelyn/blob/main/tools/Mcp/README.md) for examples of MCP servers that can be used with Evelyn.
 
 ## Authorization
 
@@ -565,11 +597,13 @@ Evelyn uses connection-specific application credentials to connect to external p
 
 ### Microsoft
 
-By default, Evelyn uses its own Microsoft application registration and interactive delegated login; no custom app or client secret is needed. Configure the mailbox user ID and sign in as described in [Login and Logout](#login-and-logout); see [Microsoft Credentials](#microsoft-credentials) for tenant and personal-account settings.
+By default, Evelyn uses its own Microsoft application registration and interactive delegated login. No custom app or client secret is needed. See [Microsoft Credentials](#microsoft-credentials) for tenant and personal-account settings.
+
+For browser login, the Microsoft Authentication Library (MSAL) selects an available port and receives the callback at `http://localhost:<port>/`.
 
 #### Custom Credentials
 
-If you want to use custom, single-tenant application or enable non-interactive, app-only access, register an app in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) with the following settings:
+If you want to use a custom, single-tenant application or enable non-interactive, app-only access, register an app in [Microsoft Entra](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) with the following settings:
 
 | Setting | Delegated Login | Application Access |
 |---|---|---|
@@ -578,21 +612,17 @@ If you want to use custom, single-tenant application or enable non-interactive, 
 | Public client flows | Enabled | Not required |
 | Certificates & secrets | Not required | Create client secret |
 
-Configure the credential type, tenant id, client id, and client secret as described in the [Microsoft Credentials](#microsoft-credentials) section.
-
-See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for details.
+See the [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference) for details and [Microsoft Credentials](#microsoft-credentials) to configure your application.
 
 ### LinkedIn
 
-Run `evelyn login connector LinkedIn` on the machine with your browser. Approve Member Data Portability access for Evelyn. After saving the login, Evelyn logs the LinkedIn member name. Evelyn receives the browser callback at `http://localhost:8784/auth/callback`.
+By default, Evelyn uses its own LinkedIn application and interactive login.
 
-Evelyn exchanges the authorization code through the [LinkedIn OAuth bridge](https://github.com/summerdawn-ai/linkedin-oauth-bridge) and saves the token and expiry locally. Run login again if access expires or LinkedIn revokes it. Logout removes the saved login from this installation.
+When you sign in as described in [Connector](#connector-1), Evelyn receives the browser callback at `http://localhost:8784/auth/callback` and then exchanges the authorization code through the [LinkedIn OAuth bridge](https://github.com/summerdawn-ai/linkedin-oauth-bridge).
 
-To use a personal application token instead, select `AccessTokenCredential` and supply `Evelyn__Connectors__LinkedIn__Credential__AccessToken` through the environment.
+#### Custom Developer Token
 
-```bash
-evelyn config connector update linkedin --credential Type=AccessTokenCredential
-```
+To use your own LinkedIn application, follow [LinkedIn's Member Data Portability guide](https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/member-data-portability-member) to request access and generate a token. See [LinkedIn Credentials](#linkedin-credentials) to configure the connector.
 
 ### Agent Providers
 
@@ -602,17 +632,17 @@ evelyn config connector update linkedin --credential Type=AccessTokenCredential
 
 #### Foundry Projects
 
-Foundry project authentication uses the configured Azure credential, or `DefaultAzureCredential` when no custom credential is configured. The credential needs access to the project. See [Provider Credentials](#provider-credentials) and [Microsoft's Foundry authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
+Grant the Azure identity access to the Foundry project and its model deployments as described in [Microsoft's authentication and authorization guidance](https://learn.microsoft.com/en-us/azure/foundry/concepts/authentication-authorization-foundry).
 
 #### Sign In with ChatGPT
 
-To use your own ChatGPT plan, configure a `Responses` provider as described in [Provider Credentials](#provider-credentials). Then sign in as described in [Providers](#providers). Evelyn receives the browser callback at `http://127.0.0.1:1455/auth/callback`.
+To use your own ChatGPT plan, configure a `Responses` provider as described in [Provider Credentials](#provider-credentials). Then sign in as described in [Provider](#provider-1). Evelyn receives the browser callback at `http://127.0.0.1:1455/auth/callback`.
 
-> Note: You cannot use Sign in with ChatGPT for `Federation`. Assigning this provider to `Pipeline`, including through `Default`, means that you authorize background refinement on your ChatGPT plan. If you do not want to use your ChatGPT plan for background refinement, configure a separate provider for `Pipeline` as described in [Agent](#agent). See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) for details.
+> Note: Your ChatGPT plan cannot serve other users' requests, so `Federation` cannot use it. Assigning this provider to `Pipeline`, including through `Default`, means that you authorize background refinement on your ChatGPT plan. If you do not want to use your ChatGPT plan for background refinement, configure a separate provider for `Pipeline` as described in [Agent](#agent). See [OpenAI's terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) for details.
 
 ## Configuration
 
-Evelyn settings under the `Evelyn` key are documented in the corresponding section of the [Core project README](../Summerdawn.Evelyn/README.md#configuration). The hosted API's user authentication is a separate, top-level `Authentication` section:
+Evelyn settings under the `Evelyn` key are documented in the corresponding section of the [core library README](https://github.com/summerdawn-ai/evelyn/blob/main/src/Summerdawn.Evelyn/README.md#configuration). The hosted API's user authentication is a separate, top-level `Authentication` section:
 
 | Setting | Type | Description |
 |---|---|---|

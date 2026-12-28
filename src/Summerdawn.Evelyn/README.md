@@ -146,12 +146,12 @@ Evelyn's configuration is read through the public `EvelynSection` class at compo
     "Agents": {
       "Types": {
         "Pipeline": {
-          "Provider": "my-provider",
+          "Provider": "MyResponsesProvider",
           "Model": "gpt-5-mini",
           "AllowedTools": [ "web_search", "get_linkedin_profile" ]
         },
         "Assistant": {
-          "Provider": "my-provider",
+          "Provider": "MyResponsesProvider",
           "Model": "gpt-5-mini",
           "ConversationTokenBudget": 64000,
           "ReasoningEffort": "Medium",
@@ -268,7 +268,7 @@ The `Agents:Types` dictionary maps each agent type to a named provider and model
 
 |Name|Type|Description|Example|
 |----|----|-----------|-------|
-|Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"my-provider"`|
+|Provider|`string` (required)|Provider key from `Agents:Providers` to use for this agent type|`"MyResponsesProvider"`|
 |Model|`string` (required)|Model or deployment name to use on the configured provider|`"gpt-5-mini"`|
 |ConversationTokenBudget|`int` (optional)|Message token budget for `Assistant` and `Federation` before automatic context compaction|`64000`|
 |ReasoningEffort|`ReasoningEffort` (optional)|Reasoning effort hint passed to the model|`"Medium"`|
@@ -296,7 +296,7 @@ Configure `Credential` as follows:
 
 - For `Chat` and `Responses`, set `ApiKey` to the key, or set `Type` to `None` for an unauthenticated endpoint.
 - For [Sign In with ChatGPT](../Summerdawn.Evelyn.Server/README.md#sign-in-with-chatgpt), use `Responses` with `Type` set to `ChatGptLoginCredential` and `BaseUrl` set to `https://api.openai.com/v1/responses`.
-- `FoundryProject` supports setting `Type` to `DefaultAzureCredential`, `ManagedIdentityCredential`, `AzureCliCredential`, and `ClientSecretCredential`.
+- For `FoundryProject`, use [`DefaultAzureCredential`](https://learn.microsoft.com/en-us/dotnet/azure/sdk/authentication/credential-chains#defaultazurecredential-overview) or explicitly set `Type` to `ManagedIdentityCredential`, `AzureCliCredential`, or `ClientSecretCredential`.
 
 Only `Responses` and `FoundryProject` support provider-hosted tools.
 
