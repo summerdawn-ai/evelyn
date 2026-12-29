@@ -19,13 +19,6 @@ internal static class WebApplicationExtensions
     /// public reverse-proxy or Cloudflared origin.
     /// </param>
     /// <returns>The same web application so additional middleware can be configured.</returns>
-    /// <remarks>
-    /// Blazor WebAssembly loads <c>appsettings.json</c> and the environment-specific settings file
-    /// before the client application starts. The Server CLI cannot change the dashboard's compiled
-    /// static files for each invocation, so this middleware supplies those two files at request time.
-    /// It intercepts only the dashboard configuration paths; all other requests continue through the
-    /// normal static-file and Blazor middleware.
-    /// </remarks>
     internal static WebApplication UseDynamicAppSettings(this WebApplication app, string? apiBaseUrl)
     {
         app.Use(async (context, next) =>
@@ -33,6 +26,7 @@ internal static class WebApplicationExtensions
             if (context.Request.Path.Equals("/appsettings.json", StringComparison.OrdinalIgnoreCase)
                 || context.Request.Path.Equals($"/appsettings.{app.Environment.EnvironmentName}.json", StringComparison.OrdinalIgnoreCase))
             {
+                context.Response.Headers.CacheControl = "no-store";
                 context.Response.ContentType = "application/json";
                 string dashboardConfiguration = $"{{\"Api\":{{\"BaseUrl\":\"{JsonEncodedText.Encode(apiBaseUrl ?? string.Empty)}\"}}}}";
                 await context.Response.WriteAsync(dashboardConfiguration);

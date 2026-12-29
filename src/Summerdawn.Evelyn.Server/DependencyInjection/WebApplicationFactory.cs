@@ -25,20 +25,8 @@ internal static class WebApplicationFactory
     internal static WebApplication Build(ServerFeatures features, int port, string? apiBaseUrl, string[] settings, bool noDefaultSettings, bool verbose,
         TimeSpan? pipelineInterval = null)
     {
-        // Static content is deployed beside the executable or extracted beside bundled assemblies, never in the caller's working directory.
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot"),
-        });
+        var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls($"http://localhost:{port}");
-
-#if !EVELYN_SINGLE_FILE
-        // The dashboard is a referenced WebAssembly project. Its static assets
-        // are described by the Server's generated static-web-assets manifest,
-        // which must be enabled when this host is created outside the normal
-        // ASP.NET project template.
-        builder.WebHost.UseStaticWebAssets();
-#endif
 
         builder.Configuration.AddEvelynSettings<Program.AssemblyMarker>(noDefaultSettings, noApplicationDataSettings: false, settings, verbose);
 
@@ -69,19 +57,10 @@ internal static class WebApplicationFactory
 
         var app = builder.Build();
 
-        // Map the dashboard endpoints before API composition adds its first
-        // endpoint. WebApplication captures its endpoint data sources when it
-        // creates the routing pipeline; mapping the dashboard later leaves its
-        // fingerprinted WebAssembly assets unreachable.
         if (features.HasFlag(ServerFeatures.Dashboard))
         {
-            // Provide the API base URL before static-asset endpoints can short-circuit the request.
             app.UseDynamicAppSettings(apiBaseUrl);
-
-#if !EVELYN_SINGLE_FILE
-            app.MapStaticAssets().ShortCircuit();
-#endif
-            app.MapFallbackToFile("index.html");
+            app.MapDashboard();
         }
 
         app.UseRouting();
@@ -90,13 +69,6 @@ internal static class WebApplicationFactory
         {
             // Map REST API and agent-protocol endpoints.
             app.MapEvelynApi();
-        }
-
-        if (features.HasFlag(ServerFeatures.Dashboard))
-        {
-            // Serve the compiled dashboard application and its framework files.
-            app.UseBlazorFrameworkFiles();
-            app.UseStaticFiles();
         }
 
         app.UseEndpoints(_ => { });
