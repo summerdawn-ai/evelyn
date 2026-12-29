@@ -44,7 +44,8 @@
 
 ## Issues and Pull Requests
 
-- When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type, apply the appropriate `area:` label and set Priority and Status in the Evelyn project.
+- When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type and apply the appropriate `area:` label.
+- DO estimate and set issue size using the field descriptions. Clarify priority with the user during discussion if unclear.
 - When creating a pull request, DO follow the [pull request template](.github/pull_request_template.md), assign it to the responsible person and apply the appropriate [release notes label](.github/release.yml). DO NOT use `area:` labels on pull requests.
 - DO verify the saved title, description, labels, assignees, and applicable project fields after creating or updating an issue or pull request.
 
