@@ -27,6 +27,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/Summerdawn.Evelyn.Dashboard/package-lock.json
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:

@@ -43,7 +43,7 @@ Keep Native AOT out of the release path. A separate Linux build with the AOT and
 
 ## Reproduction
 
-Use a clean checkout of the spike commit for these commands. Install .NET 10, Node with npm, Python with Playwright 1.62 and Chromium. Configure the provider through the environment as described in the [fixture guide](../../tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md). The scripts copy the fixture automatically. Leave port 5317 free and use the default unauthenticated local API. The upgrade check makes one live model request.
+Use a clean checkout of the spike commit `745a203` for these commands. Install .NET 10, Node with npm, Python with Playwright 1.62 and Chromium. Configure the provider through the environment as described in the [fixture guide](../../tests/Summerdawn.Evelyn.Tests/Resources/AppData/README.md). The scripts copy the fixture automatically. Leave port 5317 free and use the default unauthenticated local API. The upgrade check makes one live model request.
 
 ```bash
 root=$PWD
@@ -69,4 +69,57 @@ git worktree add --detach "$out/upgrade" HEAD
     bash tests/Dashboard/publish.sh "$out/second"
 )
 python tests/Dashboard/upgrade.py "$out"/{spike,second}/evelyn
+```
+
+## Full Migration (#304)
+
+The full client kept the server API and CLI. It uses native links and browser history, the existing styles and icons, and the v1 local and session storage keys. On Linux x64 the single-file executable measured 134,891,966 bytes and the release ZIP measured 55,462,748 bytes. The published directory contained only the executable and README.
+
+Five additional runs on the same machine used the same methodology as the spike. Compared with the Blazor sample above, cold transfer fell by 94%. Server startup ranges overlap.
+
+| Metric | Blazor | Full TypeScript |
+| --- | ---: | ---: |
+| Cold server readiness, ms | 2,551 (1,574-2,823) | 2,397 (2,342-2,854) |
+| Cold chat ready, ms | 1,894 (1,408-3,032) | 350 (226-714) |
+| Cold transfer, bytes | 2,819,694 | 164,393 |
+| Warm chat ready, ms | 1,357 (913-1,644) | 170 (112-379) |
+| Warm transfer, bytes | 3,622 | 922 |
+
+### Clean Single-File Builds
+
+A clean source tree produced the following packages. Each contained just the executable and README. ZIP sizes can vary slightly between builds. The Linux x64 executable ran locally. The other five targets were cross-published and checked with `file` only.
+
+| RID | Executable bytes | ZIP bytes |
+| --- | ---: | ---: |
+| linux-x64 | 134,891,966 | 55,462,757 |
+| linux-arm64 | 145,635,688 | 53,292,637 |
+| win-x64 | 138,590,403 | 56,258,331 |
+| win-arm64 | 150,714,583 | 54,395,965 |
+| osx-arm64 | 145,427,463 | 53,956,774 |
+| osx-x64 | 134,858,615 | 56,276,780 |
+
+### Browser Checks
+
+The same [Playwright scenarios](../../tests/Dashboard/parity.py) passed on both published dashboards. All 14 screenshot pairs matched pixel for pixel in Chromium at 1440 x 900 and 390 x 844. The seven views were empty chat, populated chat with expanded reasoning, settings, both federation lists and both edit forms. The harness normalizes the random greeting, uses identical mocked API responses, and disables animation when taking screenshots.
+
+The scenarios cover the key prompt, Enter and modified Enter, Markdown, reasoning, database and peer activity, federation tool results, stop, failed and incomplete runs, conversation reset, refresh, history, peer validation override and grant and peer administration. A separate [live check](../../tests/Dashboard/upgrade.py) on synthetic data started a real chat in Blazor, changed executables without clearing the browser cache, restored the prior answer and continued with the same thread ID. It also checked a grants deep link, reload, cache headers and separate dashboard/API ports. In a separate manual Playwright run against the real API and a temporary copy of the fixtures, the dashboard created a grant, validated a loopback peer using that grant, and edited and deleted both records.
+
+These checks cover Chromium desktop and a narrow viewport. Coverage excludes physical mobile devices, Safari and Firefox. The Markdown examples cover common formatting only. Marked and DOMPurify render sanitized Markdown, so raw HTML and uncommon extensions may differ.
+
+### Repeat the Comparison
+
+Use the full migration checkout with the same prerequisites as above, plus Pillow. Leave ports 5317 and 5318 free. The live upgrade makes two model requests.
+
+```bash
+root=$PWD
+out=$(mktemp -d)
+git worktree add --detach "$out/base" 758c4af
+(cd "$out/base" && bash "$root/tests/Dashboard/publish.sh" "$out/blazor")
+bash tests/Dashboard/publish.sh "$out/port"
+for rid in linux-arm64 win-x64 win-arm64 osx-arm64 osx-x64; do
+    bash tests/Dashboard/publish.sh "$out/$rid" "$rid"
+done
+python tests/Dashboard/measure.py "$out"/{blazor,port}/evelyn
+python tests/Dashboard/parity.py "$out"/{blazor,port}/evelyn "$out/screens"
+python tests/Dashboard/upgrade.py "$out"/{blazor,port}/evelyn
 ```

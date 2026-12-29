@@ -8,5 +8,9 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "dompurify": "3.5.2",
+    "marked": "18.4.5"
   }
 }

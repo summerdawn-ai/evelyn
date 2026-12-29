@@ -44,7 +44,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
     <ProjectReference Include="..\Summerdawn.Evelyn.Api\Summerdawn.Evelyn.Api.csproj"
-                      AdditionalProperties="LibraryReference=true;GenerateRuntimeConfigurationFiles=false" />
+                      AdditionalProperties="LibraryReference=true">
+      <!-- The single-file host supplies the runtime configuration for both assemblies. -->
+      <AdditionalProperties Condition="'$(PublishSingleFile)' == 'true'">LibraryReference=true;GenerateRuntimeConfigurationFiles=false</AdditionalProperties>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>

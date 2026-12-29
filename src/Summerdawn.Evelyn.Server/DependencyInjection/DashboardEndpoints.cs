@@ -27,7 +27,7 @@ internal static class DashboardEndpoints
             {
                 response.Headers.CacheControl = "public,max-age=31536000,immutable";
                 return Results.Bytes(content, mediaType);
-            });
+            }).ShortCircuit();
         }
 
         // Revalidate the shell on every navigation so a normal reload discovers changed asset URLs.

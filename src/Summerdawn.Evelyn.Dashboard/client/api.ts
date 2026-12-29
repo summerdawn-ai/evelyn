@@ -1,14 +1,31 @@
-const config = await (await fetch("/appsettings.json")).json();
-const base = new URL(config.Api.BaseUrl || "/", document.baseURI);
+export const apiKey = "summerdawn.evelyn.api-key";
 
-export function request(path: string, options: RequestInit = {}) {
+function isLoopback(host: string) {
+    return host === "localhost" || host === "[::1]" || host.startsWith("127.") && /^127[.][0-9.]+$/.test(host);
+}
+
+const config = await (await fetch("/appsettings.json")).json();
+const configured = new URL(config.Api.BaseUrl.trim() || "/", document.baseURI);
+// Never send a public tunnel's requests or API key to the visitor's local development server.
+const base = isLoopback(configured.hostname) && !isLoopback(location.hostname) ? document.baseURI : configured;
+
+export function request(path: string, options: RequestInit = {}, key = sessionStorage.getItem(apiKey)) {
     const headers = new Headers(options.headers);
-    const key = sessionStorage.getItem("summerdawn.evelyn.api-key");
-    if (key) headers.set("X-Api-Key", key);
+    if (key?.trim()) headers.set("X-Api-Key", key);
     return fetch(new URL(path, base), { ...options, headers });
 }
 
-export async function* ask(question: string, threadId: string, signal: AbortSignal) {
+export interface AgentEvent {
+    type: string;
+    threadId?: string;
+    messageId?: string;
+    delta?: string;
+    toolCallId?: string;
+    toolCallName?: string;
+    content?: unknown;
+}
+
+export async function* ask(question: string, threadId: string, signal: AbortSignal): AsyncGenerator<AgentEvent> {
     const response = await request("api/agent", {
         method: "POST", signal,
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
@@ -34,7 +51,10 @@ export async function* ask(question: string, threadId: string, signal: AbortSign
                 if (!line && data.length) {
                     const event = JSON.parse(data.join("\n"));
                     data.length = 0;
-                    if (event.type === "RUN_ERROR") throw new Error("Agent run failed");
+                    if (event.type === "RUN_ERROR") {
+                        yield event;
+                        throw new Error("Agent run failed");
+                    }
                     if (event.type === "RUN_FINISHED") finished = true;
                     yield event;
                 }

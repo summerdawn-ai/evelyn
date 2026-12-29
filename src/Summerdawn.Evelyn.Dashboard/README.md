@@ -1,34 +1,16 @@
 # Summerdawn.Evelyn.Dashboard
 
-Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and renders the markdown-formatted responses.
+Client-side chat and federation settings for Evelyn. The Server embeds the compiled TypeScript, styles and HTML in its assembly and serves them through Kestrel. A published executable needs no Node.js installation or separate web directory.
 
 ## Overview
 
-The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. The active chat is persisted in the browser so reopening the app restores it.
+The dashboard uses browser APIs for navigation, storage and HTTP. The client in `client/api.ts` sends chat requests to `/api/agent` and reads incremental AG-UI events over SSE. Marked renders Markdown and DOMPurify sanitizes the result. Styles and Lucide symbols ship locally.
 
-The **Settings** gear opens the full-page settings experience. Federation settings contain separate Grants and Peers pages, with dedicated add/edit pages, delete confirmation, API-key display for newly created grants, and peer endpoint/key validation before saving.
-
-### Project Structure
-
-```text
-Summerdawn.Evelyn.Dashboard/
-├── Components/    # Blazor components and pages
-├── Services/      # EvelynApiClient — the only coupling point to the API
-├── Program.cs     # Application entry point and service registration
-└── wwwroot/       # Global, shared, and static assets
-```
-
-### Key Technologies
-
-- **.NET 10** — target framework
-- **Blazor WebAssembly** — client-side UI framework
-- **AG-UI over SSE** — incremental agent events and answer text
-- **Markdig** — markdown rendering for agent responses
-- **Lucide SVG icons** — locally bundled symbols rendered without a runtime package or CDN
+The **Settings** gear opens federation grants and peers. Each has a list, add and edit pages, and delete confirmation. Administrators can copy a grant API key and validate peer endpoints and keys before saving.
 
 ## Usage
 
-It is easiest to run the API and the Dashboard through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
+Run the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage) from the repository root.
 
 ```bash
 
@@ -38,14 +20,6 @@ dotnet run --project src/Summerdawn.Evelyn.Server -- serve
 # Run only the dashboard
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
 ```
-
-To run the Dashboard directly instead:
-
-```bash
-dotnet run --project src/Summerdawn.Evelyn.Dashboard
-```
-
-When running directly, start the API first, then the Dashboard.
 
 ### Chat
 
@@ -63,12 +37,12 @@ Clearing saved site data removes the browser's copy and thread ID, not the histo
 
 ## Configuration
 
-These are browser-application settings, not Evelyn host settings. Blazor WebAssembly loads them from the static `wwwroot/appsettings.json` files in the browser. They are not read from Evelyn's local application-data settings or from host environment variables. When the Server CLI hosts the dashboard, it supplies the browser settings dynamically for that invocation.
+The dashboard reads `Api:BaseUrl` from the Server's runtime `/appsettings.json`. By default it uses the browser origin. Pass `--api` to `serve dashboard` for a separate API. A loopback API address is ignored when accessing the dashboard through a public tunnel.
 
-| Key | Default | Description |
-|---|---|---|
-| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
+The browser keeps the API key in session storage and the conversation in local storage. Both are scoped to the dashboard origin.
 
-By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in the dashboard's browser `appsettings.json` to point at a separate API instance.
+## Development
 
-For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.
+Install the .NET 10 SDK and Node.js 24 with npm. Building the Server restores locked dependencies with `npm ci`, checks TypeScript and bundles the assets with esbuild. Rebuild and restart the Server to pick up changes. For a client-only check, run `npm ci` followed by `npm run build` in this directory.
+
+See the [packaging and parity report](../../docs/analysis/2026-12-29-dashboard.md) for the Playwright scenarios and release measurements.

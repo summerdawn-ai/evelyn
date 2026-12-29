@@ -126,7 +126,7 @@
     border-bottom-left-radius: 0.3rem;
 }
 
-.chat-container ::deep .agent-activity {
+.chat-container .agent-activity {
     align-self: flex-start;
     max-width: min(72%, 42rem);
     color: #655648;
@@ -141,14 +141,14 @@
     padding: 0.15rem 0;
 }
 
-.chat-container ::deep .error-activity {
+.chat-container .error-activity {
     display: flex;
     align-items: center;
     gap: 0.55rem;
     padding: 0.15rem 0;
 }
 
-.chat-container ::deep .error-activity span {
+.chat-container .error-activity span {
     text-align: left;
 }
 
@@ -170,15 +170,15 @@
     padding: 0.35rem 0 0.35rem 1rem;
 }
 
-.reasoning-content ::deep p:first-child {
+.reasoning-content p:first-child {
     margin-top: 0.65rem;
 }
 
-.reasoning-content ::deep p:last-child {
+.reasoning-content p:last-child {
     margin-bottom: 0;
 }
 
-.chat-container ::deep .federation-policy-card {
+.chat-container .federation-policy-card {
     align-self: flex-start;
     max-width: min(72%, 42rem);
     padding: 0.9rem 1rem;
@@ -188,7 +188,7 @@
     box-shadow: 0 8px 24px rgba(44, 32, 18, 0.08);
 }
 
-.chat-container ::deep .federation-policy-card .policy-card-title {
+.chat-container .federation-policy-card .policy-card-title {
     margin: 0 0 0.6rem;
     color: #32633d;
     font-size: 0.76rem;
@@ -197,18 +197,18 @@
     text-transform: uppercase;
 }
 
-.chat-container ::deep .federation-policy-card h3 {
+.chat-container .federation-policy-card h3 {
     margin: 0 0 0.35rem;
 }
 
-.chat-container ::deep .federation-policy-card p:last-child {
+.chat-container .federation-policy-card p:last-child {
     margin-bottom: 0;
 }
 
 /* Markdown content inside agent bubbles */
-.message.agent .bubble ::deep p:first-child { margin-top: 0; }
-.message.agent .bubble ::deep p:last-child  { margin-bottom: 0; }
-.message.agent .bubble ::deep pre {
+.message.agent .bubble p:first-child { margin-top: 0; }
+.message.agent .bubble p:last-child  { margin-bottom: 0; }
+.message.agent .bubble pre {
     background: #f4ede6;
     border-radius: 6px;
     padding: 0.75rem;
@@ -300,7 +300,7 @@
     transform: scale(1.04);
 }
 
-.composer-action-button ::deep .dashboard-icon {
+.composer-action-button .dashboard-icon {
     width: 1.2rem;
     height: 1.2rem;
 }
@@ -339,7 +339,7 @@
     backdrop-filter: blur(6px);
 }
 
-.scroll-to-bottom-button ::deep .dashboard-icon {
+.scroll-to-bottom-button .dashboard-icon {
     width: 1.2rem;
     height: 1.2rem;
 }
@@ -415,8 +415,8 @@
     }
 
     .bubble,
-    .chat-container ::deep .agent-activity,
-    .chat-container ::deep .federation-policy-card {
+    .chat-container .agent-activity,
+    .chat-container .federation-policy-card {
         max-width: 88%;
     }
 }

@@ -41,7 +41,7 @@ Evelyn is a local-first, agent-native relationship intelligence layer and assist
   - [Summerdawn.Evelyn](src/Summerdawn.Evelyn/README.md) — core library: agents, clients, pipeline, assistant, federation, and DI registration
   - [Summerdawn.Evelyn.Database](src/Summerdawn.Evelyn.Database/README.md) — SQLite schemas and repositories for all databases
   - [Summerdawn.Evelyn.Api](src/Summerdawn.Evelyn.Api/README.md) — ASP.NET Core host
-  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — Blazor WebAssembly UI
+  - [Summerdawn.Evelyn.Dashboard](src/Summerdawn.Evelyn.Dashboard/README.md) — embedded HTML, CSS and TypeScript UI
   - [Summerdawn.Evelyn.Server](src/Summerdawn.Evelyn.Server/README.md) — user-facing CLI for hosting, setup, pipeline operations, and assistant questions
 - `docs` — product and architecture reference documents
 - `tests`
@@ -61,15 +61,16 @@ The command-line server is published to each GitHub release as a number of stand
 
 - [GitHub Releases](https://github.com/summerdawn-ai/evelyn/releases) including server binaries
 
-Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work, while the embedded Blazor WebAssembly payload limits the practical size reduction.
+Trimming and Native AOT are intentionally not enabled for these binaries yet. EF Core and reflection-based runtime behavior require substantial compatibility work.
 
-Releases for macOS are currently unavailable due to issues with packaging Blazor WebAssembly.
+macOS is outside the current release matrix. See the [dashboard packaging report](docs/analysis/2026-12-29-dashboard.md) for cross-publish results and testing limits.
 
 ## Development
 
 ### Prerequisites
 
 - .NET 10 SDK
+- Node.js 24 with npm to build the dashboard and Server from source
 - API keys for Chat or Responses endpoints that require them, or an Azure credential for a Foundry project
 
 ### Building from Source

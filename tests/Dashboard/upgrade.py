@@ -1,60 +1,89 @@
-"""Exercise a live server, then restart it in place without clearing Chromium's cache."""
-from pathlib import Path
+"""Continue a live conversation through an ordinary reload onto a newer binary."""
+import json
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
+from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from measure import origin, serve, storage
 
 
-def assets(page):
-    return page.evaluate("""() => [document.querySelector('script[src]').src,
-        document.querySelector('link[rel=stylesheet]').href]""")
+def turn(page, question):
+    page.get_by_label("Ask Evelyn").fill(question)
+    with page.expect_response("**/api/agent", timeout=90000) as result:
+        page.get_by_label("Send message").click()
+    response = result.value
+    assert response.ok and "text/event-stream" in response.headers["content-type"]
+    expect(page.get_by_label("Ask Evelyn")).to_be_enabled(timeout=90000)
+    expect(page.get_by_role("alert")).to_have_count(0)
+    return response.request.post_data_json["threadId"]
 
 
 def check(page, directory, first, second):
-    page.on("pageerror", lambda error: print(error, file=sys.stderr))
+    def history():
+        return page.evaluate("key => JSON.parse(localStorage.getItem(key))", storage)
+
     with serve(first, directory):
-        page.goto(origin + "/settings")
-        page.get_by_text("Peers", exact=False).first.wait_for()
-        page.reload()
-        page.get_by_text("Peers", exact=False).first.wait_for()
         page.goto(origin)
-        page.locator("textarea:enabled").fill("Count from one to twenty in words. Do not use tools.")
-        before = assets(page)
-        page.evaluate("""() => {
-            window.updates = 0;
-            new MutationObserver(() => updates++).observe(document.querySelector('#app'),
-                {subtree:true, characterData:true, childList:true});
-        }""")
-        with page.expect_response("**/api/agent", timeout=90000) as result:
-            page.locator("button").filter(has_text="Send").click()
-        assert result.value.ok and "text/event-stream" in result.value.headers["content-type"]
-        page.locator("textarea:enabled").wait_for(timeout=90000)
-        print("DOM updates", page.evaluate("updates"))
-        state = page.evaluate("key => JSON.parse(localStorage.getItem(key))", storage)
-        assert state, page.locator("body").inner_text()
-        chat = state["conversations"][0]
+        turn(page, "Count from one to ten in words. Do not use tools.")
+        before = history()
+        chat = before["conversations"][0]
         assert chat["conversationId"] and chat["messages"][-1]["text"]
         page.reload()
-        page.locator("textarea:enabled").wait_for()
-        assert assets(page) == before
+        expect(page.get_by_label("Ask Evelyn")).to_be_enabled()
 
     with serve(second, directory):
         response = page.reload()
         assert response.headers["cache-control"] == "no-cache"
-        page.locator("textarea:enabled").wait_for()
-        assert all(a != b for a, b in zip(before, assets(page)))
-        assert page.locator("h1").inner_text() == "Updated chat"
-        assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(240, 240, 240)"
-        assert page.evaluate("key => JSON.parse(localStorage.getItem(key))", storage) == state
-        assert chat["messages"][-1]["text"] in page.locator("section").inner_text()
-        print("Upgrade passed")
+        expect(page.get_by_label("Ask Evelyn")).to_be_enabled()
+        cached = page.request.get(origin, headers={"If-None-Match": response.headers["etag"]})
+        assert cached.status == 304
+        for selector, attribute in [('script[src^="/assets/"]', "src"), ('link[href^="/assets/"]', "href")]:
+            path = page.locator(selector).get_attribute(attribute)
+            asset = page.request.get(origin + path)
+            assert asset.ok and "immutable" in asset.headers["cache-control"]
+        assert page.request.get(origin + "/appsettings.json").headers["cache-control"] == "no-store"
+        assert history() == before
+        expect(page.locator(".agent .bubble").last).not_to_be_empty()
+        assert turn(page, "Now count backwards. Do not use tools.") == chat["conversationId"]
+        assert len(history()["conversations"][0]["messages"]) > len(chat["messages"])
+        page.goto(origin + "/settings/grants")
+        page.locator(".settings-section").wait_for()
+        page.reload()
+        page.locator(".settings-section").wait_for()
+        expect(page.locator(".federation-error:visible")).to_have_count(0)
+
+        # Exercise dashboard-only hosting on another origin against the combined server.
+        url = "http://localhost:5318"
+        with subprocess.Popen([Path(second).resolve(), "serve", "dashboard", "--api", origin + "/", "--port", "5318"],
+                              cwd=directory) as dashboard:
+            try:
+                for _ in range(150):
+                    if dashboard.poll() is not None:
+                        raise RuntimeError("Dashboard failed to start")
+                    try:
+                        with urllib.request.urlopen(url + "/appsettings.json") as settings:
+                            assert json.load(settings)["Api"]["BaseUrl"] == origin + "/"
+                        break
+                    except urllib.error.URLError:
+                        time.sleep(.1)
+                else:
+                    raise RuntimeError("Dashboard did not become ready")
+                with page.expect_response(origin + "/check"):
+                    page.goto(url)
+                expect(page.get_by_label("Ask Evelyn")).to_be_enabled()
+            finally:
+                dashboard.terminate()
+    print("Upgrade and split hosting passed")
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright, tempfile.TemporaryDirectory() as directory:
+        expect.set_options(timeout=20000)
         browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
         check(browser.new_page(), Path(directory), *sys.argv[1:])

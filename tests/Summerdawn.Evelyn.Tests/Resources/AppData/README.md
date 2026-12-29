@@ -62,7 +62,7 @@ Both examples assume `AZURE_CLIENT_SECRET` is already set in the PowerShell sess
 Pass the settings file with `--settings` when you run Evelyn.
 
 ```powershell
-# Start the server with the API and Blazor dashboard
+# Start the server with the API and dashboard
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve --settings $settings
 
 # Ask a question using the Evelyn CLI

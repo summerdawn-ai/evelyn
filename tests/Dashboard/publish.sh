@@ -15,4 +15,8 @@ dotnet publish "$server" -c Release -r "$rid" --self-contained --no-restore -m:1
     -p:NoWarn=IDE0005 -p:Version=1.0.0 -o "$out"
 cd "$out"
 zip -r "$out.zip" .
-wc -c evelyn "$out.zip"
+case "$rid" in
+    win-*) binary=evelyn.exe ;;
+    *) binary=evelyn ;;
+esac
+wc -c "$binary" "$out.zip"
