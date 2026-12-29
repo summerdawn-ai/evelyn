@@ -73,7 +73,7 @@ python tests/Dashboard/upgrade.py "$out"/{spike,second}/evelyn
 
 ## Full Migration (#304)
 
-The full client kept the server API and CLI. It uses native links and browser history, the existing styles and icons, and the v1 local and session storage keys. On Linux x64 the single-file executable measured 134,891,966 bytes and the release ZIP measured 55,462,748 bytes. The published directory contained only the executable and README.
+The first full port (`ce83fda`) used Node.js for the measurements below. The full client kept the server API and CLI. It uses native links and browser history, the existing styles and icons, and the v1 local and session storage keys. On Linux x64 the single-file executable measured 134,891,966 bytes and the release ZIP measured 55,462,748 bytes. The published directory contained only the executable and README.
 
 Five additional runs on the same machine used the same methodology as the spike. Compared with the Blazor sample above, cold transfer fell by 94%. Server startup ranges overlap.
 
@@ -106,9 +106,17 @@ The scenarios cover the key prompt, Enter and modified Enter, Markdown, reasonin
 
 These checks cover Chromium desktop and a narrow viewport. Coverage excludes physical mobile devices, Safari and Firefox. The Markdown examples cover common formatting only. Marked and DOMPurify render sanitized Markdown, so raw HTML and uncommon extensions may differ.
 
+### Build without Node.js
+
+The follow-up separates layout into native HTML templates and moves the build into [Dashboard.targets](../../src/Summerdawn.Evelyn.Dashboard/Dashboard.targets). Microsoft.TypeScript.MSBuild 7.0.1 supplies the native Go implementation of the TypeScript compiler. ESBuild.AspNetCore 0.28.2.1 supplies esbuild 0.28.2. Both tools run on the build machine and stay out of the publish directory. Type checking is a separate step because esbuild strips types without checking them.
+
+NuGet restores both tools. The trade-off is a second download source for the browser libraries. MSBuild retrieves individual files from jsDelivr's npm mirror, pins their SHA-256 hashes and reuses the local cache. No package install scripts run. A fresh Linux x64 publish with Node.js and npm off `PATH` produced a 134,894,526-byte executable and a 55,461,798-byte ZIP. A cached build succeeded offline and a deliberate type mismatch stopped the Server build with TS2322. An intentionally incorrect SHA-256 pin in a scratch copy stopped the download step with MSB3952.
+
+All 14 screenshot pairs still matched. In five Chromium runs the HTML template version transferred 166,842 bytes cold and 922 bytes on reload. These checks overlapped with cross-publishing, so the earlier isolated timing comparison remains the reference.
+
 ### Repeat the Comparison
 
-Use the full migration checkout with the same prerequisites as above, plus Pillow. Leave ports 5317 and 5318 free. The live upgrade makes two model requests.
+For the current checkout, use .NET 10, Python with Playwright 1.62, Chromium and Pillow. Follow the provider setup above for live checks. To reproduce the original full-port measurements, use `ce83fda` with Node.js 24 and npm. Leave ports 5317 and 5318 free. The live upgrade makes two model requests.
 
 ```bash
 root=$PWD

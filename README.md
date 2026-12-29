@@ -70,7 +70,6 @@ macOS is outside the current release matrix. See the [dashboard packaging report
 ### Prerequisites
 
 - .NET 10 SDK
-- Node.js 24 with npm to build the dashboard and Server from source
 - API keys for Chat or Responses endpoints that require them, or an Azure credential for a Foundry project
 
 ### Building from Source
@@ -78,6 +77,8 @@ macOS is outside the current release matrix. See the [dashboard packaging report
 ```bash
 dotnet build Evelyn.slnx
 ```
+
+The first build uses NuGet and jsDelivr to [build the dashboard](src/Summerdawn.Evelyn.Dashboard/README.md#development). No Node.js or npm installation is required.
 
 ### Running the Server
 

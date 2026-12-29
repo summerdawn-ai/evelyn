@@ -1,0 +1,65 @@
+<Project>
+  <!-- Import only the host executable paths. The Server controls when the tools run. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="ESBuild.AspNetCore" Version="0.28.2.1" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="$(PkgMicrosoft_TypeScript_MSBuild)/build/Microsoft.TypeScript.MSBuild.props" Condition="'$(PkgMicrosoft_TypeScript_MSBuild)' != ''" />
+  <Import Project="$(PkgESBuild_AspNetCore)/build/ESBuild.AspNetCore.props" Condition="'$(PkgESBuild_AspNetCore)' != ''" />
+
+  <PropertyGroup>
+    <DashboardDir>$(MSBuildThisFileDirectory)</DashboardDir>
+    <DashboardVendor>$(DashboardDir)obj/vendor</DashboardVendor>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(DashboardDir)client/index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)dashboard/dashboard.js" LogicalName="dashboard.js" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)dashboard/dashboard.css" LogicalName="dashboard.css" />
+
+    <DashboardInput Include="$(DashboardDir)client/**/*;$(DashboardDir)wwwroot/**/*;$(DashboardDir)tsconfig.json;$(MSBuildThisFileFullPath)" />
+    <DashboardLibrary Include="marked.js" Source="marked@18.4.5/lib/marked.esm.js" Hash="c2346dc83dd6d400ea5309bb10f8666447e934f6d5cfdb6408adfcf501bd6d13" />
+    <DashboardLibrary Include="marked.d.ts" Source="marked@18.4.5/lib/marked.d.ts" Hash="e5daf696eb5af3a2202d5e674e4db8a2518b37007809be0b0f2297875802babe" />
+    <DashboardLibrary Include="marked.LICENSE" Source="marked@18.4.5/LICENSE" Hash="8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c" />
+    <DashboardLibrary Include="purify.js" Source="dompurify@3.5.2/dist/purify.es.mjs" Hash="aa3b20de26dbda544430da8270bb0dae20ca999d5d0fd8217631f0aeaef476c4" />
+    <DashboardLibrary Include="purify.d.ts" Source="dompurify@3.5.2/dist/purify.es.d.mts" Hash="59bbe52810b931c943e6adfdc0517d6e177778418ef27a38d922566e5f964a65" />
+    <DashboardLibrary Include="dompurify.LICENSE" Source="dompurify@3.5.2/LICENSE" Hash="cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30" />
+    <DashboardLibrary Include="trusted-types.d.ts" Source="@types/trusted-types@2.0.7/lib/index.d.ts" Hash="15fe687c59d62741b4494d5e623d497d55eb38966ecf5bea7f36e48fc3fbe15e" />
+  </ItemGroup>
+
+  <Target Name="RestoreDashboard">
+    <ItemGroup>
+      <_DashboardFile Include="@(DashboardLibrary->'$(DashboardVendor)/%(Identity)')" />
+    </ItemGroup>
+    <GetFileHash Files="@(_DashboardFile->Exists())" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_CachedFile" />
+    </GetFileHash>
+    <ItemGroup>
+      <_DashboardFile Remove="@(_CachedFile)" Condition="'%(_CachedFile.FileHash)' == '%(_CachedFile.Hash)'" />
+    </ItemGroup>
+    <DownloadFile Condition="'@(_DashboardFile)' != ''" SourceUrl="https://cdn.jsdelivr.net/npm/%(_DashboardFile.Source)" DestinationFolder="$(DashboardVendor)"
+                  DestinationFileName="%(_DashboardFile.Filename)%(_DashboardFile.Extension)" />
+    <VerifyFileHash Condition="'@(_DashboardFile)' != ''" File="%(_DashboardFile.Identity)" Hash="%(_DashboardFile.Hash)" Algorithm="SHA256" />
+  </Target>
+
+  <Target Name="BuildDashboard" BeforeTargets="PrepareForBuild" DependsOnTargets="RestoreDashboard"
+          Inputs="@(DashboardInput);@(DashboardLibrary->'$(DashboardVendor)/%(Identity)')"
+          Outputs="$(IntermediateOutputPath)dashboard/dashboard.js;$(IntermediateOutputPath)dashboard/dashboard.css">
+    <PropertyGroup>
+      <_DashboardOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'dashboard'))</_DashboardOutput>
+    </PropertyGroup>
+    <Exec Condition="'$(OS)' != 'Windows_NT'" Command="chmod +x &quot;$(TscExe)&quot; &quot;$(ESBuildCommand)&quot;" />
+    <Exec WorkingDirectory="$(DashboardDir)" Command="&quot;$(TscExe)&quot; --project tsconfig.json" />
+    <Exec WorkingDirectory="$(DashboardDir)" Command="&quot;$(ESBuildCommand)&quot; client/dashboard.ts --bundle --minify --log-level=warning --format=esm --target=es2022 --loader:.svg=text --outdir=&quot;$(_DashboardOutput)&quot;" />
+
+    <!-- Distribute the license notices with the embedded code and icons. -->
+    <ItemGroup>
+      <_License Include="$(DashboardDir)wwwroot/icons.LICENSE.txt;$(DashboardVendor)/marked.LICENSE;$(DashboardVendor)/dompurify.LICENSE" />
+      <FileWrites Include="$(_DashboardOutput)/dashboard.js;$(_DashboardOutput)/dashboard.css" />
+    </ItemGroup>
+    <ReadLinesFromFile File="%(_License.Identity)">
+      <Output TaskParameter="Lines" ItemName="_LicenseText" />
+    </ReadLinesFromFile>
+    <WriteLinesToFile File="$(_DashboardOutput)/dashboard.js" Lines="/*;@(_LicenseText);*/" />
+  </Target>
+</Project>

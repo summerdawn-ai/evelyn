@@ -43,6 +43,12 @@ The browser keeps the API key in session storage and the conversation in local s
 
 ## Development
 
-Install the .NET 10 SDK and Node.js 24 with npm. Building the Server restores locked dependencies with `npm ci`, checks TypeScript and bundles the assets with esbuild. Rebuild and restart the Server to pick up changes. For a client-only check, run `npm ci` followed by `npm run build` in this directory.
+Use the .NET 10 SDK. From the repository root, run `dotnet build src/Summerdawn.Evelyn.Server`. Rebuild and restart the Server to pick up changes.
+
+Edit the layout in [client/index.html](client/index.html). Each `<template>` has one root element. TypeScript clones it, fills in the data and attaches event handlers. The browser receives the templates in the initial HTML response.
+
+The Server imports [Dashboard.targets](Dashboard.targets). NuGet restores Microsoft's native TypeScript compiler and the esbuild binary for the build machine. MSBuild checks the TypeScript before bundling it with the styles and icons. The generated files stay in the Server's intermediate output directory. Neither building nor running the Server requires Node.js or npm.
+
+On first build, MSBuild downloads the pinned Marked and DOMPurify modules, licenses and type declarations (including Trusted Types) from jsDelivr into this project's ignored `obj/vendor` directory. It verifies the SHA-256 hashes before use and downloads only missing or changed files. To prepare an offline build, run `dotnet restore` and `dotnet msbuild src/Summerdawn.Evelyn.Server -t:RestoreDashboard` while connected, then use `dotnet build --no-restore`. The running dashboard makes no CDN requests.
 
 See the [packaging and parity report](../../docs/analysis/2026-12-29-dashboard.md) for the Playwright scenarios and release measurements.

@@ -62,22 +62,5 @@
     <None Include="README.md" Pack="true" PackagePath="/" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <DashboardDir>$(MSBuildProjectDirectory)/../Summerdawn.Evelyn.Dashboard</DashboardDir>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="$(DashboardDir)/client/index.html" LogicalName="index.html" />
-    <EmbeddedResource Include="$(IntermediateOutputPath)dashboard/dashboard.js" LogicalName="dashboard.js" />
-    <EmbeddedResource Include="$(IntermediateOutputPath)dashboard/dashboard.css" LogicalName="dashboard.css" />
-  </ItemGroup>
-
-  <Target Name="RestoreDashboard" Inputs="$(DashboardDir)/package.json;$(DashboardDir)/package-lock.json"
-          Outputs="$(DashboardDir)/node_modules/.package-lock.json">
-    <Exec WorkingDirectory="$(DashboardDir)" Command="npm ci --no-audit --no-fund" />
-  </Target>
-
-  <Target Name="BuildDashboard" BeforeTargets="PrepareForBuild" DependsOnTargets="RestoreDashboard">
-    <Exec WorkingDirectory="$(DashboardDir)" Command="npm run build -- &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'dashboard'))&quot;" />
-  </Target>
+  <Import Project="../Summerdawn.Evelyn.Dashboard/Dashboard.targets" />
 </Project>

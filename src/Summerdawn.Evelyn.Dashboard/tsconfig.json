@@ -4,6 +4,11 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "marked": ["./obj/vendor/marked"],
+      "dompurify": ["./obj/vendor/purify"],
+      "trusted-types/lib/index.js": ["./obj/vendor/trusted-types.d.ts"]
+    },
     "strict": true,
     "noEmit": true
   },
