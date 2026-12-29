@@ -1,31 +1,27 @@
 # Agent Instructions
 
-## Working Style
+## General
 
-- When you get a task, DO be diligent about it and do a build, run tests, get a code review etc. if appropriate.
-- DO NOT, however, start making additional changes that are outside the scope of the task because of unrelated code review feedback or because
-  the change inadvertently breaks all test cases. Instead, DO stop and ask for guidance, UNLESS you were explicitly instructed to keep going.
-  The scope of your work should be proportional to the scope of the given task - if it grows, ask if that is intended.
+- When the user asks for an opinion or recommendation, DO NOT implement the proposed change unless requested.
+- DO discuss consequential architectural choices with the user before implementation when multiple viable approaches have materially different trade-offs and the user has not already expressed a preference.
+- DO keep changes proportional to the requested task. Explicitly disclose incidental bug fixes, refactoring, and documentation changes, and explain why they were necessary.
 - DO NOT attempt to fix a substantial bug or regression without investigating first. Reproduce the problem, inspect the current implementation, compare with the last known-good behavior or prior version when possible, and isolate the likely cause before changing code. Do not jump straight to speculative fixes.
-- DO read the existing implementation before changing it. Prefer the smallest change that fits the current design, conventions, and responsibilities instead of rewriting or redesigning the area prematurely.
-- When the user asks how you would change something, what you think, or what you recommend, DO stay in discussion mode and do not modify files unless the user explicitly asks you to implement the change.
-- DO prefer the simplest change that fits the existing design. Do not introduce new helpers, abstractions, or utility types unless they are clearly justified by reuse or complexity.
-
-## Planning and Communication
-
-- DO confirm the goal, non-goals, done criteria, constraints, and validation checks before implementing a medium or large feature. Do not start coding until that is clear.
-- DO propose a concise implementation checklist after architecture discussion and before implementation. Recommend continuing in a fresh chat, or explicitly confirm staying in the current chat.
 
 ## Architecture
 
+- DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
+- DO read the existing implementation before changing it. Prefer the smallest change that fits the current design, conventions, and responsibilities instead of rewriting or redesigning the area prematurely.
+- DO check how the repository handles comparable functionality before introducing a different approach. Explain intentional deviations.
+- DO prefer the simplest change that fits the existing design. Do not introduce new helpers, abstractions, or utility types unless they are clearly justified by reuse or complexity.
 - DO start small and compose. A type should own one primary responsibility and one main reason to change. Prefer extracting collaborators early instead of letting orchestration, transport, mapping, formatting, validation, and persistence logic accumulate in one type.
 - DO use file size as a review trigger, not as the rule itself. If a production type grows beyond roughly 300 lines, re-examine whether it is still one coherent thing and be able to justify keeping it together. Files above 500 lines should be rare and should have a clear cohesion argument.
-- DO consult `docs/DECISIONS.md` before making significant changes, to understand durable repository-specific decisions.
 
 ## Documentation
 
 - DO update documentation when explicitly requested or when a change makes a documented contract, usage instruction or architectural description materially inaccurate.
 - DO keep documentation changes within scope. Checking related documents does not require editing them. Report unrelated inaccuracies separately.
+- DO preserve existing wording and structure wherever possible. Match the surrounding documentation's level of detail and specificity.
+- DO use only straight ASCII quotes (`"` and `'`) and apostrophes (`'`) in comments, documentation, and sample data. Never use curly quotes or substitute backticks, accent marks, or prime symbols for apostrophes.
 - DO maintain a repository overview in the root `README.md` and a separate `README.md` for each project, package or equivalent unit under `src`.
 - DO record consequential, durable design choices with non-obvious rationale in `docs/DECISIONS.md`. Omit routine implementation details and development history.
 
@@ -34,11 +30,23 @@
 - DO follow the code style preferences and rules defined in [.editorconfig](.editorconfig).
 - DO run `dotnet build` and fix any reported code style (and other) warnings.
 - DO run `dotnet format` with `--include` scoped to changed C# files after the build succeeds and before submitting your changes, but treat it as necessary but not sufficient, and keep following the scoped instructions below to ensure full style compliance.
+- DO run appropriate automated tests for the changed behavior.
+- DO review the complete diff before finishing. Check comments, documentation, unintended changes, and compliance with the applicable instructions.
+- DO distinguish automated test results, live verification, and unverified assumptions when reporting results.
 
-## GitHub
+## Commits
+
+- DO separate independent concerns into individual commits wherever practical. When unrelated work arises during development, suggest handling it in a separate worktree and pull request.
+- DO follow the repository's established commit style. Use present tense and start with a concise, imperative subject on its own line without a trailing period.
+- DO use the subject alone for small, self-explanatory changes. For larger changes, leave a blank line after the subject and describe what changes, why it matters, and how it affects users. Explain important decisions and trade-offs that are hard to infer from the diff.
+- DO prefer short paragraphs separated by blank lines over bullet lists.
+- DO NOT insert line breaks to meet a character limit. Let the editor or Git UI wrap each paragraph for display.
+
+## Issues and Pull Requests
 
 - When creating an issue, DO follow the [issue template](.github/issue_template.md), set the issue type, apply the appropriate `area:` label and set Priority and Status in the Evelyn project.
 - When creating a pull request, DO follow the [pull request template](.github/pull_request_template.md), assign it to the responsible person and apply the appropriate [release notes label](.github/release.yml). DO NOT use `area:` labels on pull requests.
+- DO verify the saved title, description, labels, assignees, and applicable project fields after creating or updating an issue or pull request.
 
 ## Scoped Rules
 
