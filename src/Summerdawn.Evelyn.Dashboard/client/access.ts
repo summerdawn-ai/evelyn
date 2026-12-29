@@ -1,27 +1,10 @@
 import { apiKey, request } from "./api";
+import { template } from "./ui";
 
 export async function authorize(app: HTMLElement) {
     if ((await request("check")).ok) return;
 
-    const overlay = document.createElement("div");
-    overlay.className = "api-key-overlay";
-    overlay.innerHTML = `
-        <form class="api-key-card">
-            <div class="api-key-copy">
-                <h2>Please enter your API key</h2>
-                <p id="api-key-description">Enter the key configured for this Evelyn server to continue.</p>
-            </div>
-            <div class="api-key-field">
-                <label for="api-key-input">API key</label>
-                <div class="api-key-input-row">
-                    <input id="api-key-input" type="password" aria-describedby="api-key-description"
-                           placeholder="Enter your API key" class="api-key-input">
-                    <button type="button" class="button button--secondary api-key-toggle">Show</button>
-                </div>
-            </div>
-            <p class="api-key-message" hidden></p>
-            <button type="submit" class="button button--primary api-key-save">Save</button>
-        </form>`;
+    const overlay = template("access");
     app.prepend(overlay);
     const input = overlay.querySelector("input")!;
     const toggle = overlay.querySelector("button")!;

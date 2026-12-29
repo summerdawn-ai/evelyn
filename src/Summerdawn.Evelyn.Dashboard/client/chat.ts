@@ -1,47 +1,23 @@
 import { ask } from "./api";
 import { authorize } from "./access";
 import { emptyState, restore, save, update, type Activity } from "./activity";
-import { renderActivity } from "./messages";
-import { icon } from "./ui";
+import { createActivity, renderActivity } from "./messages";
+import { template } from "./ui";
 
 const greetings = ["What would you like to explore?", "What do you want to ask Evelyn?", "Where should we begin?"];
-const dots = '<span class="activity-dot">.</span>'.repeat(3);
 
 export async function showChat(app: HTMLElement) {
-    app.innerHTML = `
-        <div class="chat-container">
-            <header class="chat-header" aria-label="Chat actions">
-                <button class="icon-control icon-button" disabled aria-label="New conversation" title="New conversation">
-                    ${icon("message-square-plus")}
-                </button>
-                <a class="icon-control icon-button" href="/settings" aria-label="Settings" title="Settings">${icon("settings")}</a>
-            </header>
-            <div class="chat-messages-shell">
-                <div class="chat-messages"></div>
-                <button class="icon-control scroll-to-bottom-button is-hidden" aria-label="Scroll to latest" title="Scroll to latest">
-                    ${icon("arrow-down")}
-                </button>
-            </div>
-            <div class="chat-input-area">
-                <textarea placeholder="Ask Evelyn" rows="1" aria-label="Ask Evelyn" disabled></textarea>
-                <button class="icon-control composer-action-button" disabled aria-label="Send message" title="Send message">${icon("send")}</button>
-            </div>
-        </div>`;
-    const container = app.querySelector<HTMLElement>(".chat-container")!;
+    const container = template("chat");
+    app.replaceChildren(container);
     const messages = app.querySelector<HTMLElement>(".chat-messages")!;
     const input = app.querySelector("textarea")!;
     const reset = app.querySelector("button")!;
     const action = app.querySelector<HTMLButtonElement>(".composer-action-button")!;
     const scroll = app.querySelector<HTMLButtonElement>(".scroll-to-bottom-button")!;
-    const indicator = document.createElement("div");
-    indicator.className = "activity-indicator";
-    indicator.setAttribute("role", "status");
-    indicator.ariaLabel = "Working";
-    indicator.innerHTML = dots;
-    const error = document.createElement("div");
-    error.className = "agent-activity error-activity";
-    error.setAttribute("role", "alert");
-    error.innerHTML = "<span>Evelyn could not complete that response. Please try again.</span>";
+    const indicator = template("working");
+    const error = template("chat-error");
+    const arrow = scroll.querySelector("svg")!;
+    const progress = template("scroll-working");
 
     let state = restore();
     let greeting = Math.floor(Math.random() * greetings.length);
@@ -52,7 +28,7 @@ export async function showChat(app: HTMLElement) {
     function render(activity: Activity, before: Element | null = null) {
         let element = elements.get(activity);
         if (!element) {
-            element = document.createElement("div");
+            element = createActivity(activity);
             elements.set(activity, element);
             messages.insertBefore(element, before);
         }
@@ -63,9 +39,13 @@ export async function showChat(app: HTMLElement) {
         messages.replaceChildren();
         const empty = !state.conversations[state.activeConversationIndex].messages.length;
         container.classList.toggle("is-empty", empty);
-        if (empty) messages.innerHTML = `<div class="empty-state"><h1>${greetings[greeting]}</h1></div>`;
+        if (empty) {
+            const welcome = template("empty-chat");
+            welcome.querySelector("h1")!.textContent = greetings[greeting];
+            messages.append(welcome);
+        }
         state.conversations.forEach((chat, index) => {
-            if (index) messages.insertAdjacentHTML("beforeend", '<div class="conversation-divider"><span>New conversation</span></div>');
+            if (index) messages.append(template("divider"));
             for (const activity of chat.messages) render(activity);
         });
         messages.scrollTop = messages.scrollHeight;
@@ -94,10 +74,8 @@ export async function showChat(app: HTMLElement) {
         input.disabled = reset.disabled = busy;
         action.classList.toggle("is-stop", busy);
         action.title = action.ariaLabel = busy ? "Stop response" : "Send message";
-        action.innerHTML = icon(busy ? "square" : "send");
-        scroll.innerHTML = busy
-            ? `<span class="scroll-activity-indicator" aria-hidden="true">${'<span class="scroll-activity-dot"></span>'.repeat(3)}</span>`
-            : icon("arrow-down");
+        action.querySelector("use")!.setAttribute("href", busy ? "#square" : "#send");
+        scroll.replaceChildren(busy ? progress : arrow);
         resize();
     }
 

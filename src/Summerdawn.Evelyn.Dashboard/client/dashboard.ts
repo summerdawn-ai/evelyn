@@ -4,7 +4,7 @@ import { showChat } from "./chat";
 import { showSettings } from "./settings";
 
 const app = document.querySelector<HTMLElement>("#app")!;
-document.body.insertAdjacentHTML("afterbegin", `<div hidden>${icons}</div>`);
+document.querySelector("#icons")!.innerHTML = icons;
 
 // A page restored from the back-forward cache may predate an edit or a new conversation.
 window.addEventListener("pageshow", event => {
