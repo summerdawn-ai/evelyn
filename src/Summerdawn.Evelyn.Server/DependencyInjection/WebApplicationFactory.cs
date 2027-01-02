@@ -1,5 +1,6 @@
 using Summerdawn.Evelyn.Api.DependencyInjection;
 using Summerdawn.Evelyn.Configuration;
+using Summerdawn.Evelyn.Dashboard.DependencyInjection;
 using Summerdawn.Evelyn.DependencyInjection;
 using Summerdawn.Evelyn.Pipeline;
 using Summerdawn.Evelyn.Server.Hosting;
@@ -59,8 +60,7 @@ internal static class WebApplicationFactory
 
         if (features.HasFlag(ServerFeatures.Dashboard))
         {
-            app.UseDynamicAppSettings(apiBaseUrl);
-            app.MapDashboard();
+            app.MapEvelynDashboard(apiBaseUrl);
         }
 
         app.UseRouting();

@@ -43,9 +43,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn.Dashboard\Summerdawn.Evelyn.Dashboard.csproj">
+      <AdditionalProperties Condition="'$(PublishSingleFile)' == 'true'">GenerateRuntimeConfigurationFiles=false</AdditionalProperties>
+    </ProjectReference>
     <ProjectReference Include="..\Summerdawn.Evelyn.Api\Summerdawn.Evelyn.Api.csproj"
                       AdditionalProperties="LibraryReference=true">
-      <!-- The single-file host supplies the runtime configuration for both assemblies. -->
+      <!-- The single-file host supplies the runtime configuration for all hosted assemblies. -->
       <AdditionalProperties Condition="'$(PublishSingleFile)' == 'true'">LibraryReference=true;GenerateRuntimeConfigurationFiles=false</AdditionalProperties>
     </ProjectReference>
   </ItemGroup>
@@ -61,6 +64,4 @@
     <!-- Include README.md in packing and publishing -->
     <None Include="README.md" Pack="true" PackagePath="/" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
-
-  <Import Project="../Summerdawn.Evelyn.Dashboard/Dashboard.targets" />
 </Project>

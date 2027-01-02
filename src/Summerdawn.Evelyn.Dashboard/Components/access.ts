@@ -6,8 +6,8 @@ export async function authorize(app: HTMLElement) {
 
     const overlay = template("access");
     app.prepend(overlay);
-    const input = overlay.querySelector("input")!;
-    const toggle = overlay.querySelector("button")!;
+    const input = overlay.querySelector<HTMLInputElement>("#api-key-input")!;
+    const toggle = overlay.querySelector<HTMLButtonElement>(".api-key-toggle")!;
     const status = overlay.querySelector<HTMLElement>("p.api-key-message")!;
     const save = overlay.querySelector<HTMLButtonElement>(".api-key-save")!;
     toggle.onclick = () => {

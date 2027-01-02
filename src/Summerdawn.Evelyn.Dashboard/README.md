@@ -1,24 +1,32 @@
 # Summerdawn.Evelyn.Dashboard
 
-Client-side chat and federation settings for Evelyn. The Server embeds the compiled TypeScript, styles and HTML in its assembly and serves them through Kestrel. A published executable needs no Node.js installation or separate web directory.
+Client-side chat and federation settings for Evelyn. The Dashboard runs as a standalone ASP.NET Core application or as part of the Server. Both hosts serve the same embedded HTML, CSS and compiled TypeScript. A published executable needs no Node.js installation or separate web directory.
 
 ## Overview
 
-The dashboard uses browser APIs for navigation, storage and HTTP. The client in `client/api.ts` sends chat requests to `/api/agent` and reads incremental AG-UI events over SSE. Marked renders Markdown and DOMPurify sanitizes the result. Styles and Lucide symbols ship locally.
+The dashboard uses browser APIs for navigation, storage and HTTP. The client in [Components/api.ts](Components/api.ts) sends chat requests to `/api/agent` and reads incremental AG-UI events over SSE. Marked renders Markdown and DOMPurify sanitizes the result. Styles and Lucide symbols ship locally.
 
 The **Settings** gear opens federation grants and peers. Each has a list, add and edit pages, and delete confirmation. Administrators can copy a grant API key and validate peer endpoints and keys before saving.
 
 ## Usage
 
-Run the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage) from the repository root.
+In Visual Studio, open `Evelyn.slnx`, set `Summerdawn.Evelyn.Dashboard` as the startup project and press **F5**. The [launch profile](Properties/launchSettings.json) opens `http://localhost:5000/` and points the browser at the [API](../Summerdawn.Evelyn.Api/README.md) on port 5001. Start the API separately to use chat and settings.
+
+From the repository root, run these commands in separate terminals.
 
 ```bash
+dotnet run --project src/Summerdawn.Evelyn.Api
+dotnet run --project src/Summerdawn.Evelyn.Dashboard
+```
 
-# Run both
+The [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage) can also host the Dashboard.
+
+```bash
+# Run both on one origin
 dotnet run --project src/Summerdawn.Evelyn.Server -- serve
 
-# Run only the dashboard
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
+# Run only the dashboard against an existing API
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5001/
 ```
 
 ### Chat
@@ -37,18 +45,20 @@ Clearing saved site data removes the browser's copy and thread ID, not the histo
 
 ## Configuration
 
-The dashboard reads `Api:BaseUrl` from the Server's runtime `/appsettings.json`. By default it uses the browser origin. Pass `--api` to `serve dashboard` for a separate API. A loopback API address is ignored when accessing the dashboard through a public tunnel.
+The standalone Dashboard requires an absolute HTTP or HTTPS API address. Set `Api__BaseUrl` in the launch profile or pass `--Api:BaseUrl` on the command line. The combined Server uses the browser origin by default.
+
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Dashboard -- --Api:BaseUrl http://localhost:5002/
+```
+
+The browser reads the address from `/appsettings.json` at runtime. A loopback API address is ignored when accessing the dashboard through a public tunnel.
 
 The browser keeps the API key in session storage and the conversation in local storage. Both are scoped to the dashboard origin.
 
 ## Development
 
-Use the .NET 10 SDK. From the repository root, run `dotnet build src/Summerdawn.Evelyn.Server`. Rebuild and restart the Server to pick up changes.
+Use the .NET 10 SDK and rebuild the host after edits. Keep the layout in [wwwroot/index.html](wwwroot/index.html), styles in `wwwroot/css` and icons in `wwwroot/resources`. TypeScript in `Components` clones HTML templates, fills in data and attaches event handlers.
 
-Edit the layout in [client/index.html](client/index.html). Each `<template>` has one root element. TypeScript clones it, fills in the data and attaches event handlers. The browser receives the templates in the initial HTML response.
+[Summerdawn.Evelyn.Dashboard.targets](Summerdawn.Evelyn.Dashboard.targets) uses the native TypeScript compiler and esbuild from NuGet to check types and bundle the client. The Dashboard embeds the HTML and generated bundles in its assembly. [MapEvelynDashboard](DependencyInjection/WebApplicationExtensions.cs) serves them in both hosts. No Node.js or npm installation is required.
 
-The Server imports [Dashboard.targets](Dashboard.targets). NuGet restores Microsoft's native TypeScript compiler and the esbuild binary for the build machine. MSBuild checks the TypeScript before bundling it with the styles and icons. The generated files stay in the Server's intermediate output directory. Neither building nor running the Server requires Node.js or npm.
-
-On first build, MSBuild downloads the pinned Marked and DOMPurify modules, licenses and type declarations (including Trusted Types) from jsDelivr into this project's ignored `obj/vendor` directory. It verifies the SHA-256 hashes before use and downloads only missing or changed files. To prepare an offline build, run `dotnet restore` and `dotnet msbuild src/Summerdawn.Evelyn.Server -t:RestoreDashboard` while connected, then use `dotnet build --no-restore`. The running dashboard makes no CDN requests.
-
-See the [packaging and parity report](../../docs/analysis/2026-12-29-dashboard.md) for the Playwright scenarios and release measurements.
+On first build, MSBuild downloads the pinned Marked and DOMPurify modules, licenses and type declarations (including Trusted Types) from jsDelivr into this project's ignored `obj/vendor` directory. It verifies the SHA-256 hashes before use and downloads only missing or changed files. To prepare an offline build, run `dotnet restore` and `dotnet msbuild src/Summerdawn.Evelyn.Dashboard -t:RestoreDashboard` while connected, then use `dotnet build --no-restore`. The running dashboard makes no CDN requests.

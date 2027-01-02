@@ -17,7 +17,6 @@ Investigation details and evaluation artifacts live in [`docs/analysis`](analysi
 | 2026-12-20 | [Enrichment After Raw Data Cleanup](analysis/2026-12-20-incremental-enrichment.md) | Archival | How saved profiles, conversations and events change when source records are missing or superseded. |
 | 2026-12-20 | [Contact Rollup With Partial History](analysis/2026-12-20-contact-rollup.md) | Archival | How recent and full reviews preserve a relationship history, correct a venue and incorporate a new project. |
 | 2026-12-27 | [Dashboard Conversations with Live Federation](analysis/2026-12-27-dashboard-federation.md) | Archival | Comparing two mobile chats with a multi-turn evaluation that called Nathan’s and Lea’s agents. |
-| 2026-12-29 | [Dashboard Packaging and Startup](analysis/2026-12-29-dashboard.md) | Archival | Single-file size, browser startup, cache upgrades and macOS cross-publishing with an embedded TypeScript dashboard. |
 
 ## Format
 

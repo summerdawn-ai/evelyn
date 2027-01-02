@@ -1,5 +1,5 @@
-import "./dashboard.css";
-import icons from "../wwwroot/icons.svg";
+import "../wwwroot/css/dashboard.css";
+import icons from "../wwwroot/resources/icons.svg";
 import { showChat } from "./chat";
 import { showSettings } from "./settings";
 

@@ -9,11 +9,11 @@ const greetings = ["What would you like to explore?", "What do you want to ask E
 export async function showChat(app: HTMLElement) {
     const container = template("chat");
     app.replaceChildren(container);
-    const messages = app.querySelector<HTMLElement>(".chat-messages")!;
-    const input = app.querySelector("textarea")!;
-    const reset = app.querySelector("button")!;
-    const action = app.querySelector<HTMLButtonElement>(".composer-action-button")!;
-    const scroll = app.querySelector<HTMLButtonElement>(".scroll-to-bottom-button")!;
+    const messages = container.querySelector<HTMLElement>(".chat-messages")!;
+    const input = container.querySelector("textarea")!;
+    const reset = container.querySelector<HTMLButtonElement>("[data-action=new-chat]")!;
+    const action = container.querySelector<HTMLButtonElement>(".composer-action-button")!;
+    const scroll = container.querySelector<HTMLButtonElement>(".scroll-to-bottom-button")!;
     const indicator = template("working");
     const error = template("chat-error");
     const arrow = scroll.querySelector("svg")!;

@@ -36,10 +36,10 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
     const create = id?.toLowerCase() === "new";
     const title = id ? `${create ? "Add" : "Edit"} ${peer ? "Peer" : "Grant"}` : list ? peer ? "Peers" : "Grants" : "Settings";
     const page = template("settings-page");
-    const back = page.querySelector("a")!;
+    const back = page.querySelector<HTMLAnchorElement>("[data-action=back]")!;
     back.href = id ? `/settings/${list}` : list ? "/settings" : "/";
     back.title = back.ariaLabel = `Back to ${id ? list : list ? "settings" : "chat"}`;
-    const add = page.querySelector<HTMLAnchorElement>(".add")!;
+    const add = page.querySelector<HTMLAnchorElement>("[data-action=add]")!;
     if (list && !id) {
         page.querySelector("header")!.classList.add("settings-header-with-action");
         add.href = `/settings/${list}/new`;
@@ -87,7 +87,7 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
             section.replaceChildren();
         } else {
             section.querySelector("p")!.textContent = `No ${list} are configured.`;
-            const link = section.querySelector("a")!;
+            const link = section.querySelector<HTMLAnchorElement>(".settings-primary-link")!;
             link.textContent = `Add a ${item}`;
             link.href = add.href;
         }
@@ -96,10 +96,10 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
             const path = `${list}/${encodeURIComponent(entry.id)}`;
             row.querySelector("strong")!.textContent = entry.name;
             if (peer) row.querySelector("small")!.textContent = entry.endpointUrl ?? "";
-            const edit = row.querySelector("a")!;
+            const edit = row.querySelector<HTMLAnchorElement>("[data-action=edit]")!;
             edit.href = `/settings/${path}`;
             edit.ariaLabel = `Edit ${entry.name}`;
-            const button = row.querySelector("button")!;
+            const button = row.querySelector<HTMLButtonElement>("[data-action=delete]")!;
             button.ariaLabel = `Delete ${entry.name}`;
             button.onclick = () => {
                 report();
@@ -141,7 +141,7 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
         }
         const form = template<HTMLFormElement>("settings-editor");
         form.querySelectorAll(peer ? "[data-grant]" : "[data-peer]").forEach(label => label.remove());
-        form.querySelector("a")!.href = back.href;
+        form.querySelector<HTMLAnchorElement>("[data-action=cancel]")!.href = back.href;
         content.replaceChildren(form);
         const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement;
         function showKey(key: string) {
@@ -161,10 +161,10 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
             }
         }
 
+        const save = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
         async function submit(skipValidation: boolean) {
             report();
             form.querySelector(".peer-validation")?.remove();
-            const save = form.querySelector("button")!;
             if (save.disabled) return;
             save.disabled = true;
             const name = field("displayName").value;
@@ -178,7 +178,7 @@ export async function showSettings(app: HTMLElement, list?: string, id?: string)
                 if (peer && !skipValidation && reason instanceof ApiError && reason.status === 400) {
                     const warning = template("peer-validation");
                     warning.querySelector(".federation-error")!.textContent = reason.message;
-                    warning.querySelector("button")!.onclick = () => submit(true);
+                    warning.querySelector<HTMLButtonElement>("[data-action=skip-validation]")!.onclick = () => submit(true);
                     form.querySelector(".settings-form-actions")!.before(warning);
                 } else {
                     report(reason);
