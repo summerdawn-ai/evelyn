@@ -27,20 +27,14 @@
 
   <!-- Settings for publishing -->
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
-    <!-- The dashboard must be extracted because ASP.NET Core static-file middleware requires physical files -->
-    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
-    <!-- Do not emit IIS-specific web.config because the single-file executable hosts Kestrel directly -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
-    <!-- The dashboard is published explicitly below, so do not emit a separate static-assets manifest -->
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
-     <!-- Select the runtime path that serves static files from the single-file extraction directory -->
-    <DefineConstants>$(DefineConstants);EVELYN_SINGLE_FILE</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="DotMake.CommandLine" Version="3.7.0" />
     <PackageReference Include="Karambolo.Extensions.Logging.File" Version="4.1.1" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,10 +43,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Summerdawn.Evelyn\Summerdawn.Evelyn.csproj" />
+    <ProjectReference Include="..\Summerdawn.Evelyn.Dashboard\Summerdawn.Evelyn.Dashboard.csproj">
+      <AdditionalProperties Condition="'$(PublishSingleFile)' == 'true'">GenerateRuntimeConfigurationFiles=false</AdditionalProperties>
+    </ProjectReference>
     <ProjectReference Include="..\Summerdawn.Evelyn.Api\Summerdawn.Evelyn.Api.csproj"
-                      AdditionalProperties="LibraryReference=true" />
-    <ProjectReference Include="..\Summerdawn.Evelyn.Dashboard\Summerdawn.Evelyn.Dashboard.csproj"
-                      Condition="'$(PublishSingleFile)' != 'true'" />
+                      AdditionalProperties="LibraryReference=true">
+      <!-- The single-file host supplies the runtime configuration for all hosted assemblies. -->
+      <AdditionalProperties Condition="'$(PublishSingleFile)' == 'true'">LibraryReference=true;GenerateRuntimeConfigurationFiles=false</AdditionalProperties>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>
@@ -66,27 +64,4 @@
     <!-- Include README.md in packing and publishing -->
     <None Include="README.md" Pack="true" PackagePath="/" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
-
-  <!-- Publish Blazor WebAssembly separately to resolve its import map and fingerprint placeholders before bundling -->
-  <Target Name="PublishDashboardForSingleFile" BeforeTargets="IncludePublishContentInSingleFile" Condition="'$(PublishSingleFile)' == 'true'">
-    <RemoveDir Directories="$(IntermediateOutputPath)DashboardPublish" />
-    <MSBuild Projects="..\Summerdawn.Evelyn.Dashboard\Summerdawn.Evelyn.Dashboard.csproj" Targets="Publish"
-             Properties="Configuration=$(Configuration);PublishDir=$(IntermediateOutputPath)DashboardPublish\"
-             RemoveProperties="IncludeAllContentForSelfExtract;PublishAot;PublishSingleFile;PublishTrimmed;RuntimeIdentifier;SelfContained" />
-  </Target>
-
-  <!-- Add the final dashboard files to the single-file bundle instead of leaving a wwwroot directory beside evelyn.exe -->
-  <Target Name="IncludePublishContentInSingleFile" DependsOnTargets="PublishDashboardForSingleFile"
-          BeforeTargets="CopyFilesToPublishDirectory;_ComputeFilesToBundle" Condition="'$(PublishSingleFile)' == 'true'">
-    <ItemGroup>
-      <_PublishedDashboardFile Include="..\Summerdawn.Evelyn.Dashboard\obj\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\DashboardPublish\wwwroot\**\*" />
-      <ResolvedFileToPublish Include="@(_PublishedDashboardFile)">
-        <RelativePath>wwwroot\%(_PublishedDashboardFile.RecursiveDir)%(_PublishedDashboardFile.Filename)%(_PublishedDashboardFile.Extension)</RelativePath>
-        <TargetPath>wwwroot\%(_PublishedDashboardFile.RecursiveDir)%(_PublishedDashboardFile.Filename)%(_PublishedDashboardFile.Extension)</TargetPath>
-        <CopyToPublishDirectory>Never</CopyToPublishDirectory>
-        <ExcludeFromSingleFile>false</ExcludeFromSingleFile>
-      </ResolvedFileToPublish>
-    </ItemGroup>
-  </Target>
-
 </Project>

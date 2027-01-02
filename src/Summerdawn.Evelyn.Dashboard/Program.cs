@@ -1,9 +1,15 @@
-using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-
 using Summerdawn.Evelyn.Dashboard.DependencyInjection;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
+var builder = WebApplication.CreateBuilder(args);
 
-builder.AddEvelynDashboard();
+string? apiBaseUrl = builder.Configuration["Api:BaseUrl"];
+if (!Uri.TryCreate(apiBaseUrl, UriKind.Absolute, out var apiUri) || apiUri.Scheme is not ("http" or "https"))
+{
+    throw new InvalidOperationException("Set Api:BaseUrl to the absolute HTTP or HTTPS URL of the Evelyn API.");
+}
 
-await builder.Build().RunAsync();
+var app = builder.Build();
+
+app.MapEvelynDashboard(apiBaseUrl);
+
+await app.RunAsync();

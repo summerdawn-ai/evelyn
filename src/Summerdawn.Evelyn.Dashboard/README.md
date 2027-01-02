@@ -1,51 +1,33 @@
 # Summerdawn.Evelyn.Dashboard
 
-Blazor WebAssembly chat interface for Evelyn. Sends questions to the API and renders the markdown-formatted responses.
+Client-side chat and federation settings for Evelyn. The Dashboard runs as a standalone ASP.NET Core application or as part of the Server. Both hosts serve the same embedded HTML, CSS and compiled TypeScript. A published executable needs no Node.js installation or separate web directory.
 
 ## Overview
 
-The Dashboard is a purely client-side Blazor WebAssembly app. It has no server-side logic of its own; all API communication goes through `EvelynApiClient` in `Services/`, which posts natural-language questions to the Evelyn API, carries the current `conversationId` when present, and renders the markdown-formatted responses using Markdig. The active chat is persisted in the browser so reopening the app restores it.
+The dashboard uses browser APIs for navigation, storage and HTTP. The client in [Components/api.ts](Components/api.ts) sends chat requests to `/api/agent` and reads incremental AG-UI events over SSE. Marked renders Markdown and DOMPurify sanitizes the result. Styles and Lucide symbols ship locally.
 
-The **Settings** gear opens the full-page settings experience. Federation settings contain separate Grants and Peers pages, with dedicated add/edit pages, delete confirmation, API-key display for newly created grants, and peer endpoint/key validation before saving.
-
-### Project Structure
-
-```text
-Summerdawn.Evelyn.Dashboard/
-├── Components/    # Blazor components and pages
-├── Services/      # EvelynApiClient — the only coupling point to the API
-├── Program.cs     # Application entry point and service registration
-└── wwwroot/       # Global, shared, and static assets
-```
-
-### Key Technologies
-
-- **.NET 10** — target framework
-- **Blazor WebAssembly** — client-side UI framework
-- **AG-UI over SSE** — incremental agent events and answer text
-- **Markdig** — markdown rendering for agent responses
-- **Lucide SVG icons** — locally bundled symbols rendered without a runtime package or CDN
+The **Settings** gear opens federation grants and peers. Each has a list, add and edit pages, and delete confirmation. Administrators can copy a grant API key and validate peer endpoints and keys before saving.
 
 ## Usage
 
-It is easiest to run the API and the Dashboard through the [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage):
+In Visual Studio, open `Evelyn.slnx`, set `Summerdawn.Evelyn.Dashboard` as the startup project and press **F5**. The [launch profile](Properties/launchSettings.json) opens `http://localhost:5000/` and points the browser at the [API](../Summerdawn.Evelyn.Api/README.md) on port 5001. Start the API separately to use chat and settings.
+
+From the repository root, run these commands in separate terminals.
 
 ```bash
-
-# Run both
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve
-
-# Run only the dashboard
-dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5002/
-```
-
-To run the Dashboard directly instead:
-
-```bash
+dotnet run --project src/Summerdawn.Evelyn.Api
 dotnet run --project src/Summerdawn.Evelyn.Dashboard
 ```
 
-When running directly, start the API first, then the Dashboard.
+The [Server CLI](../Summerdawn.Evelyn.Server/README.md#usage) can also host the Dashboard.
+
+```bash
+# Run both on one origin
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve
+
+# Run only the dashboard against an existing API
+dotnet run --project src/Summerdawn.Evelyn.Server -- serve dashboard --api http://localhost:5001/
+```
 
 ### Chat
 
@@ -63,12 +45,20 @@ Clearing saved site data removes the browser's copy and thread ID, not the histo
 
 ## Configuration
 
-These are browser-application settings, not Evelyn host settings. Blazor WebAssembly loads them from the static `wwwroot/appsettings.json` files in the browser. They are not read from Evelyn's local application-data settings or from host environment variables. When the Server CLI hosts the dashboard, it supplies the browser settings dynamically for that invocation.
+The standalone Dashboard requires an absolute HTTP or HTTPS API address. Set `Api__BaseUrl` in the launch profile or pass `--Api:BaseUrl` on the command line. The combined Server uses the browser origin by default.
 
-| Key | Default | Description |
-|---|---|---|
-| `Api:BaseUrl` | *(host base address)* | Base URL of the Evelyn API. Set this when the API runs on a different host or port. |
+```bash
+dotnet run --project src/Summerdawn.Evelyn.Dashboard -- --Api:BaseUrl http://localhost:5002/
+```
 
-By default the Dashboard sends requests back to its own host base address, which works when the API and Dashboard share a host. Set `Api:BaseUrl` in the dashboard's browser `appsettings.json` to point at a separate API instance.
+The browser reads the address from `/appsettings.json` at runtime. A loopback API address is ignored when accessing the dashboard through a public tunnel.
 
-For local development, `wwwroot/appsettings.Development.json` can override the API base URL. Static Web Apps do not use that file at runtime.
+The browser keeps the API key in session storage and the conversation in local storage. Both are scoped to the dashboard origin.
+
+## Development
+
+Use the .NET 10 SDK and rebuild the host after edits. Keep the layout in [wwwroot/index.html](wwwroot/index.html), styles in `wwwroot/css` and icons in `wwwroot/resources`. TypeScript in `Components` clones HTML templates, fills in data and attaches event handlers.
+
+[Summerdawn.Evelyn.Dashboard.targets](Summerdawn.Evelyn.Dashboard.targets) uses the native TypeScript compiler and esbuild from NuGet to check types and bundle the client. The Dashboard embeds the HTML and generated bundles in its assembly. [MapEvelynDashboard](DependencyInjection/WebApplicationExtensions.cs) serves them in both hosts. No Node.js or npm installation is required.
+
+On first build, MSBuild downloads the pinned Marked and DOMPurify modules, licenses and type declarations (including Trusted Types) from jsDelivr into this project's ignored `obj/vendor` directory. It verifies the SHA-256 hashes before use and downloads only missing or changed files. To prepare an offline build, run `dotnet restore` and `dotnet msbuild src/Summerdawn.Evelyn.Dashboard -t:RestoreDashboard` while connected, then use `dotnet build --no-restore`. The running dashboard makes no CDN requests.

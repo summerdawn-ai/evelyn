@@ -1,31 +1,207 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Evelyn</title>
-    <base href="/" />
-    <link rel="preload" id="webassembly" />
-    <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="app.css" />
-    <link rel="stylesheet" href="settings.css" />
-    <link rel="stylesheet" href="evelyn-dashboard.styles.css" />
-    <script type="importmap"></script>
+    <base href="/">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/dashboard.css">
+    <script type="module" src="/dashboard.js"></script>
 </head>
-
 <body>
     <div id="app"></div>
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="." class="reload">Reload</a>
-        <span class="dismiss" role="img" aria-label="Close">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="m6 6 12 12M18 6 6 18"></path>
-            </svg>
-        </span>
-    </div>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
-</body>
+    <div id="icons" hidden></div>
 
+    <template id="chat">
+        <div class="chat-container">
+            <header class="chat-header" aria-label="Chat actions">
+                <button class="icon-control icon-button" data-action="new-chat" disabled aria-label="New conversation" title="New conversation">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#message-square-plus"></use></svg>
+                </button>
+                <a class="icon-control icon-button" href="/settings" aria-label="Settings" title="Settings">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#settings"></use></svg>
+                </a>
+            </header>
+            <div class="chat-messages-shell">
+                <div class="chat-messages"></div>
+                <button class="icon-control scroll-to-bottom-button is-hidden" aria-label="Scroll to latest" title="Scroll to latest">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#arrow-down"></use></svg>
+                </button>
+            </div>
+            <div class="chat-input-area">
+                <textarea placeholder="Ask Evelyn" rows="1" aria-label="Ask Evelyn" disabled></textarea>
+                <button class="icon-control composer-action-button" disabled aria-label="Send message" title="Send message">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#send"></use></svg>
+                </button>
+            </div>
+        </div>
+    </template>
+
+    <template id="empty-chat">
+        <div class="empty-state"><h1></h1></div>
+    </template>
+
+    <template id="divider">
+        <div class="conversation-divider"><span>New conversation</span></div>
+    </template>
+
+    <template id="working">
+        <div class="activity-indicator" role="status" aria-label="Working">
+            <span class="activity-dot">.</span><span class="activity-dot">.</span><span class="activity-dot">.</span>
+        </div>
+    </template>
+
+    <template id="scroll-working">
+        <span class="scroll-activity-indicator" aria-hidden="true">
+            <span class="scroll-activity-dot"></span><span class="scroll-activity-dot"></span><span class="scroll-activity-dot"></span>
+        </span>
+    </template>
+
+    <template id="chat-error">
+        <div class="agent-activity error-activity" role="alert">
+            <span>Evelyn could not complete that response. Please try again.</span>
+        </div>
+    </template>
+
+    <template id="tool">
+        <div class="agent-activity tool-activity"><span class="tool-status"></span></div>
+    </template>
+
+    <template id="reasoning">
+        <details class="agent-activity reasoning-activity">
+            <summary><span></span></summary>
+            <div class="reasoning-content"></div>
+        </details>
+    </template>
+
+    <template id="user">
+        <div class="message user"><div class="bubble"><span></span></div></div>
+    </template>
+
+    <template id="agent">
+        <div class="message agent"><div class="bubble"></div></div>
+    </template>
+
+    <template id="access">
+        <div class="api-key-overlay">
+            <form class="api-key-card">
+                <div class="api-key-copy">
+                    <h2>Please enter your API key</h2>
+                    <p id="api-key-description">Enter the key configured for this Evelyn server to continue.</p>
+                </div>
+                <div class="api-key-field">
+                    <label for="api-key-input">API key</label>
+                    <div class="api-key-input-row">
+                        <input id="api-key-input" type="password" aria-describedby="api-key-description"
+                               placeholder="Enter your API key" class="api-key-input">
+                        <button type="button" class="button button--secondary api-key-toggle">Show</button>
+                    </div>
+                </div>
+                <p class="api-key-message" hidden></p>
+                <button type="submit" class="button button--primary api-key-save">Save</button>
+            </form>
+        </div>
+    </template>
+
+    <template id="settings-page">
+        <main class="settings-page">
+            <header class="settings-header">
+                <div class="settings-title-group">
+                    <a class="icon-control icon-action" data-action="back" href="/">
+                        <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#chevron-left"></use></svg>
+                    </a>
+                    <h1 tabindex="-1"></h1>
+                </div>
+                <a class="icon-control icon-action" data-action="add">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#plus"></use></svg>
+                </a>
+            </header>
+            <p class="federation-error" hidden></p>
+            <div class="content"><p></p></div>
+        </main>
+    </template>
+
+    <template id="settings-links">
+        <section class="settings-section">
+            <h2>Federation</h2>
+            <a class="settings-row" href="/settings/grants">
+                <span class="settings-row-icon">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#arrow-left-right"></use></svg>
+                </span>
+                <span class="settings-row-copy"><strong>Grants</strong>
+                    <small>You are sharing with <span class="grant-count"></span>.</small></span>
+                <svg class="dashboard-icon settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#chevron-right"></use></svg>
+            </a>
+            <a class="settings-row" href="/settings/peers">
+                <span class="settings-row-icon">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#users"></use></svg>
+                </span>
+                <span class="settings-row-copy"><strong>Peers</strong>
+                    <small>You have access to <span class="peer-count"></span>.</small></span>
+                <svg class="dashboard-icon settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#chevron-right"></use></svg>
+            </a>
+        </section>
+    </template>
+
+    <template id="settings-list">
+        <section class="settings-section">
+            <p></p>
+            <a class="button button--primary settings-primary-link"></a>
+        </section>
+    </template>
+
+    <template id="settings-row">
+        <article class="settings-list-row">
+            <div class="settings-row settings-row-main">
+                <span class="settings-row-copy"><strong></strong><small>Federation endpoint: /api/a2a/federation</small></span>
+            </div>
+            <div class="settings-row-actions">
+                <a class="icon-control icon-action" data-action="edit" title="Edit">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#pencil"></use></svg>
+                </a>
+                <button class="icon-control icon-action danger-icon" data-action="delete" aria-expanded="false" title="Delete">
+                    <svg class="dashboard-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#trash"></use></svg>
+                </button>
+            </div>
+        </article>
+    </template>
+
+    <template id="confirm-delete">
+        <div class="settings-delete-confirmation" role="group">
+            <p>Delete <strong></strong>? This cannot be undone.</p>
+            <button class="button button--secondary">Cancel</button>
+            <button class="button button--danger">Delete</button>
+        </div>
+    </template>
+
+    <template id="settings-editor">
+        <form class="settings-form">
+            <label>Name <input name="displayName"></label>
+            <label data-peer>Peer endpoint <input name="endpoint" placeholder="https://example/api/a2a/federation"></label>
+            <label data-peer>Peer API key <input name="key"></label>
+            <label data-grant>Policy <textarea name="policy" rows="5"></textarea></label>
+            <div class="settings-form-actions">
+                <a class="button button--secondary" data-action="cancel">Cancel</a>
+                <button class="button button--primary" type="submit">Save</button>
+            </div>
+        </form>
+    </template>
+
+    <template id="grant-key">
+        <section class="api-key-details">
+            <h2>Grant API key</h2>
+            <p>Copy this key now. It is shown here after creation.</p>
+            <code></code>
+        </section>
+    </template>
+
+    <template id="peer-validation">
+        <div class="peer-validation">
+            <p class="federation-error"></p>
+            <p class="federation-warning">The peer was not saved. You can save it without validation, but its policy will remain unknown until a later update.</p>
+            <button type="button" class="button button--secondary" data-action="skip-validation">Save Without Validation</button>
+        </div>
+    </template>
+</body>
 </html>
